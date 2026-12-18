@@ -9,7 +9,10 @@
 #include <string.h>
 
 #include "../nu2api/nu3d/nuspecial.h"
+#include "../nu2api/nucore/nustring.h"
+#include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/numath_types.h"
+#include "../nu2api/numath/nutrig.h"
 #include "gameapi_types.h"
 #define NuFsign NuFsignStaticCopy
 #include "../nu2api/numath/nuinline_unk.h"
@@ -111,11 +114,7 @@ void SeekVec(NUVEC *result, NUVEC *current, NUVEC *target, f32 rate) {
 
 i16 temp_yrot;
 
-i32 NuAtan2D(f32 dx, f32 dy);
-
 i32 i_temp_xrot;
-
-extern "C" f32 NuFsqrt(f32 f);
 
 i16 temp_xrot;
 
@@ -1347,8 +1346,6 @@ typedef struct nufpar_s {
   char *word_buf; // 0x910
 } NUFPAR;
 
-int NuStrCpy(char *dst, const char *src);
-void NuStrCat(char *dst, const char *src);
 NUFPAR *NuFParCreate(char *filename);
 i32 NuFParGetLine(NUFPAR *parser);
 i32 NuFParGetWord(NUFPAR *parser);

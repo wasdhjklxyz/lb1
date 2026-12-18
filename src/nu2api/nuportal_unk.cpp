@@ -7,6 +7,9 @@
 
 #include "nu2api_types.h"
 #include "nu3d/nu3d_types.h"
+#include "nucore/numem.h"
+#include "nucore/nustring.h"
+#include "numath/nufloat.h"
 #include "numath/nuplane.h"
 
 enum { NUPORTAL_FLAG_ACTIVE = 1 };
@@ -116,8 +119,6 @@ struct TbView {
 };
 
 extern "C" void *NuMemAllocFn(int size, const char *file, int line);
-extern "C" void *memset(void *, int, unsigned int);
-extern "C" void *memcpy(void *, const void *, unsigned int);
 void Unk_006fceb0(void);
 extern TbView *g_timeBarTable[16];
 extern i32 g_timeBarEngineColours[];
@@ -322,7 +323,6 @@ extern f32 g_unk029f3414;
 extern f32 g_unk029e3c6c;
 extern f32 g_unk029edc9c;
 void NuMtxSetZero(numtx_s *m);
-extern "C" f32 NuFsqrt(f32 f);
 
 // FUNCTION: LEGOBATMAN 0x00717b20
 void VisibilityTreeInitialise(void) {
@@ -1631,8 +1631,6 @@ void NuHGobjPOIMtx(NUHGOBJ_EVAL *object, u8 index, NUMTX *world_matrix,
   NuMtxMulVU0(result, &point->matrix, &joint_matrices[point->joint_index]);
   NuMtxMulVU0(result, result, world_matrix);
 }
-
-int NuStrICmp(const char *a, const char *b);
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc nu2api/nu3d_includes.cpp
