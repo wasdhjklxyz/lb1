@@ -222,9 +222,17 @@ def sh(*cmd, check=True):
     return r
 
 
+# each check of the audit, and the line it prints once it has judged src/
+JUDGES = ((["tools/match.py"], r"\d+/\d+ bytes matched, \d+ function\(s\) differ"),
+          (["tools/reloccheck.py"], r".*\d+ bad in \d+ function\(s\)"),
+          (["make", "-s", "check"], r"\d+ functions match the manifest, \d+ differ"))
+
+
 def audit():
     """Judge HEAD against the exe and post the verdict on its commit. Only
-    verdict lines leave the machine: never the exe's bytes or disassembly."""
+    verdict lines leave the machine: never the exe's bytes or disassembly.
+    A check that could not run (no compiler, say) is no verdict: it stops
+    here and nothing is posted."""
     if not Path(os.environ.get("EXE", ROOT / "orig/LEGOBatman.exe")).exists():
         sys.exit("alfred: the audit needs the exe (orig/LEGOBatman.exe or $EXE)")
     sha = sh("git", "rev-parse", "HEAD").stdout.strip()
@@ -232,13 +240,16 @@ def audit():
         print(f"alfred: {sha[:7]} is already audited")
         return
     log, ok, verdict = [], True, ""
-    for cmd in (["tools/match.py"], ["tools/reloccheck.py"], ["make", "-s", "check"]):
+    for cmd, judged in JUDGES:
         r = sh(*cmd, check=False)
         lines = (r.stdout + r.stderr).strip().splitlines() or ["(no output)"]
-        verdict = verdict or lines[-1]
+        last = next((l for l in lines if re.match(judged, l)), None)
+        if last is None:
+            sys.exit(f"alfred: {' '.join(cmd)} judged nothing (exit {r.returncode}), so I post nothing: {lines[-1]}")
+        verdict = verdict or last
         ok = ok and r.returncode == 0
         log += [f"$ {' '.join(cmd)}  (exit {r.returncode})"]
-        log += [l for l in lines[:-1] if re.match(r"(DIFF|MISS|LINT|LAYOUT|STALE)\b", l)][:40] + [lines[-1]]
+        log += [l for l in lines if re.match(r"(DIFF|MISS|LINT|LAYOUT|STALE)\b", l)][:40] + [last]
     log = "\n".join(log)
     print(log)
     sha7 = sha[:7]
@@ -253,9 +264,12 @@ def audit():
     else:
         write("issues", "POST", title=AUDIT_TITLE, body=AUDIT_BODY.format(sha=sha7, log=log),
               labels=["audit", "needs-human"])
-    # last: the App may lack Commit statuses, and the rest should not wait on it
-    write(f"statuses/{sha}", "POST", context="exe", state="success" if ok else "failure",
-          description=(EXE_OK if ok else EXE_BAD).format(verdict=verdict)[:140])
+    # last: the rest should not wait on it
+    try:
+        write(f"statuses/{sha}", "POST", context="exe", state="success" if ok else "failure",
+              description=(EXE_OK if ok else EXE_BAD).format(verdict=verdict)[:140])
+    except Refused as e:
+        sys.exit(f"alfred: the status `exe` was refused; the App needs Commit statuses read/write. {e}")
     sys.exit(0 if ok else 1)
 
 
