@@ -204,8 +204,8 @@ def red(pr):
 def note(n, credited=False):
     """Compose Alfred's comment on PR n from what the PR is now, and write it
     if it differs from what is there. He stays silent on a pull request that
-    needs nothing said: a returning contributor's src-only PR in good order,
-    and a draft whose `check` is red (a draft asks for no verdict)."""
+    needs nothing said: a returning contributor's src-only PR in good order.
+    A red `check` is read out on a draft as on any other."""
     pr = settled(n)
     labels = {l["name"] for l in pr["labels"]}
     mine = next((c for c in api(f"issues/{n}/comments?per_page=100") if c["body"].startswith(MARK)), None)
@@ -238,7 +238,7 @@ def note(n, credited=False):
                           if not f["filename"].startswith(("src/", "brain/"))})
             said.append(HUMAN.format(paths=", ".join(f"`{p}`" for p in out[:3]) + (" and more" if out[3:] else "")))
             speak = True
-        if not pr["draft"] and (why := red(pr)):
+        if why := red(pr):
             said.append(why)
             speak = True
     if not speak:
