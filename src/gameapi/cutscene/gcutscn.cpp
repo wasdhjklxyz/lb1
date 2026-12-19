@@ -2593,7 +2593,6 @@ struct Unk006cc7f0Alloc {
   void *Alloc(i32 size, i32 flags, const char *file, i32 line);
 };
 extern Unk006cc7f0Alloc *g_Unk00ad7584;
-extern "C" void *memset(void *, int, unsigned int);
 struct Unk006cc7f0Cnt {
   char pad0[0x24];
   i32 *count;

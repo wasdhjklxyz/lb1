@@ -10,7 +10,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../nu2api/nucore/numem.h"
+#include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/nurand.h"
 #include "gameapi_types.h"
 
 void FUN_006921e0(NUMTX *m, i32 *a);
@@ -176,16 +179,13 @@ BOLTTYPE_s GlobalBoltType_Default = {"null", 4.0f, 2.0f, 0.0f, 0.125f, 1.0f, 0.1
 
 #endif
 
+#include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/numtx.h"
 
 typedef struct nufpar_s NUFPAR;
 f32 NuFParGetFloat(NUFPAR *parser);
 i32 NuFParGetInt(NUFPAR *parser);
 
-struct nufpar_s {
-  unsigned char pad0[0x910];
-  char *word_buf; // 0x910
-};
 struct nugscn_s;
 struct nuhspecial_s {
   void *scene;
@@ -810,9 +810,6 @@ struct BoltFlagName_s {
 };
 
 i32 NuFParGetWord(NUFPAR *parser);
-i32 NuStrLen(const char *s);
-i32 NuStrCpy(char *dst, const char *src);
-int NuStrICmp(const char *a, const char *b);
 i32 NuSpecialFind(nugscn_s *scene, nuhspecial_s *dest, char *name, i32 flags);
 i32 GetSfxId(char *name);
 i32 PARTLookupType(char *name);
@@ -1087,8 +1084,6 @@ struct BTObject_s {
   f32 collision_height; // 0xb0
 };
 
-i32 qrand();
-
 // FUNCTION: LEGOBATMAN 0x005e90e0
 BoltTypeKw_s *BoltType_FindByID(i32 id, BTWorld_s *world) {
   if (id >= 0 && id < BoltSys->count)
@@ -1189,7 +1184,6 @@ f32 Bolt_ObjTargetPosYAdjust(BTObject_s *object) {
   return (f32)(random * ((height * 2.0f) / 65535.0) - height);
 }
 
-void *NuMemCpy(void *dst, const void *src, u32 size);
 extern "C" void EdFileSwapEndianess16(void *data);
 
 // One pooled network message buffer; `references` is the use count that

@@ -7,6 +7,7 @@
 #include "../gameapi/gizmo_unk.h"
 #include "../nu2api/nucore/nulist.h"
 #include "../nu2api/nucore/nustring.h"
+#include "../nu2api/numath/nurand.h"
 #include "../nu2api/numusic/numusic_unk.h"
 #include "batman_types.h"
 #include "worldinfo_unk.h"
@@ -576,7 +577,6 @@ extern u32 g_unk0095f72c;
 extern f32 direction_scale;
 
 f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-f32 NuRandFloat(void);
 void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 
@@ -1779,7 +1779,6 @@ struct GIZAIMESSAGE_s {
 };
 
 extern GIZAIMESSAGESYS_s *gizaimessagesys;
-i32 qrand(void);
 void LoseHitPoints(GameObject_s *obj, i32 amount);
 
 float SeekValF(float current, float target, float step);
@@ -1801,8 +1800,6 @@ struct Unk0045c150World {
   i32 count;
 };
 extern Unk0045c150World *WORLD;
-
-i32 qrand(void);
 
 // STUB: LEGOBATMAN 0x0045c0b0
 char *PickRandomFlagged(char **arr, i32 n) {
@@ -2718,7 +2715,6 @@ struct GIZFORCE_s {
 // GLOBAL: LEGOBATMAN 0x0093e144
 extern i32 force_gizmotype_id;
 
-i32 qrand(void);
 i32 GizForce_Complete(GIZFORCE_s *force);
 
 i32 ObjHitObj(GameObject_s *attacker, GameObject_s *target, i32 damage,
@@ -3800,7 +3796,6 @@ extern i32 lightning_col[2];
 
 void ForceLightning_Origin(GameObject_s *obj, nuvec_s *primary,
                            nuvec_s *secondary);
-f32 NuRandFloat(void);
 f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
 extern "C" void NuLgtLaser(i32 type, f32 sizew, f32 sizel, f32 sizewab,
                            nuvec_s *pos, nuvec_s *dir, i32 col, f32 endw,
@@ -5481,8 +5476,6 @@ i32 Action_SetLoopingSfx(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   }
   return 1;
 }
-
-extern NuMusic music_man;
 
 // FUNCTION: LEGOBATMAN 0x004687f0
 i32 Action_PlayOverlay(AISYS_s *sys, AISCRIPTPROCESS_s *process,
@@ -8839,7 +8832,6 @@ i32 Action_SetPathCnxFlag(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 1;
 }
 
-i32 qrand(void);
 void GameCam_Judder(GAMECAMERA_s *camera, f32 amount, i32 axis,
                     nuvec_s *source);
 
