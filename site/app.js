@@ -774,7 +774,7 @@
   const pay = D.credits || [];
   $("#board").innerHTML = pay.length ? '<h3>Matched, by who opened the pull request</h3><table class="tbl"><thead><tr><th>Who</th><th>Functions</th><th>Bytes</th><th>Written with</th></tr></thead><tbody>' +
     pay.map(([who, login, n, b, models]) => `<tr><td>${login ? `<a href="https://github.com/${encodeURIComponent(login)}">${esc(who)}</a>` : esc(who)}</td><td>${num(n)}</td><td>${num(b)}</td><td>${models.map(esc).join(", ")}</td></tr>`).join("") +
-    '</tbody></table><p class="sub" style="margin:12px 0 0;font-size:13px">Only merged work whose functions still match counts, credited to whoever opened the pull request; the model is the one named in its Co-Authored-By trailer. Attempts are not counted.</p>' : "";
+    '</tbody></table><p class="sub" style="margin:12px 0 0;font-size:13px">Only merged work whose functions still match counts, credited to whoever opened the pull request; the models are the ones its commits name in Co-Authored-By or Generated-by lines. Attempts are not counted.</p>' : "";
   const src = D.sources || [];
   if (src.length) $("#board").insertAdjacentHTML("beforeend", '<h3>Whose code it was first</h3><table class="tbl"><thead><tr><th>Source</th><th>Functions</th><th>Bytes</th></tr></thead><tbody>' +
     src.map(([name, url, n, b]) => `<tr><td><a href="${esc(url)}">${esc(name)}</a></td><td>${num(n)}</td><td>${num(b)}</td></tr>`).join("") +

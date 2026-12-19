@@ -15,6 +15,9 @@
         [--contributors FILE]    a `gh api repos/OWNER/REPO/contributors` dump,
                                  for the site's contributor wall (default: ask
                                  gh the same way)
+        [--authors FILE]         {"shas": {commit sha: login}, "prs": {PR
+                                 number: login}}: whose GitHub account each
+                                 commit and merged PR is (default: ask gh)
 
 Inputs (all tracked, so this works on a fresh clone, without the exe):
   tools/symbols/functions.tsv   every function ghidra found in game code
@@ -27,8 +30,8 @@ Inputs (all tracked, so this works on a fresh clone, without the exe):
   src/**                        // FUNCTION: / // STUB: annotations
   brain/fn/*.md                 what each stub waits on (the site's stub board)
   git history of src/           the site's progress chart, recent matches, and who matched what
-                                (author of each squash-merged PR, models from Co-Authored-By;
-                                .github/agent-trailers.txt)
+                                (author of each squash-merged PR; models from the Co-Authored-By
+                                and Generated-by lines that match .github/agent-trailers.txt)
   ref/saga/src (optional)       marks todo items that already have a saga body
   ref/saga-pc/matching.json     (optional) the same for saga-pc, with its match status
 
@@ -523,11 +526,30 @@ def history(funcs, lib, samples=90):
     return out
 
 
+AGENTS = ROOT / ".github/agent-trailers.txt"
+
+
+def models_of(message, agent):
+    """The models a commit message names: the Co-Authored-By names and
+    Generated-by values on lines matching AGENTS. The whole message, not git's
+    trailer block: a squash keeps each commit's trailers in the body."""
+    out = set()
+    for l in message.splitlines():
+        key, _, val = l.strip().partition(":")
+        if key.lower() in ("co-authored-by", "generated-by") and any(r.search(l.strip()) for r in agent):
+            out.add(val.split("<")[0].strip())
+    return out - {""}
+
+
+def agent_patterns():
+    return [re.compile(l, re.I) for l in AGENTS.read_text().splitlines() if l.strip() and not l.startswith("#")]
+
+
 def crew(path=None):
     """([[login, id, commits]], [[name, commits]]): the people GitHub counts as
     contributors (a `gh api repos/OWNER/REPO/contributors` dump, or gh itself;
-    nobody when neither is there) and the models named in Co-Authored-By
-    trailers. Most commits first."""
+    nobody when neither is there) and the models main's commits name
+    (models_of). Most commits first."""
     try:
         raw = Path(path).read_text() if path else subprocess.run(
             ["gh", "api", f"repos/{REPO}/contributors?per_page=100"], capture_output=True, text=True, check=True,
@@ -536,19 +558,35 @@ def crew(path=None):
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):  # or GitHub's error object
         people = []
     try:
-        out = subprocess.run(["git", "-C", str(ROOT), "log", "--first-parent",
-                              "--format=%(trailers:key=Co-authored-by,valueonly,unfold)", "HEAD"],
+        out = subprocess.run(["git", "-C", str(ROOT), "log", "--first-parent", "--format=%B%x01", "HEAD"],
                              capture_output=True, text=True, check=True).stdout
     except (OSError, subprocess.SubprocessError):
         out = ""
-    known, count = {p[0].lower() for p in people}, {}
-    for line in out.splitlines():
-        name = line.split("<")[0].strip()
-        if name and name.lower() not in known:
+    agent, count = agent_patterns(), {}
+    for message in out.split("\x01"):
+        for name in models_of(message, agent):
             count[name] = count.get(name, 0) + 1
     return people, sorted(([n, c] for n, c in count.items()), key=lambda r: -r[1])
 
-AGENTS = ROOT / ".github/agent-trailers.txt"
+
+def authors(path=None):
+    """({sha: login}, {PR number: login}): the GitHub account behind each
+    commit of main (when its email is linked to one) and behind each merged PR.
+    From the --authors file, or gh itself; empty when neither is there."""
+    try:
+        if path:
+            d = json.loads(Path(path).read_text())
+            return dict(d["shas"]), {int(n): l for n, l in d["prs"].items()}
+        ask = lambda url, jq: [l.split("\t") for l in subprocess.run(
+            ["gh", "api", "--paginate", f"repos/{REPO}/{url}", "-q", jq], capture_output=True, text=True,
+            check=True, timeout=120).stdout.splitlines()]
+        return (dict(ask("commits?per_page=100", ".[]|select(.author)|[.sha,.author.login]|@tsv")),
+                {int(n): l for n, l in ask("pulls?state=closed&per_page=100",
+                                           ".[]|select(.merged_at)|[.number,.user.login]|@tsv")})
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+        return {}, {}
+
+
 # Plain-words areas for the site: the first pattern found in a file's path wins
 # (src/ is organised by the original engine layers, not by what a player sees).
 AREAS = (
@@ -575,12 +613,13 @@ def area_of(path):
     return len(AREAS)
 
 
-def credits(funcs, lib, people):
+def credits(funcs, lib, people, who=({}, {})):
     """(table, recent): who got each function to FUNCTION, from main's history.
     A function counts for the commit (a squash-merged PR) that last turned it
     into a non-STUB annotation and is credited to that commit's author, which
-    is the PR's opener; Co-Authored-By trailers that match AGENTS add the
-    model. Only functions matched at HEAD count. table: [[name, login or
+    is the PR's opener: the account GitHub ties to the commit, else the PR's
+    opener (who: authors()), else a contributor of the same name. models_of
+    adds the models. Only functions matched at HEAD count. table: [[name, login or
     None, functions, bytes, [models]]], most bytes first. recent: newest
     first [[unix time, sha, PR number or None, who, [models], functions, bytes,
     [first addresses]]], at most 12 entries. sources: [[name, url, functions,
@@ -590,16 +629,16 @@ def credits(funcs, lib, people):
     try:
         out = subprocess.run(
             ["git", "-C", str(ROOT), "log", "--first-parent", "-p", "-U0", "--no-renames", "--reverse",
-             "--format=%x01%H%x1f%at%x1f%an%x1f%ae%x1f%s%x1f%(trailers:key=Co-authored-by,valueonly,unfold)%x1f",
+             "--format=%x01%H%x1f%at%x1f%an%x1f%ae%x1f%s%x1f%B%x1f",
              "HEAD", "--", "src"], capture_output=True, text=True, check=True).stdout
     except (OSError, subprocess.SubprocessError):
         return [], [], []
-    agent = [re.compile(l, re.I) for l in AGENTS.read_text().splitlines() if l.strip() and not l.startswith("#")]
+    agent, (by_sha, by_pr) = agent_patterns(), who
     logins = {p[0].lower(): p[0] for p in people}
     line = re.compile(r"^([+-])\s*//\s*(FUNCTION|STUB|SYNTHETIC):\s*LEGOBATMAN\s+0x([0-9a-fA-F]+)")
     owner, commits = {}, []  # addr -> index into commits, while matched
     for chunk in out.split("\x01")[1:]:
-        sha, t, name, email, subject, trailers, diff = chunk.split("\x1f", 6)
+        sha, t, name, email, subject, message, diff = chunk.split("\x1f", 6)
         add, rem = set(), set()
         for l in diff.splitlines():
             m = line.match(l)
@@ -611,10 +650,10 @@ def credits(funcs, lib, people):
         if not won:
             continue
         m = re.match(r"(?:\d+\+)?([\w-]+)@users\.noreply\.github\.com$", email)
-        login = m.group(1) if m else logins.get(name.lower())
-        models = sorted({t.split("<")[0].strip() for t in trailers.splitlines()
-                         if any(r.search("co-authored-by: " + t) for r in agent)})
         pr = re.search(r"\(#(\d+)\)$", subject)
+        login = (m.group(1) if m else by_sha.get(sha) or (by_pr.get(int(pr.group(1))) if pr else None)
+                 or logins.get(name.lower()))
+        models = sorted(models_of(message, agent))
         commits.append([int(t), sha, int(pr.group(1)) if pr else None, login or name, bool(login), models, won,
                         "saga" if re.search(r"\bsaga", subject, re.I) else
                         "xiph" if re.search(r"libvorbis|libogg", subject, re.I) else None])
@@ -762,8 +801,9 @@ def main(argv):
         path = argv[argv.index("--claims") + 1] if "--claims" in argv else None
         claims = claimed(funcs, fetch_claims(path))
         who = crew(argv[argv.index("--contributors") + 1] if "--contributors" in argv else None)
+        accounts = authors(argv[argv.index("--authors") + 1] if "--authors" in argv else None)
         write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, history(funcs, lib), who,
-                   credits(funcs, lib, who[0]))
+                   credits(funcs, lib, who[0], accounts))
         write_todo(out, funcs, state, names, saga, by, claims, pc)
         print(f"site: {out}/index.html, todo: {out}/todo.md")
 
