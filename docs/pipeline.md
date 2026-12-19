@@ -101,8 +101,10 @@ maintainer's machine judges main against the exe itself:
   until the maintainer merges it (it touches `tools/`).
 
 Only those verdict lines leave the machine: no bytes of the exe, no
-disassembly. The App needs Commit statuses read/write for the status, on
-top of what `.github/workflows/pr.yml` lists.
+disassembly. A check that could not run (no compiler, no exe) is no
+verdict: the audit stops, posts nothing, and the timer's unit shows as
+failed. The App needs Commit statuses read/write for the status, on top of
+what `.github/workflows/pr.yml` lists.
 
 Setup, once, on the machine that has `orig/` and the toolchain:
 
@@ -113,7 +115,9 @@ Setup, once, on the machine that has `orig/` and the toolchain:
   client id in `~/.config/lb1-alfred/client-id`;
 - a timer that runs, in that checkout, `git fetch` and
   `git checkout --force --detach` of main's head, then
-  `tools/alfred.py audit` inside `nix develop`.
+  `tools/alfred.py audit` inside `nix develop`. Set `$VC8`, `$WINSDK6` and
+  `$DXSDK` inside it, not before: the dev shell points them at
+  `./toolchain`.
 
 ## generated, never committed
 
