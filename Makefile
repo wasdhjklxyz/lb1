@@ -80,10 +80,6 @@ play:
 play-setup: verify
 	tools/play.sh setup
 
-# regenerate docs/linkmap.md (which source file owns which address range)
-linkmap:
-	tools/linkmap.py > docs/linkmap.md
-
 # fetch + verify the VC8 SP1 compiler into $(TOOLCHAIN)/ (override: LB1_TOOLCHAIN)
 vc8:
 	LB1_TOOLCHAIN=$(abspath $(TOOLCHAIN)) tools/vc8.sh
@@ -105,7 +101,6 @@ ghidra-check:
 	@command -v "$(ANALYZE_HEADLESS)" >/dev/null && command -v "$(GHIDRA_RUN)" >/dev/null \
 		|| { echo "ghidra not found: set GHIDRA_INSTALL_DIR (see docs/setup.md)" >&2; exit 1; }
 
-# --- Function ID: name the statically linked CRT in the game so it is skipped
 # apply tools/symbols/pc-names.csv (Mac names) to $(EXE); GUI must be closed
 names: ghidra-check
 	$(ANALYZE_HEADLESS) $(GHIDRA_PROJ) $(GHIDRA_NAME) \
@@ -120,12 +115,15 @@ progress:
 	tools/progress.py --write
 
 # maintainer, with the exe: regenerate every tracked file that is derived
-# from it or from src/ (docs/pipeline.md has the list). No change afterwards
-# = nothing was stale; otherwise commit what changed
+# from it, from ghidra's dump, from the Mac binary or from src/
+# (docs/pipeline.md has the list). No change afterwards = nothing was stale;
+# otherwise commit what changed
 refresh:
 	@[ "$$($(SHA1SUM) < "$(EXE)" | cut -d' ' -f1)" = "$$(awk '$$2 == "orig/LEGOBatman.exe" { print $$1 }' orig/checksum.sha1)" ] \
 	 || { echo "refresh: $(EXE) is not the exe orig/checksum.sha1 names"; exit 1; }
 	@mkdir -p build
+	@if [ -f "$(STATS)" ]; then tools/progress.py --functions "$(STATS)"; \
+	 else echo "refresh: no $(STATS) (make ghidra-import), tools/symbols/functions.tsv left as it is"; fi
 	@if [ -f "orig/donors/mac/LEGO Batman" ] && [ -f "$(STATS)" ]; then tools/macnames.py; \
 	 else echo "refresh: no orig/donors/mac/LEGO Batman or no $(STATS) (make ghidra-import), tools/symbols/pc-names.csv left as it is"; fi
 	tools/manifest.py generate
@@ -141,10 +139,7 @@ hooks:
 	git config core.hooksPath tools/hooks
 	git config submodule.recurse true
 
-# regenerate tools/symbols/pc-names.csv from the Mac 1.0.1 symbols
-macnames:
-	tools/macnames.py
-
+# --- Function ID: name the statically linked CRT in the game so it is skipped
 fid: fid-import fid-build fid-apply
 
 # 1. every .obj of the static CRT libs becomes a program under $(FID_DIR)
@@ -169,4 +164,4 @@ fid-apply: ghidra-check
 		-preScript ApplyFid.java $(FIDB) \
 		-postScript DumpStats.java $(STATS)
 
-.PHONY: all verify check progress refresh hooks new next brief play play-setup dxsdk names macnames match match-v fmt fmt-check linkmap vc8 ghidra-import ghidra ghidra-check fid fid-import fid-build fid-apply
+.PHONY: all verify check progress refresh hooks new next brief play play-setup dxsdk names match match-v fmt fmt-check vc8 ghidra-import ghidra ghidra-check fid fid-import fid-build fid-apply

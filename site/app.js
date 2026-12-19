@@ -307,7 +307,12 @@
 
   // --- the map ---------------------------------------------------------------------
   const cv = $("#cv"), ctx = cv.getContext("2d"), stage = $("#stage"), tip = $("#tip");
-  const LO = D.text[0], SPAN = D.text[1] - LO, KMAX = 220;
+  // game code is not one run of .text: D.text is its [lo, hi) regions, laid end to end on the address map
+  const REG = D.text, BASE = [], KMAX = 220;
+  let SPAN = 0;
+  for (const [lo, hi] of REG) { BASE.push(SPAN); SPAN += hi - lo; }
+  const offOf = a => { let i = REG.length - 1; while (i && a < REG[i][0]) i--; return BASE[i] + a - REG[i][0]; };
+  const addrOf = o => { let i = REG.length - 1; while (i && o < BASE[i]) i--; return REG[i][0] + o - BASE[i]; };
   const RAMP = d3.range(101).map(i => d3.interpolateRdYlGn(i / 100));
   const S = { view: "addr", mode: "match", labels: true, blk: null, hits: null, hover: null, pin: null };
   const T = { addr: d3.zoomIdentity, tree: d3.zoomIdentity };
@@ -339,12 +344,12 @@
     GUT = W < 560 ? 60 : 78; // the address map's gutter of library names
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // address map: rows of BPR bytes, the whole of .text on screen at 1x
+    // address map: rows of BPR bytes, all the game code on screen at 1x
     rows = Math.max(40, Math.floor(H / 5.2));
     BPR = Math.ceil(SPAN / rows / 256) * 256;
     rows = Math.ceil(SPAN / BPR); RH = H / rows;
     const tally = d3.range(rows).map(() => new Map());
-    for (const f of F) if (f.u) { const m = tally[Math.floor((f.a - LO) / BPR)]; m.set(f.u.lib, (m.get(f.u.lib) || 0) + f.s); }
+    for (const f of F) if (f.u) { const m = tally[Math.floor(offOf(f.a) / BPR)]; m.set(f.u.lib, (m.get(f.u.lib) || 0) + f.s); }
     bands = [];
     tally.forEach((m, i) => {
       const top = d3.greatest(m, d => d[1]), lib = top ? top[0] : null, b = bands[bands.length - 1];
@@ -395,7 +400,7 @@
   // the screen rectangles of one function on the address map (it may wrap rows)
   function spans(f, t, fn) {
     const k = t.k, rh = RH * k, ppb = (W - GUT) / BPR * k, x0 = GUT * k + t.x;
-    let off = f.a - LO, left = f.s;
+    let off = offOf(f.a), left = f.s;
     while (left > 0) {
       const r = Math.floor(off / BPR), c = off - r * BPR, n = Math.min(left, BPR - c);
       fn(x0 + c * ppb, t.y + r * rh, n * ppb, rh);
@@ -405,7 +410,7 @@
   function paintAddr(t) {
     const k = t.k, rh = RH * k, gap = rh > 4 ? Math.min(1.5, rh * .14) : 0;
     const r0 = Math.max(0, Math.floor(-t.y / rh)), r1 = Math.min(rows - 1, Math.floor((H - t.y) / rh));
-    const a0 = LO + r0 * BPR, a1 = LO + (r1 + 1) * BPR;
+    const a0 = addrOf(r0 * BPR), a1 = addrOf((r1 + 1) * BPR);
     let i = d3.bisector(f => f.a).left(F, a0);
     if (i > 0 && F[i - 1].a + F[i - 1].s > a0) i--;
     const start = i, names = S.labels && rh >= 13;
@@ -523,7 +528,7 @@
     const z = t.k < 10 ? t.k.toFixed(1) : Math.round(t.k);
     if (S.view === "addr") {
       const r = Math.max(0, Math.floor(-t.y / (RH * t.k)));
-      $("#hint").textContent = hex(LO + r * BPR) + " at the top · " + (BPR / 1024) + " KiB a row · " + z + "×";
+      $("#hint").textContent = hex(addrOf(r * BPR)) + " at the top · " + (BPR / 1024) + " KiB a row · " + z + "×";
     } else $("#hint").textContent = "area = bytes · grouped by library and file · " + z + "×";
   }
 
@@ -538,7 +543,7 @@
     if (px < GUT) return null;
     const row = Math.floor((py - t.y) / (RH * t.k)), col = (px - t.x - GUT * t.k) / ((W - GUT) / BPR * t.k);
     if (row < 0 || row >= rows || col < 0 || col >= BPR) return null;
-    const a = LO + row * BPR + col, i = d3.bisector(f => f.a).right(F, a) - 1;
+    const a = addrOf(row * BPR + col), i = d3.bisector(f => f.a).right(F, a) - 1;
     return i >= 0 && a < F[i].a + F[i].s ? F[i] : null;
   }
   function describe(f) {
@@ -605,7 +610,7 @@
     if (S.view === "tree") { const b = thing.box; if (b) fly(b.x0, b.y0, b.x1, b.y1, thing.a ? 60 : KMAX); return; }
     const fns = thing.a ? [thing] : thing.fns || thing.units.flatMap(u => u.fns);
     if (!fns.length) return;
-    const lo = d3.min(fns, f => f.a) - LO, hi = d3.max(fns, f => f.a + f.s) - LO;
+    const lo = offOf(d3.min(fns, f => f.a)), hi = d3.max(fns, f => offOf(f.a) + f.s);
     const r0 = Math.floor(lo / BPR), r1 = Math.floor((hi - 1) / BPR), px = (W - GUT) / BPR;
     if (thing.a && r0 === r1) { const w = Math.max(thing.s * px, 4); fly(GUT + (lo % BPR) * px - w, r0 * RH - RH * 2, GUT + (lo % BPR) * px + 2 * w, (r1 + 1) * RH + RH * 2, 90); } else fly(GUT, r0 * RH, W, (r1 + 1) * RH, 40);
   }

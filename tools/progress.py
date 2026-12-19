@@ -6,6 +6,9 @@
     tools/progress.py --refresh  maintainer (make refresh): first re-measure
                                  sizes.tsv and fuzzy.tsv against the exe. The
                                  only thing that writes them
+    tools/progress.py --functions DUMP   maintainer (make refresh): rewrite
+                                 functions.tsv from ghidra's dump (make
+                                 ghidra-import, make fid): its rows in GAME
     tools/progress.py --write [DIR]   also build the progress site into DIR
                                  (default build/site): site/ plus data.json,
                                  badge.json and todo.md. CI publishes it to
@@ -22,7 +25,7 @@
                                  commit and merged PR is (default: ask gh)
 
 Inputs (all tracked, so this works on a fresh clone, without the exe):
-  tools/symbols/functions.tsv   every function ghidra found in game code
+  tools/symbols/functions.tsv   every function ghidra found in game code (GAME)
   tools/symbols/sizes.tsv       sizes of annotated functions ghidra missed
   tools/symbols/fuzzy.tsv       stub fuzzy %, keyed by source sha1
   tools/symbols/pc-names.csv    PC <-> Mac 1.0.1 names
@@ -44,7 +47,12 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TEXT_LO, TEXT_HI = 0x00401000, 0x0073C8FB  # game region of .text (docs/recon.md)
+# Game code in .text (docs/recon.md). The CRT and the other static libraries
+# lie between the two: the linker put the editor library (gameapi/edtools,
+# gameapi/edlevel) behind them. An annotation outside both is not counted,
+# and main() says so.
+GAME = ((0x00401000, 0x0073C8FB), (0x007958E0, 0x007A4DE8))
+FUNCS = ROOT / "tools/symbols/functions.tsv"
 REPO = "wasdhjklxyz/lb1"  # claims live here, also for forks
 SITE = "https://lb1.dev"
 ANNOT = re.compile(r"//\s*(FUNCTION|STUB|SYNTHETIC):\s*LEGOBATMAN\s+0x([0-9a-fA-F]+)")
@@ -58,11 +66,29 @@ WEAK = ("order", "gapfill", "saga-pc-guess")
 SAGAPC_NAMES = ROOT / "tools/symbols/sagapc-names.csv"
 
 
+def in_game(a):
+    return any(lo <= a < hi for lo, hi in GAME)
+
+
+def refresh_functions(dump):
+    """FUNCS = the rows of ghidra's dump (addr, size, calling convention,
+    name) that lie in GAME. Ghidra's project is local and unpinned: FUNCS is
+    tracked, so a different analysis shows up as a diff here."""
+    rows = []
+    for line in open(dump):
+        if not line.startswith("#"):
+            a, s, _, n = line.rstrip("\n").split("\t")
+            if in_game(int(a, 16)):
+                rows.append(f"{a}\t{s}\t{n}\n")
+    FUNCS.write_text("# addr\tsize\tghidra_name  (game code of orig/LEGOBatman.exe as ghidra found it: "
+                     "make ghidra-import + make fid, then make refresh writes this)\n" + "".join(rows))
+
+
 def load(refresh=False):
     """refresh: rewrite SIZES from the exe (make refresh). Everything else
     reads SIZES, with or without an exe, so every run counts the same bytes."""
     funcs = {}  # addr -> (size, ghidra name)
-    for line in open(ROOT / "tools/symbols/functions.tsv"):
+    for line in open(FUNCS):
         if line.startswith("#"):
             continue
         a, s, n = line.rstrip("\n").split("\t")
@@ -90,7 +116,7 @@ def load(refresh=False):
     # It is merge=union (.gitattributes), so an address can appear twice after
     # a merge; sizes only shrink as more starts become known, so the smaller
     # one is the newer.
-    missing = [a for a in state if a not in funcs and TEXT_LO <= a < TEXT_HI]
+    missing = [a for a in state if a not in funcs and in_game(a)]
     if refresh:
         import bisect, pefile
         from capstone import Cs, CS_ARCH_X86, CS_MODE_32
@@ -100,7 +126,9 @@ def load(refresh=False):
         starts = sorted(set(funcs) | set(state))
         for a in missing:
             i = bisect.bisect_right(starts, a)
-            end = starts[i] if i < len(starts) else TEXT_HI
+            end = next(hi for lo, hi in GAME if lo <= a < hi)
+            if i < len(starts):
+                end = min(end, starts[i])
             body = pe.get_data(a - base, min(end - a, 0x4000))
             n = len(body)
             for i in md.disasm(body, a):
@@ -136,7 +164,7 @@ def load(refresh=False):
             funcs[a] = (cached[a], "FUN_%08x" % a)
     # ghidra sometimes merged two functions into one entry: cut every function
     # at the next known start (ghidra's or an annotation) so no byte counts twice
-    order = sorted(set(funcs) | {a for a in state if TEXT_LO <= a < TEXT_HI})
+    order = sorted(set(funcs) | {a for a in state if in_game(a)})
     for i, a in enumerate(order[:-1]):
         if a in funcs and a + funcs[a][0] > order[i + 1]:
             funcs[a] = (order[i + 1] - a, funcs[a][1])
@@ -743,7 +771,7 @@ def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist
         sha = None
     data = {
         "generated": datetime.date.today().isoformat(), "sha": sha, "repo": REPO,
-        "text": [TEXT_LO, TEXT_HI], "total": total, "pct": round(pct, 3),
+        "text": GAME, "total": total, "pct": round(pct, 3),
         "counts": {k: by[k][0] for k in (MATCHED, STUB, NAMED, UNKNOWN)},
         "bytes": {k: by[k][1] for k in (MATCHED, STUB, NAMED, UNKNOWN)},
         "anchors": anchors(),
@@ -778,6 +806,9 @@ def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist
 
 
 def main(argv):
+    if "--functions" in argv:
+        refresh_functions(argv[argv.index("--functions") + 1])
+        return
     refresh = "--refresh" in argv
     if refresh and not EXE.exists():
         sys.exit(f"progress: --refresh measures the original; {EXE} is missing")
@@ -785,6 +816,10 @@ def main(argv):
     total, by, pct = summary(funcs, lib, state)
     print(f"{by[MATCHED][0]} functions matched, {by[MATCHED][1]:,} / {total:,} bytes of game code "
           f"({pct:.2f}%); {by[STUB][0]} stubs; {by[NAMED][0]} named todo; {by[UNKNOWN][0]} unnamed todo.")
+    outside = sorted(a for a in state if a not in funcs)
+    if outside:
+        print(f"NOT COUNTED: {len(outside)} annotated functions outside the game code this counts "
+              f"(GAME in tools/progress.py), first {outside[0]:08x}.")
     if refresh:
         refresh_fuzzy(funcs)
     scored = fuzzy_scores(stale=True)

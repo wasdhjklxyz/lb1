@@ -35,8 +35,7 @@ that plays correctly is a stub.
 | `tools/symbols/confirmed.txt`, `rejected.txt` | names checked by hand, and Mac pairings proven wrong |
 | `tools/symbols/starts.txt` | function starts the manifest generator can't find by itself |
 | `tools/symbols/skip.txt` | addresses `make new` shouldn't offer at random |
-| `tools/symbols/functions.tsv` | Ghidra's function list for the game region: address, size, name. No tool writes it; it is replaced by hand when the Ghidra analysis is redone |
-| `tools/symbols/mac-1.0.1.nm`, `.demangled.nm` | the Mac build's symbol table |
+| `tools/symbols/mac-1.0.1.nm` | the Mac build's symbol table |
 
 ## generated and committed
 
@@ -45,6 +44,7 @@ It needs the exe, so the maintainer runs it on main and commits what changed.
 
 | file | made from | by |
 |---|---|---|
+| `tools/symbols/functions.tsv` | Ghidra's stats dump: its rows inside the game code (`GAME` in `tools/progress.py`) | `tools/progress.py --functions` (skipped without the Ghidra project) |
 | `tools/symbols/pc-names.csv` | exe, Mac binary, `mac-1.0.1.nm`, Ghidra's stats dump, `confirmed.txt`, `rejected.txt` | `tools/macnames.py` (skipped without the Mac binary or the Ghidra project) |
 | `tools/symbols/manifest.tsv`, `consts.tsv` | exe, `functions.tsv`, `starts.txt` | `tools/manifest.py generate` |
 | `tools/symbols/sagapc-names.csv` | the manifest, `ref/saga-pc`, the names above, `src/` | `tools/sagapc_match.py --names` |
@@ -56,13 +56,17 @@ The manifest is never made from `src/`, so a PR can't change what it is
 judged against, and a PR that touches `tools/`, `.github/` or the `Makefile`
 needs the maintainer (`.github/CODEOWNERS`).
 
-Two inputs are neither tracked nor pinned by a checksum: the Mac binary
-(`orig/donors/mac/LEGO Batman`) and Ghidra's stats dump
-(`ghidra/LEGOBatman.exe.stats.tsv`, written by `make ghidra-import`).
-`functions.tsv` is the dump's game-region rows, so the two must agree: after
-a new import, replace `functions.tsv` from the dump before `make refresh`,
-or the names and the link map are paired against other function bounds than
-the manifest's.
+What pins the inputs that are not in the repo:
+
+- the exe: `orig/checksum.sha1`. `make refresh` refuses any other.
+- the Mac binary (`orig/donors/mac/LEGO Batman`): its sha256 is in
+  `tools/macnames.py`, the only tool that reads it, which refuses any other.
+- Ghidra's stats dump (`ghidra/LEGOBatman.exe.stats.tsv`, written by
+  `make ghidra-import` and `make fid`): nothing. It depends on the Ghidra
+  version and its analysis options. What is tracked is what comes out of it,
+  `functions.tsv`, `pc-names.csv` and `docs/linkmap.md`, so a different
+  analysis shows up as a diff after `make refresh`, to be read before it is
+  committed.
 
 Three of them fall behind as `src/` moves. None can make a wrong match pass;
 they feed the site and `make next`:
@@ -99,5 +103,6 @@ they feed the site and `make next`:
 | a real name turns up | rename it in `src/`; for a function nobody has written yet, add it to `confirmed.txt` | the hook warns when `src/` contradicts `confirmed.txt` |
 | a function Ghidra missed | annotate it. If `make check` says `no manifest entry`, add the address to `starts.txt`; the maintainer runs `make refresh` | `make check` fails until the manifest has it |
 | a stub becomes matched | `// STUB:` → `// FUNCTION:`; delete its `brain/fn/` note, or add `[confirmed] matched` to it | `make check`: `LINT` naming the note |
-| the Ghidra analysis is redone | replace `functions.tsv`, `make refresh` | the diff of `manifest.tsv` shows every function whose bounds moved, and `make check` judges all of `src/` against the new one |
+| the Ghidra analysis is redone | `make refresh` | the diffs of `functions.tsv` and `manifest.tsv` show every function whose bounds moved, and `make check` judges all of `src/` against the new manifest |
+| matched code turns up outside the game code that is counted | add its region to `GAME` in `tools/progress.py`, `make refresh` | `make progress` prints `NOT COUNTED` with the number of functions and the first address |
 | a tool changes what it writes | `make refresh` in the same PR | the PR's `check` job runs the new tool on the new files |

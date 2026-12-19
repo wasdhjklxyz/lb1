@@ -127,10 +127,11 @@ library function (`tools/symbols/functions.tsv`), plus the annotated ones
 it missed (`tools/symbols/sizes.tsv`). Only a `// FUNCTION:` counts; a
 `// STUB:` adds nothing, however close.
 
-`make check` reports more matched functions than the site: those in
-`src/gameapi/edtools/` sit above the game region of `.text` (`TEXT_HI` in
-`tools/progress.py`), so they are checked like the rest and counted on
-neither side of the fraction.
+Game code is two runs of `.text` (`GAME` in `tools/progress.py`): the main
+one, and the editor library (`src/gameapi/edtools/`) that the linker put
+behind the CRT. An annotation outside both is checked like the rest and not
+counted; `make progress` then prints `NOT COUNTED`, and the fix is to add
+the region, not to leave it out.
 
 ## VC8 habits
 

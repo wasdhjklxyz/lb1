@@ -231,6 +231,18 @@ column is the committed run; the earlier default-analyzer run is in parens.
 | FID/EH-named (excluded) | 755 (660 before `make fid`) | 109 652 |
 | vftables recovered | 186 | — |
 
+Corrected since: game code is not one run. `0x7958e0`–`0x7a4de8`, behind the
+CRT, the strsafe helpers and a table of import thunks (`0x795440`), is the
+editor library (`gameapi/edtools`, `gameapi/edlevel`; `EdRef`, `EdStream`,
+`EditorSettings` and the header statics they use): 290 of the 1 353
+functions and 46 128 of the 262 915 bytes in the second row. Every start in
+it is 16-aligned, none is FID-named, and `__vsnprintf_l` at `0x7a4de8` is the
+first library function after it. `tools/progress.py` counts both runs
+(`GAME`). Not counted: the end of `.text` from `0x849ad0`, 171 small
+compiler-generated functions (3 540 bytes) of game and library objects
+alike, 103 of them EH unwind funclets, the rest static initialisers and the
+like; nothing there is annotated.
+
 The aggressive finder recovered 412 new function starts (~80 KB). Still well
 short of the section size, so the ML function finder (GUI) is the next lever.
 

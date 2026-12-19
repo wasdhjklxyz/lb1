@@ -4,7 +4,7 @@
 Scans orig/LEGOBatman.exe for `push <addr of leaked __FILE__ string>` inside
 known functions (from ghidra/LEGOBatman.exe.stats.tsv). Functions are laid out
 in link order, so the anchors bound address ranges per source file. Prints a
-markdown table; `make linkmap` writes docs/linkmap.md.
+markdown table; `make refresh` writes docs/linkmap.md.
 
 Usage: tools/linkmap.py [ADDR ...]   (with addresses: print the bracketing anchors)
 """
