@@ -283,17 +283,6 @@ struct GizPanelPlayer {
   u8 pad200[0x257 - 0x200];
   u8 dead; // 0x257
 };
-struct GizPanelSpecial {
-  u8 pad0[0xe];
-  u8 be;
-  u8 padf;
-};
-struct GizPanelWorld {
-  u8 pad0[0x2b04];
-  GizPanelSpecial *specials; // 0x2b04
-  u8 pad2b08[0x51e4 - 0x2b08];
-  GIZPANELSYS *sys; // 0x51e4
-};
 struct nuinstanim_s;
 struct nuhspecial_s;
 // GLOBAL: LEGOBATMAN 0x0093e71c
@@ -372,8 +361,8 @@ HatFindPanel *FUN_0048f5f0(HatFindWorld *world, nuvec_s *pos, void *obj,
 
 // STUB: LEGOBATMAN 0x0048f750
 void GizPanel_Update(void *world_pointer, void *unused, f32 delta_time) {
-  GizPanelWorld *world = (GizPanelWorld *)world_pointer;
-  GIZPANELSYS *system = world->sys;
+  WORLDINFO_s *world = (WORLDINFO_s *)world_pointer;
+  GIZPANELSYS *system = world->gizpanel_sys;
   GizPanelPlayer *nearest_player = NULL;
   nuvec_s nearest_direction;
   i32 index;
@@ -385,9 +374,9 @@ void GizPanel_Update(void *world_pointer, void *unused, f32 delta_time) {
     if (panel->b62_0 || panel->output) {
       i32 idx = g_unk0093e71c[panel->model_variant].special_idx;
       if (idx != -1) {
-        if (world->specials[idx].be != 0) {
-          GizPanelSpecial *sp = &world->specials[idx];
-          nuinstanim_s *anim = NuSpecialGetInstAnim((nuhspecial_s *)sp);
+        if (world->lev_objs[idx].active != 0) {
+          nuhspecial_s *sp = &world->lev_objs[idx].special;
+          nuinstanim_s *anim = NuSpecialGetInstAnim(sp);
           if (anim != NULL) {
             f32 end = NuGScnInstanceAnimEndFrame(things_scene, anim);
             f32 t = *(f32 *)((u8 *)anim + 0x40) * delta_time * 30.0 +

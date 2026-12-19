@@ -1322,22 +1322,7 @@ void DrawRectRGBA(float x, float y, float width, float height, u32 colour,
                 rect_height, colour, material);
 }
 
-struct WORLDINFO_s;
 WORLDINFO_s *WorldInfo_CurrentlyActive(void);
-
-// Raw view of the WORLDINFO_s level-object table (0x2b04): 16-byte entries,
-// drawn only when the byte at +0xe is set.
-struct LevelObjectUnk {
-  nuhspecial_s special; // 0x00
-  u8 pad0c[0xe - 0xc];
-  u8 active; // 0x0e
-  u8 pad0f;
-};
-
-struct LevelObjectWorldUnk {
-  u8 pad0[0x2b04];
-  LevelObjectUnk *objects; // 0x2b04
-};
 
 int NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
 extern "C" void NuMtxMulVU0(numtx_s *out, numtx_s *a, numtx_s *b);
@@ -1409,16 +1394,14 @@ i32 Draw3DObject(WORLDINFO_s *world, i32 object_index, nuvec_s *position,
     if (world == NULL)
       return 1;
   }
-  if (((LevelObjectWorldUnk *)world)->objects[object_index].active != 0 &&
+  if (world->lev_objs[object_index].active != 0 &&
       (scale_x != 0.0f || scale_y != 0.0f || scale_z != 0.0f)) {
     nuvec_s scale = {scale_x, scale_y, scale_z};
     numtx_s matrix;
     NuMtxSetScale(&matrix, &scale);
     RotateGameMatrix(&matrix, rotate_order, x_rotation, y_rotation, z_rotation);
     NuMtxTranslate(&matrix, position);
-    return NuSpecialDrawAt(
-        &((LevelObjectWorldUnk *)world)->objects[object_index].special,
-        &matrix);
+    return NuSpecialDrawAt(&world->lev_objs[object_index].special, &matrix);
   }
   return 0;
 }
@@ -1433,13 +1416,12 @@ i32 Draw3DObjectMtx(WORLDINFO_s *world, i32 object_index, numtx_s *mtx) {
     if (world == NULL)
       return 1;
   }
-  if (((LevelObjectWorldUnk *)world)->objects[object_index].active != 0) {
+  if (world->lev_objs[object_index].active != 0) {
     if ((u32)mtx & 0xf) {
       aligned = *mtx;
       mtx = &aligned;
     }
-    return NuSpecialDrawAt(
-        &((LevelObjectWorldUnk *)world)->objects[object_index].special, mtx);
+    return NuSpecialDrawAt(&world->lev_objs[object_index].special, mtx);
   }
   return 0;
 }
@@ -1642,7 +1624,7 @@ void DrawObjectOnCharacter(WORLDINFO_s *world, GameObject_s *gobj,
     world = WorldInfo_CurrentlyActive();
   }
   if (object_id != -1) {
-    if (!((LevelObjectWorldUnk *)world)->objects[object_id].active) {
+    if (!world->lev_objs[object_id].active) {
       return;
     }
   } else if (special == NULL || !NuSpecialExistsFn(special)) {
@@ -1700,7 +1682,7 @@ void DrawObjectOnCharacter(WORLDINFO_s *world, GameObject_s *gobj,
   }
   use_alpha = 0;
   if (object_id != -1) {
-    special = &((LevelObjectWorldUnk *)world)->objects[object_id].special;
+    special = &world->lev_objs[object_id].special;
     if (ObjTabList != NULL) {
       use_alpha = ObjTabList[object_id].use_alpha;
     }
@@ -1843,9 +1825,9 @@ void FloorTarget_Draw(WORLDINFO_s *world, nuvec_s *position, u16 x_rotation,
   for (i32 i = 0; i < 2; i++) {
     nuhspecial_s *special;
     if (objects[i] != -1) {
-      if (((LevelObjectWorldUnk *)world)->objects[objects[i]].active == 0)
+      if (world->lev_objs[objects[i]].active == 0)
         continue;
-      special = &((LevelObjectWorldUnk *)world)->objects[objects[i]].special;
+      special = &world->lev_objs[objects[i]].special;
     } else {
       special = &FloorTarget.obj[i].special;
       if (NuSpecialExistsFn(special) == 0)

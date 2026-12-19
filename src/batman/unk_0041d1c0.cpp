@@ -1188,16 +1188,9 @@ struct Unk424a20Pw {
   char pad0[0xd0];
   f32 fd0;
 };
-struct Unk424bf0LevelObj {
-  char pad0[0xe];
-  u8 active;
-  char padf;
-};
 struct Unk424a20World {
   char pad0[0x12c];
   Unk424a20Pw *f12c;
-  char pad130[0x2b04 - 0x130];
-  Unk424bf0LevelObj *f2b04;
 };
 extern u32 PickupFlickerFrame;
 void NuMtxSetScale(Unk424a20Mtx *m, nuvec_s *s);
@@ -1254,8 +1247,8 @@ void FUN_00424bf0(GameObject_s *obj, i32 reflect) {
   f32 *noise_scale = &At<f32>(obj, 0x1258);
   i32 locator;
   i32 effect_index;
-  if (((Unk424a20World *)WORLD)->f2b04[0x66].active != 0 &&
-      ((Unk424a20World *)WORLD)->f2b04[0x67].active != 0) {
+  if (((WORLDINFO_s *)WORLD)->lev_objs[0x66].active != 0 &&
+      ((WORLDINFO_s *)WORLD)->lev_objs[0x67].active != 0) {
     effect_index = 0;
     for (locator = 0; locator < 20; ++locator) {
       f32 ratio;
@@ -1285,11 +1278,11 @@ void FUN_00424bf0(GameObject_s *obj, i32 reflect) {
                            ((Unk424a20World *)WORLD)->f12c->fd0,
                            &reflected) != 0) {
         first = LevelObject_GetReflection(0x66);
-        if (((Unk424a20World *)WORLD)->f2b04[first].active == 0) {
+        if (((WORLDINFO_s *)WORLD)->lev_objs[first].active == 0) {
           first = 0x66;
         }
         second = LevelObject_GetReflection(0x67);
-        if (((Unk424a20World *)WORLD)->f2b04[second].active == 0) {
+        if (((WORLDINFO_s *)WORLD)->lev_objs[second].active == 0) {
           second = 0x66;
         }
         NuRndrStartReflectionRender(0);
@@ -1373,22 +1366,22 @@ void FUN_00424e90(GameObject_s *obj, i32 reflect) {
   if (model == -1) {
     return;
   }
-  if (((Unk424a20World *)WORLD)->f2b04[model].active == 0) {
+  if (((WORLDINFO_s *)WORLD)->lev_objs[model].active == 0) {
     return;
   }
   angle = At<u16>(obj, 0x1644);
   if (angle != 0) {
     NuMtxPreRotateY(&matrix, angle);
   }
-  NuSpecialDrawAt(&((Unk424a20World *)WORLD)->f2b04[model], &matrix);
+  NuSpecialDrawAt(&((WORLDINFO_s *)WORLD)->lev_objs[model], &matrix);
   reflection_model = LevelObject_GetReflection(model);
   if (reflection_model != -1 &&
-      ((Unk424a20World *)WORLD)->f2b04[reflection_model].active != 0 &&
+      ((WORLDINFO_s *)WORLD)->lev_objs[reflection_model].active != 0 &&
       reflect != 0 &&
       MatrixReflection(&matrix, At<u8>(obj, 0x15c3), At<f32>(obj, 0x1548),
                        ((Unk424a20World *)WORLD)->f12c->fd0, &reflected) != 0) {
     NuRndrStartReflectionRender(0);
-    NuSpecialDrawAt(&((Unk424a20World *)WORLD)->f2b04[reflection_model],
+    NuSpecialDrawAt(&((WORLDINFO_s *)WORLD)->lev_objs[reflection_model],
                     &reflected);
     NuRndrEndReflectionRender();
   }
@@ -1406,7 +1399,7 @@ static __declspec(noinline) void FUN_004251d0(i32 locator, GameObject_s *obj,
   f32 end;
   f32 start;
   f32 marker;
-  if (((Unk424a20World *)WORLD)->f2b04[model].active == 0 || locator == -1 ||
+  if (((WORLDINFO_s *)WORLD)->lev_objs[model].active == 0 || locator == -1 ||
       *(i32 *)(At<char *>(obj, 0x50) + 0x14 + locator * 4) == 0) {
     return;
   }
@@ -1452,18 +1445,18 @@ static __declspec(noinline) void FUN_004251d0(i32 locator, GameObject_s *obj,
     NuMtxPreRotateY(&matrix, At<u16>(obj, 0x9ca));
   }
   NuMtxPreScale(&matrix, &scaling);
-  NuSpecialDrawAt(&((Unk424a20World *)WORLD)->f2b04[model], &matrix);
+  NuSpecialDrawAt(&((WORLDINFO_s *)WORLD)->lev_objs[model], &matrix);
   if (extra_model != -1 &&
-      ((Unk424a20World *)WORLD)->f2b04[extra_model].active != 0) {
-    NuSpecialDrawAt(&((Unk424a20World *)WORLD)->f2b04[extra_model], &matrix);
+      ((WORLDINFO_s *)WORLD)->lev_objs[extra_model].active != 0) {
+    NuSpecialDrawAt(&((WORLDINFO_s *)WORLD)->lev_objs[extra_model], &matrix);
   }
   if (reflect != 0 &&
       MatrixReflection(&matrix, At<u8>(obj, 0x15c3), At<f32>(obj, 0x1548),
                        ((Unk424a20World *)WORLD)->f12c->fd0, &reflected) != 0) {
-    NuSpecialDrawAt(&((Unk424a20World *)WORLD)->f2b04[model], &reflected);
+    NuSpecialDrawAt(&((WORLDINFO_s *)WORLD)->lev_objs[model], &reflected);
     if (extra_model != -1 &&
-        ((Unk424a20World *)WORLD)->f2b04[extra_model].active != 0) {
-      NuSpecialDrawAt(&((Unk424a20World *)WORLD)->f2b04[extra_model], &matrix);
+        ((WORLDINFO_s *)WORLD)->lev_objs[extra_model].active != 0) {
+      NuSpecialDrawAt(&((WORLDINFO_s *)WORLD)->lev_objs[extra_model], &matrix);
     }
   }
 }
@@ -1521,7 +1514,7 @@ static __declspec(noinline) void FUN_004256d0(i32 locator, GameObject_s *obj,
   f32 start;
   f32 fade_start;
   f32 fade_end;
-  if (((Unk424a20World *)WORLD)->f2b04[model].active == 0 || locator == -1 ||
+  if (((WORLDINFO_s *)WORLD)->lev_objs[model].active == 0 || locator == -1 ||
       *(i32 *)(At<char *>(obj, 0x50) + 0x14 + locator * 4) == 0) {
     return;
   }
@@ -1578,18 +1571,18 @@ static __declspec(noinline) void FUN_004256d0(i32 locator, GameObject_s *obj,
     NuMtxPreRotateY(&matrix, At<u16>(obj, 0x9ca));
   }
   NuMtxPreScale(&matrix, &scaling);
-  NuSpecialDrawAt(&((Unk424a20World *)WORLD)->f2b04[model], &matrix);
+  NuSpecialDrawAt(&((WORLDINFO_s *)WORLD)->lev_objs[model], &matrix);
   if (extra_model != -1 &&
-      ((Unk424a20World *)WORLD)->f2b04[extra_model].active != 0) {
-    NuSpecialDrawAt(&((Unk424a20World *)WORLD)->f2b04[extra_model], &matrix);
+      ((WORLDINFO_s *)WORLD)->lev_objs[extra_model].active != 0) {
+    NuSpecialDrawAt(&((WORLDINFO_s *)WORLD)->lev_objs[extra_model], &matrix);
   }
   if (reflect != 0 &&
       MatrixReflection(&matrix, At<u8>(obj, 0x15c3), At<f32>(obj, 0x1548),
                        ((Unk424a20World *)WORLD)->f12c->fd0, &reflected) != 0) {
-    NuSpecialDrawAt(&((Unk424a20World *)WORLD)->f2b04[model], &reflected);
+    NuSpecialDrawAt(&((WORLDINFO_s *)WORLD)->lev_objs[model], &reflected);
     if (extra_model != -1 &&
-        ((Unk424a20World *)WORLD)->f2b04[extra_model].active != 0) {
-      NuSpecialDrawAt(&((Unk424a20World *)WORLD)->f2b04[extra_model], &matrix);
+        ((WORLDINFO_s *)WORLD)->lev_objs[extra_model].active != 0) {
+      NuSpecialDrawAt(&((WORLDINFO_s *)WORLD)->lev_objs[extra_model], &matrix);
     }
   }
 }
@@ -1653,16 +1646,16 @@ static __declspec(noinline) void FUN_00425c60(GameObject_s *obj, i32 reflect) {
   scaling.x = scaling.y = scaling.z = scale;
   model = At<i16>(obj, 0x9d2);
   angle = 0;
-  if (((Unk424a20World *)WORLD)->f2b04[0xd7].active != 0) {
+  if (((WORLDINFO_s *)WORLD)->lev_objs[0xd7].active != 0) {
     angle =
         (u16)((f64)NuFmod(g_unk00a96020, 0.4f) / 0.4000000059604645 * 65536.0);
-  } else if (((Unk424a20World *)WORLD)->f2b04[0xd8].active == 0 &&
-             ((Unk424a20World *)WORLD)->f2b04[0xd9].active != 0) {
+  } else if (((WORLDINFO_s *)WORLD)->lev_objs[0xd8].active == 0 &&
+             ((WORLDINFO_s *)WORLD)->lev_objs[0xd9].active != 0) {
     angle = (u16)((f64)NuFmod(g_unk00a96020, 3.0f) / 3.0 * 65536.0);
   }
   locator = At<i8>(At<char *>(At<char *>(obj, 0x54), 0x24), 0x208);
   if (At<u8>(obj, 0x9db) == 0x5d &&
-      ((Unk424a20World *)WORLD)->f2b04[model].active != 0 && locator != -1 &&
+      ((WORLDINFO_s *)WORLD)->lev_objs[model].active != 0 && locator != -1 &&
       At<i32>(At<char *>(obj, 0x50), 0x14 + locator * 4) != 0) {
     NuMtxSetTranslation(&matrix, &At<nuvec_s>(obj, 0xbc8 + locator * 0x40));
     NuMtxPreRotateY(&matrix, angle);

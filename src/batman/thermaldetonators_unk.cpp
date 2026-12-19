@@ -241,10 +241,6 @@ void NewRayCastScaleYMask(nuvec_s *origin, nuvec_s *dir, f32 a, f32 b, i32 c,
                           u32 mask);
 void NuSpecialGetRadius(nuhspecial_s *sp, nuvec_s *center, f32 *radius);
 void NewBuzzFrames(void *pad, i32 frames, i32 c);
-struct WorldInfoView2 {
-  char pad0[0x2b04];
-  char *f2b04;
-};
 
 // FUNCTION: LEGOBATMAN 0x004fafb0
 void ThermalDetonator_ThrowMom(GameObject_s *object, nuvec_s *velocity) {
@@ -255,7 +251,7 @@ void ThermalDetonator_ThrowMom(GameObject_s *object, nuvec_s *velocity) {
   numtx_s matrix;
   i32 locator;
   PART_s *part;
-  if (((WorldInfoView2 *)WORLD)->f2b04[0xd0e] == 0) {
+  if (((WORLDINFO_s *)WORLD)->lev_objs[0xd0].active == 0) {
     return;
   }
   locator = TAT(TAT(TAT(object, 0x54, char *), 0x24, char *), 0x219, i8);
@@ -277,12 +273,12 @@ void ThermalDetonator_ThrowMom(GameObject_s *object, nuvec_s *velocity) {
   }
   params.matrix = &matrix;
   params.velocity = velocity;
-  NuSpecialGetRadius((nuhspecial_s *)(((WorldInfoView2 *)WORLD)->f2b04 + 0xd00),
-                     &centre, &params.start_radius);
+  NuSpecialGetRadius(&((WORLDINFO_s *)WORLD)->lev_objs[0xd0].special, &centre,
+                     &params.start_radius);
   params.end_radius = params.start_radius;
   params.start_radius *= 0.75;
   params.gravity = -5.0f;
-  params.special = (nuhspecial_s *)(((WorldInfoView2 *)WORLD)->f2b04 + 0xd00);
+  params.special = &((WORLDINFO_s *)WORLD)->lev_objs[0xd0].special;
   params.time_step = FRAMETIME;
   params.flags = 0x08000292;
   params.fade_time = 10.0f;
