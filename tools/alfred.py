@@ -238,6 +238,8 @@ def note(n, credited=False):
                           if not f["filename"].startswith(("src/", "brain/"))})
             said.append(HUMAN.format(paths=", ".join(f"`{p}`" for p in out[:3]) + (" and more" if out[3:] else "")))
             speak = True
+            if "needs-human" not in labels:
+                write(f"issues/{n}/labels", "POST", labels=["needs-human"])
         if why := red(pr):
             said.append(why)
             speak = True
