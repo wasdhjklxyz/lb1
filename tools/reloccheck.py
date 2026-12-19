@@ -97,27 +97,6 @@ def data_key(d, raw):
     return m.group(1) if m else d
 
 
-def headers_hash():
-    """One hash over every header in src/ and the flag set: any change
-    invalidates every cached object (no per-TU include tracking)."""
-    h = hashlib.sha1(repr(match.CFLAGS).encode())
-    for p in sorted(match.SRC.rglob("*.h")):
-        h.update(p.as_posix().encode()); h.update(p.read_bytes())
-    return h.hexdigest()
-
-
-def compile_cached(src, hh):
-    """match.compile_tu, skipped when this source and all headers are unchanged."""
-    obj = match.BUILD / (src.relative_to(match.SRC).as_posix().replace("/", "__") + ".obj")
-    stamp = obj.with_suffix(".key")
-    key = hashlib.sha1(hh.encode() + src.read_bytes()).hexdigest()
-    if obj.exists() and stamp.exists() and stamp.read_text() == key:
-        return obj
-    obj = match.compile_tu(src)
-    stamp.write_text(key)
-    return obj
-
-
 class TU:
     def __init__(self, src, obj):
         self.src = src
@@ -286,14 +265,13 @@ class Checker:
 
 
 def main(argv):
-    match.BUILD = match.ROOT / "build/reloccheck"  # own objects: may run beside match.py
     verbose = "-v" in argv
     only, only_names = match.parse_selectors(argv)
     files = {Path(a).resolve() for a in argv if a.endswith((".c", ".cpp"))}
     # every TU with a FUNCTION is compiled: the mangled-name map needs them all
-    hh = headers_hash()
-    tus = [TU(src, compile_cached(src, hh)) for src in sources()
-           if re.search(r"//\s*(FUNCTION|SYNTHETIC):", src.read_text(errors="ignore"))]
+    srcs = [src for src in sources() if re.search(r"//\s*(FUNCTION|SYNTHETIC):", src.read_text(errors="ignore"))]
+    match.compile_all(srcs)
+    tus = [TU(src, match.compile_tu(src)) for src in srcs]
     ck = Checker(tus, Exe())
     nbad, funcs = 0, set()
     for tu in tus:

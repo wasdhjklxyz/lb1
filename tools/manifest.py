@@ -37,6 +37,7 @@ floats and strings by the hashes in tools/symbols/consts.tsv), and checks that
 no two files' matched address ranges interleave (verify_layout).
 """
 import bisect, hashlib, os, re, sys
+from concurrent.futures import ThreadPoolExecutor
 from collections import namedtuple
 from pathlib import Path
 
@@ -476,25 +477,6 @@ def known_starts():
     return _STARTS
 
 
-def on_disk(path):
-    """Where a path cl reports really is: cl lowercases some paths and wibo
-    opens them case-insensitively, so match each component that way and
-    resolve symlinks as we go. None if it can't be found."""
-    cur = "/"
-    for c in Path(path).parts[1:]:
-        nxt = os.path.join(cur, c)
-        if c not in (".", "..") and not os.path.lexists(nxt):
-            try:
-                hits = [e for e in os.listdir(cur) if e.lower() == c.lower()]
-            except OSError:
-                return None
-            if len(hits) != 1:
-                return None
-            nxt = os.path.join(cur, hits[0])
-        cur = os.path.realpath(nxt)
-    return cur if os.path.exists(cur) else None
-
-
 def lint_expanded(src):
     """After the preprocessor: every line comes from src/ or the toolchain's
     headers (nothing else on the machine gets read into a build log), and
@@ -509,13 +491,14 @@ def lint_expanded(src):
         lines = match.preprocess(src)
     except LookupError as e:
         return f"{rel}: {e}"
-    real = {}  # origin as cl spells it -> where it really is
+    where = {}  # origin as cl spells it -> where it really is, normalized
     for f, line in lines:
-        if f not in real:
-            real[f] = on_disk(f) if f else None
-        if real[f] is None:
+        if f not in where:
+            p = match.on_disk(f) if f else None
+            where[f] = norm(p) if p else None
+        if where[f] is None:
             return f"{rel}: includes {f}, which can't be located"
-        f = norm(real[f])
+        f = where[f]
         if f.startswith(tools) or f in allowed:
             continue
         if not f.startswith(root):
@@ -662,6 +645,25 @@ def verify_layout(placed):
     return probs
 
 
+# A brain/fn note written while its function was a stub says what blocks it.
+# Once the function matches the note has to say so, or the next reader works
+# from blockers that are gone.
+SAYS_MATCHED = re.compile(r"\[confirmed\][^\n]*\bmatch(?:ed|es)\b", re.I)
+
+
+def stale_notes(matched):
+    """(note, why) for each brain/fn note of a matched address that doesn't say so."""
+    for note in sorted((ROOT / "brain/fn").glob("*.md")):
+        try:
+            addr = int(note.stem, 16)
+        except ValueError:
+            continue
+        if addr in matched and not SAYS_MATCHED.search(note.read_text(errors="replace")):
+            rel = note.relative_to(ROOT)
+            yield rel, (f"{rel}: {addr:#010x} is matched now. Delete the note, or cut what no longer "
+                        "holds and add a line `- [confirmed] matched: <what did it>`")
+
+
 def verify(argv):
     stubs = "-s" in argv
     files = {Path(a).resolve() for a in argv if a.endswith((".c", ".cpp"))}
@@ -679,16 +681,25 @@ def verify(argv):
     srcs = [] if bad else [p for p in every if p.suffix in (".c", ".cpp")]  # never compile a refused tree
     placed = {}  # file -> [(start, end, name)] of the matched functions
     built = []   # (TU, [(addr, name)] that matched): relocation targets are checked once every TU exists
+    todo = []
     for src in srcs:
         if files and src.resolve() not in files:
             continue
         ann = [(a, n, False) for a, n in match.annotations(src)]
         if stubs:
             ann += [(a, n, True) for a, n in match.annotations(src, stubs=True)]
-        if not ann:
-            continue
+        if ann:
+            todo.append((src, ann))
+    for rel, why in stale_notes({a for _, ann in todo for a, _, is_stub in ann if not is_stub}):
+        bad += 1
+        fails.append((0, "-", rel, why))
+        print(f"LINT  {why}")
+    with ThreadPoolExecutor(os.cpu_count()) as ex:
+        refused = dict(zip((src for src, _ in todo), ex.map(lint_expanded, (src for src, _ in todo))))
+    match.compile_all([src for src, _ in todo if not refused[src]])  # never compile a refused file
+    for src, ann in todo:
         rel = src.relative_to(ROOT)
-        why = lint_expanded(src)
+        why = refused[src]
         if why:
             bad += 1
             fails.append((0, "-", rel, why))

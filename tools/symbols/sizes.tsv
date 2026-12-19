@@ -1,4 +1,4 @@
-# addr	size  (annotated functions ghidra missed; tools/progress.py writes this when orig/ has the exe)
+# addr	size  (annotated functions ghidra missed; make refresh writes this where orig/ has the exe)
 004043f0	28
 00404580	15
 004045a0	28
@@ -3014,6 +3014,7 @@
 00704230	13
 00704240	13
 00704250	7
+007043b0	75
 007080e0	22
 0070b1f0	84
 0070b250	59

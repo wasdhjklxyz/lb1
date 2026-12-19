@@ -9,13 +9,16 @@ Scans src/**/*.c, *.cpp for reccmp-style annotations:
     // FUNCTION: LEGOBATMAN 0x0058b6d0
     int SetValue(int v) { ... }
 
-Each TU is compiled once with the VC8 flag set (cflags() below) under wibo into
-build/. The function is located in the .obj by demangled name, its bytes are
-compared against orig/LEGOBatman.exe at the annotated address, with the 4 bytes
-at every relocation masked (the .obj does not know final addresses). Exit code
-is the number of mismatching functions.
+Each TU is compiled with the VC8 flag set (cflags() below) under wibo into
+build/, on all cores, and reused until something it was built from changes
+(compile_tu). The function is located in the .obj by demangled name, its bytes
+are compared against orig/LEGOBatman.exe at the annotated address, with the 4
+bytes at every relocation masked (the .obj does not know final addresses).
+Exit code is the number of mismatching functions.
 """
-import os, re, subprocess, sys
+import hashlib, json, os, re, subprocess, sys, threading
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 import lief, pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
@@ -55,6 +58,7 @@ TYPEDEF = {"u8": "char", "i8": "char", "u16": "short", "i16": "short", "u32": "i
            "i32": "int", "BOOL": "int", "u64": "__int64", "i64": "__int64",
            "f32": "float", "f64": "double"}
 
+@lru_cache(maxsize=None)
 def untemplate(s):
     """Drop template arguments: our src and the demangler spell them differently."""
     prev = None
@@ -117,19 +121,127 @@ def annotations(path, stubs=False):
 
 def cl(src, *args):
     """Run VC8's cl.exe on src. No shell: a file name must never be able to run
-    anything (CI compiles PRs); wibo builds the guest command line from argv."""
+    anything (CI compiles PRs); wibo builds the guest command line from argv.
+    cl's intermediates go to build/tmp: wibo lists a directory to open a file
+    in it, and a shared /tmp can hold tens of thousands of entries."""
+    tmp = ROOT / "build/tmp"
+    tmp.mkdir(parents=True, exist_ok=True)
     cmd = ["wibo", str(VC8 / "Bin/cl.exe")] + cflags(src) + [
         f"/IZ:{VC8 / 'INCLUDE'}", f"/IZ:{DXSDK / 'Include'}", f"/IZ:{WINSDK6 / 'Include'}",
         *args, f"Z:{src}"]
-    return subprocess.run(cmd, capture_output=True, text=True)
+    return subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "TMPDIR": str(tmp)})
+
+_DISK = {}
+
+def on_disk(path):
+    """Where a path cl reports really is: cl lowercases some paths and wibo
+    opens them case-insensitively, so match each component that way and
+    resolve symlinks as we go. None if it can't be found."""
+    if path in _DISK:
+        return _DISK[path]
+    cur = "/"
+    for c in Path(path).parts[1:]:
+        nxt = os.path.join(cur, c)
+        if c not in (".", "..") and not os.path.lexists(nxt):
+            try:
+                hits = [e for e in os.listdir(cur) if e.lower() == c.lower()]
+            except OSError:
+                hits = []
+            if len(hits) != 1:
+                cur = None
+                break
+            nxt = os.path.join(cur, hits[0])
+        cur = os.path.realpath(nxt)
+    _DISK[path] = cur if cur and os.path.exists(cur) else None
+    return _DISK[path]
+
+_SHA, _names = {}, None
+
+def _sha(path):
+    st = os.stat(path)
+    k = (path, st.st_mtime_ns, st.st_size)
+    if k not in _SHA:
+        _SHA[k] = hashlib.sha1(Path(path).read_bytes()).digest()
+    return _SHA[k]
+
+def same_names():
+    """{file name: the paths in src/ that carry it}."""
+    out = {}
+    for p in sorted(SRC.rglob("*")):
+        out.setdefault(p.name.lower(), []).append(p.relative_to(SRC).as_posix())
+    return out
+
+def tu_key(src, deps):
+    """Everything an object depends on, hashed: the flags and toolchain, the
+    source, every file it included, and for each of those the files in src/
+    with the same name (a new one could be found first by the same #include)."""
+    global _names
+    if _names is None:
+        _names = same_names()
+    pin = ROOT / "tools/compiler.sha256"
+    h = hashlib.sha1(repr((cflags(src), str(VC8), str(DXSDK), str(WINSDK6),
+                           pin.read_text() if pin.exists() else "")).encode())
+    for p in [str(src), *deps]:
+        h.update(p.encode() + _sha(p) + repr(_names.get(os.path.basename(p).lower())).encode())
+    return h.hexdigest()
+
+def obj_path(src):
+    return BUILD / (src.relative_to(SRC).as_posix().replace("/", "__") + ".obj")
+
+def obj_key(obj):
+    """The tu_key an object was built under; None if it can't be reused."""
+    try:
+        return json.loads(obj.with_suffix(".d").read_text())[0]
+    except (OSError, ValueError):
+        return None
+
+def build(src):
+    """(object, None), or (None, the compiler's complaint). The object is
+    reused while its tu_key holds: cl's /showIncludes names what it read, kept
+    beside the object as <name>.d. Objects land by rename, so tools may run
+    side by side on one build/."""
+    BUILD.mkdir(parents=True, exist_ok=True)
+    obj = obj_path(src)
+    dep = obj.with_suffix(".d")
+    try:
+        key, deps = json.loads(dep.read_text())
+        if obj.exists() and key == tu_key(src, deps):
+            return obj, None
+    except (OSError, ValueError):
+        pass
+    part = obj.with_name(f"{obj.name}.{os.getpid()}.{threading.get_ident()}")
+    r = cl(src, "/showIncludes", f"/FoZ:{part}")
+    said, deps = [], []
+    for line in r.stdout.splitlines():
+        m = re.match(r"Note: including file:\s*(.*)", line)
+        if m:
+            deps.append(on_disk(m.group(1).replace("\\", "/").removeprefix("Z:").removeprefix("z:")))
+        else:
+            said.append(line)
+    if r.returncode != 0 or not part.exists():
+        part.unlink(missing_ok=True)
+        return None, f"compile failed for {src}:\n" + "\n".join(said) + "\n" + r.stderr
+    os.replace(part, obj)
+    if None in deps:  # an include we can't locate: never reuse this object
+        dep.unlink(missing_ok=True)
+    else:
+        part.write_text(json.dumps([tu_key(src, deps), deps]))
+        os.replace(part, dep)
+    return obj, None
 
 def compile_tu(src):
-    BUILD.mkdir(exist_ok=True)
-    obj = BUILD / (src.relative_to(SRC).as_posix().replace("/", "__") + ".obj")
-    r = cl(src, f"/FoZ:{obj}")
-    if r.returncode != 0 or not obj.exists():
-        die(f"compile failed for {src}:\n{r.stdout}{r.stderr}")
+    obj, err = build(src)
+    if err:
+        die(err)
     return obj
+
+def compile_all(srcs):
+    """Build what build/ doesn't hold yet, on all cores. A file that doesn't
+    compile is left for compile_tu to report where the caller gets to it."""
+    global _names
+    _names = same_names()  # src/ may have changed since this process last looked
+    with ThreadPoolExecutor(os.cpu_count()) as ex:
+        list(ex.map(build, srcs))
 
 def preprocess(src):
     """[(file, line)] of the TU after the preprocessor; file is a host path."""
@@ -389,6 +501,7 @@ def main(argv):
     base = pe.OPTIONAL_HEADER.ImageBase
     names, sizes = load_names(), orig_sizes()
     total = matched = bad = seen = 0
+    todo = []
     for src in sorted(list(SRC.rglob("*.cpp")) + list(SRC.rglob("*.c"))):
         if files and src.resolve() not in files:
             continue
@@ -397,8 +510,10 @@ def main(argv):
         # a STUB is only test-matched when named explicitly; it never counts
         if only or only_names:
             ann += [(a, n, True) for a, n in annotations(src, stubs=True) if sel(a, n)]
-        if not ann:
-            continue
+        if ann:
+            todo.append((src, ann))
+    compile_all([src for src, _ in todo])
+    for src, ann in todo:
         funcs = functions_in_obj(compile_tu(src))
         for addr, name, is_stub in ann:
             seen += 1
@@ -415,12 +530,11 @@ def main(argv):
                 continue
             osize = sizes.get(addr)
             orig = pe.get_data(addr - base, max(len(code), osize or 0))
-            o = insns(orig, addr, len(orig), names=names)
-            c = insns(code, addr, len(code), relocs=relocs)
             # Verdict: bytes, masked at our relocations on both sides. Sound: any
-            # layout difference shows up as unequal bytes. The display below is
-            # for reading only. Original longer than ours (beyond int3/nop
-            # padding, which ghidra sometimes counts) means code is missing.
+            # layout difference shows up as unequal bytes. The disassembly is
+            # for reading only, so it is made only when shown. Original longer
+            # than ours (beyond int3/nop padding, which ghidra sometimes
+            # counts) means code is missing.
             tail = orig[len(code):osize] if osize and osize > len(code) else b""
             short = any(x not in (0xCC, 0x90) for x in tail)
             ok = mask(code, relocs) == mask(orig[:len(code)], relocs) and not short
@@ -437,7 +551,7 @@ def main(argv):
             if short:
                 print(f"  {C['y']}original is {osize} B, yours {len(code)} B: code missing at the end{C['x']}")
             if verbose or not ok:
-                show(o, c)
+                show(insns(orig, addr, len(orig), names=names), insns(code, addr, len(code), relocs=relocs))
     if seen == 0 and (only or only_names):
         die("no annotated function matches " + " ".join(argv))
     print(f"\n{matched}/{total} bytes matched, {bad} function(s) differ")

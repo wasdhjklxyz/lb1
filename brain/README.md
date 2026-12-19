@@ -19,5 +19,8 @@ the line:
 - `[guess]` a hunch worth checking
 - `[open]` a question nobody has answered
 
-Wrong note? Fix it or delete it. PRs touching only `src/` and `brain/` merge
-themselves when CI is green.
+Wrong note? Fix it or delete it. A `fn/` note is for a function that isn't
+matched yet: once it is, delete the note, or keep what still holds and add
+`- [confirmed] matched: <what did it>` (`make check` fails on a matched
+function's note that doesn't say so). PRs touching only `src/` and `brain/`
+merge themselves when CI is green.

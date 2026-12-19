@@ -52,10 +52,15 @@ make new FUNC=0x5b2ce0   # or a specific one
 make match FUNC=0x5b2ce0 # until it says matched
 ```
 
-- **matched** = a `// FUNCTION: LEGOBATMAN 0x...` annotation and `make match`
-  shows no DIFF for it. That's the only definition.
+- **matched** = a `// FUNCTION: LEGOBATMAN 0x...` annotation that
+  `make check` accepts (CI runs the same; `make match` shows the diff on the
+  way there). Byte-exact or not counted: that's the only definition.
 - **close but not exact?** Mark it `// STUB:` and send it anyway. Stubs show
-  up on the map with a fuzzy %, and someone can finish it later.
+  up on the map with a fuzzy %, and someone can finish it later. One that
+  plays right but differs is still a stub.
+- **it had a `brain/fn/` note?** Delete the note, or keep what still holds
+  and add `- [confirmed] matched: <what did it>`. `make check` fails on a
+  note that leaves a matched function looking stuck.
 - Read the card in [`brain/vc8/`](brain/vc8/README.md) for your kind of diff
   before fighting the compiler: most diffs have been seen before.
 
@@ -73,6 +78,9 @@ make match FUNC=0x5b2ce0 # until it says matched
 - CI re-checks every match without the exe (`make check`, same thing locally;
   how: `docs/manifest.md`). Red means something doesn't match; the job
   summary says what.
+- Generated files (`tools/symbols/*.tsv`, `*.csv`, `docs/linkmap.md`) aren't
+  updated in a matching PR: the maintainer regenerates them on main with
+  `make refresh`. What is derived from what: `docs/pipeline.md`.
 
 ### no test files
 

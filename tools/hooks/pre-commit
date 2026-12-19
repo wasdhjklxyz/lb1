@@ -2,7 +2,8 @@
 # LB1 pre-commit, for commits that touch src/ or the name lists
 # (tools/symbols/confirmed.txt, rejected.txt):
 #   0. name lists changed: re-run tools/macnames.py (needs the Mac binary in
-#      orig/donors/) and stage tools/symbols/pc-names.csv
+#      orig/donors/ and Ghidra's stats dump) and stage
+#      tools/symbols/pc-names.csv
 #   1. clang-format the staged sources (re-staged; files with unstaged edits
 #      are only checked, so nothing you didn't stage sneaks in)
 #   2. re-run the match harness on them (whole tree if a header changed);
@@ -10,12 +11,14 @@
 #      tools/reloccheck.py finds a relocation that points elsewhere, or if
 #      tools/manifest.py (what CI runs) disagrees: tools/match.py takes a
 #      function that is only the first bytes of the original's, and an
-#      address that is no function start; the manifest takes neither
-# The caches CI can't compute (tools/symbols/fuzzy.tsv, sizes.tsv) are NOT
-# committed here: they'd make every PR touch tools/ and lose src-only
-# auto-merge. The maintainer refreshes them on main with `make progress`.
-# The map and todo list aren't committed: CI builds them on push to main
-# (.github/workflows/progress.yml).
+#      address that is no function start; the manifest takes neither.
+#      The three share one set of objects in build/ (tools/match.py
+#      compile_tu), so each file is compiled once
+# Nothing else generated is committed here: the files derived from the exe
+# (tools/symbols/fuzzy.tsv, sizes.tsv, manifest.tsv, ...) would make every PR
+# touch tools/ and lose src-only auto-merge. The maintainer regenerates them
+# on main with `make refresh` (docs/pipeline.md). The map and todo list are
+# built by CI on push to main (.github/workflows/progress.yml).
 # Install once with `make hooks`. Emergency bypass: git commit --no-verify.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -31,12 +34,12 @@ names=$(git diff --cached --name-only --diff-filter=ACMR -- tools/symbols/confir
 
 # 0. names
 if [ -n "$names" ]; then
-  if [ -f "orig/donors/mac/LEGO Batman" ]; then
+  if [ -f "orig/donors/mac/LEGO Batman" ] && [ -f ghidra/LEGOBatman.exe.stats.tsv ]; then
     echo "pre-commit: name lists changed; re-pairing Mac names"
     tools/macnames.py 2>&1 | tail -1
     git add tools/symbols/pc-names.csv
   else
-    echo "pre-commit: name lists changed but orig/donors/mac/LEGO Batman is missing; run make macnames elsewhere" >&2
+    echo "pre-commit: name lists changed but orig/donors/mac/LEGO Batman or ghidra/LEGOBatman.exe.stats.tsv is missing; run make refresh where both are" >&2
   fi
 fi
 

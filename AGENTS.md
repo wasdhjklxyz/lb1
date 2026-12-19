@@ -39,7 +39,11 @@ Read `make brief` plus the one card you need, not the repo. Don't skip
 
 ## when you stop
 
-- Matched: `// FUNCTION:`. Close: `// STUB:`, send it anyway.
+- Matched: `// FUNCTION:`. Close: `// STUB:`, send it anyway. A function is
+  one or the other; "works but differs" is a stub.
+- Matched one that has a `brain/fn/` note: delete the note, or keep what
+  still holds and add `- [confirmed] matched: <what did it>`. `make check`
+  fails otherwise, so nobody works from blockers that are gone.
 - Stuck, or learned something: write `brain/fn/<addr>.md` (what you tried,
   what blocks it) or add the habit to `brain/vc8/` with its address. The next
   agent starts where you stopped instead of from zero.
@@ -54,6 +58,10 @@ Read `make brief` plus the one card you need, not the repo. Don't skip
    e.g. `Co-Authored-By: Claude <noreply@anthropic.com>`. Issues and PRs you
    open get the `ai` label, plus `needs-human` when a maintainer has to
    decide something.
+
+Generated files (`tools/symbols/*.tsv`, `*.csv`, `docs/linkmap.md`) are never
+edited by hand or in a matching PR. `docs/pipeline.md` says what each is
+derived from, what regenerates it, and what is checked against what.
 
 Not a hard rule, but PRs that ignore it get edited: no test files, harnesses
 or CI steps. `make match` and `make check` are the tests. Verify a `tools/`

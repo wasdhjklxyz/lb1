@@ -81,20 +81,15 @@ llvm-objdump -d --x86-asm-syntax=intel foo.obj   # GNU objdump cannot read COFF
 cmp against orig bytes at the function's address
 ```
 
-Then a real harness. Two candidates, different shapes:
-
-| | objdiff | reccmp |
-|---|---|---|
-| compares | object vs object | whole exe vs whole exe, via PDB |
-| needs from the original | `.obj` files — produced by the **ghidra-delinker-extension** (export a function range as COFF) | nothing but the exe |
-| needs from the rebuild | `.obj` | exe + PDB + `// FUNCTION:` annotations |
-| MSVC 2005 status | format-agnostic, works | README: newer MSVC "in progress" |
-| in nixpkgs | yes (3.8.2, in the devshell) | no, `pip install reccmp` in the venv |
-
-Start with objdiff + delinker: it works per function with zero annotation
-overhead, and it's what the devshell already has. Move to reccmp when there
-is enough matched code that a whole-binary percentage means something, and
-test whether its VC8 PDB parsing holds up before relying on it.
+The harness that came out of this is `tools/match.py` (`make match`,
+`docs/workflow.md`): it compiles the TU, finds each annotated function in
+the `.obj` and compares its bytes with the exe's, relocations masked.
+`tools/reloccheck.py` checks what those relocations point at, and
+`tools/manifest.py` does both without the exe, for CI (`docs/manifest.md`).
+The annotations use reccmp's grammar; reccmp itself (whole exe vs whole
+exe, through a PDB) isn't used: there is no linked exe to give it yet.
+`objdiff` (in the devshell) with the **ghidra-delinker-extension** (export
+a function range as COFF) is there when an object-vs-object view helps.
 
 **decomp.me** has `msvc8.0` and `msvc8.0p` presets. Use it to sanity-check
 flag guesses against a known-good compiler install before blaming your own.
@@ -106,13 +101,15 @@ flag guesses against a known-good compiler install before blaming your own.
 - Launch options worth knowing: `PROTON_LOG=1 %command%` writes
   `~/steam-<appid>.log`; `WINEDLLOVERRIDES="dinput8=n,b" %command%` makes
   Proton load a `dinput8.dll` sitting next to the exe before the builtin.
-- **Function replacement without an injector**: the exe imports
-  `DINPUT8.dll` (1 function) and `XINPUT1_3.dll` (3 ordinals). A proxy
-  `dinput8.dll` that forwards `DirectInput8Create` and, in `DllMain`,
-  detours one original function to your reimplementation is the whole test
-  rig. Build it with the same VC8 so the ABI is boring. Game still plays →
-  your function is behaviorally right. (Don't do this on the Steam install
-  dir; copy the game to a scratch dir first.)
+- **Function replacement without an injector** (an idea, never built here;
+  it would be a sanity check on a stub, not a state a function can be in):
+  the exe imports `DINPUT8.dll` (1 function) and `XINPUT1_3.dll` (3
+  ordinals). A proxy `dinput8.dll` that forwards `DirectInput8Create` and,
+  in `DllMain`, detours one original function to your reimplementation is
+  the whole test rig. Build it with the same VC8 so the ABI is boring. Game
+  still plays → a hint that the function behaves; only matching bytes
+  count. (Don't do this on the Steam install dir; copy the game to a
+  scratch dir first.)
 - Outside Steam: `pkgs.umu-launcher` runs Proton against any prefix, useful
   for scripting "launch, wait N seconds, check log, kill".
 

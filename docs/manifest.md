@@ -5,9 +5,11 @@ CI has no copy of the game, so it can't compare our code with the original.
 original's bytes. CI compiles `src/`, hashes our bytes the same way, compares.
 
 ```
-make check                   # what CI runs (needs VC8, not the exe)
-tools/manifest.py generate   # rebuild it (needs the exe; maintainers)
+make check     # what CI runs (needs VC8, not the exe)
+make refresh   # rebuild it and the other generated files (needs the exe; maintainers)
 ```
+
+Where it sits among the other generated files: `docs/pipeline.md`.
 
 ## what's in it
 
@@ -65,7 +67,9 @@ Folded inlines and templates that land elsewhere go in the same table.
 CI also refuses, in `src/`: inline asm, `_emit`, `naked`, custom code sections
 (hand-written bytes aren't decompiling), odd file names, and annotations it
 can't check (in headers, or not on a function), `#line`, symlinks, and
-includes from outside `src/` and the toolchain.
+includes from outside `src/` and the toolchain. And in `brain/fn/`: a note
+for a function that is matched now and doesn't say so (a `[confirmed]` line
+with "matched" in it), because what it says blocks the function is history.
 
 ## what it publishes
 
@@ -82,8 +86,9 @@ Measured 2026-12-13, 17,357 entries, 2.6 MB (plus 23,068 constant hashes, 0.6 MB
   seconds, a short string from a dictionary. They are values and identifiers,
   not code; the hash only lets CI confirm a literal without the original's text.
 
-For scale: the 5,000+ functions already matched in `src/` compile to the exact
-original bytes, over half a megabyte. That's what a matching decomp is.
+For scale: every function already matched in `src/` compiles to the exact
+original bytes (https://lb1.dev has the count). That's what a matching
+decomp is.
 
 ## when it's wrong
 

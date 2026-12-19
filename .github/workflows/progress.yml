@@ -2,8 +2,8 @@
 # tools/progress.py --write) on every push to main and publishes it to GitHub
 # Pages. Nothing generated is committed, so PRs never conflict on it and
 # nothing but humans' merges ever writes to main. No exe or compiler here:
-# tools/progress.py reads the sizes/fuzzy caches the hook keeps in
-# tools/symbols/.
+# tools/progress.py reads the sizes and stub-score caches in tools/symbols/,
+# which the maintainer regenerates with `make refresh` (docs/pipeline.md).
 # One-time setup: repo Settings > Pages > Source: GitHub Actions.
 name: progress
 

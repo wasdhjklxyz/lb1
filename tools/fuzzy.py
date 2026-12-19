@@ -9,11 +9,12 @@ with the same masking as `make match`'s display; the score is difflib's
 ratio over the instruction keys (mnemonic + masked bytes), i.e.
 2*matching / (ours + original). A stub that doesn't compile (#if 0) is 0.
 
-Results are cached per source file content in build/fuzzy-cache.json, so
-the pre-commit hook only recompiles files whose text changed. A change in
-a header alone doesn't invalidate the cache: `--force` recomputes all.
+Scores are kept in build/fuzzy-cache.json under the key of the object they
+were measured on (match.tu_key: the source and everything it includes), so
+only stubs whose code could have changed are scored again; `--force` scores
+all.
 """
-import difflib, hashlib, json, sys
+import difflib, json, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -41,21 +42,19 @@ def stub_scores(orig_size, force=False):
     base = pe.OPTIONAL_HEADER.ImageBase
     names = match.load_names()
     out, fresh = {}, {}
-    for src in sorted(list(match.SRC.rglob("*.c")) + list(match.SRC.rglob("*.cpp"))):
-        stubs = match.annotations(src, stubs=True)
-        if not stubs:
-            continue
+    todo = [(src, stubs) for src in sorted(list(match.SRC.rglob("*.c")) + list(match.SRC.rglob("*.cpp")))
+            if (stubs := match.annotations(src, stubs=True))]
+    match.compile_all([src for src, _ in todo])
+    for src, stubs in todo:
         rel = src.relative_to(match.ROOT).as_posix()
-        digest = hashlib.sha1(src.read_bytes()).hexdigest()
+        obj, _ = match.build(src)  # doesn't compile: every stub in it scores 0
+        key = obj and match.obj_key(obj)
         hit = cache.get(rel)
-        if hit and hit["sha1"] == digest:
+        if key and hit and hit.get("key") == key:
             scores = {int(a): p for a, p in hit["scores"].items()}
         else:
             scores = {}
-            try:
-                funcs = match.functions_in_obj(match.compile_tu(src))
-            except SystemExit:  # doesn't compile: every stub in it scores 0
-                funcs = {}
+            funcs = match.functions_in_obj(obj) if obj else {}
             for addr, name in stubs:
                 try:
                     (code, relocs), _ = match.find(funcs, name, match.SIG.get((src, addr)))
@@ -65,7 +64,8 @@ def stub_scores(orig_size, force=False):
                 size = orig_size(addr) or len(code)
                 orig = pe.get_data(addr - base, size)
                 scores[addr] = round(score(code, relocs, orig, addr, names), 1)
-        fresh[rel] = {"sha1": digest, "scores": {str(a): p for a, p in scores.items()}}
+        if key:
+            fresh[rel] = {"key": key, "scores": {str(a): p for a, p in scores.items()}}
         out.update(scores)
     CACHE.parent.mkdir(exist_ok=True)
     CACHE.write_text(json.dumps(fresh))

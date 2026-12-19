@@ -2,8 +2,9 @@
 
 How one function goes from `FUN_xxxxxxxx` to matched. Everything below runs
 inside `nix develop` (or the manual environment from `docs/setup.md`) with
-the compiler fetched (`make vc8`) and the ghidra project built
-(`make ghidra-import`, `make fid`).
+the compiler fetched (`make vc8`). The Ghidra project (`make ghidra-import`,
+`make fid`) is optional: nothing in the loop needs it, but it is the easiest
+way to read the original.
 
 ## 0. the short way
 
@@ -16,10 +17,11 @@ DIFF if there is one, `make fmt`, commit.
 
 ## 1. pick a function
 
-Small first. `ghidra/LEGOBatman.exe.stats.tsv` lists every function with its
-size; ~475 of them in the game region are 16–48 bytes and make no calls.
-Open it in ghidra (`make ghidra`): decompiler for the shape, listing for the
-truth, callers for what it is *for*.
+`make next` lists the todo functions most ready to match and says why;
+`make brief FUNC=0x...` prints everything known about one (name, file,
+calls, notes, whether saga-pc has it). Small first. With Ghidra
+(`make ghidra`): decompiler for the shape, listing for the truth, callers
+for what it is *for*.
 
 ## 2. find its home
 
@@ -55,7 +57,7 @@ int SetUnk0095e230(int value)
 ```
 
 `// GLOBAL: LEGOBATMAN 0x...` above globals, `// VTABLE:` / `// STRING:`
-when those come up (same grammar as reccmp, so its tools apply later).
+when those come up (reccmp's grammar).
 
 Naming when the real name is unknown: describe what it does, keep the
 address in the name (`SetUnk0095e230`, `struct Unk0051e910`). Rename
@@ -92,13 +94,16 @@ calling convention (`__thiscall` needs a member function).
 `git add src/ && git commit` (no `-m`): with the hooks installed (`make
 hooks`, once per clone) the message is pre-filled as `src: <names>` plus the
 saga files they came from, and every commit that touches `src/` is
-clang-formatted, re-checked with the harness (refused if a `FUNCTION` no
-longer matches, or if `tools/reloccheck.py` finds a relocation that points
-somewhere the original's doesn't: match.py masks relocations, so a wrong
-global, callee, struct offset or float constant would otherwise pass). The
-caches CI can't compute (`tools/symbols/fuzzy.tsv`, `sizes.tsv`) are
-refreshed on main by the maintainer with `make progress`, not in PRs, so
-src-only PRs stay src-only. The progress map and
+clang-formatted and re-checked three ways: `tools/match.py` (refused if a
+`FUNCTION` no longer matches), `tools/reloccheck.py` (refused if a
+relocation points somewhere the original's doesn't: match.py masks
+relocations, so a wrong global, callee, struct offset or float constant
+would otherwise pass) and `tools/manifest.py`, the judge CI runs. The three
+share one set of objects in `build/`, recompiled only when the file, a
+header it includes or the flags changed. The generated files in
+`tools/symbols/` (the manifest, `fuzzy.tsv`, `sizes.tsv`, the name tables)
+are regenerated on main by the maintainer with `make refresh`, not in PRs,
+so src-only PRs stay src-only (`docs/pipeline.md`). The progress map and
 todo list at https://lb1.dev/ are built by CI on every
 push to main and never committed; `make progress` builds the same into
 `build/site/` (serve it to look: `python3 -m http.server -d build/site`).
@@ -115,10 +120,17 @@ list, computed from your `src/`.
 
 ## what the numbers mean
 
-`N/M bytes matched` counts only annotated functions. The project-wide
-denominator is the game's non-library `.text` (≈3.39 MB, `docs/recon.md`);
-progress = matched bytes / that. A progress target will land once there is
-enough matched code for the percentage to mean something.
+`make match` prints `N/M bytes matched` over the annotated functions it
+compiled. The project number (https://lb1.dev, `make progress`) is matched
+bytes / bytes of game code: every function Ghidra found that isn't a named
+library function (`tools/symbols/functions.tsv`), plus the annotated ones
+it missed (`tools/symbols/sizes.tsv`). Only a `// FUNCTION:` counts; a
+`// STUB:` adds nothing, however close.
+
+`make check` reports more matched functions than the site: those in
+`src/gameapi/edtools/` sit above the game region of `.text` (`TEXT_HI` in
+`tools/progress.py`), so they are checked like the rest and counted on
+neither side of the fraction.
 
 ## VC8 habits
 

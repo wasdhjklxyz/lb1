@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Progress: map and todo list, all derived from src/ annotations.
 
-    tools/progress.py            print the summary (and refresh sizes.tsv if
-                                 orig/ has the exe; only this entry point writes
-                                 it: load() in make next/brief/new only reads)
+    tools/progress.py            print the summary. Reads tracked files only, so
+                                 it prints the same with or without the exe
+    tools/progress.py --refresh  maintainer (make refresh): first re-measure
+                                 sizes.tsv and fuzzy.tsv against the exe. The
+                                 only thing that writes them
     tools/progress.py --write [DIR]   also build the progress site into DIR
                                  (default build/site): site/ plus data.json,
                                  badge.json and todo.md. CI publishes it to
@@ -57,8 +59,8 @@ SAGAPC_NAMES = ROOT / "tools/symbols/sagapc-names.csv"
 
 
 def load(refresh=False):
-    """refresh: rewrite SIZES from the exe. Only progress.py's own run (make
-    progress, the pre-commit hook) asks for it; make next/brief/new read."""
+    """refresh: rewrite SIZES from the exe (make refresh). Everything else
+    reads SIZES, with or without an exe, so every run counts the same bytes."""
     funcs = {}  # addr -> (size, ghidra name)
     for line in open(ROOT / "tools/symbols/functions.tsv"):
         if line.startswith("#"):
@@ -82,15 +84,14 @@ def load(refresh=False):
             a = int(a, 16)
             if state.get(a) != MATCHED:
                 state[a] = STUB if kind == "STUB" else MATCHED
-    # functions annotated in src/ that ghidra never found: size them from the exe
+    # functions annotated in src/ that ghidra never found: sized from the exe
     # (linear disassembly up to the first int3 or the next known start; the
-    # next start alone can swallow other functions ghidra missed)
-    # Without the exe (CI) the sizes come from SIZES, which every run with the
-    # exe rewrites. It is merge=union (.gitattributes), so an address can appear
-    # twice after a merge; sizes only shrink as more starts become known, so the
-    # smaller one is the newer.
+    # next start alone can swallow other functions ghidra missed) into SIZES.
+    # It is merge=union (.gitattributes), so an address can appear twice after
+    # a merge; sizes only shrink as more starts become known, so the smaller
+    # one is the newer.
     missing = [a for a in state if a not in funcs and TEXT_LO <= a < TEXT_HI]
-    if missing and EXE.exists():
+    if refresh:
         import bisect, pefile
         from capstone import Cs, CS_ARCH_X86, CS_MODE_32
         md = Cs(CS_ARCH_X86, CS_MODE_32)
@@ -109,10 +110,9 @@ def load(refresh=False):
             while n and body[n - 1] in (0xCC, 0x90):
                 n -= 1
             funcs[a] = (n, "FUN_%08x" % a)
-        if refresh:
-            SIZES.write_text("# addr\tsize  (annotated functions ghidra missed; tools/progress.py "
-                             "writes this when orig/ has the exe)\n" +
-                             "".join(f"{a:08x}\t{funcs[a][0]}\n" for a in sorted(missing)))
+        SIZES.write_text("# addr\tsize  (annotated functions ghidra missed; make refresh writes this "
+                         "where orig/ has the exe)\n" +
+                         "".join(f"{a:08x}\t{funcs[a][0]}\n" for a in sorted(missing)))
     elif missing:
         cached = {}
         if SIZES.exists():
@@ -129,9 +129,9 @@ def load(refresh=False):
                 cached[a] = man[a]
         unsized = [a for a in missing if a not in cached]
         if unsized:
-            sys.exit(f"progress: no exe and {len(unsized)} annotated functions have no size in "
-                     f"{SIZES.relative_to(ROOT)} (first {unsized[0]:08x}); run tools/progress.py "
-                     "where orig/ has the exe and commit it")
+            sys.exit(f"progress: {len(unsized)} annotated functions have no size in "
+                     f"{SIZES.relative_to(ROOT)} or the manifest (first {unsized[0]:08x}); "
+                     "run make refresh where orig/ has the exe and commit it")
         for a in missing:
             funcs[a] = (cached[a], "FUN_%08x" % a)
     # ghidra sometimes merged two functions into one entry: cut every function
@@ -318,9 +318,9 @@ def write_todo(out, funcs, state, names, saga, by, claims, pc=None):
 
 
 # --- fuzzy % for stubs (tools/fuzzy.py) ---------------------------------------
-# Computing them needs the exe and VC8, so runs that have both record them in
-# FUZZY with the sha1 of the stub's source file; a run without them (CI) only
-# trusts a score whose file is unchanged. FUZZY is merge=union like SIZES.
+# Computing them needs the exe and VC8, so make refresh records them in FUZZY
+# with the sha1 of the stub's source file; every other run only trusts a score
+# whose file is unchanged. FUZZY is merge=union like SIZES.
 def stub_files():
     out = {}
     for f in list(ROOT.glob("src/**/*.c")) + list(ROOT.glob("src/**/*.cpp")):
@@ -331,18 +331,9 @@ def stub_files():
 
 
 def refresh_fuzzy(funcs):
-    if not EXE.exists():
-        return  # CI: match.py needs lief/pefile, which CI doesn't install
     sys.path.insert(0, str(ROOT / "tools"))
-    import match
-    if not (match.VC8 / "Bin/cl.exe").exists():
-        return  # without the compiler every stub would score 0
-    try:
-        from fuzzy import stub_scores
-        scores = stub_scores(lambda a: funcs[a][0] if a in funcs else None)
-    except Exception as e:
-        print(f"progress: fuzzy scores not refreshed ({e})", file=sys.stderr)
-        return
+    from fuzzy import stub_scores
+    scores = stub_scores(lambda a: funcs[a][0] if a in funcs else None)
     import hashlib
     files, sha = stub_files(), {}
     rows = []
@@ -351,8 +342,8 @@ def refresh_fuzzy(funcs):
             f = files[a]
             sha.setdefault(f, hashlib.sha1((ROOT / f).read_bytes()).hexdigest())
             rows.append(f"{a:08x}\t{scores[a]}\t{f}\t{sha[f]}\n")
-    FUZZY.write_text("# addr\tpct\tfile\tsha1 of file  (stub scores; tools/progress.py writes this "
-                     "when it has the exe and VC8)\n" + "".join(rows))
+    FUZZY.write_text("# addr\tpct\tfile\tsha1 of file  (stub scores; make refresh writes this "
+                     "where orig/ has the exe and VC8)\n" + "".join(rows))
 
 
 def fuzzy_scores(stale=False):
@@ -787,11 +778,21 @@ def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist
 
 
 def main(argv):
-    funcs, lib, names, state = load(refresh=True)
+    refresh = "--refresh" in argv
+    if refresh and not EXE.exists():
+        sys.exit(f"progress: --refresh measures the original; {EXE} is missing")
+    funcs, lib, names, state = load(refresh=refresh)
     total, by, pct = summary(funcs, lib, state)
     print(f"{by[MATCHED][0]} functions matched, {by[MATCHED][1]:,} / {total:,} bytes of game code "
           f"({pct:.2f}%); {by[STUB][0]} stubs; {by[NAMED][0]} named todo; {by[UNKNOWN][0]} unnamed todo.")
-    refresh_fuzzy(funcs)
+    if refresh:
+        refresh_fuzzy(funcs)
+    scored = fuzzy_scores(stale=True)
+    stubs = [a for a, s in state.items() if s == STUB]
+    current = sum(1 for a in stubs if scored.get(a, (0, False))[1])
+    never = sum(1 for a in stubs if a not in scored)
+    print(f"stub scores: {current} current, {len(stubs) - current - never} from before their file last "
+          f"changed, {never} never scored (make refresh, where orig/ has the exe).")
     if "--write" in argv:
         i = argv.index("--write") + 1
         out = Path(argv[i]) if i < len(argv) and not argv[i].startswith("--") else ROOT / "build/site"

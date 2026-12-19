@@ -16,7 +16,8 @@ Writes tools/symbols/pc-names.csv: pc_addr,mac_addr,mac_name,demangled,method,ro
 method: confirmed (tools/symbols/confirmed.txt, by hand) > strings > calls >
 order / gapfill (hints: verify against the code). tools/symbols/rejected.txt
 drops pairs proven wrong.
-Usage: tools/macnames.py [--pc orig/LEGOBatman.exe] [--mac "orig/donors/mac/LEGO Batman"]
+Usage: tools/macnames.py  (reads orig/LEGOBatman.exe, "orig/donors/mac/LEGO Batman"
+       and ghidra/LEGOBatman.exe.stats.tsv)
 """
 import bisect, csv, re, subprocess, sys
 from pathlib import Path

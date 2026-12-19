@@ -41,7 +41,8 @@ dxsdk:
 match:
 	tools/match.py $(FUNC)
 
-# check src/ against tools/symbols/manifest.tsv, as CI does (no exe needed)
+# check src/ against tools/symbols/manifest.tsv, as CI does (no exe needed):
+# this is the judge, see docs/pipeline.md
 check:
 	tools/manifest.py verify -s
 
@@ -112,11 +113,27 @@ names: ghidra-check
 		-scriptPath $(SCRIPTS) \
 		-preScript ApplyNames.java $(abspath tools/symbols/pc-names.csv)
 
-# print progress, refresh tools/symbols/{sizes,fuzzy}.tsv (maintainer: commit
-# them to main now and then; PRs don't) and build the site + todo.md into
-# build/site/, as CI publishes them (python3 -m http.server -d build/site)
+# print progress and build the site + todo.md into build/site/, as CI
+# publishes them (python3 -m http.server -d build/site). Reads tracked files
+# only: the same numbers with or without an exe
 progress:
 	tools/progress.py --write
+
+# maintainer, with the exe: regenerate every tracked file that is derived
+# from it or from src/ (docs/pipeline.md has the list). No change afterwards
+# = nothing was stale; otherwise commit what changed
+refresh:
+	@[ "$$($(SHA1SUM) < "$(EXE)" | cut -d' ' -f1)" = "$$(awk '$$2 == "orig/LEGOBatman.exe" { print $$1 }' orig/checksum.sha1)" ] \
+	 || { echo "refresh: $(EXE) is not the exe orig/checksum.sha1 names"; exit 1; }
+	@mkdir -p build
+	@if [ -f "orig/donors/mac/LEGO Batman" ] && [ -f "$(STATS)" ]; then tools/macnames.py; \
+	 else echo "refresh: no orig/donors/mac/LEGO Batman or no $(STATS) (make ghidra-import), tools/symbols/pc-names.csv left as it is"; fi
+	tools/manifest.py generate
+	tools/sagapc_match.py --names
+	@if [ -f "$(STATS)" ]; then tools/linkmap.py > build/linkmap.md && mv build/linkmap.md docs/linkmap.md; \
+	 else echo "refresh: no $(STATS) (make ghidra-import), docs/linkmap.md left as it is"; fi
+	tools/progress.py --refresh
+	@git status --short -- tools/symbols docs/linkmap.md
 
 # once per clone: pre-commit hook (format + match check) and submodules that
 # follow pull/checkout (ref/saga and ref/saga-pc stay on their pinned commits)
@@ -152,4 +169,4 @@ fid-apply: ghidra-check
 		-preScript ApplyFid.java $(FIDB) \
 		-postScript DumpStats.java $(STATS)
 
-.PHONY: all verify progress hooks new next brief play play-setup dxsdk names macnames match match-v fmt fmt-check linkmap vc8 ghidra-import ghidra ghidra-check fid fid-import fid-build fid-apply
+.PHONY: all verify check progress refresh hooks new next brief play play-setup dxsdk names macnames match match-v fmt fmt-check linkmap vc8 ghidra-import ghidra ghidra-check fid fid-import fid-build fid-apply

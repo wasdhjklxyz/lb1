@@ -641,9 +641,6 @@ pc_addr,name,method
 00561780,GetIndGrassClump,saga-pc
 005617a0,edgraSetup,saga-pc-guess
 00562100,edgraClumpsReset,saga-pc-guess
-00564070,ReadTerrainPickup,saga-pc
-00566330,DrawMPlat,saga-pc-guess
-005663b0,DrawMSitu,saga-pc
 005666c0,DrawWallSpline,saga-pc
 00567960,InsidePolLines,saga-pc
 0056ba30,CheckSphere,saga-pc
@@ -652,11 +649,7 @@ pc_addr,name,method
 0056f610,TerrainScanWallSpline,saga-pc-guess
 005708d0,TerrainImpactPlatform,saga-pc
 00571d20,StorePlatImpact,saga-pc
-005721a0,AddPickupTerrRot,saga-pc-guess
 00572a00,TerrainWallSideSlide,saga-pc-guess
-00573890,NewPlatInst,saga-pc-guess
-00573aa0,NewPlatInstMSitu,saga-pc-guess
-00573c60,NewMSituTerrEx,saga-pc-guess
 00577170,NewRayCastSetHandel,saga-pc-guess
 00577320,NewShadowHandelEx,saga-pc-guess
 005774d0,TerrainTrackBack,saga-pc-guess
