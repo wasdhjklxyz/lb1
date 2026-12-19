@@ -93,7 +93,7 @@ maintainer's machine judges main against the exe itself:
 `make check` on main's head, then, as the repo's GitHub App (Alfred):
 
 - posts the commit status `exe` on that commit, with `tools/match.py`'s
-  last line. The site shows the newest commit that has one.
+  last line: it shows beside the commit on GitHub.
 - on failure, opens an issue labelled `audit` (or adds to the open one) with
   the `DIFF`/`MISS`/`LINT`/`LAYOUT` lines; on the next success, closes it.
 - on success, runs `make refresh`. If a tracked file changed, the diff

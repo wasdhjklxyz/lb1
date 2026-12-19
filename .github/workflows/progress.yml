@@ -3,9 +3,7 @@
 # Pages. Nothing generated is committed, so PRs never conflict on it and
 # nothing but humans' merges ever writes to main. No exe or compiler here:
 # tools/progress.py reads the sizes and stub-score caches in tools/symbols/,
-# which `make refresh` regenerates where the exe is (docs/pipeline.md). The
-# nightly audit there posts the commit status `exe`; the site names the commit
-# it last held.
+# which `make refresh` regenerates where the exe is (docs/pipeline.md).
 # One-time setup: repo Settings > Pages > Source: GitHub Actions.
 name: progress
 
@@ -15,12 +13,10 @@ on:
   # claims (#6) show on the map as soon as they're opened or closed
   issues:
     types: [opened, edited, closed, reopened, labeled, unlabeled]
-  status: # the nightly audit's verdict (tools/alfred.py audit)
   workflow_dispatch:
 
 permissions:
   contents: read
-  statuses: read # the nightly audit's verdict
   issues: read # the open claims
   pages: write
   id-token: write
@@ -28,9 +24,8 @@ permissions:
 jobs:
   progress:
     if: >-
-      (github.event_name != 'issues' || github.event.label.name == 'claim' ||
-      contains(github.event.issue.labels.*.name, 'claim')) &&
-      (github.event_name != 'status' || github.event.context == 'exe')
+      github.event_name != 'issues' || github.event.label.name == 'claim' ||
+      contains(github.event.issue.labels.*.name, 'claim')
     # on the job, not the workflow: a skipped run (an issue that isn't a
     # claim) never queues, so it can't cancel a real build
     concurrency:
@@ -80,17 +75,9 @@ jobs:
               prs: ($prs[0] | add | map(select(.merged_at) | {key: (.number | tostring), value: .user.login})
                     | from_entries) }' > "$RUNNER_TEMP/authors.json" ||
             echo '{"shas": {}, "prs": {}}' > "$RUNNER_TEMP/authors.json"
-          # shellcheck disable=SC2016 # $owner/$name are GraphQL variables
-          gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -f query='
-            query($owner: String!, $name: String!) {
-              repository(owner: $owner, name: $name) { defaultBranchRef { target { ... on Commit {
-                history(first: 100) { nodes { oid status { contexts {
-                  context state createdAt description } } } } } } } } }' > "$RUNNER_TEMP/audit.json" ||
-            echo '{}' > "$RUNNER_TEMP/audit.json"
       - run: >-
           python3 tools/progress.py --write _site --claims "$RUNNER_TEMP/claims.json"
           --contributors "$RUNNER_TEMP/contributors.json" --authors "$RUNNER_TEMP/authors.json"
-          --audit "$RUNNER_TEMP/audit.json"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

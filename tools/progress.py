@@ -23,10 +23,6 @@
         [--authors FILE]         {"shas": {commit sha: login}, "prs": {PR
                                  number: login}}: whose GitHub account each
                                  commit and merged PR is (default: ask gh)
-        [--audit FILE]           main's recent commits with their statuses (the
-                                 GraphQL dump progress.yml makes): the site
-                                 says which one the nightly audit last held
-                                 against the exe (tools/alfred.py audit)
 
 Inputs (all tracked, so this works on a fresh clone, without the exe):
   tools/symbols/functions.tsv   every function ghidra found in game code (GAME)
@@ -618,21 +614,6 @@ def crew(path=None):
     return people, sorted(([n, c] for n, c in count.items()), key=lambda r: -r[1])
 
 
-def audited(path):
-    """The newest commit of main with an `exe` status: the nightly audit
-    (tools/alfred.py audit) ran the real match on it, where the exe is."""
-    try:
-        nodes = json.load(open(path))["data"]["repository"]["defaultBranchRef"]["target"]["history"]["nodes"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-    for n in nodes:
-        for c in (n.get("status") or {}).get("contexts") or []:
-            if c["context"] == "exe":
-                return {"sha": n["oid"], "ok": c["state"] == "SUCCESS", "at": c["createdAt"][:10],
-                        "text": c.get("description") or ""}
-    return None
-
-
 def authors(path=None):
     """({sha: login}, {PR number: login}): the GitHub account behind each
     commit of main (when its email is linked to one) and behind each merged PR.
@@ -759,7 +740,7 @@ def ready(claims, n=12):
 
 
 # --- data.json: everything the GitHub Pages site needs ------------------------
-def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist, who, paid, audit=None):
+def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist, who, paid):
     import datetime
     where, src_name = {}, {}
     # the declarator after the annotation: past comments, #if 0 and externs, up to its { or ;
@@ -816,8 +797,6 @@ def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist
         sha = None
     data = {
         "generated": datetime.date.today().isoformat(), "sha": sha, "repo": REPO,
-        # {sha, ok, at, text}: the commit the nightly audit last ran the real match on, or null
-        "audit": audit,
         "text": GAME, "total": total, "pct": round(pct, 3),
         "counts": {k: by[k][0] for k in (MATCHED, STUB, NAMED, UNKNOWN)},
         "bytes": {k: by[k][1] for k in (MATCHED, STUB, NAMED, UNKNOWN)},
@@ -886,8 +865,7 @@ def main(argv):
         who = crew(argv[argv.index("--contributors") + 1] if "--contributors" in argv else None)
         accounts = authors(argv[argv.index("--authors") + 1] if "--authors" in argv else None)
         write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, history(funcs, lib), who,
-                   credits(funcs, lib, who[0], accounts),
-                   audited(argv[argv.index("--audit") + 1]) if "--audit" in argv else None)
+                   credits(funcs, lib, who[0], accounts))
         write_todo(out, funcs, state, names, saga, by, claims, pc)
         print(f"site: {out}/index.html, todo: {out}/todo.md")
 
