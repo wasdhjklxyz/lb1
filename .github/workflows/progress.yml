@@ -1,5 +1,5 @@
-# Builds the progress site (site/ + data.json + badge.json + todo.md,
-# tools/progress.py --write) on every push to main and publishes it to GitHub
+# Builds the progress site (site/ + data.json + badge.json + report.json +
+# todo.md, tools/progress.py --write) on every push to main and publishes it to GitHub
 # Pages. Nothing generated is committed, so PRs never conflict on it and
 # nothing but humans' merges ever writes to main. No exe or compiler here:
 # tools/progress.py reads the sizes and stub-score caches in tools/symbols/,
@@ -85,6 +85,14 @@ jobs:
           # artifacts outlive an attempt: a re-run (after a flaky deploy) would
           # otherwise leave two "github-pages" and deploy-pages refuses both
           name: github-pages-${{ github.run_attempt }}
+      # recomp.fyi (and decomp.dev) read the objdiff report from an artifact
+      # named <version>_report; the exe is LEGOBatman.exe. A re-run in the same
+      # run replaces it instead of failing.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LEGOBatman_report
+          path: _site/report.json
+          overwrite: true
       # deploy-pages lists the run's artifacts once, right after the upload
       # finalizes, and the list API lags it by a beat ("Found 0 artifact(s)").
       # Wait until it shows up instead of failing the run red.

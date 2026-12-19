@@ -1,0 +1,14 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "LEGO Batman: The Videogame",
+  "wikidata": "Q74545",
+  "system": "PC (Windows)",
+  "type": "decomp",
+  "original": { "sha1": "ed6c37c5b896c0b91d90ebeebfe770c9a9630d32" },
+  "project": "LB1",
+  "status": "in-progress",
+  "toolchain": "Visual C++ 2005 SP1 (VC8)",
+  "approach": "Byte-matching decompilation: C/C++ that VC8 compiles to the exact bytes of the original",
+  "maintainers": [{ "name": "wasdhjklxyz", "link": "https://github.com/wasdhjklxyz" }],
+  "links": [{ "label": "Progress", "url": "https://lb1.dev" }]
+}

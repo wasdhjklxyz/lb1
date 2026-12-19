@@ -11,8 +11,10 @@
                                  ghidra-import, make fid): its rows in GAME
     tools/progress.py --write [DIR]   also build the progress site into DIR
                                  (default build/site): site/ plus data.json,
-                                 badge.json and todo.md. CI publishes it to
-                                 GitHub Pages (.github/workflows/progress.yml);
+                                 badge.json, report.json (an objdiff report,
+                                 recomp.fyi's source for the match %) and
+                                 todo.md. CI publishes it to GitHub Pages
+                                 (.github/workflows/progress.yml);
                                  nothing generated is committed.
         [--claims FILE]          open claims from a `gh issue list --json
                                  number,author,title,body` dump (default: ask
@@ -829,6 +831,70 @@ def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist
     (out / "badge.json").write_text(json.dumps({
         "schemaVersion": 1, "label": "matched", "message": f"{pct:.2f}%",
         "color": "ffd500", "labelColor": "0b0d12"}))
+    write_report(out, funcs, lib, names, state, where, home, src_name, fuzzy)
+
+
+# --- report.json: objdiff progress report (recomp.fyi, decomp.dev) --------------
+# Same numbers as data.json, in objdiff's report format (version 2, JSON): one
+# unit per source file, todo functions under the file they probably belong to
+# (homes()) or "unassigned". We have no data tracking, so every data measure is 0.
+# CI uploads it as the artifact LEGOBatman_report (progress.yml).
+def write_report(out, funcs, lib, names, state, where, home, src_name, fuzzy):
+    def measures(items, units=()):
+        """items: [(size, fuzzy %, matched)]; units: [complete?] of the units under it."""
+        code = sum(s for s, _, _ in items)
+        done = sum(s for s, _, m in items if m)
+        fz = sum(s * p for s, p, _ in items)
+        cu = [u for u in units if u]
+        n = len(items)
+        pc = lambda x, t: round(100.0 * x / t, 4) if t else 0.0
+        return {
+            "fuzzy_match_percent": round(fz / code, 4) if code else 0.0,
+            "total_code": code, "matched_code": done, "matched_code_percent": pc(done, code),
+            "total_data": 0, "matched_data": 0, "matched_data_percent": 0.0,
+            "total_functions": n, "matched_functions": sum(1 for _, _, m in items if m),
+            "matched_functions_percent": pc(sum(1 for _, _, m in items if m), n),
+            "complete_code": 0, "complete_code_percent": 0.0,
+            "complete_data": 0, "complete_data_percent": 0.0,
+            "total_units": len(units), "complete_units": len(cu),
+        }
+
+    by_unit = defaultdict(list)  # unit name -> [(addr, size, fuzzy %, matched)]
+    for a, (size, gname) in sorted(funcs.items()):
+        if a in lib:
+            continue
+        m = state[a] == MATCHED
+        p = 100.0 if m else fuzzy[a][0] if state[a] == STUB and a in fuzzy else 0.0
+        by_unit[where.get(a) or home.get(a) or "unassigned"].append((a, size, p, m))
+    annotated = set(where.values())
+    units, all_items, flags = [], [], []
+    for name in sorted(by_unit):
+        fs = by_unit[name]
+        items = [(s, p, m) for _, s, p, m in fs]
+        complete = name in annotated and all(m for _, _, _, m in fs)
+        ms = measures(items, [complete])
+        if complete:
+            ms["complete_code"], ms["complete_code_percent"] = ms["total_code"], 100.0
+        sec = {"name": ".text", "size": ms["total_code"], "fuzzy_match_percent": ms["fuzzy_match_percent"]}
+        funcs_out = []
+        for a, s, p, _ in fs:
+            n = src_name.get(a) or names.get(a) or funcs[a][1]
+            funcs_out.append({"name": n, "size": s, "fuzzy_match_percent": round(p, 4),
+                              "metadata": {"virtual_address": a}})
+        meta = {"complete": complete}
+        if name in annotated:
+            meta["source_path"] = name
+        units.append({"name": name, "measures": ms, "sections": [sec], "functions": funcs_out, "metadata": meta})
+        all_items += items
+        flags.append(complete)
+    total = measures(all_items, flags)
+    for u in units:
+        if u["metadata"]["complete"]:
+            total["complete_code"] += u["measures"]["total_code"]
+    total["complete_code_percent"] = round(100.0 * total["complete_code"] / total["total_code"], 4) \
+        if total["total_code"] else 0.0
+    (out / "report.json").write_text(json.dumps(
+        {"measures": total, "units": units, "version": 2, "categories": []}, separators=(",", ":")))
 
 
 def main(argv):
