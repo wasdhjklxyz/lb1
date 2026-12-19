@@ -5,6 +5,8 @@
     tools/alfred.py tidy         after a push to main: tell the open PRs that now
                                  conflict, and bring a red src-only one that fell
                                  behind up to date
+    tools/alfred.py checked SHA  after `check` finished on SHA: amend his note on
+                                 the PR whose head it is (what failed, what to do)
     tools/alfred.py credit SHA   after the site deployed SHA: tell the authors of
                                  the PRs in it that they are on lb1.dev
     tools/alfred.py audit        the nightly audit, where orig/ has the exe (the
@@ -56,6 +58,25 @@ CONFLICT = ("I regret to report that this no longer merges cleanly with `main`. 
             "`git push --force-with-lease`, and I shall carry on from there.")
 UPDATED = ("`main` moved on while `check` was red here, so I have taken the liberty of bringing your branch up "
            "to date ({sha}). Do `git pull` before you push to it again.")
+RED = "I am sorry to say `check` did not pass on {sha}: it fell at the step `{step}` ([the log]({url}))."
+RED_LINES = "What it had to say:\n\n```\n{lines}\n```"
+RED_MORE = "\n\nAnd {n} more of the kind, which `make check` will list for you."
+RED_KIND = {
+    "DIFF": ("A `DIFF` is a function marked `// FUNCTION:` whose compiled bytes, or the things it refers to, "
+             "disagree with the manifest. `make match FUNC=0x<address>` shows the difference at home; should it "
+             "resist, mark it `// STUB:` again rather than leave it claiming a match."),
+    "LINT": "Each `LINT` line names a file and says what it wants done to it; do as it asks and it is satisfied.",
+    "LAYOUT": ("A `LAYOUT` line is a matched function sitting in a file whose address range it falls outside. "
+               "`make brief FUNC=0x<address>` names the file it belongs in; pray move it there."),
+}
+RED_FORMAT = ("The formatting is not as the house keeps it{files}. `make fmt` inside `nix develop` puts it "
+              "right; commit what it changes.")
+RED_OTHER = ("I cannot read that step for you, I regret; the log will say more. If nothing in it is of your "
+             "making, it wants the maintainer.")
+RED_BEHIND = ("Mind, too, that your branch is {n} commit{s} behind `main`, and `check` judges it as merged with "
+              "`main`: rules that arrived since apply here, though not yet at home. "
+              "`git fetch origin && git rebase origin/main`, then `make check`, shows you what I see; "
+              "`git push --force-with-lease` once it is clean.")
 MERGED = "It is done: merged into `main` as {sha}. The map at " + SITE + " follows within a few minutes."
 ON_SITE_FIRST = ("Your work is on `main` as {sha} and on the map at " + SITE + ", where you will find yourself "
                  "credited by name among [the contributors](" + SITE + "/#credits). Thank you, and do call again.")
@@ -136,10 +157,55 @@ def brought_up_to_date(pr):
     return head["sha"][:7] if mine else None
 
 
+def behind(pr):
+    """How many commits of its base the PR's branch lacks."""
+    head = pr["head"]
+    if not head["repo"]:  # the fork is gone
+        return 0
+    return api(f"compare/{pr['base']['ref']}...{head['repo']['owner']['login']}:{head['ref']}")["behind_by"]
+
+
+def log_of(job):
+    """A job's log. curl, not gh: gh refuses to print a log's escape sequences,
+    and curl drops the token when GitHub redirects to where the log is kept."""
+    r = subprocess.run(["curl", "-sfL", "--config", "-", f"https://api.github.com/repos/{REPO}/actions/jobs/{job}/logs"],
+                       input=f'header = "Authorization: Bearer {os.environ["GH_TOKEN"]}"\n', capture_output=True,
+                       text=True)
+    return re.sub(r"\x1b\[[0-9;]*m", "", r.stdout)
+
+
+def red(pr):
+    """What to say of a failed `check` on the PR's head, or None: the step it
+    fell at, the lines of its log that name a fault, what each kind wants
+    done, and whether the branch is behind main. The log is the PR author's
+    text: only lines of a known shape are quoted, inside a code fence."""
+    sha = pr["head"]["sha"]
+    runs = api(f"commits/{sha}/check-runs?check_name=check")["check_runs"]
+    if not runs or runs[0]["conclusion"] != "failure":
+        return None
+    job = runs[0]["id"]  # an Actions check run and its job share an id
+    step = next((s["name"] for s in api(f"actions/jobs/{job}")["steps"] if s["conclusion"] == "failure"), "?")
+    said = [RED.format(sha=sha[:7], step=step, url=runs[0]["html_url"])]
+    log = log_of(job)
+    if step == "format":
+        files = sorted(set(re.findall(r"^\S+ (src/[\w./-]+):\d+:\d+: error: code should be clang-formatted", log, re.M)))
+        said.append(RED_FORMAT.format(files=" in " + ", ".join(f"`{f}`" for f in files[:10]) if files else ""))
+    elif step == "matches" and (lines := re.findall(r"^\S+ ((?:DIFF|LINT|LAYOUT)  .*)$", log, re.M)):
+        quoted = "\n".join(l[:300].replace("```", "'''") for l in lines[:30])
+        said.append(RED_LINES.format(lines=quoted) + (RED_MORE.format(n=len(lines) - 30) if lines[30:] else ""))
+        said += [RED_KIND[k] for k in RED_KIND if any(l.startswith(k) for l in lines)]
+    else:
+        said.append(RED_OTHER)
+    if n := behind(pr):
+        said.append(RED_BEHIND.format(n=n, s="" if n == 1 else "s"))
+    return "\n\n".join(said)
+
+
 def note(n, credited=False):
     """Compose Alfred's comment on PR n from what the PR is now, and write it
     if it differs from what is there. He stays silent on a pull request that
-    needs nothing said: a returning contributor's src-only PR in good order."""
+    needs nothing said: a returning contributor's src-only PR in good order,
+    and a draft whose `check` is red (a draft asks for no verdict)."""
     pr = settled(n)
     labels = {l["name"] for l in pr["labels"]}
     mine = next((c for c in api(f"issues/{n}/comments?per_page=100") if c["body"].startswith(MARK)), None)
@@ -172,6 +238,9 @@ def note(n, credited=False):
                           if not f["filename"].startswith(("src/", "brain/"))})
             said.append(HUMAN.format(paths=", ".join(f"`{p}`" for p in out[:3]) + (" and more" if out[3:] else "")))
             speak = True
+        if not pr["draft"] and (why := red(pr)):
+            said.append(why)
+            speak = True
     if not speak:
         return
     body = "\n\n".join([MARK, *said, FOOT])
@@ -189,16 +258,20 @@ def tidy():
             continue
         if pr["draft"] or "src-only" not in {l["name"] for l in pr["labels"]} or brought_up_to_date(pr):
             continue
-        head = pr["head"]
-        behind = api(f"compare/{pr['base']['ref']}...{head['repo']['owner']['login']}:{head['ref']}")["behind_by"]
-        runs = api(f"commits/{head['sha']}/check-runs?check_name=check")["check_runs"]
+        runs = api(f"commits/{pr['head']['sha']}/check-runs?check_name=check")["check_runs"]
         # only a red one: a green or running one merges as it is, and a second
         # CI run for every PR on every merge would hold them all up
-        if behind and runs and runs[0]["conclusion"] == "failure":
+        if runs and runs[0]["conclusion"] == "failure" and behind(pr):
             try:
-                write(f"pulls/{pr['number']}/update-branch", "PUT", expected_head_sha=head["sha"])
+                write(f"pulls/{pr['number']}/update-branch", "PUT", expected_head_sha=pr["head"]["sha"])
             except Refused as e:  # a fork that does not let maintainers push
                 print(e)
+
+
+def checked(sha):
+    for p in api("pulls?state=open&per_page=100"):
+        if p["head"]["sha"] == sha:
+            note(p["number"])
 
 
 def credit(sha):
@@ -306,8 +379,8 @@ def main(argv):
     global DRY
     DRY = "--dry" in argv
     argv = [a for a in argv if a != "--dry"]
-    if not argv or argv[0] not in ("note", "tidy", "credit", "audit", "token") or \
-            len(argv) != 1 + (argv[0] in ("note", "credit")):
+    if not argv or argv[0] not in ("note", "tidy", "credit", "checked", "audit", "token") or \
+            len(argv) != 1 + (argv[0] in ("note", "credit", "checked")):
         sys.exit(__doc__)
     if not os.environ.get("GH_TOKEN"):
         os.environ["GH_TOKEN"] = token()
@@ -315,8 +388,8 @@ def main(argv):
         print(os.environ["GH_TOKEN"])
     elif argv[0] == "note":
         note(int(argv[1]))
-    elif argv[0] == "credit":
-        credit(argv[1])
+    elif argv[0] in ("credit", "checked"):
+        {"credit": credit, "checked": checked}[argv[0]](argv[1])
     else:
         {"tidy": tidy, "audit": audit}[argv[0]]()
 
