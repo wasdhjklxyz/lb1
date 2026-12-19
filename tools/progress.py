@@ -4,8 +4,8 @@
     tools/progress.py            print the summary. Reads tracked files only, so
                                  it prints the same with or without the exe
     tools/progress.py --refresh  maintainer (make refresh): first re-measure
-                                 sizes.tsv and fuzzy.tsv against the exe. The
-                                 only thing that writes them
+                                 sizes.tsv and fuzzy.tsv against the exe, with
+                                 VC8. The only thing that writes them
     tools/progress.py --functions DUMP   maintainer (make refresh): rewrite
                                  functions.tsv from ghidra's dump (make
                                  ghidra-import, make fid): its rows in GAME
@@ -23,10 +23,15 @@
         [--authors FILE]         {"shas": {commit sha: login}, "prs": {PR
                                  number: login}}: whose GitHub account each
                                  commit and merged PR is (default: ask gh)
+        [--audit FILE]           main's recent commits with their statuses (the
+                                 GraphQL dump progress.yml makes): the site
+                                 says which one the nightly audit last held
+                                 against the exe (tools/alfred.py audit)
 
 Inputs (all tracked, so this works on a fresh clone, without the exe):
   tools/symbols/functions.tsv   every function ghidra found in game code (GAME)
-  tools/symbols/sizes.tsv       sizes of annotated functions ghidra missed
+  tools/symbols/sizes.tsv       sizes of annotated functions where ghidra has
+                                none or not the real one
   tools/symbols/fuzzy.tsv       stub fuzzy %, keyed by source sha1
   tools/symbols/pc-names.csv    PC <-> Mac 1.0.1 names
   tools/symbols/sagapc-names.csv  names saga-pc's byte matches give the rest
@@ -85,8 +90,9 @@ def refresh_functions(dump):
 
 
 def load(refresh=False):
-    """refresh: rewrite SIZES from the exe (make refresh). Everything else
-    reads SIZES, with or without an exe, so every run counts the same bytes."""
+    """refresh: rewrite SIZES from the exe and the compile (make refresh).
+    Everything else reads SIZES, with or without an exe, so every run counts
+    the same bytes."""
     funcs = {}  # addr -> (size, ghidra name)
     for line in open(FUNCS):
         if line.startswith("#"):
@@ -110,58 +116,82 @@ def load(refresh=False):
             a = int(a, 16)
             if state.get(a) != MATCHED:
                 state[a] = STUB if kind == "STUB" else MATCHED
-    # functions annotated in src/ that ghidra never found: sized from the exe
-    # (linear disassembly up to the first int3 or the next known start; the
-    # next start alone can swallow other functions ghidra missed) into SIZES.
+    # SIZES corrects FUNCS, from the exe (make refresh):
+    #  - a matched function is exactly as long as it compiles to. Ghidra's
+    #    size stops early for hundreds of them and is absent for the ones it
+    #    never found.
+    #  - a stub ghidra never found is measured: linear disassembly up to the
+    #    first int3 or the next known start.
+    #  - size 0: a start of ghidra's that lies inside a matched function, so
+    #    it is no function.
     # It is merge=union (.gitattributes), so an address can appear twice after
-    # a merge; sizes only shrink as more starts become known, so the smaller
-    # one is the newer.
-    missing = [a for a in state if a not in funcs and in_game(a)]
+    # a merge; the smaller size is taken, which never counts too much.
+    annotated = sorted(a for a in state if in_game(a))
+    sized = {}
     if refresh:
-        import bisect, pefile
+        import pefile
         from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+        sys.path.insert(0, str(ROOT / "tools"))
+        import match
+        exact = match.matched_sizes()
         md = Cs(CS_ARCH_X86, CS_MODE_32)
         pe = pefile.PE(str(EXE), fast_load=True)
         base = pe.OPTIONAL_HEADER.ImageBase
         starts = sorted(set(funcs) | set(state))
-        for a in missing:
+        for a in annotated:
             i = bisect.bisect_right(starts, a)
-            end = next(hi for lo, hi in GAME if lo <= a < hi)
-            if i < len(starts):
-                end = min(end, starts[i])
-            body = pe.get_data(a - base, min(end - a, 0x4000))
-            n = len(body)
-            for i in md.disasm(body, a):
-                if i.mnemonic == "int3":
-                    n = i.address - a
-                    break
-            while n and body[n - 1] in (0xCC, 0x90):
-                n -= 1
-            funcs[a] = (n, "FUN_%08x" % a)
-        SIZES.write_text("# addr\tsize  (annotated functions ghidra missed; make refresh writes this "
-                         "where orig/ has the exe)\n" +
-                         "".join(f"{a:08x}\t{funcs[a][0]}\n" for a in sorted(missing)))
-    elif missing:
-        cached = {}
+            if a in exact:
+                n = exact[a]
+                while i < len(starts) and starts[i] < a + n:
+                    if starts[i] in state:
+                        print(f"progress: {starts[i]:08x} is annotated inside matched {a:08x} "
+                              f"({n} B): it is no function of its own, delete it")
+                    else:
+                        sized[starts[i]] = 0
+                    i += 1
+            elif a in funcs:
+                continue
+            else:
+                end = next(hi for lo, hi in GAME if lo <= a < hi)
+                if i < len(starts):
+                    end = min(end, starts[i])
+                body = pe.get_data(a - base, min(end - a, 0x4000))
+                n = len(body)
+                for ins in md.disasm(body, a):
+                    if ins.mnemonic == "int3":
+                        n = ins.address - a
+                        break
+                while n and body[n - 1] in (0xCC, 0x90):
+                    n -= 1
+            if a not in funcs or funcs[a][0] != n:
+                sized[a] = n
+        SIZES.write_text("# addr\tsize  (annotated functions whose size ghidra lacks or has wrong; 0: a start of "
+                         "ghidra's inside a matched function. make refresh writes this where orig/ has the exe)\n" +
+                         "".join(f"{a:08x}\t{sized[a]}\n" for a in sorted(sized)))
+    else:
         if SIZES.exists():
             for line in SIZES.read_text().splitlines():
                 if line and not line.startswith("#"):
                     a, s = line.split("\t")
                     a, s = int(a, 16), int(s)
-                    cached[a] = min(s, cached.get(a, s))
-        # not in SIZES yet (added since the last refresh): the manifest has every
-        # function of the original, generated from the exe, so PRs can't fake it
-        man = manifest_sizes() if any(a not in cached for a in missing) else {}
-        for a in missing:
-            if a not in cached and a in man:
-                cached[a] = man[a]
-        unsized = [a for a in missing if a not in cached]
+                    sized[a] = min(s, sized.get(a, s))
+        # annotated since the last refresh and unknown to ghidra: the manifest
+        # has every function of the original, generated from the exe, so PRs
+        # can't fake it
+        missing = [a for a in annotated if a not in funcs and not sized.get(a)]
+        man = manifest_sizes() if missing else {}
+        unsized = [a for a in missing if a not in man]
         if unsized:
             sys.exit(f"progress: {len(unsized)} annotated functions have no size in "
                      f"{SIZES.relative_to(ROOT)} or the manifest (first {unsized[0]:08x}); "
                      "run make refresh where orig/ has the exe and commit it")
-        for a in missing:
-            funcs[a] = (cached[a], "FUN_%08x" % a)
+        sized.update((a, man[a]) for a in missing)
+    for a, n in sized.items():
+        if n:
+            if a in state:
+                funcs[a] = (n, funcs[a][1] if a in funcs else "FUN_%08x" % a)
+        elif a not in state:
+            funcs.pop(a, None)
     # ghidra sometimes merged two functions into one entry: cut every function
     # at the next known start (ghidra's or an annotation) so no byte counts twice
     order = sorted(set(funcs) | {a for a in state if in_game(a)})
@@ -193,9 +223,9 @@ def saga_bodies():
 
 def manifest_sizes():
     """{addr: length} from tools/symbols/manifest.tsv, the shortest entry per
-    address. The exe-measured size is always one of an address's manifest
-    lengths, and the shortest is it 98.5% of the time (2684 of 2725 in
-    sizes.tsv); otherwise it undercounts, never inflates."""
+    address. A function's real size is always one of its address's manifest
+    lengths, and nearly always the shortest; otherwise this undercounts,
+    never inflates."""
     out = {}
     for line in open(ROOT / "tools/symbols/manifest.tsv"):
         if line.startswith("#"):
@@ -588,6 +618,21 @@ def crew(path=None):
     return people, sorted(([n, c] for n, c in count.items()), key=lambda r: -r[1])
 
 
+def audited(path):
+    """The newest commit of main with an `exe` status: the nightly audit
+    (tools/alfred.py audit) ran the real match on it, where the exe is."""
+    try:
+        nodes = json.load(open(path))["data"]["repository"]["defaultBranchRef"]["target"]["history"]["nodes"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    for n in nodes:
+        for c in (n.get("status") or {}).get("contexts") or []:
+            if c["context"] == "exe":
+                return {"sha": n["oid"], "ok": c["state"] == "SUCCESS", "at": c["createdAt"][:10],
+                        "text": c.get("description") or ""}
+    return None
+
+
 def authors(path=None):
     """({sha: login}, {PR number: login}): the GitHub account behind each
     commit of main (when its email is linked to one) and behind each merged PR.
@@ -714,7 +759,7 @@ def ready(claims, n=12):
 
 
 # --- data.json: everything the GitHub Pages site needs ------------------------
-def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist, who, paid):
+def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist, who, paid, audit=None):
     import datetime
     where, src_name = {}, {}
     # the declarator after the annotation: past comments, #if 0 and externs, up to its { or ;
@@ -771,6 +816,8 @@ def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist
         sha = None
     data = {
         "generated": datetime.date.today().isoformat(), "sha": sha, "repo": REPO,
+        # {sha, ok, at, text}: the commit the nightly audit last ran the real match on, or null
+        "audit": audit,
         "text": GAME, "total": total, "pct": round(pct, 3),
         "counts": {k: by[k][0] for k in (MATCHED, STUB, NAMED, UNKNOWN)},
         "bytes": {k: by[k][1] for k in (MATCHED, STUB, NAMED, UNKNOWN)},
@@ -839,7 +886,8 @@ def main(argv):
         who = crew(argv[argv.index("--contributors") + 1] if "--contributors" in argv else None)
         accounts = authors(argv[argv.index("--authors") + 1] if "--authors" in argv else None)
         write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, history(funcs, lib), who,
-                   credits(funcs, lib, who[0], accounts))
+                   credits(funcs, lib, who[0], accounts),
+                   audited(argv[argv.index("--audit") + 1]) if "--audit" in argv else None)
         write_todo(out, funcs, state, names, saga, by, claims, pc)
         print(f"site: {out}/index.html, todo: {out}/todo.md")
 

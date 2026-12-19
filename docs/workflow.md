@@ -123,9 +123,11 @@ list, computed from your `src/`.
 `make match` prints `N/M bytes matched` over the annotated functions it
 compiled. The project number (https://lb1.dev, `make progress`) is matched
 bytes / bytes of game code: every function Ghidra found that isn't a named
-library function (`tools/symbols/functions.tsv`), plus the annotated ones
-it missed (`tools/symbols/sizes.tsv`). Only a `// FUNCTION:` counts; a
-`// STUB:` adds nothing, however close.
+library function (`tools/symbols/functions.tsv`), corrected where Ghidra
+has a function's size wrong or missed it (`tools/symbols/sizes.tsv`). A
+matched function counts the bytes it compiles to, which are the exe's, so
+after `make refresh` the two numbers agree to the byte. Only a
+`// FUNCTION:` counts; a `// STUB:` adds nothing, however close.
 
 Game code is two runs of `.text` (`GAME` in `tools/progress.py`): the main
 one, and the editor library (`src/gameapi/edtools/`) that the linker put

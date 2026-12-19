@@ -3581,32 +3581,6 @@ extern "C" f32 nugraph_blend(i32 interval, i32 degree, i32 *knots,
   return result;
 }
 
-// STUB: LEGOBATMAN 0x0068dd71
-static f32 nugraph_blend_step(i32 degree, i32 interval, i32 *knots,
-                              f32 parameter) {
-  f32 result;
-  if (knots[interval + degree - 1] == knots[interval] &&
-      knots[interval + degree] == knots[interval + 1]) {
-    result = 0.0f;
-  } else if (knots[interval + degree - 1] == knots[interval]) {
-    result = ((f32)knots[interval + degree] - parameter) /
-             (f32)(knots[interval + degree] - knots[interval + 1]) *
-             nugraph_blend(interval + 1, degree - 1, knots, parameter);
-  } else if (knots[interval + degree] == knots[interval + 1]) {
-    result = (parameter - (f32)knots[interval]) /
-             (f32)(knots[interval + degree - 1] - knots[interval]) *
-             nugraph_blend(interval, degree - 1, knots, parameter);
-  } else {
-    result = (parameter - (f32)knots[interval]) /
-                 (f32)(knots[interval + degree - 1] - knots[interval]) *
-                 nugraph_blend(interval, degree - 1, knots, parameter) +
-             ((f32)knots[interval + degree] - parameter) /
-                 (f32)(knots[interval + degree] - knots[interval + 1]) *
-                 nugraph_blend(interval + 1, degree - 1, knots, parameter);
-  }
-  return result;
-}
-
 // from saga-pc nu2api/numath_includes.cpp
 // FUNCTION: LEGOBATMAN 0x0068dec0
 extern "C" void nugraph_compute_point(i32 *knots, i32 segment_count, i32 degree,

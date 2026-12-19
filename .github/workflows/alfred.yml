@@ -1,0 +1,53 @@
+# Alfred's rounds, as the repo's GitHub App (pr.yml says how it is set up;
+# tools/alfred.py has every word he says). Only main's code runs here.
+#  - after a push to main: tell the open PRs that now conflict how to rebase,
+#    and bring a red src-only PR that fell behind up to date (tidy).
+#  - after the site has deployed a push: amend his note on the PRs in it, to
+#    say their authors are credited on lb1.dev (credit). A first-time
+#    contributor's welcome and this are the same comment.
+# Does nothing without the App: the Actions token's comments and branch
+# updates start no workflow, so a PR it updated would never be checked.
+name: alfred
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [progress]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rounds:
+    if: >-
+      vars.MERGE_APP_CLIENT_ID != '' && (github.event_name == 'push' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: tools/alfred.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.MERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
+          permission-contents: write # update a PR's branch
+          permission-pull-requests: write
+          permission-issues: write # his note is an issue comment
+      - name: tidy
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: python3 tools/alfred.py tidy
+      - name: credit
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 tools/alfred.py credit "$SHA"

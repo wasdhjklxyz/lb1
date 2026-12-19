@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Alfred: what the repo's GitHub App (lb1-alfred) says, and the chores it does.
+
+    tools/alfred.py note PR      write or amend his one comment on a pull request
+    tools/alfred.py tidy         after a push to main: tell the open PRs that now
+                                 conflict, and bring a red src-only one that fell
+                                 behind up to date
+    tools/alfred.py credit SHA   after the site deployed SHA: tell the authors of
+                                 the PRs in it that they are on lb1.dev
+    tools/alfred.py audit        the nightly audit, where orig/ has the exe (the
+                                 maintainer's machine, docs/pipeline.md): the real
+                                 match, the commit status `exe`, and a PR for
+                                 whatever make refresh changed
+    tools/alfred.py token        print an installation token
+    --dry                        say what he would write, write nothing
+
+He writes one comment per pull request and keeps it current, instead of a new
+one per event: note() composes it from the PR's state alone, so running it
+twice changes nothing. Every word he says is in this file or in
+.github/workflows/claims.yml (actions/stale posts those). Keep his voice: an
+English butler, and exact about what to type, since most readers are agents.
+
+Workflows run this from main's checkout, never a PR's, with the App's token in
+GH_TOKEN (pr.yml, alfred.yml). Without GH_TOKEN it mints one from the App's
+key in ~/.config/lb1-alfred/ (key.pem, client-id), so he never speaks as you.
+"""
+import base64, json, os, re, subprocess, sys, time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REPO = os.environ.get("GITHUB_REPOSITORY", "wasdhjklxyz/lb1")
+BOT = "lb1-alfred[bot]"
+HOME = Path(os.environ.get("ALFRED_HOME", Path.home() / ".config/lb1-alfred"))
+SITE = "https://lb1.dev"
+MARK = "<!-- lb1-alfred -->"
+CREDITED = "<!-- credited -->"
+TITLE = re.compile(r"[a-z0-9][a-z0-9./_-]*(, [a-z0-9./_-]+)*: [^ ]")  # pr.yml's title check
+BRANCH = "alfred/refresh"
+DRY = False
+
+WELCOME = ("Good day, @{who}, and welcome to the household. Thank you for the contribution; "
+           "a first visit is always an occasion.")
+AUTO = ("Your changes keep to `src/` and `brain/`, so nobody need review them. I shall merge this myself the "
+        "moment `check` is green. Should it turn red, its log names every function at fault (`DIFF`, `LINT`, "
+        "`LAYOUT`), and `make check` shows the same at home.")
+DRAFT = ("This is marked a draft, so I shall leave it be. Mark it ready for review and I shall merge it the "
+         "moment `check` is green.")
+HUMAN = ("This reaches beyond `src/` and `brain/` ({paths}), which is the maintainer's province: it waits for "
+         "a review there, and I am not permitted to merge it.")
+BAD_TITLE = ("If I may, the title wants attention. It becomes the commit's subject on `main` and must read "
+             "`area: what changed`, for instance `gameapi: match Door_RegisterGizmo`. "
+             "`gh pr edit {n} --title \"area: what changed\"` will set it right; until then the `pr` check "
+             "stays red and nothing merges.")
+CONFLICT = ("I regret to report that this no longer merges cleanly with `main`. "
+            "`git fetch origin && git rebase origin/main`, settle the conflicts, then "
+            "`git push --force-with-lease`, and I shall carry on from there.")
+UPDATED = ("`main` moved on while `check` was red here, so I have taken the liberty of bringing your branch up "
+           "to date ({sha}). Do `git pull` before you push to it again.")
+MERGED = "It is done: merged into `main` as {sha}. The map at " + SITE + " follows within a few minutes."
+ON_SITE_FIRST = ("Your work is on `main` as {sha} and on the map at " + SITE + ", where you will find yourself "
+                 "credited by name among [the contributors](" + SITE + "/#credits). Thank you, and do call again.")
+ON_SITE = ("Your work is on `main` as {sha} and on the map at " + SITE + ", credited to you "
+           "[as ever](" + SITE + "/#credits).")
+CLOSED = ("Closed without merging, I see. Nothing further is required of you; the door remains open should you "
+          "wish to return to it.")
+FOOT = "<sub>Alfred, at your service. I keep this one note current rather than write you several.</sub>"
+
+EXE_OK = "All in order against the original: {verdict}"
+EXE_BAD = "I regret that main is at odds with the original: {verdict}"
+AUDIT_TITLE = "The nightly audit finds main at odds with the original"
+AUDIT_BODY = ("I regret to report that `main` at {sha} does not stand up against the original executable. "
+              "CI cannot see this: it compares against the manifest, and the manifest is evidently behind "
+              "or mistaken.\n\n```\n{log}\n```\n\nI ran `tools/match.py`, `tools/reloccheck.py` and "
+              "`make check` where `orig/` has the exe; the commit carries the status `exe`. I shall close "
+              "this myself on the first night all is in order again.")
+AUDIT_AGAIN = "Still amiss as of {sha}, I am afraid.\n\n```\n{log}\n```"
+AUDIT_FIXED = "All is in order again as of {sha}: {verdict}. I have taken the liberty of closing this."
+REFRESH_TITLE = "tools: refresh the generated files"
+REFRESH_BODY = ("The nightly audit found `main` at {sha} in order against the original ({verdict}), and "
+                "`make refresh` had the following to say for itself:\n\n```\n{stat}\n```\n\nThese are the "
+                "tracked files only `make refresh` writes (docs/pipeline.md): sizes, stub scores, the "
+                "manifest. Nothing here was written by hand. It touches `tools/`, so it waits for the "
+                "maintainer; I replace this branch each night until it is merged.")
+REFRESH_STALE = "`main` has caught up with this, so it is no longer wanted. I have closed it."
+
+
+class Refused(Exception):
+    pass
+
+
+def api(path, method="GET", **body):
+    """One GitHub REST call as Alfred. path is under the repo unless it starts with /."""
+    cmd = ["gh", "api", "-X", method, path[1:] if path.startswith("/") else f"repos/{REPO}/{path}"]
+    r = subprocess.run(cmd + (["--input", "-"] if body else []), input=json.dumps(body) if body else None,
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise Refused(f"{method} {path}: {(r.stdout + r.stderr).strip()}")
+    return json.loads(r.stdout) if r.stdout.strip() else None
+
+
+def write(path, method, **body):
+    if DRY:
+        print(f"--dry: {method} {path}\n{body.get('body', json.dumps(body))}\n")
+        return {}
+    return api(path, method, **body)
+
+
+def token():
+    """An installation token minted from the App's key, an hour's worth."""
+    b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=")
+    now = int(time.time())
+    head = b64(b'{"alg":"RS256","typ":"JWT"}') + b"." + b64(json.dumps(
+        {"iat": now - 60, "exp": now + 300, "iss": (HOME / "client-id").read_text().strip()}).encode())
+    sig = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(HOME / "key.pem")], input=head,
+                         capture_output=True, check=True).stdout
+    jwt = "Authorization: Bearer " + (head + b"." + b64(sig)).decode()  # gh's own header says "token"
+    gh = lambda *a: json.loads(subprocess.run(["gh", "api", "-H", jwt, *a], capture_output=True, text=True,
+                                              check=True).stdout)
+    return gh("-X", "POST", f"app/installations/{gh(f'repos/{REPO}/installation')['id']}/access_tokens")["token"]
+
+
+def settled(n):
+    """The PR, once GitHub has worked out whether it still merges."""
+    for _ in range(6):
+        pr = api(f"pulls/{n}")
+        if pr["state"] != "open" or pr["mergeable"] is not None:
+            break
+        time.sleep(2)
+    return pr
+
+
+def brought_up_to_date(pr):
+    """The head commit's short sha if it is Alfred's own merge of main (tidy), else None."""
+    head = api(f"commits/{pr['head']['sha']}")
+    mine = (head.get("author") or {}).get("login") == BOT and len(head["parents"]) == 2
+    return head["sha"][:7] if mine else None
+
+
+def note(n, credited=False):
+    """Compose Alfred's comment on PR n from what the PR is now, and write it
+    if it differs from what is there. He stays silent on a pull request that
+    needs nothing said: a returning contributor's src-only PR in good order."""
+    pr = settled(n)
+    labels = {l["name"] for l in pr["labels"]}
+    mine = next((c for c in api(f"issues/{n}/comments?per_page=100") if c["body"].startswith(MARK)), None)
+    credited = credited or bool(mine and CREDITED in mine["body"])
+    first = "first-time contributor" in labels and pr["user"]["type"] == "User"
+    sha = (pr.get("merge_commit_sha") or "")[:7]
+    said = [WELCOME.format(who=pr["user"]["login"])] if first else []
+    speak = first or bool(mine)
+    if pr["merged"]:
+        if credited:
+            said.append((ON_SITE_FIRST if first else ON_SITE).format(sha=sha) + "\n" + CREDITED)
+        else:
+            said.append(MERGED.format(sha=sha))
+    elif pr["state"] != "open":
+        said.append(CLOSED)
+    else:
+        if not TITLE.match(pr["title"]):
+            said.append(BAD_TITLE.format(n=n))
+            speak = True
+        if pr["mergeable"] is False:
+            said.append(CONFLICT)
+            speak = True
+        elif up := brought_up_to_date(pr):
+            said.append(UPDATED.format(sha=up))
+            speak = True
+        if "src-only" in labels:
+            said.append(DRAFT if pr["draft"] else AUTO)
+        else:
+            out = sorted({f["filename"] for f in api(f"pulls/{n}/files?per_page=100")
+                          if not f["filename"].startswith(("src/", "brain/"))})
+            said.append(HUMAN.format(paths=", ".join(f"`{p}`" for p in out[:3]) + (" and more" if out[3:] else "")))
+            speak = True
+    if not speak:
+        return
+    body = "\n\n".join([MARK, *said, FOOT])
+    if mine is None:
+        write(f"issues/{n}/comments", "POST", body=body)
+    elif mine["body"] != body:
+        write(f"issues/comments/{mine['id']}", "PATCH", body=body)
+
+
+def tidy():
+    for p in api("pulls?state=open&per_page=100"):
+        pr = settled(p["number"])
+        if pr["mergeable"] is False:
+            note(pr["number"])
+            continue
+        if pr["draft"] or "src-only" not in {l["name"] for l in pr["labels"]} or brought_up_to_date(pr):
+            continue
+        head = pr["head"]
+        behind = api(f"compare/{pr['base']['ref']}...{head['repo']['owner']['login']}:{head['ref']}")["behind_by"]
+        runs = api(f"commits/{head['sha']}/check-runs?check_name=check")["check_runs"]
+        # only a red one: a green or running one merges as it is, and a second
+        # CI run for every PR on every merge would hold them all up
+        if behind and runs and runs[0]["conclusion"] == "failure":
+            try:
+                write(f"pulls/{pr['number']}/update-branch", "PUT", expected_head_sha=head["sha"])
+            except Refused as e:  # a fork that does not let maintainers push
+                print(e)
+
+
+def credit(sha):
+    """The PRs merged in the last day whose commit the deployed site has. Not
+    just sha's own: a deploy overtaken by the next push is cancelled."""
+    on_main = {c["sha"] for c in api(f"commits?sha={sha}&per_page=100")}
+    since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 86400))
+    for i in api("issues?state=closed&sort=updated&direction=desc&per_page=40"):
+        if ((i.get("pull_request") or {}).get("merged_at") or "") < since:
+            continue
+        if i["comments"] or "first-time contributor" in {l["name"] for l in i["labels"]}:
+            if api(f"pulls/{i['number']}")["merge_commit_sha"] in on_main:
+                note(i["number"], credited=True)
+
+
+def sh(*cmd, check=True):
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    if check and r.returncode:
+        said = f"{' '.join(cmd)}: {(r.stdout + r.stderr).strip()}"
+        sys.exit("alfred: " + said.replace(os.environ.get("GH_TOKEN") or "\0", "***"))
+    return r
+
+
+def audit():
+    """Judge HEAD against the exe and post the verdict on its commit. Only
+    verdict lines leave the machine: never the exe's bytes or disassembly."""
+    if not Path(os.environ.get("EXE", ROOT / "orig/LEGOBatman.exe")).exists():
+        sys.exit("alfred: the audit needs the exe (orig/LEGOBatman.exe or $EXE)")
+    sha = sh("git", "rev-parse", "HEAD").stdout.strip()
+    if any(s["context"] == "exe" for s in api(f"commits/{sha}/statuses?per_page=100")):
+        print(f"alfred: {sha[:7]} is already audited")
+        return
+    log, ok, verdict = [], True, ""
+    for cmd in (["tools/match.py"], ["tools/reloccheck.py"], ["make", "-s", "check"]):
+        r = sh(*cmd, check=False)
+        lines = (r.stdout + r.stderr).strip().splitlines() or ["(no output)"]
+        verdict = verdict or lines[-1]
+        ok = ok and r.returncode == 0
+        log += [f"$ {' '.join(cmd)}  (exit {r.returncode})"]
+        log += [l for l in lines[:-1] if re.match(r"(DIFF|MISS|LINT|LAYOUT|STALE)\b", l)][:40] + [lines[-1]]
+    log = "\n".join(log)
+    print(log)
+    sha7 = sha[:7]
+    opened = [i for i in api("issues?state=open&labels=audit&per_page=20") if i["user"]["login"] == BOT]
+    if ok:
+        for i in opened:
+            write(f"issues/{i['number']}/comments", "POST", body=AUDIT_FIXED.format(sha=sha7, verdict=verdict))
+            write(f"issues/{i['number']}", "PATCH", state="closed", state_reason="completed")
+        refresh(sha, verdict)
+    elif opened:
+        write(f"issues/{opened[0]['number']}/comments", "POST", body=AUDIT_AGAIN.format(sha=sha7, log=log))
+    else:
+        write("issues", "POST", title=AUDIT_TITLE, body=AUDIT_BODY.format(sha=sha7, log=log),
+              labels=["audit", "needs-human"])
+    # last: the App may lack Commit statuses, and the rest should not wait on it
+    write(f"statuses/{sha}", "POST", context="exe", state="success" if ok else "failure",
+          description=(EXE_OK if ok else EXE_BAD).format(verdict=verdict)[:140])
+    sys.exit(0 if ok else 1)
+
+
+def refresh(sha, verdict):
+    """make refresh; what it changed in tracked files becomes Alfred's one
+    open PR from BRANCH. He cannot merge it: it touches tools/."""
+    sh("make", "-s", "refresh")
+    stat = sh("git", "diff", "--stat", "HEAD").stdout.rstrip()
+    prs = api(f"pulls?state=open&head={REPO.split('/')[0]}:{BRANCH}")
+    if not stat:
+        for p in prs:
+            write(f"issues/{p['number']}/comments", "POST", body=REFRESH_STALE)
+            write(f"pulls/{p['number']}", "PATCH", state="closed")
+        return
+    print(stat)
+    if DRY:
+        return
+    uid = api("/users/" + BOT.replace("[", "%5B").replace("]", "%5D"))["id"]
+    sh("git", "checkout", "-q", "-B", BRANCH)
+    sh("git", "add", "-u")
+    sh("git", "-c", f"user.name={BOT}", "-c", f"user.email={uid}+{BOT}@users.noreply.github.com",
+       "-c", "commit.gpgsign=false", "commit", "-q", "-m",
+       f"{REFRESH_TITLE}\n\nmake refresh at {sha[:7]}, where orig/ has the exe.")
+    sh("git", "push", "-q", "--force", f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{REPO}.git",
+       f"HEAD:refs/heads/{BRANCH}")
+    body = REFRESH_BODY.format(sha=sha[:7], verdict=verdict, stat=stat)
+    if prs:
+        write(f"pulls/{prs[0]['number']}", "PATCH", body=body)
+    else:
+        write("pulls", "POST", title=REFRESH_TITLE, head=BRANCH, base="main", body=body)
+
+
+def main(argv):
+    global DRY
+    DRY = "--dry" in argv
+    argv = [a for a in argv if a != "--dry"]
+    if not argv or argv[0] not in ("note", "tidy", "credit", "audit", "token") or \
+            len(argv) != 1 + (argv[0] in ("note", "credit")):
+        sys.exit(__doc__)
+    if not os.environ.get("GH_TOKEN"):
+        os.environ["GH_TOKEN"] = token()
+    if argv[0] == "token":
+        print(os.environ["GH_TOKEN"])
+    elif argv[0] == "note":
+        note(int(argv[1]))
+    elif argv[0] == "credit":
+        credit(argv[1])
+    else:
+        {"tidy": tidy, "audit": audit}[argv[0]]()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

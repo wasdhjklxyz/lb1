@@ -49,7 +49,7 @@ It needs the exe, so the maintainer runs it on main and commits what changed.
 | `tools/symbols/manifest.tsv`, `consts.tsv` | exe, `functions.tsv`, `starts.txt` | `tools/manifest.py generate` |
 | `tools/symbols/sagapc-names.csv` | the manifest, `ref/saga-pc`, the names above, `src/` | `tools/sagapc_match.py --names` |
 | `docs/linkmap.md` | exe, Ghidra's stats dump | `tools/linkmap.py` (skipped without the Ghidra project) |
-| `tools/symbols/sizes.tsv` | exe, the annotations in `src/` | `tools/progress.py --refresh` |
+| `tools/symbols/sizes.tsv` | exe, the annotations in `src/`, the compile | `tools/progress.py --refresh` |
 | `tools/symbols/fuzzy.tsv` | exe, the stubs in `src/` | `tools/progress.py --refresh` |
 
 The manifest is never made from `src/`, so a PR can't change what it is
@@ -71,8 +71,12 @@ What pins the inputs that are not in the repo:
 Three of them fall behind as `src/` moves. None can make a wrong match pass;
 they feed the site and `make next`:
 
-- `sizes.tsv` lacks a newly annotated function Ghidra missed: its size comes
-  from the manifest instead.
+- `sizes.tsv` has the exact size of every matched function Ghidra sized
+  wrongly or missed: what it compiles to, which is what the exe has. A
+  function matched since the last refresh is counted at Ghidra's size, or
+  the manifest's shortest where Ghidra missed it, which can be short of the
+  real one and never over it. After `make refresh` the matched bytes of
+  `make progress` equal `tools/match.py`'s to the byte.
 - `fuzzy.tsv` keeps each stub's score with the sha1 of its file. When the
   file changes, the site still shows the score, marked as older.
   `tools/progress.py` prints how many are current, older and never scored.
@@ -80,6 +84,36 @@ they feed the site and `make next`:
   matched; the name in `src/` wins.
 
 `make refresh` followed by an empty `git status` means nothing was stale.
+
+## the nightly audit
+
+CI has no exe, so it judges `src/` against the manifest. Once a night the
+maintainer's machine judges main against the exe itself:
+`tools/alfred.py audit` runs `tools/match.py`, `tools/reloccheck.py` and
+`make check` on main's head, then, as the repo's GitHub App (Alfred):
+
+- posts the commit status `exe` on that commit, with `tools/match.py`'s
+  last line. The site shows the newest commit that has one.
+- on failure, opens an issue labelled `audit` (or adds to the open one) with
+  the `DIFF`/`MISS`/`LINT`/`LAYOUT` lines; on the next success, closes it.
+- on success, runs `make refresh`. If a tracked file changed, the diff
+  becomes his one open PR from branch `alfred/refresh`, replaced each night
+  until the maintainer merges it (it touches `tools/`).
+
+Only those verdict lines leave the machine: no bytes of the exe, no
+disassembly. The App needs Commit statuses read/write for the status, on
+top of what `.github/workflows/pr.yml` lists.
+
+Setup, once, on the machine that has `orig/` and the toolchain:
+
+- a checkout of its own that nothing else uses (the audit resets it to
+  main's head each night), with `orig/LEGOBatman.exe`, the Ghidra project
+  and the toolchain reachable as in `CONTRIBUTING.md`;
+- the App's private key in `~/.config/lb1-alfred/key.pem` (mode 600) and its
+  client id in `~/.config/lb1-alfred/client-id`;
+- a timer that runs, in that checkout, `git fetch` and
+  `git checkout --force --detach` of main's head, then
+  `tools/alfred.py audit` inside `nix develop`.
 
 ## generated, never committed
 

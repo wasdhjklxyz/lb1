@@ -49,7 +49,8 @@ jobs:
                   | [.number, ([.closedByPullRequestsReferences.nodes[] | select(.merged) | .number][0])]
                   | select(.[1] != null) | @tsv' |
           while IFS=$'\t' read -r claim pr; do
-            gh issue close "$claim" -R "$GITHUB_REPOSITORY" -r completed -c "Finished in #$pr."
+            gh issue close "$claim" -R "$GITHUB_REPOSITORY" -r completed \
+              -c "The work arrived in #$pr, so I have taken the liberty of closing this claim. Much obliged."
           done
 
   expire:
@@ -75,9 +76,10 @@ jobs:
           stale-issue-label: stale
           close-issue-reason: not_planned
           stale-issue-message: >-
-            No activity here for 14 days. Still on it? Comment and the claim
-            stays yours; otherwise it closes in 3 days and others can take it.
-            Partial work is welcome as a PR with `// STUB:` annotations.
+            Pardon the intrusion: nothing has stirred here for 14 days. If you
+            are still at it, a comment of any kind keeps the claim yours.
+            Otherwise I shall close it in 3 days, that others may take it up.
+            Unfinished work is most welcome as a PR with `// STUB:` annotations.
           close-issue-message: >-
-            Closed after 17 quiet days, so this is free to claim again. Reopen
-            or open a new claim if you come back to it.
+            17 quiet days, so I have closed this and the function is free to
+            claim again. Reopen it, or open a new claim, should you return to it.

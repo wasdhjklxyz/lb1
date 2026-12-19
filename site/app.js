@@ -72,7 +72,9 @@
     try { if (!calm) M.animate(0, D.pct, { duration: 1.8, ease: [.16, 1, .3, 1], onUpdate: v => pct.textContent = v.toFixed(2) }); } catch (e) {}
     $("#bytes").textContent = num(B.matched) + " of " + num(D.total);
     $("#lit").textContent = "So are " + Math.round(D.pct) + "% of the windows down there.";
-    $("#gen").innerHTML = "updated " + esc(D.generated) + (D.sha ? ' · <a href="' + GH + "/commit/" + D.sha + '">' + D.sha.slice(0, 7) + "</a>" : "");
+    const A = D.audit;
+    $("#gen").innerHTML = "updated " + esc(D.generated) + (D.sha ? ' · <a href="' + GH + "/commit/" + D.sha + '">' + D.sha.slice(0, 7) + "</a>" : "") +
+      (A ? ' · <a href="' + GH + "/commit/" + A.sha + '" title="' + esc(A.text) + '">' + (A.ok ? "held against the exe at " : "at odds with the exe at ") + A.sha.slice(0, 7) + "</a>" : "");
     $("#foot").textContent = "LB1 · " + num(game) + " functions, " + num(D.total) + " bytes of game code";
 
     $("#bar").innerHTML = `<u data-w="${D.pct.toFixed(2)}"></u><u data-w="${(100 * B.stub / D.total).toFixed(2)}"></u>`;

@@ -480,6 +480,39 @@ def orig_sizes():
                 sizes[int(a, 16)] = int(s)
     return sizes
 
+def verdict(pe, base, addr, code, relocs, osize):
+    """(the original's bytes at addr, original runs on past ours, ours are
+    the original's). Bytes are compared masked at our relocations on both
+    sides. Sound: any layout difference shows up as unequal bytes. Original
+    longer than ours (osize is ghidra's size; beyond int3/nop padding, which
+    ghidra sometimes counts) means code is missing."""
+    orig = pe.get_data(addr - base, max(len(code), osize or 0))
+    tail = orig[len(code):osize] if osize and osize > len(code) else b""
+    short = any(x not in (0xCC, 0x90) for x in tail)
+    return orig, short, mask(code, relocs) == mask(orig[:len(code)], relocs) and not short
+
+def matched_sizes():
+    """{addr: bytes} of every // FUNCTION: that matches the exe. A matched
+    function is as long in the original as it compiles to, which is the one
+    exact measure of its size: ghidra's can stop early or run on."""
+    pe = pefile.PE(str(EXE), fast_load=True)
+    base = pe.OPTIONAL_HEADER.ImageBase
+    sizes = orig_sizes()
+    todo = [(src, annotations(src)) for src in sorted(list(SRC.rglob("*.cpp")) + list(SRC.rglob("*.c")))]
+    todo = [(src, ann) for src, ann in todo if ann]
+    compile_all([src for src, _ in todo])
+    out = {}
+    for src, ann in todo:
+        funcs = functions_in_obj(compile_tu(src))
+        for addr, name in ann:
+            try:
+                (code, relocs), _ = find(funcs, name, SIG.get((src, addr)))
+            except LookupError:
+                continue
+            if verdict(pe, base, addr, code, relocs, sizes.get(addr))[2]:
+                out[addr] = len(code)
+    return out
+
 def parse_selectors(argv):
     """Addresses (0x-prefixed or not) and function names to restrict the run to."""
     addrs, names = set(), set()
@@ -528,16 +561,9 @@ def main(argv):
                 print(f"{'STUB-MISS' if is_stub else 'MISS'}  {addr:08x}  {e}   [{src.relative_to(ROOT)}]")
                 bad += 0 if is_stub else 1
                 continue
+            # The disassembly is for reading only, so it is made only when shown.
             osize = sizes.get(addr)
-            orig = pe.get_data(addr - base, max(len(code), osize or 0))
-            # Verdict: bytes, masked at our relocations on both sides. Sound: any
-            # layout difference shows up as unequal bytes. The disassembly is
-            # for reading only, so it is made only when shown. Original longer
-            # than ours (beyond int3/nop padding, which ghidra sometimes
-            # counts) means code is missing.
-            tail = orig[len(code):osize] if osize and osize > len(code) else b""
-            short = any(x not in (0xCC, 0x90) for x in tail)
-            ok = mask(code, relocs) == mask(orig[:len(code)], relocs) and not short
+            orig, short, ok = verdict(pe, base, addr, code, relocs, osize)
             if is_stub:
                 tag = (f"{C['g']}{C['b']}STUB-MATCH{C['x']} (change // STUB: to // FUNCTION:)" if ok
                        else f"{C['y']}{C['b']}STUB-DIFF{C['x']}")

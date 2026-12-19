@@ -1,6 +1,8 @@
 # On every PR, with write access, so it never checks out or runs the PR's
 # code: it only reads its file list, title and messages through the API, and
 # PR text reaches the shell through env, never through ${{ }} in a script.
+# The one checkout is of main (pull_request_target's default), for
+# tools/alfred.py.
 #  - src-only label: every changed file is under src/ or brain/
 #    (.github/labeler.yml). Those merge themselves once CI is green; anything
 #    else waits for a maintainer (CODEOWNERS).
@@ -9,6 +11,8 @@
 #  - first-time contributor label: the author has no merged PR here yet. Set
 #    on every run, so it drops off once an earlier PR of theirs has merged.
 #  - title check: it becomes the squash commit's subject, "area: what".
+#  - Alfred's note: one comment per PR, kept current (tools/alfred.py note):
+#    a welcome on a first PR, who merges it, what is in the way.
 # GitHub blocks pull_request_target by default (2026-12-02): this file is
 # allowed under Settings > Actions > Policies.
 # All of it is done as the repo's GitHub App (lb1-alfred) when the repo has
@@ -76,7 +80,7 @@ jobs:
           if grep -iqEf patterns text; then
             gh pr edit "$PR" --add-label ai
           elif gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx ai; then
-            echo "::warning::Labelled ai, but no commit names the AI: add a Co-Authored-By trailer (CONTRIBUTING.md, AI agents)."
+            echo "::warning::This is labelled ai, yet no commit names the AI: kindly add a Co-Authored-By trailer (CONTRIBUTING.md, AI agents)."
           fi
 
       - name: first-time contributor label
@@ -94,7 +98,7 @@ jobs:
       - name: title
         run: |
           if [[ ! $TITLE =~ ^[a-z0-9][a-z0-9./_-]*(,\ [a-z0-9./_-]+)*:\ [^\ ] ]]; then
-            echo "::error::Title should be 'area: what changed', e.g. 'gameapi: match Door_RegisterGizmo'. It becomes the commit subject."
+            echo "::error::If I may: the title must read 'area: what changed', for instance 'gameapi: match Door_RegisterGizmo'. It becomes the commit subject."
             exit 1
           fi
 
@@ -105,3 +109,16 @@ jobs:
       - name: no auto-merge
         if: ${{ failure() || !contains(steps.paths.outputs.all-labels, 'src-only') }}
         run: gh pr merge "$PR" --disable-auto || true
+
+      # after the labels: the note is composed from them
+      - if: ${{ !cancelled() }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: tools/alfred.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Alfred's note
+        if: ${{ !cancelled() }}
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 tools/alfred.py note "$NUMBER"
