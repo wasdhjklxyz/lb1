@@ -4,6 +4,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "anim_unk.h"
 #include "gameapi_types.h"
 
 // FUNCTION: LEGOBATMAN 0x0065c4a0
@@ -120,8 +121,6 @@ i32 Obj0065c5e0::Check() {
   return 0;
 }
 
-extern "C" f32 *AnimPlaying(void *packet, i32 animation, i32 target,
-                            i32 source);
 extern f32 FRAMETIME;
 extern i16 ClimbDefault;
 extern i16 g_unk00961a94;
@@ -167,7 +166,7 @@ void FUN_0065c720(Obj65c720 *p) {
     p->f9d0 = a;
   } else {
     if (p->f998 > 0.0f) {
-      if (AnimPlaying(p->pkt, p->f9d0, 0, 0))
+      if (AnimPlaying((ANIMPACKET_s *)p->pkt, p->f9d0, 0, 0))
         p->f998 = p->f998 - FRAMETIME;
     } else {
       i16 a = g_unk00961a98;

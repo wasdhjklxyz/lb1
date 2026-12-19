@@ -7,6 +7,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "anim_unk.h"
 #include "gameapi_types.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
@@ -461,9 +462,6 @@ i32 FUN_00638620(char *obj, char *player) {
   return 1;
 }
 
-extern "C" f32 *AnimPlaying(void *packet, i32 animation, i32 target,
-                            i32 source);
-extern "C" f32 AnimListFrame(void *model, i32 animation, i32 frame);
 extern f32 FRAMETIME;
 extern i32 g_unk00960e4c;
 extern char *Player[];
@@ -474,11 +472,12 @@ void Unk_005d52f0(i32 id);
 void FUN_006386f0(char *obj, i32 flag) {
   if (g_unk00960530 != -1 && *(i8 *)(obj + 0x9db) == g_unk00960530) {
     i32 playing = 0;
-    f32 *p = AnimPlaying(obj + 8, *(i16 *)(obj + 0x9d0), 1, 0);
+    f32 *p =
+        AnimPlaying((ANIMPACKET_s *)(obj + 8), *(i16 *)(obj + 0x9d0), 1, 0);
     if (p != 0) {
       f64 d = *p;
-      if (AnimListFrame(*(void **)(obj + 0x50), *(i16 *)(obj + 0x9d0), 0) <=
-          d) {
+      if (AnimListFrame(*(CHARACTERMODEL_s **)(obj + 0x50),
+                        *(i16 *)(obj + 0x9d0), 0) <= d) {
         playing = 1;
       }
     }

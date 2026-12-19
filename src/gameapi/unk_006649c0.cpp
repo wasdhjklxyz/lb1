@@ -4,6 +4,7 @@
 #include "../nu2api/nucore/numem.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "anim_unk.h"
 
 // FUNCTION: LEGOBATMAN 0x006649c0
 static f32 NuFabs(f32 f);
@@ -95,8 +96,6 @@ i32 FUN_00664d00(char *o) {
 extern i32 g_unk00ab3648;
 extern char *g_unk00ab364c;
 extern i32 g_unk00ab0598;
-f32 AnimListFrame(void *model, i32 animation, i32 frame);
-f32 *AnimPlaying(void *packet, i32 animation, i32 target, i32 source);
 void FUN_00664f90(char *o, f32 *m);
 
 // STUB: LEGOBATMAN 0x00665610
@@ -109,8 +108,9 @@ void FUN_00665610(void) {
     char *o = g_unk00ab364c + i * 0x1648;
     if (*(i8 *)(o + 0x9db) == *(i32 *)&g_unk009605a4 &&
         *(i32 *)(o + 0x9bc) != 0) {
-      frame = AnimListFrame(*(void **)(o + 0x50), *(i16 *)(o + 0x9d0), 0);
-      p = AnimPlaying(o + 8, *(i16 *)(o + 0x9d0), 1, 0);
+      frame = AnimListFrame(*(CHARACTERMODEL_s **)(o + 0x50),
+                            *(i16 *)(o + 0x9d0), 0);
+      p = AnimPlaying((ANIMPACKET_s *)(o + 8), *(i16 *)(o + 0x9d0), 1, 0);
       if ((frame <= 1.0f || p == 0 || *p < frame) &&
           0.0f < *(f32 *)(o + 0x98c)) {
         char *s = *(char **)(o + 0x9bc);

@@ -5,6 +5,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "anim_unk.h"
 #include "gameapi_types.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
@@ -43,8 +44,6 @@ struct HatObjView {
 };
 extern i32 DAT_009605a0;
 extern f32 FRAMETIME;
-f32 AnimListFrame(void *model, i32 animation, i32 frame);
-f32 *AnimPlaying(void *packet, i32 animation, i32 target, i32 source);
 void KillPart(void *part, i32 reason);
 
 void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
@@ -178,9 +177,9 @@ void HatTimerUpdate(HatObjView *o) {
   o->timer = o->timer - FRAMETIME;
   if (o->part != 0)
     o->part->f100 = DAT_00850fac;
-  f32 a = AnimListFrame(o->model, o->anim, 0);
-  f32 b = AnimListFrame(o->model, o->anim, 1);
-  f32 *p = AnimPlaying(o->packet, o->anim, 1, 0);
+  f32 a = AnimListFrame((CHARACTERMODEL_s *)o->model, o->anim, 0);
+  f32 b = AnimListFrame((CHARACTERMODEL_s *)o->model, o->anim, 1);
+  f32 *p = AnimPlaying((ANIMPACKET_s *)o->packet, o->anim, 1, 0);
   if ((a > 1.0f && p != 0 && *p >= a) || o->timer <= 0.0f) {
     if (o->part != 0) {
       o->f1574 = o->part->f240;

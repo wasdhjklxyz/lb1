@@ -1,5 +1,6 @@
 // nu2api/numusic/sfx_unk.cpp: placed by tools/new.py; file name unproven.
 
+#include "../gamelib/crc_unk.h"
 #include "../nucore/common.h"
 #include "../nucore/nustring.h"
 #include "../numath/nufloat.h"
@@ -14,14 +15,12 @@ typedef struct nusoundinfo_s {
   u32 pad14[(0x40 - 0x14) / 4];
 } NUSOUNDINFO;
 
-extern "C" u32 CRC_ProcessStringIgnoreCase(const char *str);
 i32 NuStrNICmp(const char *a, const char *b, i32 n);
 
 // GLOBAL: LEGOBATMAN 0x009f7a30
 extern i16 *g_soundMap;
 // GLOBAL: LEGOBATMAN 0x00a0f7e4
 extern NUSOUNDINFO *g_soundInfo;
-extern "C" u32 *g_crc_table; // crc_unk.c
 
 // FUNCTION: LEGOBATMAN 0x00558d90
 // close: block layout only; orig puts the map/flag "return -1" inline and
@@ -613,7 +612,6 @@ extern char g_sfxConfigFilename[];
 extern u16 g_globalSfxBits[];
 // GLOBAL: LEGOBATMAN 0x009e9468
 extern u16 g_sfxBits[];
-extern "C" void CRC_Init(VARIPTR *cursor, VARIPTR end);
 void NuMemCpy(void *destination, const void *source, u32 count);
 
 // FUNCTION: LEGOBATMAN 0x0055a3b0

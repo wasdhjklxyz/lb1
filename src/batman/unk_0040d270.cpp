@@ -1,6 +1,7 @@
 // batman/unk_0040d270.cpp: TU of unknown name, found by its header-static
 // copies (the functions after them are not matched yet).
 
+#include "../gameapi/anim_unk.h"
 #include "../gameapi/gameapi_types.h"
 #include "../nu2api/nucore/numem.h"
 #include "../nu2api/nucore/nustring.h"
@@ -229,7 +230,6 @@ struct Unk0040e990Ent {
 extern Unk0040e990Ent g_unk009be7dc[8];
 
 extern "C" f32 AnimDuration(i32 id, i32 anim, f32 a, f32 b, i32 c);
-extern "C" f32 AnimListFrame(void *model, i32 animation, i32 frame);
 void GameAudio_PlaySfx(i32 sfx, void *position, i32 flags, i32 volume);
 
 // STUB: LEGOBATMAN 0x0040e830
@@ -258,7 +258,7 @@ void FUN_0040e830(char *o) {
   *(f32 *)(o + 0x98c) = dur;
   i32 anim = *(i16 *)(o + 0x9d0);
   if (*(i32 *)(*(char **)(*(char **)(o + 0x50) + 0xc) + anim * 4) != 0 &&
-      AnimListFrame(*(void **)(o + 0x50), anim, 0) == 0.0f) {
+      AnimListFrame(*(CHARACTERMODEL_s **)(o + 0x50), anim, 0) == 0.0f) {
     *(u32 *)(o + 0x9e4) &= 0xffffffbf;
   } else {
     *(u32 *)(o + 0x9e4) |= 0x40;

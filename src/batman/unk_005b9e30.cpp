@@ -1,6 +1,7 @@
 // batman/unk_005b9e30.cpp: TU of unknown name, found by its header-static
 // copies (the functions after them are not matched yet).
 
+#include "../gameapi/anim_unk.h"
 #include "../gameapi/gizmo_unk.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
@@ -875,8 +876,6 @@ extern u32 g_unk0095f730; // special button
 // GLOBAL: LEGOBATMAN 0x00960e08
 extern i32 g_unk00960e08;
 
-f32 AnimListFrame(void *model, i32 animation, i32 frame);
-f32 *AnimPlaying(void *packet, i32 animation, i32 target, i32 source);
 f32 AnimDuration(i32 id, i32 anim, f32 a, f32 b, i32 c);
 void Unk_ObjAction00402685(void *a, void *obj, i32 b, i32 c, i32 d, i32 e);
 i32 Unk_objInNetWaitContext004019ba(void *obj, i32 context);
@@ -905,9 +904,10 @@ void Lever_MoveCode(WORLDINFO_s *world, GameObject_s *object) {
       if (obj->flags9e4 & 0x40)
         return;
       if (((void **)obj->model->p0c)[obj->anim] != NULL) {
-        f32 end = AnimListFrame(obj->model, obj->anim, 0);
+        f32 end = AnimListFrame((CHARACTERMODEL_s *)obj->model, obj->anim, 0);
         if (end > 0.0f) {
-          f32 *playing = AnimPlaying(obj->anim_packet, obj->anim, 1, 0);
+          f32 *playing =
+              AnimPlaying((ANIMPACKET_s *)obj->anim_packet, obj->anim, 1, 0);
           if (playing != NULL && *playing >= end)
             done = 1;
         }

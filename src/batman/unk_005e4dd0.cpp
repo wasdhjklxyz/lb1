@@ -2,6 +2,7 @@
 // The rest of this TU is the Mac's Tubes file (Tubes_Load ..
 // Tubes_RegisterGizmo 0x5e5d70); callbacks named by their RegisterGizmo slot.
 
+#include "../gameapi/anim_unk.h"
 #include "../gameapi/gameapi_types.h"
 #include "../gameapi/gizmo_unk.h"
 #include "../nu2api/nucore/nustring.h"
@@ -507,8 +508,6 @@ struct Unk5e7900Obj {
   char pad54[0x9d0 - 0x54];
   i16 anim;
 };
-f32 AnimListFrame(void *model, i32 animation, i32 frame);
-f32 *AnimPlaying(void *packet, i32 animation, i32 target, i32 source);
 
 struct Unk5e76b0Ent {
   i16 f0;
@@ -539,7 +538,7 @@ i32 FUN_005e76b0(Unk5e76b0Obj *o) {
   i32 cur = CurrentAnim(o->packet);
   if (cur == -1)
     return 0;
-  f32 *pt = AnimPlaying(o->packet, cur, 1, 0);
+  f32 *pt = AnimPlaying((ANIMPACKET_s *)o->packet, cur, 1, 0);
   if (pt == 0)
     return 0;
   f32 t = *pt;
@@ -564,13 +563,13 @@ i32 FUN_005e76b0(Unk5e76b0Obj *o) {
 
 // FUNCTION: LEGOBATMAN 0x005e7900
 i32 Unk_AnimState(Unk5e7900Obj *c, f32 *out) {
-  f32 frame = AnimListFrame(c->model, c->anim, 2);
+  f32 frame = AnimListFrame((CHARACTERMODEL_s *)c->model, c->anim, 2);
   f32 *p;
   if (out != NULL) {
     *out = frame;
   }
   if (frame > 0.0f) {
-    p = AnimPlaying(c->packet, c->anim, 1, 0);
+    p = AnimPlaying((ANIMPACKET_s *)c->packet, c->anim, 1, 0);
     if (p != NULL && *p >= frame) {
       return 2;
     }

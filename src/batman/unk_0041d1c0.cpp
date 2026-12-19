@@ -2,6 +2,7 @@
 // copies (the functions after them are not matched yet).
 
 #include "../gameapi/ai/aisys_unk.h"
+#include "../gameapi/anim_unk.h"
 #include "../gameapi/area_unk.h"
 #include "../gameapi/gameapi_types.h"
 #include "../gameapi/gameobject_unk.h"
@@ -1150,9 +1151,6 @@ struct AnimObjView {
   char pad0[0x50];
   AnimModelView *model;
 };
-extern "C" f32 *AnimPlaying(void *packet, i32 animation, i32 target,
-                            i32 source);
-extern "C" f32 AnimListFrame(AnimModelView *model, i32 animation, i32 frame);
 extern "C" float NuAnimEndFrame(void *animation_data);
 
 struct Unk424a20Mtx {
@@ -1412,13 +1410,15 @@ static __declspec(noinline) void FUN_004251d0(i32 locator, GameObject_s *obj,
       *(i32 *)(At<char *>(obj, 0x50) + 0x14 + locator * 4) == 0) {
     return;
   }
-  frame = AnimPlaying((char *)obj + 8, At<i16>(obj, 0x9d0), 1, 0);
+  frame =
+      AnimPlaying((ANIMPACKET_s *)((char *)obj + 8), At<i16>(obj, 0x9d0), 1, 0);
   if (frame == 0) {
     return;
   }
   end = NuAnimEndFrame(
       (*(void ***)(At<char *>(obj, 0x50) + 0xc))[At<i16>(obj, 0x9d0)]);
-  start = AnimListFrame(At<AnimModelView *>(obj, 0x50), At<i16>(obj, 0x9d0), 0);
+  start = AnimListFrame((CHARACTERMODEL_s *)At<AnimModelView *>(obj, 0x50),
+                        At<i16>(obj, 0x9d0), 0);
   if (start >= end) {
     return;
   }
@@ -1428,8 +1428,8 @@ static __declspec(noinline) void FUN_004251d0(i32 locator, GameObject_s *obj,
   if (*frame < start) {
     return;
   }
-  marker =
-      AnimListFrame(At<AnimModelView *>(obj, 0x50), At<i16>(obj, 0x9d0), 1);
+  marker = AnimListFrame((CHARACTERMODEL_s *)At<AnimModelView *>(obj, 0x50),
+                         At<i16>(obj, 0x9d0), 1);
   if (marker <= start) {
     return;
   }
@@ -1471,7 +1471,7 @@ static __declspec(noinline) void FUN_004251d0(i32 locator, GameObject_s *obj,
 // FUNCTION: LEGOBATMAN 0x00425560
 static __declspec(noinline) i32 AnimFrameFraction_00425560(AnimObjView *obj,
                                                            i32 anim, f32 *out) {
-  f32 *cur = AnimPlaying((char *)obj + 8, anim, 1, 1);
+  f32 *cur = AnimPlaying((ANIMPACKET_s *)((char *)obj + 8), anim, 1, 1);
   f32 end;
   f32 start;
   f32 last;
@@ -1479,11 +1479,11 @@ static __declspec(noinline) i32 AnimFrameFraction_00425560(AnimObjView *obj,
     return 0;
   }
   end = NuAnimEndFrame(obj->model->anims[anim]);
-  start = AnimListFrame(obj->model, anim, 0);
+  start = AnimListFrame((CHARACTERMODEL_s *)obj->model, anim, 0);
   if (start < 1.0f) {
     return 0;
   }
-  last = AnimListFrame(obj->model, anim, 1);
+  last = AnimListFrame((CHARACTERMODEL_s *)obj->model, anim, 1);
   if (last < 1.0f) {
     return 0;
   }
@@ -1525,13 +1525,15 @@ static __declspec(noinline) void FUN_004256d0(i32 locator, GameObject_s *obj,
       *(i32 *)(At<char *>(obj, 0x50) + 0x14 + locator * 4) == 0) {
     return;
   }
-  frame = AnimPlaying((char *)obj + 8, At<i16>(obj, 0x9d0), 1, 0);
+  frame =
+      AnimPlaying((ANIMPACKET_s *)((char *)obj + 8), At<i16>(obj, 0x9d0), 1, 0);
   if (frame == 0) {
     return;
   }
   end = NuAnimEndFrame(
       (*(void ***)(At<char *>(obj, 0x50) + 0xc))[At<i16>(obj, 0x9d0)]);
-  start = AnimListFrame(At<AnimModelView *>(obj, 0x50), At<i16>(obj, 0x9d0), 0);
+  start = AnimListFrame((CHARACTERMODEL_s *)At<AnimModelView *>(obj, 0x50),
+                        At<i16>(obj, 0x9d0), 0);
   if (start >= end) {
     return;
   }
@@ -1541,13 +1543,13 @@ static __declspec(noinline) void FUN_004256d0(i32 locator, GameObject_s *obj,
   if (*frame < start) {
     return;
   }
-  fade_start =
-      AnimListFrame(At<AnimModelView *>(obj, 0x50), At<i16>(obj, 0x9d0), 1);
+  fade_start = AnimListFrame((CHARACTERMODEL_s *)At<AnimModelView *>(obj, 0x50),
+                             At<i16>(obj, 0x9d0), 1);
   if (fade_start <= start) {
     return;
   }
-  fade_end =
-      AnimListFrame(At<AnimModelView *>(obj, 0x50), At<i16>(obj, 0x9d0), 2);
+  fade_end = AnimListFrame((CHARACTERMODEL_s *)At<AnimModelView *>(obj, 0x50),
+                           At<i16>(obj, 0x9d0), 2);
   if (fade_end < fade_start) {
     fade_end = fade_start;
   }
@@ -1595,7 +1597,7 @@ static __declspec(noinline) void FUN_004256d0(i32 locator, GameObject_s *obj,
 // FUNCTION: LEGOBATMAN 0x00425af0
 static __declspec(noinline) i32 AnimFrameFraction_00425af0(AnimObjView *obj,
                                                            i32 anim, f32 *out) {
-  f32 *cur = AnimPlaying((char *)obj + 8, anim, 1, 1);
+  f32 *cur = AnimPlaying((ANIMPACKET_s *)((char *)obj + 8), anim, 1, 1);
   f32 end;
   f32 start;
   f32 last;
@@ -1603,11 +1605,11 @@ static __declspec(noinline) i32 AnimFrameFraction_00425af0(AnimObjView *obj,
     return 0;
   }
   end = NuAnimEndFrame(obj->model->anims[anim]);
-  start = AnimListFrame(obj->model, anim, 0);
+  start = AnimListFrame((CHARACTERMODEL_s *)obj->model, anim, 0);
   if (start < 1.0f) {
     return 0;
   }
-  last = AnimListFrame(obj->model, anim, 1);
+  last = AnimListFrame((CHARACTERMODEL_s *)obj->model, anim, 1);
   if (last < 1.0f) {
     return 0;
   }

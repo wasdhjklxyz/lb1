@@ -6,6 +6,7 @@
 #include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "anim_unk.h"
 #include "gameapi_types.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
@@ -276,7 +277,6 @@ struct SMObj0062ef90 {
   char pad9df[0x9e4 - 0x9df];
   u32 f9e4;
 };
-extern f32 *AnimPlaying(void *packet, i32 animation, i32 target, i32 source);
 
 // FUNCTION: LEGOBATMAN 0x0062ef90
 f32 *__fastcall FUN_0062ef90(SMObj0062ef90 *obj) {
@@ -286,17 +286,17 @@ f32 *__fastcall FUN_0062ef90(SMObj0062ef90 *obj) {
         SMMove0062f070 *m =
             (SMMove0062f070 *)((char *)SpecialMoves + obj->b9de * 0x9c);
         if (obj->f9e4 & 0x400) {
-          return AnimPlaying(obj->packet, (i16)m->w4, 1, 1);
+          return AnimPlaying((ANIMPACKET_s *)obj->packet, (i16)m->w4, 1, 1);
         }
-        return AnimPlaying(obj->packet, (i16)m->w0, 1, 1);
+        return AnimPlaying((ANIMPACKET_s *)obj->packet, (i16)m->w0, 1, 1);
       } else if (obj->b9db == g_unk0096052c) {
         SMMove0062f070 *m =
             (SMMove0062f070 *)((char *)SpecialMoves + obj->b9de * 0x9c);
         u16 v = m->w6;
         if ((i16)v != -1 && (obj->p9a8->f9e4 & 0x400)) {
-          return AnimPlaying(obj->packet, (i16)v, 1, 1);
+          return AnimPlaying((ANIMPACKET_s *)obj->packet, (i16)v, 1, 1);
         }
-        return AnimPlaying(obj->packet, (i16)m->w2, 1, 1);
+        return AnimPlaying((ANIMPACKET_s *)obj->packet, (i16)m->w2, 1, 1);
       }
     }
   }

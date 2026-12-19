@@ -6,6 +6,7 @@
 // and the PC NuSinApprox copy (0x557ef0) and the register-arg static matrix
 // helpers right before CRC_Init are called from as far as 0x57d660.
 
+#include "crc_unk.h"
 #include "../nucore/common.h"
 #include "../numath/nuinline_unk.h"
 #include "../numath/numtx_inline_unk.h"
@@ -45,7 +46,7 @@ i32 g_crc_initialised;
 u32 *g_crc_table;
 
 // FUNCTION: LEGOBATMAN 0x00558290
-void CRC_Init(VARIPTR *buffer_start) {
+void CRC_Init(VARIPTR *buffer_start, VARIPTR buffer_end) {
   u32 i;
   u32 crc;
   u32 top;

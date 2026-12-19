@@ -7,6 +7,7 @@
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig.h"
+#include "anim_unk.h"
 #include "area_unk.h"
 #include "gameapi_types.h"
 #include <string.h>
@@ -2632,7 +2633,6 @@ void SetWeaponOut(GameObject_s *object) {
   }
 }
 
-struct ANIMPACKET_s;
 i32 CurrentAnim(ANIMPACKET_s *packet);
 i32 GameAudio_GetPlrSfxBits(void *object_ptr);
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
@@ -2678,7 +2678,6 @@ void FastWeaponOut(GameObject_s *object, i32 force_sound) {
 }
 
 extern i32 (*Fighting_WeaponOutActionFn)(GameObject_s *);
-f32 AnimListFrame(void *model, i32 animation, i32 frame);
 extern "C" float NuAnimEndFrame(void *animation_data);
 f32 AnimDuration(i32 id, i32 anim, f32 a, f32 b, i32 c);
 // FUNCTION: LEGOBATMAN 0x006397b0
@@ -2693,12 +2692,12 @@ void SlowWeaponOut(GameObject_s *object) {
       action = Fighting_WeaponOutActionFn(object);
       if (action != -1 && ((void **)object->p50->p0c)[action] != NULL) {
         end = NuAnimEndFrame(((void **)object->p50->p0c)[action]);
-        start = AnimListFrame(object->p50, action, 0);
+        start = AnimListFrame((CHARACTERMODEL_s *)object->p50, action, 0);
         if (start < 1.0f) {
           start = 1.0f;
         }
         if (start >= 1.0f && start < end) {
-          finish = AnimListFrame(object->p50, action, 1);
+          finish = AnimListFrame((CHARACTERMODEL_s *)object->p50, action, 1);
           if (finish > end) {
             finish = end;
           }
@@ -2745,7 +2744,7 @@ void WeaponOutCode(GameObject_s *object) {
     object->weapon_scale = 0.0f;
     return;
   }
-  start = AnimListFrame(object->p50, object->s9d0, 0);
+  start = AnimListFrame((CHARACTERMODEL_s *)object->p50, object->s9d0, 0);
   if (DecTimer(&object->f98c) <= 0.0f) {
     object->b9db = -1;
     if (object->weapon_scale != 0.0f) {
@@ -2761,7 +2760,7 @@ void WeaponOutCode(GameObject_s *object) {
       return;
     }
   }
-  end = AnimListFrame(object->p50, object->s9d0, 1);
+  end = AnimListFrame((CHARACTERMODEL_s *)object->p50, object->s9d0, 1);
   object->weapon_scale_state = 1;
   object->weapon_scale_rate =
       1.0f / AnimDuration(object->type15b0, object->s9d0, start, end, 0);
@@ -2960,12 +2959,12 @@ void SlowWeaponIn(GameObject_s *object) {
       }
       if (((void **)object->p50->p0c)[action] != NULL) {
         end = NuAnimEndFrame(((void **)object->p50->p0c)[action]);
-        start = AnimListFrame(object->p50, action, 0);
+        start = AnimListFrame((CHARACTERMODEL_s *)object->p50, action, 0);
         if (start < 1.0f) {
           start = 1.0f;
         }
         if (start >= 1.0f && start < end) {
-          finish = AnimListFrame(object->p50, action, 1);
+          finish = AnimListFrame((CHARACTERMODEL_s *)object->p50, action, 1);
           if (finish > end) {
             finish = end;
           }

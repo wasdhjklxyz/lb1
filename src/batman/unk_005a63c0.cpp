@@ -2,6 +2,7 @@
 // The rest of this TU is the Mac's Techno file (.. Technos_RegisterGizmo
 // 0x5a82d0); callbacks named by their RegisterGizmo slot.
 
+#include "../gameapi/anim_unk.h"
 #include "../gameapi/gameapi_types.h"
 #include "../gameapi/gizmo_unk.h"
 #include "../nu2api/nucore/nustring.h"
@@ -484,8 +485,6 @@ struct Unk5a7970Obj {
 };
 extern i32 obstacle_gizmotype_id;
 extern f32 FRAMETIME;
-extern "C" f32 *AnimPlaying(void *packet, i32 animation, i32 target,
-                            i32 source);
 void PlaySfxById(i32 sfx_id, nuvec_s *position);
 i32 ParticlesPerSecond(f32 particles_per_second, f32 frame_time);
 void NewBuzzFrames(void *pad, i32 frames, i32);
@@ -494,7 +493,7 @@ void NewBuzzFrames(void *pad, i32 frames, i32);
 i32 FUN_005a7970(Unk5a7970Obj *obj, i32 anim, f32 *out) {
   if (LEGOCONTEXT_TECHNO != -1 && obj->f9db == LEGOCONTEXT_TECHNO &&
       obj->ent != 0 && anim != -1 && obj->f9d0 == anim &&
-      AnimPlaying(obj->packet, anim, 0, 0) != 0) {
+      AnimPlaying((ANIMPACKET_s *)obj->packet, anim, 0, 0) != 0) {
     i32 kind = -1;
     Unk5a7970Gz *gz = obj->ent->gz;
     if (gz != 0 && obj->ent->f83 == 3 && gz->type == obstacle_gizmotype_id) {
