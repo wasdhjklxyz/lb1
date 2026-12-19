@@ -293,7 +293,6 @@ extern NUMTX vmtx;
 extern NUMTX VisibilityPrimaryPlaneMatrix;
 // GLOBAL: LEGOBATMAN 0x029edc30
 extern NUMTX VisibilityAlternatePlaneMatrix;
-void NuMtxMulH(NUMTX *, const NUMTX *, const NUMTX *);
 
 // FUNCTION: LEGOBATMAN 0x006fd3a0
 static __declspec(noinline) void VisibilityAbsoluteFour(NUVEC4 *destination,

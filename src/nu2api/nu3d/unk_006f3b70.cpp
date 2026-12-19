@@ -1083,13 +1083,12 @@ extern NUMTX g_unk009a7010;
 extern NUMTX g_unk009a7050;
 void FUN_0072ffc0(i32 a, i32 b);
 void FUN_0071a710(Unk6f1e80Vp *out);
-void FUN_00692930(NUMTX *dst, NUMTX *a, Unk6f1e80Vp *b);
 
 // FUNCTION: LEGOBATMAN 0x006f1e80
 void FUN_006f1e80(i32 a) {
   FUN_0072ffc0(a, 0);
   FUN_0071a710(&g_unk009a6f50);
-  FUN_00692930(&g_unk009a7050, &g_unk009a6fd0, &g_unk009a6f50);
+  NuMtxMulH(&g_unk009a7050, &g_unk009a6fd0, (NUMTX *)&g_unk009a6f50);
   g_unk009a7010 = g_unk009a7050;
 }
 
@@ -1120,7 +1119,7 @@ void FUN_006f1ed0(NUMTX *m, f32 a, f32 b, f32 c, f32 d, f32 e) {
   cam.f5c = e;
   FUN_0072ffc0(&cam, 0);
   FUN_0071a710(&g_unk009a6f50);
-  FUN_00692930(&g_unk009a7050, &g_unk009a6fd0, &g_unk009a6f50);
+  NuMtxMulH(&g_unk009a7050, &g_unk009a6fd0, (NUMTX *)&g_unk009a6f50);
   g_unk009a7010 = g_unk009a7050;
   PCDeviceSetTransform(2, &g_unk009a6ed0);
   PCDeviceSetTransform(3, &g_unk009a6f10);

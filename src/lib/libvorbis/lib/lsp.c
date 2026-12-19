@@ -461,7 +461,7 @@ int vorbis_lpc_to_lsp(float *lpc,float *lsp,int m){
 }
 
 // FUNCTION: LEGOBATMAN 0x00557d00
-void Unk_00557d00(void) {}
+void Unk_00557d00(const char *fmt, ...) {}
 
 // FUNCTION: LEGOBATMAN 0x00557d10
 void Unk_00557d10(void) {}

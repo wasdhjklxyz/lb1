@@ -1804,7 +1804,6 @@ void *NuScratchAlloc128(i32 size);
 extern "C" void NuScratchRelease(void);
 extern "C" void NuVec4MtxTransformVU0(nuvec4_s *out, nuvec4_s *in, numtx_s *m);
 void Unk_00691d80(NUVEC4 *out, NUVEC4 *input, f32 scale);
-void *FUN_00692930(void *dst, const void *src, unsigned int n);
 f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
 extern "C" f32 NuFsqrt(f32 f);
 
@@ -1857,7 +1856,7 @@ void FUN_007228d0(i32 paused) {
   saved_seed = g_unk009a7278;
   vertices = (NUVEC4 *)NuScratchAlloc128(0x80);
   g_unk009a6f90.m22 = 1.0f;
-  FUN_00692930(&g_unk009a7050, &g_unk009a7050, (unsigned int)&g_unk009a6f90);
+  NuMtxMulH(&g_unk009a7050, &g_unk009a7050, &g_unk009a6f90);
   aspect = (f32)g_unk029f3f74 / g_unk029f3f78;
 
   for (i = 0; i < NuLgtLaserCnt; ++i) {

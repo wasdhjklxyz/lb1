@@ -360,7 +360,7 @@ struct Unk00693010Shader {
   i32 ref_count;
 };
 
-extern "C" void *__stdcall Unk_0076a176(void *, const void *, unsigned int);
+extern "C" NUMTX *__stdcall Unk_0076a176(NUMTX *, const NUMTX *, const NUMTX *);
 
 // FUNCTION: LEGOBATMAN 0x006928c0
 void FUN_006928c0(NUVEC *out, NUVEC *v, NUMTX *m) {
@@ -372,8 +372,8 @@ void FUN_006928c0(NUVEC *out, NUVEC *v, NUMTX *m) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00692930
-void *FUN_00692930(void *dst, const void *src, unsigned int n) {
-  return Unk_0076a176(dst, src, n);
+NUMTX *NuMtxMulH(NUMTX *dst, const NUMTX *a, const NUMTX *b) {
+  return Unk_0076a176(dst, a, b);
 }
 
 // FUNCTION: LEGOBATMAN 0x00692a90

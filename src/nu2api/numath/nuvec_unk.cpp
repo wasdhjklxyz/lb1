@@ -1726,8 +1726,6 @@ void NuMtxTruncate24Bit(NUMTX *out, NUMTX *input) {
   memcpy(&out->m33, &packed.bits, sizeof(out->m33));
 }
 
-void NuMtxMulH(NUMTX *, const NUMTX *, const NUMTX *);
-
 // from saga-pc nu2api/numath_includes.cpp
 // FUNCTION: LEGOBATMAN 0x00688590
 void NuMtx24BitCorrection(NUMTX *correction, NUMTX *matrix) {

@@ -3797,9 +3797,8 @@ extern i32 lightning_col[2];
 void ForceLightning_Origin(GameObject_s *obj, nuvec_s *primary,
                            nuvec_s *secondary);
 f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
-extern "C" void NuLgtLaser(i32 type, f32 sizew, f32 sizel, f32 sizewab,
-                           nuvec_s *pos, nuvec_s *dir, i32 col, f32 endw,
-                           f32 len);
+void NuLgtLaser(i32 type, f32 sizew, f32 sizel, f32 sizewab, nuvec_s *pos,
+                nuvec_s *dir, u32 col, f32 endw, f32 len);
 void PlaySfx(char *name, nuvec_s *pos);
 
 // GLOBAL: LEGOBATMAN 0x00961104

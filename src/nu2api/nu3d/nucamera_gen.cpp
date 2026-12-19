@@ -221,8 +221,6 @@ void NuCameraTransformView(NUVEC *view, NUVEC *world, i32 count,
 extern nuvec_s g_unk029f3d50;
 f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
-void NuMtxMulH(NUMTX *, const NUMTX *, const NUMTX *);
-
 f32 NuVecMtxTransformH(NUVEC *, NUVEC *, struct numtx_s *);
 
 // from saga-pc nu2api/nu3d_includes.cpp

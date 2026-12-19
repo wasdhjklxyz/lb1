@@ -902,7 +902,8 @@ extern int g_unk009e6dfc;
 extern int g_unk0094ead8;
 
 // STUB: LEGOBATMAN 0x005354c0
-void NuSoundPlay3dLoopSfx(const float *pos, int chan, int vol, int p4, int p5) {
+void NuSoundPlay3dLoopSfx(const float *pos, int chan, int vol, int p4, int p5,
+                          float p6, int p7, float p8, float p9) {
   NUVEC local;
   int v;
   int h;

@@ -1,5 +1,6 @@
 // batman/jumping_unk.cpp: placed by tools/new.py; file name unproven.
 
+#include "../gameapi/anim_unk.h"
 #include "../gameapi/gameapi_types.h"
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/numath/nuinline_unk.h"
@@ -14,13 +15,8 @@
 
 static i32 NuASin(f32 sin);
 
-struct ANIMPACKET_s;
-struct CHARACTERMODEL_s;
 struct nupad_s;
 struct GameObject_s;
-extern f32 *AnimPlaying(ANIMPACKET_s *packet, i32 animation, i32 target,
-                        i32 source);
-extern f32 AnimListFrame(CHARACTERMODEL_s *model, i32 animation, i32 frame);
 extern i32 KillGameObject(GameObject_s *obj, i32 a, i32 b);
 // JOBJ-BEGIN
 struct JPad;

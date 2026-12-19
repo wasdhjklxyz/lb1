@@ -5,6 +5,7 @@
 
 #include "../nu2api_types.h"
 #include "../nucore/common.h"
+#include "../numath/numtx.h"
 #include "../numath/nutrig_unk.h"
 #include "nu3d_types.h"
 #include "nucamera.h"
@@ -691,8 +692,6 @@ void FUN_00706c90(char *p) {
 struct Unk707da0Mtx {
   f32 f[16];
 };
-void FUN_00692930(Unk707da0Mtx *dst, Unk707da0Mtx *a, Unk707da0Mtx *b);
-void FUN_00692930(NUMTX *dst, NUMTX *a, NUMTX *b);
 
 void NuMtxSetIdentity(Unk707da0Mtx *m);
 void NuVecNeg(NUVEC *out, NUVEC *v);
@@ -743,9 +742,9 @@ static void FUN_00707da0(Unk707da0Mtx *in, char *out) {
   m.f[13] = 0.0f;
   m.f[14] = -1.0f;
   m.f[15] = 1.0f;
-  FUN_00692930(&a, in, in + 1);
+  NuMtxMulH((NUMTX *)&a, (NUMTX *)in, (NUMTX *)(in + 1));
   b = a;
-  FUN_00692930(&c, &b, &m);
+  NuMtxMulH((NUMTX *)&c, (NUMTX *)&b, (NUMTX *)&m);
   *(Unk707da0Mtx *)(out + 0x10) = c;
 }
 
@@ -771,9 +770,9 @@ static void FUN_00707e60(Unk707da0Mtx *in, char *out) {
   m.f[13] = 0.0f;
   m.f[14] = -1.0f;
   m.f[15] = 1.0f;
-  FUN_00692930(&a, in, in + 1);
+  NuMtxMulH((NUMTX *)&a, (NUMTX *)in, (NUMTX *)(in + 1));
   b = a;
-  FUN_00692930(&c, &b, &m);
+  NuMtxMulH((NUMTX *)&c, (NUMTX *)&b, (NUMTX *)&m);
   *(Unk707da0Mtx *)(out + 0x10) = c;
 }
 
@@ -801,9 +800,9 @@ static void FUN_00707f20(char *light, char *out) {
   NUMTX result;
   NuMtxInvH(&inv, (const NUMTX *)(light + 0x60));
   copy1 = inv;
-  FUN_00692930(&product, &copy1, (NUMTX *)(out + 0x10));
+  NuMtxMulH(&product, &copy1, (NUMTX *)(out + 0x10));
   copy2 = product;
-  FUN_00692930(&result, &copy2, &g_unk00897df0);
+  NuMtxMulH(&result, &copy2, &g_unk00897df0);
   *(NUMTX *)(out + 0x50) = result;
 }
 
@@ -863,8 +862,6 @@ void NuSSAOFilterGen::destroyTextureResources() {}
 
 // FUNCTION: LEGOBATMAN 0x00704130
 void NuSSAOFilterGen::render() {}
-
-#include "../numath/numtx.h"
 
 // TCS layout, from saga-pc legoapi/legoapi_types.h
 struct OccluderSet { // size 0xa0
@@ -1153,7 +1150,7 @@ bool OccluderSet::IsOccludedOBB(const NUVEC *minimum, const NUVEC *maximum,
   OccluderVertexSet(&corners[7], maximum->x, minimum->y, minimum->z, 1.0f);
   NUMTX transform;
   if (matrix) {
-    FUN_00692930(&transform, (NUMTX *)matrix, &projection_matrix);
+    NuMtxMulH(&transform, (NUMTX *)matrix, &projection_matrix);
   } else {
     NuMtxCopyRaw(&transform, &projection_matrix);
   }

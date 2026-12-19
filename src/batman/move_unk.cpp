@@ -3,6 +3,7 @@
 #include "../nu2api/nucore/common.h"
 #include <stddef.h>
 
+#include "../gameapi/anim_unk.h"
 #include "../gameapi/gameobject_unk.h"
 #include "../nu2api/numath/nutrig.h"
 #include "batman_types.h"
@@ -717,8 +718,6 @@ extern f32 ForceGlowTime;
 extern f32 ForceGlowHoldDuration;
 // GLOBAL: LEGOBATMAN 0x00942e74
 static f32 ForceGlowRadiusMultiplier = 1.125f;
-extern "C" f32 *AnimPlaying(void *packet, i32 animation, i32 target,
-                            i32 source);
 void NuSpecialGetRadius(nuhspecial_s *sp, nuvec_s *center, f32 *radius);
 void FUN_006928c0(nuvec_s *out, nuvec_s *v, DrawMtx *m);
 struct Unk0062bf20;
@@ -757,8 +756,10 @@ static void ForceGlowCode(MoveObj *object, i32 model) {
     }
   } else if ((object->flags_1fc & 0x80) == 0 && object->glow.glow_kind == 0 &&
              object->character_context != 8 &&
-             AnimPlaying(&object->anim_packet, 0xb, 1, 1) == NULL &&
-             AnimPlaying(&object->anim_packet, 0x27, 1, 1) == NULL) {
+             AnimPlaying((ANIMPACKET_s *)&object->anim_packet, 0xb, 1, 1) ==
+                 NULL &&
+             AnimPlaying((ANIMPACKET_s *)&object->anim_packet, 0x27, 1, 1) ==
+                 NULL) {
     target = 0.0f;
   } else {
     target = ForceGlowTime;
@@ -1028,7 +1029,6 @@ void MoveForceThrowKeep(MoveObj *object, i32 pressed) {
 extern u32 Unk0095f734;
 // GLOBAL: LEGOBATMAN 0x009371a0
 extern char Unk009371a0;
-f32 AnimListFrame(void *model, i32 animation, i32 frame);
 void PlaySfx(char *name, nuvec_s *position);
 i32 FindGameMsgs(i32 type, i32 unused, i32 clear, i32 player, void *a, void *b);
 f32 AnimDuration(i32 character_id, i32 animation, f32 start_frame,
@@ -1038,16 +1038,16 @@ f32 AnimDuration(i32 character_id, i32 animation, f32 start_frame,
 // from saga-pc legogame/move.cpp FireBountyHunterRocket (object in esi)
 static void FireBountyHunterRocket(MoveObj *object) {
   if (object->character_context == 0x14) {
-    f32 *playing =
-        AnimPlaying(&object->anim_packet, (i16)object->context_animation, 1, 0);
+    f32 *playing = AnimPlaying((ANIMPACKET_s *)&object->anim_packet,
+                               (i16)object->context_animation, 1, 0);
     f32 release_frame;
     f32 remaining;
     if (playing == NULL) {
       return;
     }
     if ((object->rocket_shot_fired & 1) == 0) {
-      release_frame =
-          AnimListFrame(object->model, (i16)object->context_animation, 0);
+      release_frame = AnimListFrame((CHARACTERMODEL_s *)object->model,
+                                    (i16)object->context_animation, 0);
       if (release_frame >= 1.0f && *playing >= release_frame) {
         object->rocket_shot_fired |= 1;
         object->flags_e20 |= 0x10;
@@ -1331,7 +1331,6 @@ extern i16 Unk00941774;
 extern f32 Unk009612e4;
 // GLOBAL: LEGOBATMAN 0x00936fd0
 extern char Unk00936fd0;
-void AnimListFrameArray(MoveModel *model, i32 animation, f32 *frames);
 i32 DeactivatePlayer(GameObject_s *obj, f32 time, GameObject_s *by);
 void FastWeaponOut(GameObject_s *obj, i32 force_sound);
 i32 AddGameDebris(APIDEBRISSYS_s *system, i32 type, nuvec_s *position);
@@ -1348,12 +1347,14 @@ static void CommunicateCode(MoveObj *object, i32 pressed) {
   i32 i;
   i32 random;
   if (object->character_context == 0x1a) {
-    frame = AnimPlaying(&object->anim_packet, object->context_animation, 1, 0);
+    frame = AnimPlaying((ANIMPACKET_s *)&object->anim_packet,
+                        object->context_animation, 1, 0);
     if (frame == NULL) {
       return;
     }
     if (pressed == 0) {
-      AnimListFrameArray(object->model, object->context_animation, events);
+      AnimListFrameArray((CHARACTERMODEL_s *)object->model,
+                         object->context_animation, events);
       if (events[0] >= 1.0f && events[1] >= 1.0f && events[2] >= 1.0f &&
           events[3] >= 1.0f) {
         if (*frame <= events[0]) {
@@ -1437,9 +1438,8 @@ extern i32 lightning_col[2];
 void ForceLightning_Origin(GameObject_s *obj, nuvec_s *primary,
                            nuvec_s *secondary);
 f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
-extern "C" void NuLgtLaser(i32 type, f32 sizew, f32 sizel, f32 sizewab,
-                           nuvec_s *pos, nuvec_s *dir, i32 col, f32 endw,
-                           f32 len);
+void NuLgtLaser(i32 type, f32 sizew, f32 sizel, f32 sizewab, nuvec_s *pos,
+                nuvec_s *dir, u32 col, f32 endw, f32 len);
 
 // FUNCTION: LEGOBATMAN 0x004c70e0
 // register-convention static (lightning_index in esi); its caller 0x4c7390 is
