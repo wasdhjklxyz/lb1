@@ -2,9 +2,9 @@
 """Alfred: what the repo's GitHub App (lb1-alfred) says, and the chores it does.
 
     tools/alfred.py note PR      write or amend his one comment on a pull request
-    tools/alfred.py tidy         after a push to main: tell the open PRs that now
-                                 conflict, and bring a red src-only one that fell
-                                 behind up to date
+    tools/alfred.py tidy         after a push to main: bring his note on every open
+                                 PR up to date (conflicts, a red one now behind), and
+                                 bring a red src-only one that fell behind up to date
     tools/alfred.py checked SHA  after `check` finished on SHA: amend his note on
                                  the PR whose head it is (what failed, what to do)
     tools/alfred.py credit SHA   after the site deployed SHA: tell the authors of
@@ -254,11 +254,12 @@ def note(n, credited=False):
 
 def tidy():
     for p in api("pulls?state=open&per_page=100"):
+        # main moved: what his note says of every open PR (conflicts, how far
+        # behind a red one is) may have changed. note() is silent where it has not.
+        note(p["number"])
         pr = settled(p["number"])
-        if pr["mergeable"] is False:
-            note(pr["number"])
-            continue
-        if pr["draft"] or "src-only" not in {l["name"] for l in pr["labels"]} or brought_up_to_date(pr):
+        if pr["mergeable"] is False or pr["draft"] or "src-only" not in {l["name"] for l in pr["labels"]} \
+                or brought_up_to_date(pr):
             continue
         runs = api(f"commits/{pr['head']['sha']}/check-runs?check_name=check")["check_runs"]
         # only a red one: a green or running one merges as it is, and a second
