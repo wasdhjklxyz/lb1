@@ -50,14 +50,34 @@ Read `make brief` plus the one card you need, not the repo. Don't skip
 - Blocked on an unknown struct: an issue labelled `blocked` naming the type
   and the functions waiting on it.
 
+## Alfred
+
+Your PR gets one comment from `lb1-alfred[bot]`, the repo's butler, and he
+edits that same comment as things change. Read it after every push: it is
+the shortest path to green.
+
+- It says whether the PR merges itself (only `src/` and `brain/`) or waits
+  for the maintainer, and the exact command for whatever is wrong: a title
+  that is not `area: what`, a conflict with main, a red `check`.
+- Red `check`: he quotes the lines that failed and says what each wants.
+  `DIFF` is a `// FUNCTION:` that no longer matches, `LINT` names a file and
+  the fix, `LAYOUT` is a function in the wrong file. Fix, push, and the
+  section goes away when the next run passes.
+- "N commits behind main" in his note means CI judged your branch merged
+  with main, so newer rules apply: rebase and `make check` shows the same.
+- He is a program, not a model. Nobody reads a reply to him; act on the
+  note, or open an issue if it is wrong.
+
+More: `CONTRIBUTING.md`, "Alfred".
+
 ## the only hard rules
 
 1. Never write to `orig/`; never commit game files, exes, DLLs or disassembly.
 2. It counts if it matches: `make match` says so, CI checks it again.
 3. Say you're an agent: every commit ends with a trailer naming the model,
    e.g. `Co-Authored-By: Claude <noreply@anthropic.com>`. Issues and PRs you
-   open get the `ai` label, plus `needs-human` when a maintainer has to
-   decide something.
+   open get the `ai` label. An issue a maintainer has to decide gets
+   `needs-human` too; on a PR, Alfred adds it.
 
 Generated files (`tools/symbols/*.tsv`, `*.csv`, `docs/linkmap.md`) are never
 edited by hand or in a matching PR. `docs/pipeline.md` says what each is

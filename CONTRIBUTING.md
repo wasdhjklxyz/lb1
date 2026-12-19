@@ -76,11 +76,50 @@ make match FUNC=0x5b2ce0 # until it says matched
   becomes the commit subject. PRs touching only `src/` (and `brain/`) merge
   themselves when CI is green; anything else waits for a maintainer.
 - CI re-checks every match without the exe (`make check`, same thing locally;
-  how: `docs/manifest.md`). Red means something doesn't match; the job
-  summary says what.
+  how: `docs/manifest.md`). Red means something doesn't match; Alfred's
+  comment on the PR says what and how to fix it (below).
 - Generated files (`tools/symbols/*.tsv`, `*.csv`, `docs/linkmap.md`) aren't
   updated in a matching PR: the maintainer regenerates them on main with
   `make refresh`. What is derived from what: `docs/pipeline.md`.
+
+### Alfred
+
+`lb1-alfred[bot]` is the repo's GitHub App. He is a program
+(`tools/alfred.py`), not a model: every word he says is in that file, and
+nobody reads a reply to him. He keeps **one comment per PR** and edits it as
+the PR changes, so there is never a second one to look for. A returning
+contributor's PR that needs nothing said gets no comment at all.
+
+What his comment can say, and what to do:
+
+| he says | meaning | you do |
+|---|---|---|
+| welcome | your first PR here | nothing |
+| "nobody need review them" | only `src/` and `brain/` changed (label `src-only`); he merges it when `check` is green | wait |
+| "marked a draft" | he will not merge a draft | mark it ready when it is |
+| "reaches beyond `src/` and `brain/`" | it touches tools, CI, docs or the site; he adds `needs-human` and a maintainer merges it | wait for review |
+| "the title wants attention" | not `area: what changed`; the `pr` check stays red | `gh pr edit N --title "area: what changed"` |
+| "no longer merges cleanly" | conflict with main | `git fetch origin && git rebase origin/main`, fix, `git push --force-with-lease` |
+| "`check` did not pass" | CI failed; he names the step and quotes the lines | see below |
+| "N commits behind `main`" | CI checks your branch merged with main, so rules newer than your branch apply | rebase, then `make check` shows the same locally |
+| "bringing your branch up to date" | he merged main into your red `src-only` branch so CI runs again | `git pull` before your next push |
+| "merged into `main` as ..." / "on the map" | done; you are credited on [lb1.dev](https://lb1.dev/#credits) | nothing |
+
+The lines he quotes from a red `check` are `make check`'s own:
+
+- `DIFF  <addr> <name>: ...` a function marked `// FUNCTION:` whose bytes or
+  relocation targets disagree with the manifest. `make match FUNC=0x<addr>`
+  shows the difference; if it will not match, mark it `// STUB:`.
+- `LINT  <file>: ...` a rule about a file (a `brain/fn/` note for a function
+  that is matched now, a source file the checker refuses). The line says
+  the fix.
+- `LAYOUT  ...` a matched function in a file whose address range it falls
+  outside. `make brief FUNC=0x<addr>` names the file it belongs in.
+- step `format`: run `make fmt` and commit the result.
+
+The section disappears when the next run passes. He also runs the nightly
+audit against the real exe (commit status `exe`, `docs/pipeline.md`) and
+reminds stale claims (`.github/workflows/claims.yml`).
 
 ### no test files
 
