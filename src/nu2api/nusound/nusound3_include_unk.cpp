@@ -2,13 +2,14 @@
 // unproven.
 
 #include "../nucore/common.h"
+#include "../nucore/numem.h"
+#include "../nucore/nustring.h"
+#include "../numath/nurand.h"
 #include "../numusic/numusic_unk.h"
 #include "nusound_types.h"
 
 typedef struct nusound_filename_info_s nusound_filename_info_s;
 
-// GLOBAL: LEGOBATMAN 0x00a95dc0
-extern NuMusic music_man;
 // GLOBAL: LEGOBATMAN 0x0095d910
 extern char *audio_ps2_music_ext;
 // GLOBAL: LEGOBATMAN 0x00a958f0
@@ -104,10 +105,7 @@ struct LEVELDATA_s {
   u8 camera_judder_distance;
 };
 
-struct WORLDINFO_s {
-  u8 pad0[0x12c];
-  LEVELDATA_s *current_level;
-};
+#include "../../batman/worldinfo_unk.h"
 
 // GLOBAL: LEGOBATMAN 0x00aca574
 extern i32 VehicleArea;
@@ -116,7 +114,6 @@ extern GAMECAMERA_s *GameCam;
 // GLOBAL: LEGOBATMAN 0x00960894
 extern WORLDINFO_s *WORLD;
 
-i32 qrand(void);
 f32 NuVecDist(NUVEC *v0, NUVEC *v1, NUVEC *d);
 
 static inline f32 NuFabs(f32 f) {
@@ -283,7 +280,6 @@ struct SfxNamePair005a0e40 {
   char *name;
   u32 idx;
 };
-extern "C" void *memset(void *, int, unsigned);
 extern GameAudioView005a0e40 *GameAudio;
 extern GameAudioView005a0e40 GameAudio_Default;
 extern SfxNamePair005a0e40 g_sfxNames005a0e40[];
@@ -291,8 +287,6 @@ NuFParView005a0e40 *NuFParCreate(char *filename);
 i32 NuFParGetLine(NuFParView005a0e40 *p);
 i32 NuFParGetWord(NuFParView005a0e40 *p);
 void NuFParDestroy(NuFParView005a0e40 *p);
-i32 NuStrCpy(char *dst, const char *src);
-i32 NuStrICmp(const char *a, const char *b);
 i32 GetSfxId(char *name);
 void SetUnk006bf590(i32 a, i32 b, i32 c, i32 d);
 

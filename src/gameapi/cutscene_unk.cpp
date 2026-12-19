@@ -3,7 +3,9 @@
 
 #include "../nu2api/nu3d/nuspecial.h"
 #include "../nu2api/nucore/common.h"
+#include "../nu2api/nucore/numem.h"
 #include "../nu2api/nucore/nustring.h"
+#include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nuvec.h"
 #include "../nu2api/numusic/numusic_unk.h"
@@ -104,11 +106,6 @@ struct CUTINFO_s {
 // GLOBAL: LEGOBATMAN 0x00acb77c
 static CUTINFO_s *CS_CutInfo;
 
-struct nufpar_s {
-  unsigned char pad0[0x910];
-  char *word_buf; // 0x910
-};
-
 i32 NuFParGetWord(NUFPAR *parser);
 f32 NuAToF(char *string);
 
@@ -180,7 +177,6 @@ NUFPAR *NuFParCreate(char *filename);
 i32 NuFParGetLine(NUFPAR *parser);
 void NuFParDestroy(NUFPAR *parser);
 void Unk_00618700(char *, char *, char *);
-void NuMemCpy(void *dst, const void *src, u32 n);
 
 // FUNCTION: LEGOBATMAN 0x006188c0
 void CutScenes_ConfigureList(char *filename, VARIPTR *buffer, VARIPTR end) {
@@ -428,8 +424,6 @@ void CS_go_through_door(NUFPAR *parser) {
   if (NuFParGetWord(parser) != 0 && NuStrLen(parser->word_buf) < 0x10)
     NuStrCpy(CS_CutInfo->door_name, parser->word_buf);
 }
-
-extern NuMusic music_man;
 
 // FUNCTION: LEGOBATMAN 0x00619200
 void CS_sfx(NUFPAR *parser) {
@@ -1684,8 +1678,6 @@ i32 NuFParGetLine(NUFPAR *parser);
 void NuFParDestroy(NUFPAR *parser);
 i32 Unk_00618700(char *name);
 i32 FUN_00674860(const char *name);
-i32 NuStrLen(const char *s);
-void NuMemCpy(void *destination, const void *source, u32 count);
 AREADATA *Area_FindByName(char *name, i32 *indexDest);
 extern int (*g_cutAccept_acb808)(CfgClip_unk *);
 extern void *g_CutsceneValue_00acb804;

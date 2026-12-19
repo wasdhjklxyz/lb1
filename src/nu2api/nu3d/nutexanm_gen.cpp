@@ -3,6 +3,12 @@
 // 16-bit opcodes in a program block.
 
 #include "../nucore/common.h"
+#include "../nucore/nufile.h"
+#include "../nucore/nustring.h"
+#include "../nucore/nuthread.h"
+#include "../numath/nufloat.h"
+#include "../numath/nurand.h"
+#include "../numath/nutrig.h"
 #include "nu3d_types.h"
 #include <string.h>
 
@@ -505,9 +511,6 @@ static u32 nta_sig_on = 0;
 
 static u32 nta_sig_old = 0;
 
-extern int NuFileOpen(char *path, int mode);
-extern void NuFileClose(int file);
-
 // FUNCTION: LEGOBATMAN 0x007121a0
 NuTexAnmProg *NuTexAnimProgReadScript(char *path, VARIPTR *buffer, VARIPTR end,
                                       i32 fps) {
@@ -618,8 +621,6 @@ void NuTexAnimResetList(TEXTURE_ANIMATION *animation) {
 
 // TCS layout, from saga-pc nu2api/nu3d/nutexanm.h
 
-void NuThreadCriticalSectionEnd(i32 cs);
-
 void NuTexAnimEnvProc(PC_TEXTURE_ANIM_ENV *environment);
 
 extern u16 script_mask;
@@ -627,8 +628,6 @@ extern u16 script_mask;
 static u16 nta_script_mask = 0;
 
 static i32 nta_iframetime = 0;
-
-void NuThreadCriticalSectionBegin(i32 cs);
 
 static i32 nutexanm_critical_section = -1;
 
@@ -710,14 +709,7 @@ typedef struct NUANIM_LEGACY_CHUNK { // size 0xc
 
 // TCS layout, from saga-pc nu2api/nu3d/nu3d_includes.h
 
-// TCS layout, from saga-pc nu2api/nu3d/nu3d_includes.h
-typedef struct NUHGOBJ_RENDER_PART { // size 0x14
-  const char *name;                  // 0x00
-  nuhspecial_s **rigid;              // 0x04
-  nuhspecial_s *smooth;              // 0x08
-  nuhspecial_s **alternate_rigid;    // 0x0c
-  nuhspecial_s *alternate_smooth;    // 0x10
-} NUHGOBJ_RENDER_PART;
+#include "nuhgobj_unk.h"
 
 // TCS layout, from saga-pc nu2api/nu3d/nu3d_includes.h
 
@@ -732,37 +724,6 @@ typedef struct NUANIM_LEGACY_HEADER {  // size 0x10
   i32 chunk_count;                     // 0x8
   struct NUANIM_LEGACY_CHUNK **chunks; // 0xc
 } NUANIM_LEGACY_HEADER;
-
-// TCS layout, from saga-pc nu2api/nu3d/nu3d_includes.h
-typedef struct NUHGOBJ_EVAL {               // size 0x1c4
-  u8 unknown_0[0xc];                        // 0x000
-  struct numtl_s **materials;               // 0x00c
-  i32 material_count;                       // 0x010
-  u8 unknown_14[0x4c];                      // 0x014
-  i32 texture_count;                        // 0x060
-  NUHGOBJ_TEXTURE_ANIM *textures;           // 0x064
-  u8 unknown_68[0xa8];                      // 0x068
-  struct nudisplay_list_s *display_list;    // 0x110
-  u8 data_0x114[84];                        // 0x114
-  i32 joint_count;                          // 0x168
-  NUHGOBJ_EVAL_JOINT *joints;               // 0x16c
-  NUMTX *bind_matrices;                     // 0x170
-  NUMTX *inverse_bind;                      // 0x174
-  i32 joint_override_map_count;             // 0x178
-  u8 *joint_override_map;                   // 0x17c
-  u8 data_0x180[4];                         // 0x180
-  NUHGOBJ_POI *points;                      // 0x184
-  i32 point_index_count;                    // 0x188
-  u8 *point_index_map;                      // 0x18c
-  i32 render_count;                         // 0x190
-  NUHGOBJ_RENDER_PART *render_parts;        // 0x194
-  u8 unknown_198[4];                        // 0x198
-  struct PC_HG_SHADOW_GROUP *shadow_groups; // 0x19c
-  u8 suppress_shadow_points;                // 0x1a0
-  u8 unknown_1a1[11];                       // 0x1a1
-  NUVEC bounds_min;                         // 0x1ac
-  NUVEC bounds_max;                         // 0x1b8
-} NUHGOBJ_EVAL;
 
 void NuMtxMulVU0(NUMTX *result, NUMTX *left, NUMTX *right);
 
@@ -785,8 +746,6 @@ void NuTexAnimRestart(void) {
     NuTexAnimResetList((TEXTURE_ANIMATION *)list->first);
   }
 }
-
-int NuStrICmp(const char *a, const char *b);
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc nu2api/nu3d_includes.cpp
@@ -1248,15 +1207,11 @@ void WindShear(NUMTX *output, NUMTX *input, i32 wind_scale, i32 wind_speed) {
 
 void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 
-i32 NuAtan2D(f32 dx, f32 dy);
-
 extern i32 g_unk029f3f84;
 
 // FUNCTION: LEGOBATMAN 0x007141b0
 void SetUnk029f3f84(i32 v) { g_unk029f3f84 = v; }
 
-i32 qrand(void);
-extern "C" f32 NuFsqrt(f32 f);
 extern "C" void NuVec4MtxTransformVU0(void *out, void *in, void *m);
 
 struct Unk7142e0Mtx {

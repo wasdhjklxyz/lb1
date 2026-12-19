@@ -89,6 +89,7 @@ i32 Grabber_IsActiveGrabber(GameObject_s *object) {
 }
 
 #include "../nu2api/nucore/nustring.h"
+#include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
@@ -102,11 +103,6 @@ static void NuVec4Copy(f32 *dst, f32 *src);
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 // FUNCTION: LEGOBATMAN 0x00600910
 static void NuMtxRotateXInline(f32 *m, i32 a);
-
-typedef struct nufpar_s {
-  u8 pad0[0x910];
-  char *word_buf; // 0x910
-} NUFPAR;
 
 i32 NuFParGetWord(NUFPAR *parser);
 i32 NuFParGetInt(NUFPAR *parser);
@@ -408,8 +404,6 @@ extern Unk601a40Obj *g_unk009ca220;
 extern Unk601a40Obj *g_unk00ab364c;
 extern i32 g_unk00ab3648;
 
-int NuStrCpy(char *dst, const char *src);
-void NuStrCat(char *dst, const char *src);
 void GizmoActivate(void *gizmo_sys, void *gizmo, i32 active, i32 b);
 i32 GizmoBlowupBlowup(void *blowup, i32 effects, i32 hit_type, i32 a, void *b,
                       i32 c);

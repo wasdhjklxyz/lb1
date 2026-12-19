@@ -2,6 +2,9 @@
 
 #include "../batman/worldinfo_unk.h"
 #include "../nu2api/nucore/common.h"
+#include "../nu2api/nucore/numem.h"
+#include "../nu2api/nucore/nustring.h"
+#include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/numtx.h"
 #include "../nu2api/numath/nuvec.h"
 #include <stddef.h>
@@ -16,18 +19,12 @@ struct RIPPLEEFFECT_s {
   void *material;          // 0x24
 };
 
-typedef struct nufpar_s {
-  u32 pad0[0x910 / 4];
-  char *word_buf; // 0x910
-} NUFPAR;
-
 NUFPAR *NuFParCreateMem(char *name, char *buffer, i32 bufferSize);
 void NuFParPushCom(NUFPAR *parser, void *commands);
 i32 NuFParGetLine(NUFPAR *parser);
 i32 NuFParGetWord(NUFPAR *parser);
 i32 NuFParInterpretWord(NUFPAR *parser);
 void NuFParDestroy(NUFPAR *parser);
-i32 NuStrICmp(const char *a, const char *b);
 void InitRippleMtl(char *name, void **material, VARIPTR *buf, VARIPTR *end);
 
 // GLOBAL: LEGOBATMAN 0x00967130
@@ -38,8 +35,6 @@ extern WORLDINFO_s *RE_worldinfo;
 extern RIPPLEEFFECT_s *RE_rippleeffect;
 
 i32 NuFParGetInt(NUFPAR *parser);
-int NuStrLen(const char *s);
-int NuStrCpy(char *dst, const char *src);
 
 // FUNCTION: LEGOBATMAN 0x00655b50
 void RE_texture_name(NUFPAR *parser) {
@@ -204,8 +199,6 @@ static RIPPLE_NODE *RippleAllocPool(VARIPTR *buffer, i32 count) {
   eraselist = RippleAllocEraseList(buffer, count);
   return nodes;
 }
-
-extern "C" void *memset(void *, int, unsigned int);
 
 struct RippleResetView {
   u16 count;
@@ -657,7 +650,6 @@ static f32 NuSinApprox(i32 angle);
 static f32 NuCosApprox(i32 angle);
 
 WORLDINFO_s *WorldInfo_CurrentlyLoading(void);
-extern "C" char *NuStrIStr(char *str, char *sub);
 int NuAToI(const char *s);
 
 // WORLDINFO +0x53b4

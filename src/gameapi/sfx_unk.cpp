@@ -1,6 +1,8 @@
 // gameapi/sfx_unk.cpp: placed by tools/new.py; file name unproven.
 
 #include "../nu2api/nucore/common.h"
+#include "../nu2api/nucore/nustring.h"
+#include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numusic/numusic_types.h"
 #include "gameapi_types.h"
 #include <stdio.h>
@@ -31,6 +33,7 @@ void AddVariableShotDebrisEffectTimed5(i32, NUVEC *, NUVEC *, NUVEC *, i32, f32,
 
 extern f32 debris_time_increment;
 
+#include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
 
 struct SfxMtxEntry {
@@ -99,7 +102,6 @@ struct SpEff {
   char pad411[3];
   f32 trail_time;
 };
-extern "C" f32 NuFsqrt(f32);
 float NuRandFloatSeeded(unsigned int *seed);
 void NuVecRotateZ(NUVEC *out, NUVEC *v, i32 a);
 void NuVecRotateY(NUVEC *v, NUVEC *v0, i32 a);
@@ -2040,18 +2042,12 @@ void LoadSpecialSfxFile(WORLDINFO *world) {
   }
 }
 
-typedef struct nufpar_s {
-  u32 pad0[0x910 / 4];
-  char *word_buf; // 0x910
-} NUFPAR;
-
 NUFPAR *NuFParCreate(char *file);
 i32 NuFParGetLine(NUFPAR *parser);
 i32 NuFParGetWord(NUFPAR *parser);
 i32 NuFParGetInt(NUFPAR *parser);
 f32 NuFParGetFloat(NUFPAR *parser);
 void NuFParDestroy(NUFPAR *parser);
-i32 NuStrICmp(const char *a, const char *b);
 i32 CharIDFromName(char *name);
 i32 ActionFromName(char *name);
 

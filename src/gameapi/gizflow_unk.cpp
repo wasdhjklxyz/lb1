@@ -4,6 +4,7 @@
 
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/nustring.h"
+#include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include <stddef.h>
 
@@ -11,15 +12,9 @@
 // FUNCTION: LEGOBATMAN 0x00653460
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 
-typedef struct nufpar_s {
-  u8 pad0[0x910];
-  char *word_buf; // 0x910
-} NUFPAR;
-
 i32 NuFParGetWord(NUFPAR *parser);
 i32 NuFParGetInt(NUFPAR *parser);
 f32 NuFParGetFloat(NUFPAR *parser);
-void NuStrNCpy(char *dst, const char *src, i32 n);
 
 struct GIZMOSYS_s;
 i32 GizmoGetTypeIDByName(GIZMOSYS_s *gizmo_sys, char *name);
@@ -544,7 +539,6 @@ void xConditionType(NUFPAR *parser) {
 void xMonitorInputs(NUFPAR *parser) { load_flowbox->state_flags |= 0x200; }
 
 struct FLOWBOXACTION_s;
-int NuStrCmp(const char *a, const char *b);
 
 struct GIZACTIONDEFN_s {
   char *name; // 0x0

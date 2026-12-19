@@ -8,6 +8,7 @@
 #include "../nu2api/nu3d/nu3d_types.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
+#include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "worldinfo_unk.h"
 #include <stddef.h>
@@ -592,7 +593,6 @@ void FUN_0041e4f0(char *obj) {
 }
 // write it here
 
-i32 qrand(void);
 f32 _AnimDuration(i32 a, i32 b, f32 c, f32 d, i32 e);
 extern f32 g_unk02a14db0;
 struct AnimTabs {

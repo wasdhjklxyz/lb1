@@ -7,6 +7,10 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "../../nu2api/nufile/nufpar.h"
+#include "../../nu2api/numath/nufloat.h"
+#include "../../nu2api/numath/nurand.h"
+#include "../../nu2api/numath/nutrig.h"
 #include "ai_types.h"
 #include "aisys_unk.h"
 
@@ -117,14 +121,8 @@ static char *AIScriptCopyString(char *str, VARIPTR *buf, VARIPTR *buf_end) {
   return dst;
 }
 
-typedef struct nufpar_s {
-  u8 pad0[0x910];
-  char *word_buf; // 0x910
-} NUFPAR;
-
 i32 NuFParGetWord(NUFPAR *parser);
 f32 NuFParGetFloat(NUFPAR *parser);
-void NuStrNCpy(char *dst, const char *src, i32 n);
 
 struct AISCRIPTCONST_s {
   char name[0x20]; // 0x00
@@ -611,7 +609,6 @@ struct Unk6a3880Obj {
   Unk6a3880Pos *pd0;
 };
 f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-extern "C" f32 NuFsqrt(f32 f);
 
 // FUNCTION: LEGOBATMAN 0x006a3880
 f32 AIUnk_DistToObjPos(Unk6a3880Sys *sys, void *unused, Unk6a3880Obj *obj) {
@@ -770,7 +767,6 @@ struct Unk6a42c0Packet {
   Unk6a42c0Target *target;
 };
 f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-extern "C" f32 NuFsqrt(f32 f);
 
 // FUNCTION: LEGOBATMAN 0x006a42c0
 f32 AIUnk_DistToTargets(Unk6a42c0Sys *sys, Unk6a42c0Packet *packet, i32 enabled,
@@ -832,8 +828,6 @@ extern f32 (*GetMaxViewHeightFn)(i32 model_id);
 extern f32 (*GetMinViewHeightFn)(i32 model_id);
 
 #include <stdlib.h>
-
-i32 NuAtan2D(f32 dx, f32 dy);
 
 static i32 AiAngDiff(i32 a, i32 b) {
   i32 difference = (a - b) & 0xffff;
@@ -1029,8 +1023,6 @@ f32 Condition_Timer(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                     AIPACKET_s *packet, char *str, void *argument) {
   return process->script_timer;
 }
-
-f32 NuRandFloat(void);
 
 // FUNCTION: LEGOBATMAN 0x006a3550
 f32 Condition_Random(AISYS_s *sys, AISCRIPTPROCESS_s *process,

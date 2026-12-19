@@ -5,6 +5,7 @@
 #include "../gameapi/gameapi_types.h"
 #include "../gameapi/gizmo_unk.h"
 #include "../nu2api/nucore/nustring.h"
+#include "../nu2api/numath/nutrig.h"
 #include "worldinfo_unk.h"
 #include <stddef.h>
 
@@ -327,6 +328,7 @@ void GizActions_PlayRadio(GIZFLOW_s *flow, FLOWBOX_s *box, char **args,
     PlayRadio(special, blowup, loop);
 }
 
+#include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "worldinfo_unk.h"
@@ -535,11 +537,6 @@ struct GIZFORCESYS_s {
   void *pool; // 0x14
   u8 pad18[0x158 - 0x18];
 };
-
-typedef struct nufpar_s {
-  u8 pad0[0x910];
-  char *word_buf; // 0x910
-} NUFPAR;
 
 typedef struct nufpcomjmp_s {
   char *fn_name;
@@ -988,8 +985,6 @@ nuvec_s *GizmoForce_GetPos(GIZMO_s *gizmo) {
     return &((GIZFORCE_s *)gizmo->object)->position;
   return NULL;
 }
-
-i32 NuAtan2D(f32 dx, f32 dy);
 
 struct UnkIdData {
   u8 pad0[2];

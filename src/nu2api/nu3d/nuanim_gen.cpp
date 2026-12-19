@@ -2,6 +2,8 @@
 // (NuAnimDataChunkDestroy).
 
 #include "../nu2api_types.h"
+#include "../nucore/nufile.h"
+#include "../nucore/nustring.h"
 #include "nu3d_types.h"
 #include <string.h>
 
@@ -31,9 +33,7 @@ struct nuanimcurveset_s {
   unsigned char pad0d[3];
 };
 
-int NuFileOpen(char *path, int mode);
 int NuFileRead(int file, void *dst, int size);
-void NuFileClose(int file);
 
 // FUNCTION: LEGOBATMAN 0x0070b190
 int NuAnimDataFindVersion(char *path) {
@@ -335,51 +335,13 @@ extern "C" float NuAnimEndFrame(void *animation_data) {
 
 #include "../nucore/common.h"
 
-// TCS layout, from saga-pc nu2api/nu3d/nu3d_includes.h
-typedef struct NUHGOBJ_RENDER_PART { // size 0x14
-  const char *name;                  // 0x00
-  nuhspecial_s **rigid;              // 0x04
-  nuhspecial_s *smooth;              // 0x08
-  nuhspecial_s **alternate_rigid;    // 0x0c
-  nuhspecial_s *alternate_smooth;    // 0x10
-} NUHGOBJ_RENDER_PART;
+#include "nuhgobj_unk.h"
 
 // TCS layout, from saga-pc nu2api/nu3d/nu3d_includes.h
 
 // TCS layout, from saga-pc nu2api/nu3d/nu3d_includes.h
 
 // TCS layout, from saga-pc nu2api/nu3d/nu3d_includes.h
-
-// TCS layout, from saga-pc nu2api/nu3d/nu3d_includes.h
-typedef struct NUHGOBJ_EVAL {               // size 0x1c4
-  u8 unknown_0[0xc];                        // 0x000
-  struct numtl_s **materials;               // 0x00c
-  i32 material_count;                       // 0x010
-  u8 unknown_14[0x4c];                      // 0x014
-  i32 texture_count;                        // 0x060
-  NUHGOBJ_TEXTURE_ANIM *textures;           // 0x064
-  u8 unknown_68[0xa8];                      // 0x068
-  struct nudisplay_list_s *display_list;    // 0x110
-  u8 data_0x114[84];                        // 0x114
-  i32 joint_count;                          // 0x168
-  NUHGOBJ_EVAL_JOINT *joints;               // 0x16c
-  NUMTX *bind_matrices;                     // 0x170
-  NUMTX *inverse_bind;                      // 0x174
-  i32 joint_override_map_count;             // 0x178
-  u8 *joint_override_map;                   // 0x17c
-  u8 data_0x180[4];                         // 0x180
-  NUHGOBJ_POI *points;                      // 0x184
-  i32 point_index_count;                    // 0x188
-  u8 *point_index_map;                      // 0x18c
-  i32 render_count;                         // 0x190
-  NUHGOBJ_RENDER_PART *render_parts;        // 0x194
-  u8 unknown_198[4];                        // 0x198
-  struct PC_HG_SHADOW_GROUP *shadow_groups; // 0x19c
-  u8 suppress_shadow_points;                // 0x1a0
-  u8 unknown_1a1[11];                       // 0x1a1
-  NUVEC bounds_min;                         // 0x1ac
-  NUVEC bounds_max;                         // 0x1b8
-} NUHGOBJ_EVAL;
 
 // FUNCTION: LEGOBATMAN 0x0070b990
 extern "C" float NuAnimEndFrame_0070b990(void *animation_data) {
@@ -794,7 +756,6 @@ struct SpecHandleView {
   void *special;
   SpecDispView *display_special;
 };
-extern "C" i32 NuStrICmp(const char *a, const char *b);
 // GLOBAL: LEGOBATMAN 0x029f3f04
 extern i32 special_debug;
 void Unk_006fced0(char *name);
@@ -1275,8 +1236,6 @@ __declspec(noinline) QFntLoadResult *FUN_0072db00(const char **path, i32 a,
   return font;
 }
 
-extern "C" int NuStrFixExtPlatform(char *dst, char *src, char *ext,
-                                   int dst_size, char *platform);
 extern "C" __int64 NuFileOpenSize(i32 id);
 void Unk_006fcec0(void);
 

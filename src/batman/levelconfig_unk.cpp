@@ -2,6 +2,7 @@
 // (0x004aa400..0x004aac20), reached through the keyword table at 0x0093faa8
 
 #include "../gameapi/gameapi_types.h"
+#include "../nu2api/nucore/nustring.h"
 #include "batman_types.h"
 #include "leveldata_unk.h"
 

@@ -4,6 +4,8 @@
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
+#include "../nu2api/numath/nurand.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "batman_types.h"
 #include "worldinfo_unk.h"
@@ -524,7 +526,6 @@ u32 FUN_005dd240(JObj *object, f32 range, f32 a, f32 b, i32 mode, i32 c, i32 d,
                  i32 e, i32 f, i32 g, i32 h);
 u16 GamePad_InputAngle(GameObject_s *object, void *pad);
 f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-extern "C" i32 NuAtan2D(f32 dx, f32 dy);
 i32 RotDiff(u16 current, u16 target);
 // GLOBAL: LEGOBATMAN 0x00965618
 extern i32 g_unk00965618;
@@ -860,7 +861,6 @@ extern const f64 g_unk00858a78;
 void GameAudio_PlaySfxAndSetVolume(i32 sfx, nuvec_s *position, f32 volume);
 void NewBuzzFrames(u32 *pad, i32 frames, i32 unused);
 f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-i32 qrand(void);
 
 // STUB: LEGOBATMAN 0x004b9d10
 static void FUN_004b9d10(Obj4b9d10 *p) {
@@ -1266,7 +1266,6 @@ static void IsTurnRequested(JObj *object, u16 input_angle, i32 *turn,
 }
 
 f32 SeekValF(f32 current, f32 target, f32 rate);
-i32 qrand(void);
 
 struct Unk4be500Obj {
   char pad0[0x9db];

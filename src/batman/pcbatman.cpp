@@ -1,3 +1,4 @@
+#include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
 
@@ -696,8 +697,6 @@ void PC_CONTROL_SCREEN::ClearTextKeys(void) {
   }
 }
 
-i32 NuStrLen(const char *text);
-
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc legoapi/control_setup.cpp
 // FUNCTION: LEGOBATMAN 0x004057f0
@@ -733,8 +732,6 @@ u32 PC_CONTROL_SCREEN::HashString(const char *string) {
 }
 
 void TextDecode(char *source, u8 *destination);
-
-i32 NuStrCpy(char *dst, const char *src);
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc legoapi/control_setup.cpp
@@ -1463,7 +1460,6 @@ f32 PC_CONTROL_SCREEN::DrawText(char *string, f32 x, f32 y, f32 z,
                colour >> 8, colour >> 16, colour >> 24);
   return height;
 }
-extern "C" char *NuStrChr(char *s, char c);
 
 // FUNCTION: LEGOBATMAN 0x00407130
 // from saga-pc legoapi/control_setup.cpp

@@ -1,23 +1,10 @@
 // nu2api/nufile/nufpar_unk.cpp: placed by tools/new.py; file name unproven.
 
+#include "../nucore/nufile.h"
 #include "../nucore/nustring.h"
+#include "nufpar.h"
 
 typedef u16 NUWCHAR16;
-
-typedef struct nufpar_s {
-  u32 pad0[2];
-  char file_name[0x100]; // 0x08
-  u32 pad108[(0x910 - 0x108) / 4];
-  char *word_buf; // 0x910
-  u32 pad914[(0x920 - 0x914) / 4];
-  i32 line_pos; // 0x920
-  u32 pad924[(0x930 - 0x924) / 4];
-  struct nufpcomjump_s *jump_ctx[8];  // 0x930
-  struct nufpcomjump_s *jump_ctx2[8]; // 0x950
-  i32 command_pos;                    // 0x970
-  u32 pad974;
-  char is_utf16; // 0x978
-} NUFPAR;
 
 i32 NuFParGetWord(NUFPAR *parser);
 void NuUnicodeToAscii(char *dst, NUWCHAR16 *src);
@@ -123,7 +110,6 @@ struct numemfile_s {
 extern numemfile_s memfiles[20];
 
 NUFPAR *NuFParOpen(NUFILE file_handle);
-void NuFileClose(NUFILE file);
 
 static inline NUFILE NuMemFileOpen(void *buf, i32 buf_size, i32 mode) {
   i32 i;

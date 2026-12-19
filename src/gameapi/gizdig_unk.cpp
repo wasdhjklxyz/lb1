@@ -4,7 +4,10 @@
 #include "../batman/worldinfo_unk.h"
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/nustring.h"
+#include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/nurand.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "gizmo_unk.h"
 
@@ -17,11 +20,6 @@ static f32 NuSinApprox(i32 angle);
 static f32 NuCosApprox(i32 angle);
 // FUNCTION: LEGOBATMAN 0x0063af30
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
-
-typedef struct nufpar_s {
-  u8 pad0[0x910];
-  char *word_buf; // 0x910
-} NUFPAR;
 
 typedef struct nufpcomjmp_s {
   char *fn_name;
@@ -209,9 +207,6 @@ typedef struct GIZDIGPROGRESS_s {
 // GLOBAL: LEGOBATMAN 0x009604cc
 extern i32 g_unk009604cc; // the dig special move
 
-i32 NuStrLen(const char *s);
-int NuStrICmp(const char *a, const char *b);
-i32 NuAtan2D(f32 dx, f32 dy);
 void AddGizmo(GIZMOSYS_s *gizmo_sys, i32 type_id, void *a, void *object);
 void *GameBufferAlloc(variptr_u *buf, variptr_u *buf_end, i32 size);
 void *GizmoBufferAlloc(VARIPTR *buf, VARIPTR *buf_end, i32 size);
@@ -915,7 +910,6 @@ extern i16 g_unk00961a6c;
 extern i16 g_unk00961a70;
 extern i16 g_unk00961a74;
 extern i16 g_unk00961a78;
-i32 qrand(void);
 
 // STUB: LEGOBATMAN 0x0063c870
 static void FUN_0063c870(Unk63c870Obj *o) {

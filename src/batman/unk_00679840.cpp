@@ -4,6 +4,8 @@
 
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/nustring.h"
+#include "../nu2api/nufile/nufpar.h"
+#include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include <string.h>
 
@@ -31,11 +33,6 @@ static void NuVecScaleInline(f32 *dst, f32 *src, f32 s);
 // FUNCTION: LEGOBATMAN 0x00678c50
 static f32 NuVecMagSqrInline(f32 *v);
 
-typedef struct nufpar_s {
-  unsigned char pad0[0x910];
-  char *word_buf; // 0x910
-} NUFPAR;
-
 i32 NuFParGetWord(NUFPAR *parser);
 f32 NuFParGetFloat(NUFPAR *parser);
 i32 NuFParGetInt(NUFPAR *parser);
@@ -60,8 +57,6 @@ struct WMAREA_s {
   u8 pad85[0x8e - 0x85];
   i8 b8e; // 0x8e
 };
-
-extern "C" f32 NuFsqrt(f32 f);
 
 // Mac: class VuVec.
 struct __declspec(align(16)) VuVec {

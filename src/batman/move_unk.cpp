@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include "../gameapi/gameobject_unk.h"
+#include "../nu2api/numath/nutrig.h"
 #include "batman_types.h"
 
 // GLOBAL: LEGOBATMAN 0x009cb09c
@@ -86,7 +87,6 @@ extern char g_unk00937060;
 struct CHEAT_s;
 i32 Cheat_IsOn(CHEAT_s *cheat);
 i32 FaceOpponent(GameObject_s *object, nuvec_s *position);
-i32 NuAtan2D(f32 dx, f32 dy);
 
 // FUNCTION: LEGOBATMAN 0x004c95d0
 i32 Move_FaceTarget(MvFaceObj *o) {

@@ -3,6 +3,7 @@
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numath/nuvec.h"
 #include "gameapi_types.h"
@@ -17,6 +18,7 @@ static f32 NuSinApprox(i32 angle);
 // FUNCTION: LEGOBATMAN 0x00614820
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 
+#include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuplane.h"
 
 typedef struct DOORSPLINE_s {
@@ -151,11 +153,6 @@ i32 Door_Start;
 
 // GLOBAL: LEGOBATMAN 0x00963654
 i32 Door_NextSock = -1;
-
-typedef struct nufpar_s {
-  u32 pad0[0x910 / 4];
-  char *word_buf; // 0x910
-} NUFPAR;
 
 NUFPAR *NuFParCreateMem(char *name, char *buffer, i32 bufferSize);
 void NuFParPushCom(NUFPAR *parser, void *commands);
@@ -304,7 +301,6 @@ void Door_SetCutCam(DOOR_s *door) {
 extern PLAYERSTARTENTRY PlayerStart[8];
 
 void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-i32 NuAtan2D(f32 dx, f32 dy);
 
 typedef struct LEVELDATA_s {
   u8 pad00[0x64];
@@ -476,8 +472,6 @@ void D_level_freeplay(NUFPAR *parser) {
 
 WORLDINFO_s *WorldInfo_CurrentlyLoading(void);
 void *CutScene_Find(void *cutscene_sys, char *name);
-
-i32 NuStrICmp(const char *a, const char *b);
 
 // annotated in batman/aiactions_unk.cpp (0x00ad68ec)
 // GLOBAL: LEGOBATMAN 0x0095fd48

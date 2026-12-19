@@ -7,6 +7,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
+#include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numath/nuvec.h"
 
@@ -74,7 +75,6 @@ extern CharSysView2 *apicharsys;
 extern GCDataView2 *GCDataList;
 i32 NuHGobjGetLayerIndex(const char *name, void *object);
 
-i32 qrand(void);
 extern u8 g_unk00936b4c[];
 extern u8 g_unk00936b50[];
 extern u8 g_unk00936b54[];

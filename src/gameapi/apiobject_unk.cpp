@@ -2,7 +2,10 @@
 // legoapi/items/base/apiobject.cpp; Batman file name unproven.
 
 #include "../nu2api/nucore/common.h"
+#include "../nu2api/nucore/numem.h"
+#include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/nurand.h"
 #include "gameapi_types.h"
 #include <stddef.h>
 #include <string.h>
@@ -274,8 +277,6 @@ void APIObjectDestroyAll(APIOBJECTSYS_s *system) {
 u32 NuRandInt(void);
 
 #include "gameobject_unk.h"
-
-extern "C" f32 NuFsqrt(f32 f);
 
 i32 NewRayCast(NUVEC *position, NUVEC *movement, f32 radius, i32 scan_flags);
 
@@ -665,7 +666,6 @@ i32 APIObjectCollision(GameObject_s *first, GameObject_s *second) {
 }
 
 static f32 NuSinApprox(i32 angle);
-f32 NuRandFloat(void);
 
 struct Unk596f10Obj {
   char pad0[0x68];
@@ -1020,7 +1020,6 @@ struct Unk598e00Sys {
 extern Unk598e00Sys *g_unk00a94740;
 extern i32 g_unk00a94744;
 extern i32 g_unk00a94748;
-extern "C" int NuStrCmp(const char *a, const char *b);
 
 // STUB: LEGOBATMAN 0x00598e00
 static i32 FUN_00598e00(char *name, char *buf, i32 flag) {
@@ -1539,8 +1538,6 @@ void ResetMiniAnimPacket(MINIANIMPACKET_s *packet, i32 animation) {
     packet->flags = 4;
   }
 }
-
-f32 NuRandFloat(void);
 
 // FUNCTION: LEGOBATMAN 0x0059a7a0
 void SetMiniAnimTimeRandom(CHARACTERMODEL_s *model, MINIANIMPACKET_s *packet) {
@@ -2321,8 +2318,6 @@ NUFPAR *NuFParCreate(char *filename);
 i32 NuFParGetLine(NUFPAR *parser);
 i32 NuFParGetWord(NUFPAR *parser);
 void NuFParDestroy(NUFPAR *parser);
-void NuStrLwr(char *dst, const char *src);
-void NuMemCpy(void *dst, const void *src, u32 n);
 void FUN_00595e80(...);
 
 // FUNCTION: LEGOBATMAN 0x0059c5a0

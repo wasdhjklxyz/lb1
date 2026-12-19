@@ -3,7 +3,11 @@
 
 #include "../gameapi/area_unk.h"
 #include "../gameapi/gameapi_types.h"
+#include "../nu2api/nucore/nustring.h"
+#include "../nu2api/nufile/nufpar.h"
+#include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numusic/numusic_unk.h"
 #include "batman_types.h"
@@ -27,9 +31,6 @@ void Cheats_TurnOff(i32 cheat);
 extern i32 Paused;
 // GLOBAL: LEGOBATMAN 0x00ab0940
 extern i32 NetPaused;
-
-// GLOBAL: LEGOBATMAN 0x00a95dc0
-extern NuMusic music_man;
 
 class InteractiveDisplay;
 class InteractiveDisplayManager {
@@ -407,7 +408,6 @@ void InitChallenge(i32 area) {
   g_unk00aca434 = 0;
 }
 
-i32 qrand(void);
 void ResetGameMessages(void);
 
 // GLOBAL: LEGOBATMAN 0x009cb33c
@@ -451,7 +451,6 @@ void MenuUpdateEndChallenge(MENU_s *menu) {
   }
 }
 
-f32 NuFmod(f32 a, f32 b);
 void Text_MakeTime(float time, i32 show_hours, i32 show_minutes,
                    i32 show_centiseconds, char *text);
 extern "C" void Text3D(char *text, f32 x, f32 y, f32 z, f32 x_scale,
@@ -516,19 +515,11 @@ void MenuDrawEndChallenge(MENU_s *menu) {
   DrawMiniKitCount(minikittime, MiniKitScale, g_unk00aca438, 10);
 }
 
-typedef struct nufpar_s {
-  u32 pad0[0x90c / 4];
-  char *line_buf; // 0x90c
-  char *word_buf; // 0x910
-} NUFPAR;
-
 NUFPAR *NuFParCreate(char *filename);
 i32 NuFParGetLine(NUFPAR *parser);
 i32 NuFParGetWord(NUFPAR *parser);
 f32 NuFParGetFloat(NUFPAR *parser);
 void NuFParDestroy(NUFPAR *parser);
-i32 NuStrLen(const char *s);
-i32 NuStrCpy(char *dst, const char *src);
 
 // GLOBAL: LEGOBATMAN 0x00ab0970
 extern char VersionName[64];
@@ -570,7 +561,6 @@ typedef struct SUPERCOUNTER {
 
 i32 SuperCounterConfig_ParseLine(SUPERCOUNTER *counter, NUFPAR *parser);
 void SuperCounterConfig_Reset(SUPERCOUNTER *counter);
-i32 NuStrICmp(const char *a, const char *b);
 
 // GLOBAL: LEGOBATMAN 0x00ab096c
 extern SUPERCOUNTER *g_unk00ab096c;

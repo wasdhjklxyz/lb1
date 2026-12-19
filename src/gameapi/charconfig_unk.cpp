@@ -2,12 +2,8 @@
 
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/nustring.h"
+#include "../nu2api/nufile/nufpar.h"
 #include "gameapi_types.h"
-
-typedef struct nufpar_s {
-  unsigned char pad0[0x910];
-  char *word_buf; // 0x910
-} NUFPAR;
 
 typedef struct HEADLIGHT_s {
   unsigned char pad0[8];
@@ -1438,7 +1434,6 @@ extern i32 g_unk00acb85c;
 
 i32 LevelObject_FindIndexFromName(char *name);
 i32 LevelObject_AddExtra(char *name, i32 kind);
-void NuStrCat(char *dst, const char *src);
 
 // FUNCTION: LEGOBATMAN 0x00625250
 void CC_icon(NUFPAR *parser) {

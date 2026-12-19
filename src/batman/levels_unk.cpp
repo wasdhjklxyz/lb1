@@ -2,6 +2,7 @@
 
 #include "../nu2api/nu3d/nu3d_types.h"
 #include "../nu2api/nucore/nustring.h"
+#include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
@@ -774,7 +775,6 @@ extern i32 g_aabGhostCount;
 // GLOBAL: LEGOBATMAN 0x009ce764
 extern void *g_aabGhosts[7];
 
-extern "C" int NuSPrintf(char *buf, char *fmt, ...);
 void *Unk0044c930(AISYS_s *sys, char *name);
 
 #define AAB_LIST(w) (*(AABRESETLIST_s **)((u8 *)(w) + 0x5220))
@@ -898,6 +898,7 @@ AILOCATOR_s *GetPlantLocator(char *name) {
   return locator;
 }
 
+#include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "leveldata_unk.h"
@@ -1236,7 +1237,6 @@ public:
   static InteractiveDisplay *GetCameraTarget();
 };
 
-char *NuStrIStr(char *str, const char *sub);
 i32 Episode_CountOpenAreas(i32 episode, i32 area);
 
 // FUNCTION: LEGOBATMAN 0x00512f80
@@ -1384,11 +1384,6 @@ extern char *g_shopIconNames[];
 struct InteractiveDisplayStatics {
   static void *GetFirstSpecialMaterial(nugscn_s *scene, char *name);
 };
-
-typedef struct nufpar_s {
-  unsigned char pad0[0x910];
-  char *word_buf; // 0x910
-} NUFPAR;
 
 i32 NuFParGetWord(NUFPAR *parser);
 NUFPAR *NuFParCreate(char *filename);
@@ -2453,8 +2448,6 @@ void LC_AL_flat_terrain(NUFPAR *parser) {
 
 i32 GetSfxId(char *name);
 
-extern NuMusic music_man;
-
 // FUNCTION: LEGOBATMAN 0x0060daf0
 void LC_AL_farclip_hack(NUFPAR *parser) {
   f32 v = NuFParGetFloat(parser);
@@ -2730,7 +2723,6 @@ void FUN_0060f100(LEVELDATA *cur, i32 b, i32 c) {
 
 extern i32 Players_AveragePos(nuvec_s *position, void *socket_position);
 f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-extern "C" f32 NuFsqrt(f32 f);
 extern void *FUN_00615490(WORLDINFO_s *world, i32 a, i32 b, nuvec_s *pos);
 extern i32 g_unk009608a0;
 
