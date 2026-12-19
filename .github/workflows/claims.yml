@@ -8,6 +8,9 @@
 # - expire (daily): one quiet for 14 days is marked stale and closed 3 days
 #   later, so abandoned work frees itself; any comment resets the clock.
 # Pull requests are never touched.
+# Both jobs act as the repo's GitHub App when it is set up (pr.yml says how):
+# its name is on the comments, and a claim it closes or marks stale rebuilds
+# the map (progress.yml), which the Actions token's changes never start.
 name: claims
 
 on:
@@ -24,8 +27,16 @@ jobs:
   finish:
     runs-on: ubuntu-latest
     steps:
+      - id: app
+        if: ${{ vars.MERGE_APP_CLIENT_ID != '' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.MERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: read
       - env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
         run: |
           # shellcheck disable=SC2016 # $owner/$name are GraphQL variables
           gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -f query='
@@ -45,8 +56,17 @@ jobs:
     if: github.event.schedule != '23 * * * *'
     runs-on: ubuntu-latest
     steps:
+      - id: app
+        if: ${{ vars.MERGE_APP_CLIENT_ID != '' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.MERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: read
       - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
+          repo-token: ${{ steps.app.outputs.token || github.token }}
           only-issue-labels: claim
           days-before-issue-stale: 14
           days-before-issue-close: 3
