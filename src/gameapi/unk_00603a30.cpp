@@ -21,12 +21,6 @@ void Unk_InlineUser_00603a30(f32 *v, f32 a, i32 i) { NuVec4Set(v, a, a, a, a); }
 #include "../nu2api/numath/numtx.h"
 #include <stddef.h>
 
-struct nuhspecial_s {
-  void *scene;
-  void *special;
-  void *display_special;
-};
-
 typedef struct nuinstanim_s {
   u8 pad0[0x40];
   f32 tfactor; // 0x40

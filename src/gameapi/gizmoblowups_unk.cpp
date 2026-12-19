@@ -2435,13 +2435,6 @@ extern f32 g_unk00966734[];
 // GLOBAL: LEGOBATMAN 0x00a96020
 extern f32 g_unk00a96020;
 
-typedef struct BLOWUPICON_s {
-  nuhspecial_s special; // 0x00
-  u8 pad0c[2];
-  u8 enabled; // 0x0e
-  u8 pad0f;
-} BLOWUPICON;
-
 i32 AvailableToPlayer(u32 a, u32 b, u32 c, i32 d, void *fn, i32 e);
 void SetLevelLights(void *rtl_set, f32 scale);
 void NuCameraTransformScreenClip(nuvec_s *out, nuvec_s *in, i32 n, void *clip);
@@ -2505,7 +2498,7 @@ void GizmoBlowupBurstDraw(void *world_ptr, void *unused, f32 dt) {
           tint = i & 3;
           if (blowup->b15 && info != NULL && (info->flags & 0x1000000000ULL) &&
               blowup->respawn_timer <= 1.0f && g_unk009631cc != -1 &&
-              ((BLOWUPICON *)world->p2b04)[g_unk009631cc].enabled) {
+              world->lev_objs[g_unk009631cc].active) {
             f32 sign = (i & 1) ? 1.0f : -1.0f;
             NuMtxSetRotationZ(&m, (i32)((((i & 3) << 14) -
                                          (u16)(NuFmod(g_unk00a96020, 15.0f) /
@@ -2513,8 +2506,7 @@ void GizmoBlowupBurstDraw(void *world_ptr, void *unused, f32 dt) {
                                         sign));
             NuMtxMulR(&m, &m, (numtx_s *)((u8 *)g_unk0095f624 + 0xb8));
             NuMtxTranslate(&m, &blowup->f58);
-            NuSpecialDrawAt(
-                &((BLOWUPICON *)world->p2b04)[g_unk009631cc].special, &m);
+            NuSpecialDrawAt(&world->lev_objs[g_unk009631cc].special, &m);
           }
         } else {
           tint = -1;

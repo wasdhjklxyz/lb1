@@ -196,12 +196,6 @@ void Unk_InlineUser_gizflock_unk(f32 *v, f32 a, i32 i) {
 #include <stddef.h>
 #include <string.h>
 
-struct nuhspecial_s {
-  void *scene;
-  void *special;
-  void *display_special;
-};
-
 typedef struct GIZFLOCKCREATURE_s {
   u8 pad0[0x38];
 } GIZFLOCKCREATURE;

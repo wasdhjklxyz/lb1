@@ -293,13 +293,6 @@ LEVER *Lever_FindNearest(WORLDINFO_s *world, nuvec_s *pos, GameObject_s *obj,
   return nearest;
 }
 
-typedef struct LEVOBJ_s {
-  nuhspecial_s special; // 0x00
-  u8 padc[2];
-  u8 active; // 0x0e
-  u8 padf;
-} LEVOBJ;
-
 // GLOBAL: LEGOBATMAN 0x009631f4
 extern i32 g_unk009631f4; // lever animated special ids
 // GLOBAL: LEGOBATMAN 0x009631f8
@@ -356,7 +349,7 @@ void Levers_Draw(void *world_ptr, void *unused, f32 dt) {
   numtx_s mtx_d;
   i32 i;
 
-  if (!((LEVOBJ *)world->p2b04)[anim_ids[0]].active)
+  if (!world->lev_objs[anim_ids[0]].active)
     return;
   LEVER *lever = world->levers;
   if (lever == NULL)
@@ -373,8 +366,8 @@ void Levers_Draw(void *world_ptr, void *unused, f32 dt) {
 
   for (i = 0; i < 2; i++) {
     frames[i] = 0.0f;
-    if (((LEVOBJ *)world->p2b04)[anim_ids[i]].active) {
-      special[i] = &((LEVOBJ *)world->p2b04)[anim_ids[i]].special;
+    if (world->lev_objs[anim_ids[i]].active) {
+      special[i] = &world->lev_objs[anim_ids[i]].special;
       ia[i] = NuSpecialGetInstAnim(special[i]);
       if (special[i] != NULL && ia[i] != NULL)
         frames[i] = Unk_AnimEndFrame0070b990(
@@ -447,12 +440,11 @@ void Levers_Draw(void *world_ptr, void *unused, f32 dt) {
     NuMtxSetRotationY(&mtx_d, lever->rot_y);
     NuMtxTranslate(&mtx_d, &lever->pos68);
 
-    if (((LEVOBJ *)world->p2b04)[(i16)lever->colour].active)
-      NuSpecialDrawAt(&((LEVOBJ *)world->p2b04)[(i16)lever->colour].special,
-                      &mtx_a);
+    if (world->lev_objs[(i16)lever->colour].active)
+      NuSpecialDrawAt(&world->lev_objs[(i16)lever->colour].special, &mtx_a);
 
-    if (((LEVOBJ *)world->p2b04)[g_unk009631fc].active && !lever->b8)
-      NuSpecialDrawAt(&((LEVOBJ *)world->p2b04)[g_unk009631fc].special,
+    if (world->lev_objs[g_unk009631fc].active && !lever->b8)
+      NuSpecialDrawAt(&world->lev_objs[g_unk009631fc].special,
                       (numtx_s *)lever);
 
     i32 status;
@@ -461,10 +453,9 @@ void Levers_Draw(void *world_ptr, void *unused, f32 dt) {
       if (!(lever->pull >= 0.6f))
         status = g_unk0096322c;
       if (!(lever->state & 3) && lever->pull == 0.0f) {
-        if (((LEVOBJ *)world->p2b04)[g_unk00963224].active)
+        if (world->lev_objs[g_unk00963224].active)
           Unk_SpecialDrawAtAlpha006edd70(
-              &((LEVOBJ *)world->p2b04)[g_unk00963224].special, &mtx_c,
-              ready_alpha);
+              &world->lev_objs[g_unk00963224].special, &mtx_c, ready_alpha);
       }
     } else {
       status = g_unk0096322c;
@@ -472,8 +463,8 @@ void Levers_Draw(void *world_ptr, void *unused, f32 dt) {
         AddGameDebris(g_unk00960894->p138, g_unk0096661c, &lever->pos68);
     }
 
-    if (((LEVOBJ *)world->p2b04)[status].active && !lever->b8)
-      NuSpecialDrawAt(&((LEVOBJ *)world->p2b04)[status].special, &mtx_d);
+    if (world->lev_objs[status].active && !lever->b8)
+      NuSpecialDrawAt(&world->lev_objs[status].special, &mtx_d);
 
     if (lever->fac > 0.0f) {
       nuvec_s pos;

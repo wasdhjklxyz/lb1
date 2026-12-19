@@ -35,12 +35,6 @@ void Unk_InlineUser_00608b00(f32 *v, f32 a, i32 i) {
 #include <stddef.h>
 #include <string.h>
 
-struct nuhspecial_s {
-  void *scene;
-  void *special;
-  void *display_special;
-};
-
 struct PUSHBOUNDS {
   nuvec_s min;
   nuvec_s max;

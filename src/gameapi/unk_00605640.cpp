@@ -340,17 +340,15 @@ void Whippers_Draw(WORLDINFO_s *world) {
       if (w->visible) {
         numtx_s m;
         if (w->b72 != 3 && *(i16 *)Whipper_State != -1 &&
-            *((u8 *)world->p2b04 + (i16) * (u16 *)Whipper_State * 16 + 0xe) !=
-                0) {
+            world->lev_objs[(i16) * (u16 *)Whipper_State].active != 0) {
           m = w->mtx;
-          NuSpecialDrawAt(
-              (char *)world->p2b04 + (i16) * (u16 *)Whipper_State * 16, &m);
+          NuSpecialDrawAt(&world->lev_objs[(i16) * (u16 *)Whipper_State], &m);
           if (w->b72 == 0 && *(i16 *)((char *)Whipper_State + 2) != -1 &&
-              *((u8 *)world->p2b04 +
-                (i16) * (u16 *)((char *)Whipper_State + 2) * 16 + 0xe) != 0) {
-            NuSpecialDrawAt((char *)world->p2b04 +
-                                (i16) * (u16 *)((char *)Whipper_State + 2) * 16,
-                            &m);
+              world->lev_objs[(i16) * (u16 *)((char *)Whipper_State + 2)]
+                      .active != 0) {
+            NuSpecialDrawAt(
+                &world->lev_objs[(i16) * (u16 *)((char *)Whipper_State + 2)],
+                &m);
           }
         }
         if (w->active && !w->whipped && (*((u8 *)Whipper_State + 0x2e) & 1)) {

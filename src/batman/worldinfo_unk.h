@@ -2,9 +2,9 @@
 // WORLDINFO_s: only fields with evidence.
 
 #include "../gameapi/gameobject_unk.h"
+#include "../nu2api/nu3d/nuhspecial.h"
 
 struct nugscn_s;
-struct nuhspecial_s;
 struct GIZMOSYS_s;
 struct GIZMO_s;
 struct GIZMOBLOWUP_s;
@@ -55,13 +55,13 @@ struct Unk_WorldInfo5220 {
   f32 gravity;       // 0x1c
 };
 
-struct Unk_WorldInfo2b04 {
-  u8 pad0[0xd7e];
-  u8 bd7e; // 0xd7e
-  u8 pad1[0xf];
-  u8 bd8e; // 0xd8e
-  u8 pad2[0xf];
-  u8 bd9e; // 0xd9e
+// One per level object (0x10 bytes), after saga's LEVEL_OBJECT_RUNTIME: a
+// special handle, then what the loader adds. Indexed by level-object id.
+struct LEVEL_OBJECT_RUNTIME_s {
+  nuhspecial_s special; // 0x00
+  i16 platform_id;      // 0x0c, saga name
+  u8 active;            // 0x0e, nonzero: the level has this object
+  u8 pad0f;
 };
 
 struct WORLDINFO_s {
@@ -103,7 +103,7 @@ struct WORLDINFO_s {
   void *cutscene_sys; // 0x2af0
   void *rtl_set;      // 0x2af4
   u8 pad5c[0x2b04 - 0x2af8];
-  Unk_WorldInfo2b04 *p2b04; // 0x2b04
+  LEVEL_OBJECT_RUNTIME_s *lev_objs; // 0x2b04, saga name
   u8 pad6[0x2b0c - 0x2b08];
   GIZMOSYS_s *gizmoSys2b0c; // 0x2b0c
   void *p2b10;              // 0x2b10

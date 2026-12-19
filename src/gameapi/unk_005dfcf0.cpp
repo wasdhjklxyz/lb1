@@ -24,12 +24,6 @@ void Unk_InlineUser_005dfcf0(f32 *v, f32 a, i32 i) { NuVec4Set(v, a, a, a, a); }
 #include <stddef.h>
 #include <string.h>
 
-struct nuhspecial_s {
-  void *scene;
-  void *special;
-  void *display_special;
-};
-
 typedef struct LEDGETYPE_s {
   char *name; // 0x00
   u8 pad4[0xa - 0x4];

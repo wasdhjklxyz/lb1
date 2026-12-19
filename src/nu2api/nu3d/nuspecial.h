@@ -6,6 +6,7 @@
 #pragma once
 
 #include "../numath/numath.h"
+#include "nuhspecial.h"
 
 struct NUGSPLINE;
 
@@ -135,10 +136,4 @@ struct nudisplaylist_s {
   NUDISPLAYSPECIAL *specials; // 0x70
   unsigned char pad74[0x76 - 0x74];
   unsigned char instance_visibility_enabled; // 0x76, bit 0
-};
-
-struct nuhspecial_s {
-  nugscn_s *scene;
-  nuspecial_s *special;
-  NUDISPLAYSPECIAL *display_special;
 };

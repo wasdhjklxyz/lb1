@@ -53,13 +53,6 @@ typedef struct SHARDPROGRESS_s {
   u32 visible[4];   // 0x20
 } SHARDPROGRESS;
 
-// 16-byte entries of WORLDINFO_s::p2b04.
-typedef struct SHARDSPECIAL_s {
-  u8 pad0[0xe];
-  u8 loaded; // 0x0e
-  u8 padf;
-} SHARDSPECIAL;
-
 // GLOBAL: LEGOBATMAN 0x00960964
 extern SHARDSYS *ShardSys;
 // GLOBAL: LEGOBATMAN 0x0096096c
@@ -137,8 +130,7 @@ static void Shard_Reset(SHARD *shard, WORLDINFO_s *world) {
   shard->drawn = 0;
   shard->special = qrand() / (0xffff / ShardSys->count + 1);
   for (i32 i = 0; i < ShardSys->count; i++) {
-    if (((SHARDSPECIAL *)world->p2b04)[ShardSys->list[shard->special]].loaded !=
-        0)
+    if (world->lev_objs[ShardSys->list[shard->special]].active != 0)
       break;
     shard->special++;
     if (shard->special == ShardSys->count)
@@ -228,10 +220,10 @@ void Shards_Draw(void *world_ptr, void *unused, f32 dt) {
     if (rx)
       NuMtxRotateX(&mtx, rx);
     NuMtxTranslate(&mtx, &shard->draw_position);
-    SHARDSPECIAL *special =
-        &((SHARDSPECIAL *)world->p2b04)[ShardSys->list[shard->special]];
-    if (special->loaded)
-      shard->drawn = NuSpecialDrawAt((nuhspecial_s *)special, &mtx);
+    LEVEL_OBJECT_RUNTIME_s *special =
+        &world->lev_objs[ShardSys->list[shard->special]];
+    if (special->active)
+      shard->drawn = NuSpecialDrawAt(&special->special, &mtx);
   }
 }
 

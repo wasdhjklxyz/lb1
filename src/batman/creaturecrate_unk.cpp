@@ -123,7 +123,7 @@ void CreateCrateDebrisPart(CC_Obj_s *obj, f32 y_offset, f32 arg3) {
   zero.z = 0.0f;
   offset = (g_unk00936e34 ? 0xb4 : 0xcd) << 4;
   if (NuSpecialExistsFn(
-          (nuhspecial_s *)((u8 *)g_unk00960894->p2b04 + offset))) {
+          (nuhspecial_s *)((u8 *)g_unk00960894->lev_objs + offset))) {
     NuMtxSetTranslation(&mtx, &obj->v80);
     mtx.m31 += y_offset;
     part = Default_ADDPART;
@@ -133,7 +133,7 @@ void CreateCrateDebrisPart(CC_Obj_s *obj, f32 y_offset, f32 arg3) {
     part.velocity = &zero;
     part.time_step = FRAMETIME;
     part.gravity = -2.0f;
-    part.special = (nuhspecial_s *)((u8 *)g_unk00960894->p2b04 + offset);
+    part.special = (nuhspecial_s *)((u8 *)g_unk00960894->lev_objs + offset);
     part.flags = 0x313;
     part.obj = obj;
     part.fn58 = (void *)g_unk004025f4;

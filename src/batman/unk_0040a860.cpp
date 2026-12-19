@@ -154,8 +154,7 @@ void Attracto_SetVisibility(GIZMO *gizmo, i32 visible) {
   ATTRACTO *attracto = (ATTRACTO *)gizmo->object;
   attracto->visible = visible != 0;
   if (attracto->visible && attracto->platform_id == -1) {
-    FindPlatInst(NuSpecialGetInstanceix(
-        (nuhspecial_s *)((u8 *)g_unk00960894->p2b04 + 0x370)));
+    FindPlatInst(NuSpecialGetInstanceix(&g_unk00960894->lev_objs[55].special));
     numtx_s matrix;
     NuMtxSetIdentity(&matrix);
     NuMtxSetRotationY(&matrix, 0);
@@ -335,13 +334,6 @@ typedef struct GIZBUILDIT_s {
   u8 built_object_count; // 0x73
 } GIZBUILDIT;
 
-typedef struct LEVOBJ_s {
-  u8 special[0xc]; // 0x00, nuhspecial_s
-  u8 padc[2];
-  u8 active; // 0x0e
-  u8 padf;
-} LEVOBJ;
-
 // GLOBAL: LEGOBATMAN 0x00a96028
 extern f32 g_unk00a96028;
 // GLOBAL: LEGOBATMAN 0x00a96078
@@ -364,7 +356,7 @@ void Unk006c3d00(VUFNT *font, char *text, f32 a, f32 b, f32 c, f32 d, f32 e,
 // FUNCTION: LEGOBATMAN 0x0040b3c0
 void Attractos_Draw(void *context, void *unused, f32 dt) {
   WORLDINFO_s *world = (WORLDINFO_s *)context;
-  LEVOBJ *lev = (LEVOBJ *)world->p2b04;
+  LEVEL_OBJECT_RUNTIME_s *lev = world->lev_objs;
   if (lev[55].active == 0)
     return;
   ATTRACTO *attracto = world->attractos;
@@ -377,8 +369,7 @@ void Attractos_Draw(void *context, void *unused, f32 dt) {
     if (!attracto->visible)
       continue;
     numtx_s m = attracto->transform;
-    attracto->drawn =
-        NuSpecialDrawAt(&((LEVOBJ *)world->p2b04)[55].special, &m);
+    attracto->drawn = NuSpecialDrawAt(&world->lev_objs[55].special, &m);
     if (!attracto->filled && attracto->active && attracto->scale > 0.0f)
       Unk005b2480(world, &attracto->active_position, attracto->ground_angle_z,
                   attracto->ground_angle_x, attracto->scale, 1.0f, -1, -1);
@@ -401,13 +392,13 @@ void Attractos_Draw(void *context, void *unused, f32 dt) {
     i32 shard = attracto->f62;
     for (i32 k = 0; k < attracto->collected_count; k++) {
       for (i32 j = 0; j < ShardSys->count; j++) {
-        if (((LEVOBJ *)world->p2b04)[ShardSys->list[shard]].active != 0)
+        if (world->lev_objs[ShardSys->list[shard]].active != 0)
           break;
         shard++;
         if (shard == ShardSys->count)
           shard = 0;
       }
-      if (((LEVOBJ *)world->p2b04)[ShardSys->list[shard]].active != 0) {
+      if (world->lev_objs[ShardSys->list[shard]].active != 0) {
         nuvec_s pos;
         pos.x = NuSinApprox((u16)(NuFmod(t, 2.0f) * 0.5f * 65536.0f)) * 0.14f *
                 (1.0f -
@@ -430,8 +421,7 @@ void Attractos_Draw(void *context, void *unused, f32 dt) {
         NuMtxPreScale(&m, &scale);
         NuMtxPreRotateZ(&m, (u16)(NuFmod(t, 3.0f) / 3.0f * 65536.0f));
         NuMtxPreRotateX(&m, (u16)(NuFmod(t, 4.0f) * 0.25f * 65536.0f));
-        NuSpecialDrawAt(
-            &((LEVOBJ *)world->p2b04)[ShardSys->list[shard]].special, &m);
+        NuSpecialDrawAt(&world->lev_objs[ShardSys->list[shard]].special, &m);
       }
       t += 2.25f;
       shard++;

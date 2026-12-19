@@ -115,12 +115,6 @@ public:
 // GLOBAL: LEGOBATMAN 0x00ad2af8
 extern DynamicMaterialManager g_dynamicMaterialManager;
 
-struct nuhspecial_s {
-  void *scene;
-  void *special;
-  void *display_special;
-};
-
 i32 NuSpecialExistsFn(nuhspecial_s *sp);
 extern "C" WMMTL_s *NuSpecialGetMtl(nuhspecial_s *special, int index);
 extern "C" i32 NuMtlSetCurrentRenderPlane(i32 render_plane);

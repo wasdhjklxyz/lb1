@@ -954,12 +954,6 @@ public:
   void DumpLevel(WORLDINFO_s *world);
 };
 
-struct nuhspecial_s {
-  void *scene;
-  void *special;
-  void *display_special;
-};
-
 struct ANIMPACKET_s {
   u8 pad[0x48];
 };

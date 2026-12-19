@@ -1690,7 +1690,7 @@ typedef struct HEARTPOS_s {
   u32 pad00[3];
   f32 scale; // 0x0c
   u32 pad10;
-  i32 index; // 0x14, 16-byte entry in WORLD->p2b04
+  i32 index; // 0x14, into WORLD->lev_objs
 } HEARTPOS;
 
 typedef struct ADDGAMEMSG_s {
@@ -1814,7 +1814,7 @@ void LoseHitPoints(GameObject_s *obj, i32 count) {
       if (DrawHitPoints(obj, x, y, size, 1.0f, type, scale, 1, pos) == 2) {
         void *gm;
         msg.position = pos;
-        msg.p28 = (u8 *)WORLD->p2b04 + pos->index * 16;
+        msg.p28 = (u8 *)&WORLD->lev_objs[pos->index];
         msg.scale = pos->scale;
         msg.target_scale = pos->scale * LOSEHEARTMSGSCALE2;
         msg.flags = 0x1c020;
@@ -2281,17 +2281,6 @@ void InteractiveDisplay::RenderStrobePattern() {
 // FUNCTION: LEGOBATMAN 0x005c6de0
 void InteractiveDisplay::UpdateBackgroundAlpha(f32 dt) { f234 = 1.0f; }
 
-// Raw view of the WORLDINFO_s special table (0x2b04): 16-byte entries.
-struct IDSPECIAL_s {
-  nuhspecial_s special;
-  u32 pad;
-};
-
-struct IDWORLD_s {
-  u8 pad0[0x2b04];
-  IDSPECIAL_s *specials; // 0x2b04
-};
-
 i32 NuSpecialExistsFn(nuhspecial_s *sp);
 
 // FUNCTION: LEGOBATMAN 0x005c5d80
@@ -2302,9 +2291,8 @@ void *InteractiveDisplay::GetCharacterIconMaterial(WORLDINFO_s *world,
   i32 index = CDataList[character].icon_special;
   if (alt)
     index++;
-  if (index != -1 &&
-      NuSpecialExistsFn(&((IDWORLD_s *)world)->specials[index].special))
-    mtl = NuSpecialGetMtl(&((IDWORLD_s *)world)->specials[index].special, 0);
+  if (index != -1 && NuSpecialExistsFn(&world->lev_objs[index].special))
+    mtl = NuSpecialGetMtl(&world->lev_objs[index].special, 0);
   return mtl;
 }
 
@@ -2312,9 +2300,8 @@ void *InteractiveDisplay::GetCharacterIconMaterial(WORLDINFO_s *world,
 void *InteractiveDisplay::GetFrameMaterial(WORLDINFO_s *world,
                                            i32 index) const {
   void *mtl = 0;
-  if (index > -1 &&
-      NuSpecialExistsFn(&((IDWORLD_s *)world)->specials[index].special))
-    mtl = NuSpecialGetMtl(&((IDWORLD_s *)world)->specials[index].special, 0);
+  if (index > -1 && NuSpecialExistsFn(&world->lev_objs[index].special))
+    mtl = NuSpecialGetMtl(&world->lev_objs[index].special, 0);
   return mtl;
 }
 

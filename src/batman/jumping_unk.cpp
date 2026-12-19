@@ -1703,12 +1703,12 @@ void StartBallooning(GameObject_s *object, i32 movement_state) {
   object->b9da = object->p54->p24->b1dc[object->b9da];
   object->f998 = 1.0f;
   object->b9d9 = 1;
-  if (g_unk00960894->p2b04->bd7e) {
+  if (g_unk00960894->lev_objs[0xd7].active) {
     object->s9d2 = 0xd7;
-  } else if (g_unk00960894->p2b04->bd8e) {
+  } else if (g_unk00960894->lev_objs[0xd8].active) {
     object->s9d2 = 0xd8;
   } else {
-    object->s9d2 = g_unk00960894->p2b04->bd9e ? 0xd9 : -1;
+    object->s9d2 = g_unk00960894->lev_objs[0xd9].active ? 0xd9 : -1;
   }
 }
 
