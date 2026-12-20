@@ -7,6 +7,7 @@
 #include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "../nu2api/numusic/numusic_unk.h"
 #include "batman_types.h"
 #include <string.h>
 
@@ -292,6 +293,135 @@ void *FUN_006ceef0(void *asset, int a, int b, const char *name, u32 *p, int c,
 void *FUN_0058bd60(const char *name, u32 *p, void *end);
 void *edrtlBurnoutLoad(const char *name, u32 *p, void *end);
 
+struct ShModel {
+  char pad0[0x168];
+  i32 c168;
+  char pad16c[0x24];
+  i32 c190;
+};
+struct ShSrc {
+  ShModel *model;
+  i32 pad4, pad8;
+  u32 mask;
+};
+struct ShEntry {
+  ShSrc *src;
+  i32 pad4, pad8;
+  f32 t;
+  i32 pad10, pad14;
+};
+struct ShRec {
+  char pad0[0x48];
+  void *anim;
+  void *shadow;
+  char pad50[0xc];
+  u8 f5c;
+};
+struct ShBase {
+  char pad0[0x18];
+  char *base;
+};
+struct ShQ {
+  char pad0[0x18];
+  i32 *recs;
+  char pad1c[0x25];
+  u8 f41;
+};
+struct ShOwner {
+  char pad0[0x18];
+  f32 mtx[16];
+  char pad58[0];
+};
+struct ShObj {
+  char pad0[0x18];
+  char mtx[0x40];
+  ShQ *q;
+  char pad5c[0x2c];
+  u8 f88;
+  char pad89[0x1b];
+  ShEntry **entries;
+};
+extern void FUN_006cc110(void *rec, f32 t, void *mtx, i32 *flag, void *a,
+                         void *b, void *c, f32 *scale, u32 *mask);
+extern void FUN_00713060(void *model, i32 a, i32 b, void *buf);
+extern void NuHGobjEvalAnim2(void *model, void *anim, f32 t, i32 a, i32 b,
+                             void *buf);
+extern void *FUN_007133c0(i32 count, u16 *list, void *shadow, f32 t);
+extern void EnableShadowMapRendering(i32 enable);
+extern void ResetShadowMapRendering(void);
+extern void FUN_0063e330(void *c, f32 f, void *a, void *buf);
+extern void FUN_006cd190(u8 a, u8 b);
+extern void NuMtxMul(void *m, void *m0, void *m1);
+extern void FUN_0073ab20(void *model, void *mtx, i32 count, u16 *list,
+                         void *buf, void *shadow, u32 flag);
+
+// STUB: LEGOBATMAN 0x004f5150
+void Unk_004f5150(i32 idx, ShObj *obj, f32 t) {
+  u16 list[32];
+  char c1044[0x1000];
+  char c1054[0x10];
+  char mtx[0x30];
+  i32 m1088, m108c, m1090;
+  i32 flag;
+  f32 scale = 1.0f;
+  u32 mask = 0xffffffff;
+  ShEntry *ent = &(*obj->entries)[idx];
+  ShSrc *src = ent->src;
+  if (src != 0) {
+    ShQ *q = obj->q;
+    ShRec *rec = (ShRec *)((char *)*q->recs + idx * 100);
+    ShModel *model = src->model;
+    if (model != 0) {
+      FUN_006cc110(rec, t, mtx, &flag, &m1088, &m108c, &m1090, &scale, &mask);
+      if (flag != 0) {
+        if (mask == 0xffffffff) {
+          mask = src->mask;
+        }
+        i32 count = 0;
+        u16 *p = list;
+        u32 bit = 1;
+        i32 i = 0;
+        do {
+          if (model->c190 <= i) {
+            break;
+          }
+          if ((mask & bit) != 0) {
+            *p = (u16)i;
+            p++;
+            count++;
+          }
+          i++;
+          bit *= 2;
+        } while (i < 0x20);
+        if (count >= 1) {
+          void *shadow;
+          ent->t = t;
+          if (rec->anim == 0) {
+            FUN_00713060(model, 0, 0, c1044);
+          } else {
+            NuHGobjEvalAnim2(model, rec->anim, t, 0, 0, c1044);
+          }
+          if (rec->shadow == 0) {
+            shadow = 0;
+          } else {
+            shadow = FUN_007133c0(count, list, rec->shadow, ent->t);
+          }
+          EnableShadowMapRendering(0);
+          FUN_0063e330(c1054, 1.0f, g_unk009ccefc, 0);
+          if (model->c168 > 1) {
+            FUN_006cd190(q->f41, 1);
+          }
+          if ((obj->f88 & 0x80) != 0) {
+            NuMtxMul(mtx, mtx, obj->mtx);
+          }
+          FUN_0073ab20(model, mtx, count, list, c1044, shadow, rec->f5c & 8);
+          ResetShadowMapRendering();
+        }
+      }
+    }
+  }
+}
+
 struct bgprocinfo_s;
 extern u32 g_permbufferPtr;
 // STUB: LEGOBATMAN 0x004f5440
@@ -405,6 +535,202 @@ void FUN_004f5d40() {
   if (g_unk009ccef8 != 0) {
     FUN_007325c0(g_unk009ccef8);
     g_unk009ccef8 = 0;
+  }
+}
+
+extern f32 g_unk00944148, g_unk0094414c, g_unk0094419c, g_unk00944198;
+extern void *g_unk009cced8;
+extern char *g_unk00944154;
+extern i32 g_unk009ccf04;
+extern i32 g_unk00a28b4c, g_unk00a28b50;
+extern f32 g_unk00a95fe0;
+extern f32 g_unk009cd0b4;
+extern u32 g_unk00a963f0;
+extern i32 g_unk00944098;
+extern void FUN_006cf0c0(void *cutscene);
+extern void instNuGCutSceneStart(void *cutscene);
+extern void rtlFrameUpdate(f32 frame_time);
+extern void FUN_00738160(void *scene, f32 t);
+extern void FUN_006d1e40(i32 a, i32 b, f32 c);
+extern i32 instNuGCutSceneIsFinished(void *cutscene);
+extern void FUN_006d1200(void *cutscene);
+
+// STUB: LEGOBATMAN 0x004f5740
+void Unk_004f5740(f32 a, f32 b) {
+  f32 p;
+  if (g_unk00944150 == 0) {
+    return;
+  }
+  if (g_unk009cd0b8 == 5 && g_unk009cced8 != 0 &&
+      !((p = g_unk0094414c + 5.0 + g_unk00944148 + g_unk00944148) > a) &&
+      !((p = g_unk00944148 + 4.0 + g_unk00944148 + g_unk0094414c) > b)) {
+    FUN_006cf0c0(g_unk009ccf0c);
+    instNuGCutSceneStart(g_unk009ccf0c);
+    g_unk009cd0b8 = 6;
+    if (g_unk00944154 != 0) {
+      g_unk009cd0a0 = music_man.GetTrackHandle(0x10, g_unk00944154);
+    } else {
+      g_unk009cd0a0 = -1;
+    }
+    if (g_unk00a28b4c == 0 && g_unk00a28b50 == 0 && g_unk009cd0a0 != -1 &&
+        music_man.SelectTrackByHandle(0x10, g_unk009cd0a0) != 0 &&
+        music_man.PlayTrack(0x10, 0) == 1) {
+      music_man.SetFader(1.0f, 0.0f);
+      *(f32 *)((char *)g_unk009ccf0c + 0x98) = 0.0f;
+      g_unk009ccf04 = 1;
+    } else {
+      g_unk009ccf04 = 0;
+    }
+  }
+  if (g_unk009cd0b8 == 6) {
+    rtlFrameUpdate(g_unk00a95fe0);
+    g_unk009ccf60 = g_unk009ccf60 + g_unk00a95fe0;
+    if (g_unk009ccf04 == 0 || music_man.GetStatus(0x10, 0) == 4 ||
+        3.0f <= g_unk009ccf60) {
+      g_unk009ccf04 = 0;
+      *(f32 *)((char *)g_unk009ccf0c + 0x98) = g_unk009ccf68 * g_unk00a95fe0;
+    } else {
+      *(f32 *)((char *)g_unk009ccf0c + 0x98) = 0.0f;
+    }
+    if (g_unk009ccef8 != 0) {
+      FUN_00738160(g_unk009ccef8, g_unk00a95fe0 * 60.0);
+    }
+    FUN_006d1e40(0, 0, 1.0f);
+    if (instNuGCutSceneIsFinished(g_unk009ccf0c) != 0) {
+      g_unk009cd0b8 = 7;
+    } else if (g_unk00944198 <= g_unk009ccf60) {
+      g_unk009cd0b4 = g_unk009cd0b4 + g_unk00a95fe0;
+      if ((g_unk00a96390 & g_unk0095f750) != 0 ||
+          (g_unk00a963f0 & g_unk0095f750) != 0) {
+        FUN_006d1200(g_unk009ccf0c);
+        g_unk009cd0b8 = 7;
+        music_man.StopAll(0);
+        if (g_unk00944098 == 0) {
+          g_unk0094419c = 0.0f;
+        }
+      }
+    }
+  }
+  if (g_unk009cd0b8 == 7) {
+    g_unk009cd0bc = g_unk009cd0bc + g_unk00a95fe0;
+  }
+  if (!(g_unk0094419c < 0.0f)) {
+    g_unk0094419c = g_unk0094419c + g_unk00a95fe0;
+  }
+}
+
+struct Cam4f5ae0 {
+  u32 m[16];
+  f32 f40;
+  f32 pad44, pad48;
+  f32 f4c, f50;
+};
+extern SpecialMtx g_unk00ad7490;
+extern u8 g_unk00ad7555;
+extern f32 g_unk00ad755c;
+extern f32 g_unk008570a4, g_unk0085d59c, g_unk0085d410;
+extern i32 g_unk00a97cf0;
+extern f32 NuCameraFocalLenToFOV(f32 focal_length);
+extern void FUN_006f1e80(void *cam);
+extern void FUN_0063e140(f32 v);
+extern void NuGCutSceneSysRender(i32 a);
+extern void FUN_006f04f0(void *p);
+extern void FUN_0061ce10(void *p);
+void FUN_0071af80(i32 a, i32 b, i32 c, i32 d, u32 e, i32 f);
+
+struct F90View {
+  char pad[0x90];
+  f32 f90;
+};
+struct F8View {
+  char pad[8];
+  f32 f8;
+};
+// STUB: LEGOBATMAN 0x004f5ae0
+void Unk_004f5ae0(void) {
+  if (g_unk00944150 != 0 && g_unk009cd0b8 == 6 && g_unk00ad7555 != 0) {
+    u32 alpha;
+    *(SpecialMtx *)pNuCam = g_unk00ad7490;
+    if (g_unk00ad755c > 0.0f) {
+      ((Cam4f5ae0 *)pNuCam)->f40 = NuCameraFocalLenToFOV(g_unk00ad755c);
+      if (g_unk009c59cc->f10 != 0) {
+        ((Cam4f5ae0 *)pNuCam)->f40 = ((Cam4f5ae0 *)pNuCam)->f40 * 0.75;
+      }
+    } else {
+      ((Cam4f5ae0 *)pNuCam)->f40 = g_unk0085d410;
+    }
+    FUN_004f4ea0();
+    ((Cam4f5ae0 *)pNuCam)->f4c = g_unk008570a4;
+    ((Cam4f5ae0 *)pNuCam)->f50 = g_unk0085d59c;
+    FUN_006f1e80(pNuCam);
+    FUN_0063e140(1.0f);
+    NuGCutSceneSysRender(0);
+    if (g_unk009ccef8 != 0) {
+      FUN_0063e140(1.0f);
+      FUN_006f04f0(g_unk009ccef8);
+    }
+    f32 lim = 30.0;
+    if (((F90View *)g_unk009ccf0c)->f90 < 30.0) {
+      alpha =
+          (u32)((1.0 - (((F90View *)g_unk009ccf0c)->f90 - 1.0) / 29.0) * 128.0);
+    } else {
+      f32 e = ((F8View *)g_unk009ccf08)->f8 - lim;
+      if (((F90View *)g_unk009ccf0c)->f90 <= e) {
+        FUN_0061ce10(&g_unk009ccf08);
+        return;
+      }
+      alpha = (u32)(((((F90View *)g_unk009ccf0c)->f90 - e) / lim) * 128.0);
+    }
+    FUN_0071af80(0, 0, 0x2800, 0xe00, alpha << 24, g_unk00a97cf0);
+  }
+}
+
+extern i32 NuLanguageGet(void);
+extern i32 g_unk0095eb8c;
+extern i32 g_unk00a958d8;
+extern i32 g_unk00a958a0;
+extern void *g_unk009cd0c8;
+extern i32 g_unk009cd0c4;
+extern f32 g_unk009cd0d8;
+extern f32 g_unk0085ac48;
+
+// STUB: LEGOBATMAN 0x004f5e40
+void Unk_004f5e40(void) {
+  char path[0x80];
+  char name[0x40];
+  u32 cur;
+  i32 end;
+  if (g_unk009cd0c0 == 0 && g_unk009cd0c4 == 0) {
+    end = g_unk00a958d8;
+    cur = end - 0x400000;
+    if (g_unk00944150 != 0) {
+      cur = end - (end - g_unk00a958a0) / 2;
+    }
+    g_unk0095eb8c = NuLanguageGet();
+    Legal_GetName(name);
+    NuStrCpy(path, "stuff\\legal\\");
+    NuStrCat(path, "PC");
+    NuStrCat(path, "\\");
+    NuStrCat(path, name);
+    NuStrFixExt(path, path, "gsc", 0x80);
+    cur = (cur + 3) & ~3u;
+    g_unk009cd0c0 = _NuGScnRead(&cur, end, path);
+    NuStrCpy(path, "stuff\\legal\\");
+    NuStrCat(path, "PC");
+    NuStrCat(path, "\\");
+    NuStrCat(path, "esrb_ten");
+    NuStrCat(path, ".gsc");
+    cur = (cur + 3) & ~3u;
+    g_unk009cd0c8 = _NuGScnRead(&cur, end, path);
+    cur = (cur + 3) & ~3u;
+    g_unk009ccedc = _NuGScnRead(&cur, end, g_unk0094409c);
+    if (g_unk009ccedc != 0) {
+      FindSpecialSlots();
+    } else {
+      g_unk009cd0d8 = g_unk0085ac48;
+    }
+    g_unk009cd0c4 = 1;
+    LoadPermData((bgprocinfo_s *)end);
   }
 }
 
