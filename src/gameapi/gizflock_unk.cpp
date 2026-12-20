@@ -6,6 +6,7 @@
 #include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "gizmo_unk.h"
+#include "sfx_unk.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 // FUNCTION: LEGOBATMAN 0x00665780
@@ -296,6 +297,77 @@ void AddGizmo(GIZMOSYS_s *gizmo_sys, i32 type_id, void *a, void *object);
 void *GizmoBufferAlloc(VARIPTR *buf, VARIPTR *buf_end, i32 size);
 
 i32 NuSpecialExistsFn(nuhspecial_s *special);
+
+#include "../nu2api/nufile/nufpar.h"
+
+NUFPAR *NuFParCreateMem(char *name, char *buffer, i32 bufferSize);
+i32 NuFParPushCom(NUFPAR *parser, void *commands);
+i32 NuFParGetLine(NUFPAR *parser);
+i32 NuFParGetWord(NUFPAR *parser);
+i32 NuFParInterpretWord(NUFPAR *parser);
+void NuFParDestroy(NUFPAR *parser);
+nugscn_s *NuGScnRead(variptr_u *buf, variptr_u buf_end, char *path);
+// GLOBAL: LEGOBATMAN 0x00967db8
+extern void *g_unk00967db8[];
+
+// STUB: LEGOBATMAN 0x00665f80
+void GizFlock_ConfigureExtras(WORLDINFO_s *world, const char *config,
+                              u32 load_swarm) {
+  sGizFlockSys *sys;
+  NUFPAR *parser;
+  i32 inside;
+  char path[0x40];
+
+  if (world == 0)
+    return;
+  sys = world->gizflock_sys;
+  if (sys == 0 || config == 0)
+    return;
+  parser = NuFParCreateMem("flock_extras", (char *)config, 0xffff);
+  if (parser == 0)
+    return;
+  inside = 0;
+  NuFParPushCom(parser, g_unk00967db8);
+  while (NuFParGetLine(parser)) {
+    if (NuFParGetWord(parser) == 0)
+      continue;
+    g_unk00ad258c = (GIZFLOCKEXTRA *)&sys->extras[sys->extra_count];
+    if (inside) {
+      if (NuStrICmp(parser->word_buf, "flock_extra_end") == 0) {
+        ++sys->extra_count;
+        inside = 0;
+        if (sys->extra_count > 4)
+          break;
+      } else if (NuStrICmp(parser->word_buf, "name") == 0) {
+        if (NuFParGetWord(parser) != 0) {
+          NuStrCpy(path, "stuff\\extra\\");
+          NuStrCat(path, parser->word_buf);
+          NuStrCat(path, ".gsc");
+          if (NuStrICmp(parser->word_buf, "BatSwarm") == 0)
+            load_swarm = 0;
+          world->buf104.addr = (world->buf104.addr + 3) & ~3;
+          *(nugscn_s **)g_unk00ad258c =
+              NuGScnRead(&world->buf104, world->bufEnd108, path);
+        }
+      } else {
+        NuFParInterpretWord(parser);
+      }
+    } else if (NuStrICmp(parser->word_buf, "flock_extra_start") == 0) {
+      inside = 1;
+      GIZFLOCKEXTRA *e = g_unk00ad258c;
+      e->anim_speed = 0.0f;
+      e->pad0 = 0;
+    }
+  }
+  NuFParDestroy(parser);
+  if (load_swarm != 0 && sys->extra_count < 5) {
+    world->buf104.addr = (world->buf104.addr + 3) & ~3;
+    sys->extras[sys->extra_count].scene = NuGScnRead(
+        &world->buf104, world->bufEnd108, "stuff\\extra\\BatSwarm.gsc");
+    sys->extras[sys->extra_count].anim_speed = 24.0f;
+    sys->extra_count++;
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x006661b0
 i32 Unk006661b0(char *world, nuhspecial_s *special, char *name) {
@@ -698,7 +770,8 @@ static void FlockBounce_00667ba0(f32 *vel, f32 *pos, f32 *s, f32 *vec, f32 f) {
   }
 }
 
-void GizFlock_UpdateBoids(GIZFLOCK *flocks, sGizFlockSys *sys);
+static void GizFlock_UpdateBoids(GIZFLOCK *flocks, u16 count,
+                                 sGizFlockSys *sys);
 
 // STUB: LEGOBATMAN 0x006691c0
 static void FUN_006691c0(f32 *p, f32 *q, f32 a, f32 b) {
@@ -722,14 +795,142 @@ static void FUN_006691c0(f32 *p, f32 *q, f32 a, f32 b) {
   p[0] = q[0] + dx;
   p[2] = dz + q[2];
 }
+
+struct Boid0066b400 {
+  u16 kind;
+  u16 pad2;
+  f32 pos[3];
+  f32 scale;
+  f32 w;
+};
+extern Boid0066b400 g_unk00ad2288[32]; // GLOBAL: LEGOBATMAN 0x00ad2288
+extern i32 g_unk00ad2588;              // GLOBAL: LEGOBATMAN 0x00ad2588
+extern i32 g_unk00ab3648;              // GLOBAL: LEGOBATMAN 0x00ab3648
+extern char *g_unk00ab364c;            // GLOBAL: LEGOBATMAN 0x00ab364c
+extern f32 g_unk008514d0;              // GLOBAL: LEGOBATMAN 0x008514d0
+extern f64 g_unk008513f0;              // GLOBAL: LEGOBATMAN 0x008513f0
+extern char g_unk0086ea94[];           // GLOBAL: LEGOBATMAN 0x0086ea94
+void FUN_006696e0(void *a, void *flock);
+void FUN_00667c60(void *a, void *flock);
+#define GFO(p, T, o) (*(T *)((char *)(p) + (o)))
+
+// STUB: LEGOBATMAN 0x0066b400
+static void GizFlock_UpdateBoids(GIZFLOCK *flocks, u16 count,
+                                 sGizFlockSys *sys) {
+  char *p = (char *)flocks + 0x1d0;
+  if (flocks == 0 || count == 0)
+    return;
+  i32 n = g_unk00ab3648;
+  f32 one = g_unk008514d0;
+  do {
+    u16 fl = GFO(p, u16, 0);
+    if ((fl & 2) != 0) {
+      if ((fl & 0xc) == 0) {
+        if ((fl & 0x10) != 0 && 0 < n) {
+          i32 i = 0;
+          char *o = g_unk00ab364c + 0x88;
+          do {
+            u8 m = GFO(p, u8, -0x3f);
+            if ((GFO(o, u32, 0x174) & 0x1000) != 0 && GFO(o, u8, 0x1cf) == 0 &&
+                ((m & 1) == 0 || GFO(o, i8, 0x1c4) != -1) &&
+                ((m & 2) == 0 || (GFO(o, u8, 0x170) & 1) != 0) &&
+                ((m & 4) == 0 ||
+                 (GFO(GFO(o, char *, -0x34), u32, 4) & 0x2000) != 0)) {
+              f32 dx = GFO(o, f32, -8) - GFO(p, f32, -0x20);
+              f32 dy = GFO(o, f32, -4) - GFO(p, f32, -0x1c);
+              f32 dz = GFO(o, f32, 0) - GFO(p, f32, -0x18);
+              f32 r = GFO(p, f32, -0x30);
+              if (dx * dx + dy * dy + dz * dz < r * r &&
+                  (GFO(p, u8, -0x40) != 4 && GFO(p, u8, -0x40) != 5 ||
+                   (GFO(p, f32, -0x20) - GFO(p, f32, -0x2c) <=
+                        GFO(o, f32, -8) &&
+                    GFO(o, f32, -8) <=
+                        GFO(p, f32, -0x2c) + GFO(p, f32, -0x20) &&
+                    GFO(p, f32, -0x18) - GFO(p, f32, -0x24) <= GFO(o, f32, 0) &&
+                    GFO(o, f32, 0) <= GFO(p, f32, -0x24) + GFO(p, f32, -0x18) &&
+                    GFO(p, f32, -0x1c) - GFO(p, f32, -0x28) <=
+                        GFO(o, f32, -4) &&
+                    GFO(o, f32, -4) <=
+                        GFO(p, f32, -0x28) + GFO(p, f32, -0x1c)))) {
+                GFO(p, u16, 0) = fl | 5;
+                n = g_unk00ab3648;
+                break;
+              }
+            }
+            i++;
+            o += 0x1648;
+          } while (i < n);
+        }
+      } else {
+        i32 k = 0;
+        g_unk00ad2588 = 0;
+        if ((GFO(p, u32, -0x1b8) & 0x200) != 0 && 0 < n) {
+          Boid0066b400 *b = g_unk00ad2288;
+          u32 *o = (u32 *)(g_unk00ab364c + 0x1fc);
+          do {
+            if ((*o & 1) != 0 && (*o & 0x1000) != 0 && GFO(o, u8, 0x5b) == 0) {
+              b->kind = 0;
+              b->pos[0] = GFO(o, f32, -0x17c);
+              b->pos[1] = GFO(o, f32, -0x178);
+              b->pos[2] = GFO(o, f32, -0x174);
+              if ((GFO(p, u8, -0x1b8) & 2) == 0)
+                b->pos[1] = GFO(p, f32, -0x1a4);
+              b->kind = 0;
+              b->scale = GFO(o, f32, -0x150) * g_unk008513f0;
+              b->w = 1.0f;
+              u32 gf = GFO(p, u32, -0x1b8);
+              if ((GFO(o, u8, -4) & 1) == 0) {
+                if ((gf & 0x400) == 0) {
+                  if ((gf & 0x1000) != 0) {
+                    b->kind = 2;
+                    b->scale = GFO(p, f32, -0x44) * b->scale;
+                    b->w = one;
+                  }
+                } else {
+                  b->kind = 1;
+                  b->scale = GFO(p, f32, -0x48) * b->scale;
+                  b->w = 1.0f;
+                }
+              } else if ((gf & 0x800) != 0) {
+                b->kind = 1;
+                b->scale = GFO(p, f32, -0x48) * b->scale;
+                b->w = 1.0f;
+              } else if ((gf & 0x2000) != 0) {
+                b->kind = 2;
+                b->scale = GFO(p, f32, -0x44) * b->scale;
+                b->w = one;
+              }
+              k++;
+              b++;
+            }
+            o += 0x592;
+            n--;
+            g_unk00ad2588 = k;
+          } while (n != 0);
+        }
+        if (GFO(p, u16, -0x14) != 0)
+          GameAudio_PlaySfxById(GetSfxId(g_unk0086ea94), (nuvec_s *)(p - 0xc),
+                                0, 0);
+        if ((GFO(p, u8, -0x1b8) & 2) == 0)
+          FUN_006696e0(sys, p - 0x1d0);
+        else
+          FUN_00667c60(sys, p - 0x1d0);
+        n = g_unk00ab3648;
+        one = g_unk008514d0;
+      }
+    }
+    p += 0x1d4;
+    count--;
+  } while (count != 0);
+}
 // STUB: LEGOBATMAN 0x0066b740
 void GizFlock_UpdateAllBoids(void *unused, sGizFlockSys *sys) {
   u8 *p = (u8 *)sys;
   if (*(u16 *)(p + 4) != 0) {
-    GizFlock_UpdateBoids(*(GIZFLOCK **)p, sys);
+    GizFlock_UpdateBoids(*(GIZFLOCK **)p, *(u16 *)(p + 4), sys);
   }
   if (*(u16 *)(p + 0x10) != 0) {
-    GizFlock_UpdateBoids(*(GIZFLOCK **)(p + 0xc), sys);
+    GizFlock_UpdateBoids(*(GIZFLOCK **)(p + 0xc), *(u16 *)(p + 0x10), sys);
   }
   *(u16 *)(p + 0x2c) = 0;
 }

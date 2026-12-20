@@ -443,6 +443,123 @@ void LightGameObject(LgoObj *object, void *set) {
   object->flags &= ~0x800u;
 }
 
+struct Unk63f0f0Block {
+  i32 active;
+  f32 f1;
+  f32 f2;
+  f32 f3;
+  u32 f4;
+  u32 f5;
+};
+
+i32 Players_AveragePos(nuvec_s *position, void *socket_position);
+f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
+extern "C" f32 FUN_00716f20(f32 x);
+extern "C" f32 NuCameraCalcAperture(f32 focal, f32 root);
+nuvec_s *NuCameraGetAxes2(void);
+void NuVecInvMtxRotateTranslate_00692400(nuvec_s *out, nuvec_s *v, nuvec_s *m);
+void Unk_007149e0(Unk63f0f0Block *src);
+
+// GLOBAL: LEGOBATMAN 0x00acb71c
+extern i32 g_unk00acb71c;
+// GLOBAL: LEGOBATMAN 0x00965928
+extern u32 g_unk00965928;
+// GLOBAL: LEGOBATMAN 0x00ad7555
+extern u8 g_unk00ad7555;
+// GLOBAL: LEGOBATMAN 0x00ad7556
+extern u8 g_unk00ad7556;
+// GLOBAL: LEGOBATMAN 0x00ad7558
+extern i32 g_unk00ad7558;
+// GLOBAL: LEGOBATMAN 0x009cabf4
+extern i32 g_unk009cabf4;
+// GLOBAL: LEGOBATMAN 0x00ad0bc8
+extern i32 g_unk00ad0bc8;
+// GLOBAL: LEGOBATMAN 0x00ad0bd4
+extern f32 g_unk00ad0bd4;
+// GLOBAL: LEGOBATMAN 0x00a97c40
+extern f32 g_unk00a97c40;
+// GLOBAL: LEGOBATMAN 0x009c5828
+extern i32 g_unk009c5828;
+// GLOBAL: LEGOBATMAN 0x029f3d60
+extern f32 g_unk029f3d60;
+// GLOBAL: LEGOBATMAN 0x00965924
+extern f32 g_unk00965924;
+// GLOBAL: LEGOBATMAN 0x00965920
+extern f32 g_unk00965920;
+// GLOBAL: LEGOBATMAN 0x00ad7568
+extern f32 g_unk00ad7568;
+// GLOBAL: LEGOBATMAN 0x00ad755c
+extern f32 g_unk00ad755c;
+// GLOBAL: LEGOBATMAN 0x00ad7560
+extern f32 g_unk00ad7560;
+// GLOBAL: LEGOBATMAN 0x00ad7510
+extern nuvec_s g_unk00ad7510;
+
+// GLOBAL: LEGOBATMAN 0x00869e68
+extern f32 g_unk00869e68;
+// GLOBAL: LEGOBATMAN 0x0086e14c
+extern f32 g_unk0086e14c;
+// GLOBAL: LEGOBATMAN 0x008515b0
+extern f32 g_unk008515b0;
+// STUB: LEGOBATMAN 0x0063f0f0
+void FUN_0063f0f0(void) {
+  Unk63f0f0Block blk;
+  nuvec_s pos;
+  f32 target;
+  blk.active = 0;
+  if (g_unk00acb71c != 0) {
+    blk.f4 = g_unk00965928;
+  } else {
+    blk.f4 = 1;
+  }
+  blk.f5 = (g_unk00acb71c == 0);
+  if (g_unk00ad7555 == 0 && g_unk00ad7558 <= 0) {
+    if (Players_AveragePos(&pos, 0) != 0 || g_unk009cabf4 != 0) {
+      if (g_unk00ad0bc8 != 0) {
+        g_unk00ad0bd4 = g_unk00a97c40;
+        g_unk00ad0bc8 = 0;
+      }
+      target = g_unk00a97c40;
+      if (g_unk009c5828 != 0)
+        target = g_unk00869e68;
+      g_unk00ad0bd4 = (target - g_unk00ad0bd4) * 0.00390625 + g_unk00ad0bd4;
+      if (g_unk00ad0bd4 > 0.0f && g_unk00ad0bd4 < g_unk0086e14c) {
+        blk.f3 = NuVecDist((nuvec_s *)((char *)g_unk0095f624 + 0x11c), &pos, 0);
+        blk.f2 = FUN_00716f20(g_unk029f3d60);
+        f32 ap = NuCameraCalcAperture(blk.f2, g_unk00ad0bd4);
+        blk.f2 = g_unk00965924 * blk.f2;
+        blk.active = 1;
+        blk.f1 = g_unk00965920 * ap;
+        Unk_007149e0(&blk);
+        return;
+      }
+    }
+  } else {
+    g_unk00ad7558 -= 1;
+    if (g_unk00ad7568 <= 1.0f)
+      return;
+    if (g_unk008515b0 <= g_unk00ad7568)
+      return;
+    blk.f2 = g_unk00ad755c;
+    if (g_unk00ad7556 != 0) {
+      NuVecInvMtxRotateTranslate_00692400(&pos, &g_unk00ad7510,
+                                          NuCameraGetAxes2());
+      blk.f3 = pos.z;
+    } else {
+      blk.f3 = g_unk00ad7560 * 10.0;
+    }
+    if (blk.f3 > 0.0f) {
+      blk.f1 = NuCameraCalcAperture(blk.f2, g_unk00ad7568);
+      blk.active = 1;
+      Unk_007149e0(&blk);
+      return;
+    }
+  }
+  if (blk.active == 0)
+    return;
+  Unk_007149e0(&blk);
+}
+
 // STUB: LEGOBATMAN 0x0063f340
 void FUN_0063f340(void) {
   PcShadowLightView *l = FUN_00735140();
@@ -1363,4 +1480,151 @@ have_angle:
     OF(obj, f32, 0x988) = OF(p24, f32, 0x108);
   else
     OF(obj, f32, 0x988) = 0.5f;
+}
+
+u16 SeekRot(u16 current, u16 target, f32 rate);
+u16 TurnRot(u16 current, u16 target, i32 rate, i32 *difference);
+SCSlot *FUN_00642b00(void *obj);
+extern f32 g_unk008590a8; // GLOBAL: LEGOBATMAN 0x008590a8
+extern f32 g_unk00851b4c; // GLOBAL: LEGOBATMAN 0x00851b4c
+extern f32 g_unk00851084; // GLOBAL: LEGOBATMAN 0x00851084
+
+// STUB: LEGOBATMAN 0x006451c0
+i32 FUN_006451c0(GameObject_s *obj, i32 target) {
+  u8 mode = OF(obj, u8, 0x9d9);
+  i16 r;
+  if (mode == 0) {
+    r = SeekRot(OF(obj, u16, 0x58), OF(obj, u16, 0x5a), g_unk008590a8);
+    OF(obj, u16, 0x58) = r;
+  } else if (mode == 5) {
+    void *o = OF(obj, void *, 0x9a8);
+    if (o != 0)
+      OF(obj, u16, 0x5a) = NuAtan2D(OF(o, f32, 0x80) - OF(obj, f32, 0x80),
+                                    OF(o, f32, 0x88) - OF(obj, f32, 0x88));
+    r = SeekRot(OF(obj, u16, 0x58), OF(obj, u16, 0x5a), g_unk00851b4c);
+    OF(obj, u16, 0x58) = r;
+  } else {
+    if (mode != 2 && mode != 3 && mode != 6)
+      return 1;
+    SCSlot *s = FUN_00642b00(obj);
+    if (s != 0) {
+      if (s->b1 == 0)
+        return 1;
+      u32 k = (obj != s->p[0]);
+      nuvec_s d;
+      NuVecDist((nuvec_s *)((char *)s->p[k] + 0x80),
+                (nuvec_s *)((char *)s->p[k == 0] + 0x80), &d);
+      i32 a = NuAtan2D(-d.x, -d.z);
+      OF(obj, u16, 0x58) = (u16)a;
+      if (OF(OF(obj, void *, 0x112c), f32, 0x28) > 0.0f)
+        OF(obj, u16, 0x58) =
+            TurnRot(a, target, (i32)(OF(obj, f32, 0x988) * 16384.0 * 8.0), 0);
+      r = SeekRot(OF(obj, u16, 0x246), OF(obj, u16, 0x58), g_unk00851084);
+      OF(obj, u16, 0x246) = r;
+      OF(obj, u16, 0x5a) = OF(obj, u16, 0x58);
+      return 0;
+    }
+    i16 t;
+    void *o = OF(obj, void *, 0x9a8);
+    if ((OF(obj, u32, 0x9e4) & 0x400000) == 0 || o == 0) {
+      if (OF(OF(obj, void *, 0x112c), f32, 0x28) > 0.0f)
+        OF(obj, u16, 0x58) =
+            TurnRot(OF(obj, u16, 0x58), target,
+                    (i32)(OF(obj, f32, 0x988) * 16384.0 * 8.0), 0);
+      t = OF(obj, u16, 0x58);
+    } else {
+      u16 a = NuAtan2D(OF(o, f32, 0x5c) - OF(obj, f32, 0x5c),
+                       OF(o, f32, 0x64) - OF(obj, f32, 0x64));
+      t = TurnRot(OF(obj, u16, 0x58), a,
+                  (i32)(OF(obj, f32, 0x988) * 16384.0 * 8.0), 0);
+      OF(obj, u16, 0x58) = (u16)t;
+    }
+    r = SeekRot(OF(obj, u16, 0x246), t, g_unk00851084);
+    OF(obj, u16, 0x5a) = OF(obj, u16, 0x58);
+  }
+  OF(obj, u16, 0x246) = r;
+  return 1;
+}
+
+extern f32 g_unk00864eb0;    // GLOBAL: LEGOBATMAN 0x00864eb0
+extern f32 g_unk0095fd2c[3]; // GLOBAL: LEGOBATMAN 0x0095fd2c
+extern f64 g_unk008513a0;    // GLOBAL: LEGOBATMAN 0x008513a0
+extern f64 g_unk00851130;    // GLOBAL: LEGOBATMAN 0x00851130
+void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 angle);
+f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+void *PlayerItemType_FindFromIx(i32 ix);
+i32 PlayerItems_DontPickUpItemType(GameObject_s *obj, void *type);
+
+// STUB: LEGOBATMAN 0x00644ab0
+char *FUN_00644ab0(GameObject_s *obj, char *w, char *p2) {
+  f32 best = g_unk00864eb0;
+  nuvec_s rot;
+  nuvec_s dv;
+  char *found = 0;
+  char *e = OF(w, char *, 0x5230);
+  i32 i = 0;
+  NuVecRotateY(&rot, (nuvec_s *)g_unk0095fd2c, OF(obj, u16, 0x5a));
+  if (e == 0)
+    return found;
+  i32 n = OF(w, i32, 0x5228);
+  if (0 < n) {
+    do {
+      if (p2 != 0) {
+        i = n;
+        e = p2;
+      }
+      u32 fl = OF(e, u32, 0xa0);
+      if ((fl & 1) == 0 && (fl & 0x800000) != 0 && (fl & 0x4000) != 0 &&
+          (fl & 0x8000) != 0 && (OF(e, u16, 0xa8) & 5) != 0 &&
+          (OF(e, i16, 0x10e) == -1 ||
+           OF(obj, i16, 0x15b8) != OF(e, i16, 0x10e))) {
+        u32 pf = OF(OF(OF(obj, void *, 0x54), void *, 0x24), u32, 0x148);
+        void *it;
+        if (((i32)pf >= 0 || (OF(e, u16, 0xa8) & 4) == 0) &&
+            ((pf & 0x200) == 0 || (OF(obj, u32, 0x1418) & 0x400000) != 0 ||
+             (it = PlayerItemType_FindFromIx(
+                  OF(OF(e, char *, 0xb0), i8, 0x106))) == 0 ||
+             (OF(it, u32, 0x30) & 0x200000) == 0) &&
+            ((OF(e, u8, 0xa8) & 4) == 0 ||
+             (it = PlayerItemType_FindFromIx(
+                  OF(OF(e, char *, 0xb0), i8, 0x106))) == 0 ||
+             PlayerItems_DontPickUpItemType(obj, it) == 0) &&
+            OF(e, f32, 0x68) <= OF(obj, f32, 0x194)) {
+          f32 d = NuVecDistSqr((nuvec_s *)(e + 0x58),
+                               (nuvec_s *)((char *)obj + 0x80), &dv);
+          f32 r = OF(obj, f32, 0x1dc) + OF(e, f32, 0xb4) + g_unk008513a0;
+          if (d < best && d < r * r) {
+            if (rot.x * dv.x + rot.z * dv.z > g_unk00851130) {
+              best = d;
+              found = e;
+            } else if ((OF(e, u8, 0xa8) & 4) != 0 && d + d < best) {
+              best = d + d;
+              found = e;
+            }
+          }
+        }
+      }
+      n = OF(w, i32, 0x5228);
+      i++;
+      e += 0x12c;
+    } while (i < n);
+  }
+  void *p0 = Player[0];
+  void *p1 = Player[1];
+  if (p0 != 0 && p1 != 0 && ((void *)obj == p0 || (void *)obj == p1)) {
+    void *o = Player[OF(obj, i8, 0x24c) == 0];
+    if (OF(o, i8, 0x9db) == LEGOCONTEXT_SUPERCARRY) {
+      char *b = OF(o, char *, 0x9bc);
+      if ((OF(b, u8, 0xa8) & 2) != 0) {
+        f32 d = NuVecDistSqr((nuvec_s *)(b + 0x58),
+                             (nuvec_s *)((char *)obj + 0x80), &dv);
+        if (d < best) {
+          f32 r = OF(obj, f32, 0x1dc) + OF(b, f32, 0xb4) + g_unk008513a0;
+          if (d < r * r && rot.x * dv.x + rot.z * dv.z > g_unk00851130)
+            return b;
+        }
+      }
+    }
+  }
+  return found;
 }

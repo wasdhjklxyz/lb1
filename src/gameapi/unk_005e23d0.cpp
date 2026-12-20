@@ -162,6 +162,296 @@ void FUN_005e2de0(Unk5e2de0A *a, Unk5e2de0B *b, f32 rate) {
   }
 }
 
+extern u32 g_unk009623b4;
+i32 NewRayCastScaleYMask(nuvec_s *a, nuvec_s *b, f32 x, f32 y, i32 z, u32 mask);
+i32 NewRayCastGetImpactTerrainType(void);
+
+struct Unk5e2e90Ent {
+  void *spline; // 0x00
+  u32 p4;
+  u32 sp[3]; // 0x08 nuhspecial_s
+  i16 id;    // 0x14
+  i16 p16;
+};
+struct Unk5e2e90World {
+  char pad0[0x138];
+  Unk5e2de0P138 *p138; // 0x138
+  char pad13c[0x481c - 0x13c];
+  Unk5e2e90Ent *ents; // 0x481c
+  i32 count;          // 0x4820
+};
+struct Unk5e2e90SplinePos {
+  void *spline;
+  u32 w[3];
+};
+
+i32 NuSpecialExistsFn(void *sp);
+i32 NuSpecialGetVisibilityFn(void *sp);
+f32 SplineLength(void *spline, i32 closed);
+void InitSplinePosition(Unk5e2e90SplinePos *pos, void *spline, f32 d, i32 a);
+void MoveSplinePosition(Unk5e2e90SplinePos *pos, f32 d);
+f32 NuVecMag(nuvec_s *v);
+extern i32 g_unk0096664c;
+// GLOBAL: LEGOBATMAN 0x00ad1fdc
+extern i32 g_unk00ad1fdc;
+// GLOBAL: LEGOBATMAN 0x00a95fe0
+extern f32 g_unk00a95fe0;
+
+// FUNCTION: LEGOBATMAN 0x005e2e90
+void FUN_005e2e90(Unk5e2e90World *w) {
+  f32 rate = g_unk00a95fe0 / (f64)(1.0f / 60.0f);
+  i32 i;
+  for (i = 0; i < w->count; i++) {
+    if (w->ents[i].id == g_unk00ad1fdc &&
+        NuSpecialExistsFn(w->ents[i].sp) != 0 &&
+        NuSpecialGetVisibilityFn(w->ents[i].sp) != 0 &&
+        !(NuRandFloat() > rate * (f64)0.1f)) {
+      f32 len = SplineLength(w->ents[i].spline, 0);
+      Unk5e2e90SplinePos pos;
+      nuvec_s dir, best;
+      struct {
+        nuvec_s v;
+        f32 w;
+      } hit;
+      f32 bestd;
+      i32 a;
+      void *spline = w->ents[i].spline;
+      f32 d;
+      pos.spline = spline;
+      d = NuRandFloat() * len;
+      InitSplinePosition(&pos, spline, 0.0f, 0);
+      MoveSplinePosition(&pos, d);
+      bestd = 10.0f;
+      a = 0;
+      do {
+        dir.x = NuSinApprox(a / 0x168);
+        dir.y = 0.0f;
+        dir.z = NuSinApprox(a / 0x168 + 0x4000);
+        NuVecScale(&dir, &dir, 0.4f);
+        if (NewRayCastScaleYMask(&hit.v, &dir, 0.0f, 1.0f, 0,
+                                 g_unk009623b4 | g_unk00aca1f0 | 0x5f) != 0 &&
+            NewRayCastGetImpactTerrainType() == 5) {
+          f32 m = NuVecMag(&dir);
+          if (m < bestd) {
+            NuVecAdd(&dir, &hit.v, &dir);
+            best = dir;
+            bestd = m;
+          }
+        }
+        a += 0x2d0000;
+      } while (a < 0x1680000);
+      if (bestd != 10.0f) {
+        AddVariableShotDebrisEffectTimed1(w->p138->effects[g_unk0096664c * 5],
+                                          (f32 *)&best, 0x35, g_unk00a95fe0, 0,
+                                          0, 0);
+      }
+    }
+  }
+}
+
+struct Unk5e30f0World {
+  char pad0[0x481c];
+  Unk5e2e90Ent *ents; // 0x481c
+  i32 count;          // 0x4820
+  u32 pad4824[(0x53a4 - 0x4824) / 4];
+  char *tbl;    // 0x53a4
+  i32 tblcount; // 0x53a8
+};
+struct Unk5e30f0Pos {
+  u32 w0;
+  u16 w4;
+  u8 w6;
+  u8 done; // 0x07
+  u32 w8;
+  u32 wc;
+};
+void InitSplinePosition(Unk5e30f0Pos *pos, void *spline, f32 d, i32 a);
+void MoveSplinePosition(Unk5e30f0Pos *pos, f32 d);
+
+// STUB: LEGOBATMAN 0x005e30f0
+void FUN_005e30f0(Unk5e30f0World *w, u32 *mem) {
+  f32 buf[384];
+  struct {
+    nuvec_s v;
+    f32 w;
+  } hit;
+  Unk5e30f0Pos pos;
+  nuvec_s best;
+  f32 m;
+  i32 off;
+  i32 i;
+  nuvec_s dir;
+  f32 bestd;
+  i32 n;
+  i32 total = 0;
+  i32 a;
+  f32 *out;
+  if (w->tbl == 0) {
+    *mem = (*mem + 3) & 0xfffffffc;
+    w->tbl = (char *)*mem;
+    *mem += 0x2a0;
+    memset(w->tbl, 0, 0x2a0);
+    w->tblcount = 0;
+    off = 0;
+    for (i = 0; i < w->count; i++) {
+      if (w->ents[i].id == g_unk00ad1fdc &&
+          NuSpecialExistsFn(w->ents[i].sp) == 0) {
+        i16 *sp = (i16 *)w->ents[i].spline;
+        if (sp != 0 && *sp >= 1) {
+          n = 0;
+          memset(buf, 0, 0x600);
+          InitSplinePosition(&pos, w->ents[i].spline, 0.0f, 0);
+          if (pos.done == 0) {
+            out = buf;
+            do {
+              if (total == 0x80)
+                break;
+              MoveSplinePosition(&pos, 0.15f);
+              bestd = 10.0f;
+              a = 0;
+              do {
+                dir.x = NuSinApprox(a / 0x168);
+                dir.y = 0.0f;
+                dir.z = NuSinApprox(a / 0x168 + 0x4000);
+                NuVecScale(&dir, &dir, 0.4f);
+                if (NewRayCastScaleYMask(&hit.v, &dir, 0.0f, 1.0f, 0,
+                                         g_unk00aca1f0 | g_unk009623b4 |
+                                             0x5f) != 0 &&
+                    NewRayCastGetImpactTerrainType() == 5) {
+                  m = NuVecMag(&dir);
+                  if (m < bestd) {
+                    NuVecAdd(&dir, &hit.v, &dir);
+                    best = dir;
+                    bestd = m;
+                  }
+                }
+                a += 0x2d0000;
+              } while (a < 0x1680000);
+              if (bestd != 10.0f) {
+                ((u32 *)out)[0] = ((u32 *)&best)[0];
+                ((u32 *)out)[1] = ((u32 *)&best)[1];
+                total++;
+                n++;
+                ((u32 *)out)[2] = ((u32 *)&best)[2];
+                out += 3;
+              }
+            } while (pos.done == 0);
+            if (n != 0) {
+              *(u32 *)(w->tbl + w->tblcount * 0x54 + 0x4c) = *mem;
+              *mem += n * 0xc;
+              NuMemCpy(*(void **)(w->tbl + w->tblcount * 0x54 + 0x4c), buf,
+                       n * 0xc);
+              *(i32 *)(w->tbl + w->tblcount * 0x54 + 0x50) = n;
+              w->tblcount++;
+            }
+          }
+          if (total == 0x80 || w->tblcount == 8)
+            return;
+        }
+      }
+    }
+  }
+}
+
+f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *tmp);
+f32 NuFmax(f32 a, f32 b);
+f32 NuFmin(f32 a, f32 b);
+void ConstantRumble(char *obj, f32 a, f32 b);
+extern char *g_unk00ab3960[8];
+// GLOBAL: LEGOBATMAN 0x00acb714
+extern i32 g_unk00acb714;
+// GLOBAL: LEGOBATMAN 0x00960494
+extern i32 g_unk00960494;
+// GLOBAL: LEGOBATMAN 0x00ac74f4
+extern i32 (*g_unk00ac74f4)(char *);
+// GLOBAL: LEGOBATMAN 0x00851344
+extern f32 g_unk00851344;
+// GLOBAL: LEGOBATMAN 0x00867c08
+extern f32 g_unk00867c08;
+// GLOBAL: LEGOBATMAN 0x0085caec
+extern f32 g_unk0085caec;
+// GLOBAL: LEGOBATMAN 0x00851af4
+extern f32 g_unk00851af4;
+// GLOBAL: LEGOBATMAN 0x00961724
+extern f32 g_unk00961724;
+// GLOBAL: LEGOBATMAN 0x00961728
+extern f32 g_unk00961728;
+// GLOBAL: LEGOBATMAN 0x0096172c
+extern f32 g_unk0096172c;
+
+// STUB: LEGOBATMAN 0x005e3410
+void FUN_005e3410(Unk5e30f0World *w) {
+  f32 rate = g_unk00a95fe0 / (f64)(1.0f / 60.0f);
+  char **p;
+  i32 i;
+  f32 best;
+  i32 off;
+  nuvec_s tmp;
+  if (g_unk00acb714 != 0)
+    return;
+  FUN_005e2e90((Unk5e2e90World *)w);
+  if (w->tblcount == 0)
+    return;
+  i = 0;
+  if (0 < w->tblcount) {
+    off = 0;
+    do {
+      if (NuRandFloat() <
+          *(i32 *)(w->tbl + off + 0x50) * 0.0078125 * (f64)0.8f * rate) {
+        char *t2 = w->tbl;
+        i32 k = (i32)(NuRandFloat() * *(i32 *)(t2 + off + 0x50));
+        AddVariableShotDebrisEffectTimed1(
+            ((Unk5e2e90World *)w)->p138->effects[g_unk0096664c * 5],
+            (f32 *)(*(char **)(t2 + off + 0x4c) + k * 0xc), 0x35, g_unk00a95fe0,
+            0, 0, 0);
+      }
+      i++;
+      off += 0x54;
+    } while (i < w->tblcount);
+  }
+  p = g_unk00ab3960;
+  do {
+    char *o = *p;
+    if (o != 0 && (*(u8 *)(o + 0x1fc) & 0x80) != 0 &&
+        *(i8 *)(o + 0x9db) != g_unk00960494 && g_unk00ac74f4 != 0 &&
+        g_unk00ac74f4(o) != 0) {
+      i = 0;
+      best = g_unk00851344;
+      if (0 < w->tblcount) {
+        off = 0;
+        do {
+          f32 d = NuVecDist(*(nuvec_s **)(off + 0x4c + w->tbl),
+                            (nuvec_s *)(*p + 0x80), &tmp);
+          if (d < best)
+            best = d;
+          if (*(i32 *)(off + 0x50 + w->tbl) != 1) {
+            char *t = off + w->tbl;
+            d = NuVecDist((nuvec_s *)(*(char **)(t + 0x4c) +
+                                      *(i32 *)(t + 0x50) * 0xc - 0xc),
+                          (nuvec_s *)(*p + 0x80), &tmp);
+            if (d < best)
+              best = d;
+          }
+          i++;
+          off += 0x54;
+        } while (i < w->tblcount);
+      }
+      if (best < g_unk00961724) {
+        f32 s;
+        if (best <= 0.0f)
+          best = g_unk00867c08;
+        s = NuFmax((f32)0.05f / best, g_unk0085caec);
+        s = NuFmin(g_unk00851af4, s);
+        FUN_005e2de0((Unk5e2de0A *)w, (Unk5e2de0B *)*p, s);
+        if (best < g_unk00961728)
+          ConstantRumble(*p, (1.0f - best / g_unk00961728) * g_unk0096172c,
+                         0.0f);
+      }
+    }
+    p++;
+  } while (p < &g_unk00ab3960[8]);
+}
+
 // FUNCTION: LEGOBATMAN 0x005e36d0
 void SeekRotToBack(RotSeekView *o) {
   o->b15c2 = 0;
@@ -185,10 +475,7 @@ void Unk_AdjustVec_005e3770(char *obj, nuvec_s *vec) {
   NuVecSub(vec, vec, (nuvec_s *)(obj + 0x5c));
 }
 
-extern u32 g_unk009623b4;
 void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-i32 NewRayCastScaleYMask(nuvec_s *a, nuvec_s *b, f32 x, f32 y, i32 z, u32 mask);
-i32 NewRayCastGetImpactTerrainType(void);
 
 // STUB: LEGOBATMAN 0x005e37b0
 i32 Climb_RayCheck_005e37b0(char *obj, i32 type) {
@@ -226,6 +513,93 @@ i32 Climb_RayCheck_005e37b0(char *obj, i32 type) {
       NewRayCastGetImpactTerrainType() == type_local)
     return 1;
   return 0;
+}
+
+struct Unk5e4790Hit {
+  char pad0[8];
+  nuvec_s *verts;
+};
+struct Unk5e4790Obj {
+  char pad0[0x50];
+  void *model; // 0x50
+  char pad54[0x5a - 0x54];
+  u16 angle; // 0x5a
+  char pad5c[0x80 - 0x5c];
+  nuvec_s pos; // 0x80
+  char pad8c[0x9d0 - 0x8c];
+  i16 anim; // 0x9d0
+  char pad9d2[0x9dd - 0x9d2];
+  u8 b9dd;
+  char pad9de[0x112c - 0x9de];
+  ClimbInfo_s *info; // 0x112c
+  char pad1130[0x1440 - 0x1130];
+  nuvec_s vel; // 0x1440
+  char pad144c[0x1578 - 0x144c];
+  Unk5e4790Hit **surf; // 0x1578
+};
+struct Unk5e4790Anims {
+  char pad0[0xc];
+  i32 *slots;
+};
+
+extern "C" f32 AnimSpeedZ(void *model, i32 animation);
+f32 FUN_0065f200(void *surf, nuvec_s *pos, nuvec_s *out, i32 *a, i32 *b, f32 *c,
+                 f32 *d, f32 *e);
+i32 Cheat_IsOn(CHEAT_s *cheat);
+// GLOBAL: LEGOBATMAN 0x00936f10
+extern CHEAT_s g_unk00936f10[];
+// GLOBAL: LEGOBATMAN 0x00960b04
+extern i32 g_unk00960b04;
+// GLOBAL: LEGOBATMAN 0x0096190c
+extern i16 g_unk0096190c;
+// GLOBAL: LEGOBATMAN 0x00961914
+extern i16 g_unk00961914;
+// GLOBAL: LEGOBATMAN 0x00961918
+extern i16 g_unk00961918;
+// GLOBAL: LEGOBATMAN 0x0096191c
+extern i16 g_unk0096191c;
+// GLOBAL: LEGOBATMAN 0x00961920
+extern i16 g_unk00961920;
+// GLOBAL: LEGOBATMAN 0x00961714
+extern f32 g_unk00961714;
+
+// FUNCTION: LEGOBATMAN 0x005e4790
+i32 Unk_ClimbVelocity_005e4790(Unk5e4790Obj *o) {
+  f32 speed;
+  nuvec_s hit, d, e;
+  i32 i0, i1;
+  if (o->info->f28 > 0.0f) {
+    if (g_unk0096190c == -1 ||
+        (o->anim != g_unk00961914 && o->anim != g_unk00961918 &&
+         o->anim != g_unk0096191c && o->anim != g_unk00961920 &&
+         o->anim != ClimbOverride) ||
+        ((Unk5e4790Anims *)o->model)->slots[o->anim] == 0) {
+      speed = 0.3f;
+    } else {
+      speed = AnimSpeedZ(o->model, o->anim);
+      if (speed < 0.25f)
+        speed = 0.25f;
+    }
+    if (Cheat_IsOn(&g_unk00936f10[g_unk00960b04]) && o->b9dd == 5)
+      speed = g_unk00961714 * speed;
+    o->vel.x = NuSinApprox(o->angle) * speed;
+    o->vel.z = NuSinApprox(o->angle + 0x4000) * speed;
+    if (o->surf != 0) {
+      FUN_0065f200(*o->surf, &o->pos, &hit, &i0, &i1, 0, 0, 0);
+      NuVecSub(&d, &hit, &o->pos);
+      NuVecScale(&d, &d, 3.0f);
+      NuVecAdd(&o->vel, &o->vel, &d);
+      nuvec_s *v = (nuvec_s *)(*o->surf)->verts;
+      NuVecSub(&e, v + i0, v + i1);
+      o->vel.x = NuSinApprox(o->angle) * speed + o->vel.x;
+      o->vel.z = NuSinApprox(o->angle + 0x4000) * speed + o->vel.z;
+    }
+  } else {
+    o->vel.z = 0.0f;
+    o->vel.x = 0.0f;
+  }
+  o->vel.y = 0.5f;
+  return 1;
 }
 
 // from saga-pc legoapi/climbing.cpp
