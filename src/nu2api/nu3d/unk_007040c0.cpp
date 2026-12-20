@@ -697,6 +697,156 @@ void NuMtxSetIdentity(Unk707da0Mtx *m);
 void NuVecNeg(NUVEC *out, NUVEC *v);
 void NuMtxInv(Unk707da0Mtx *m, Unk707da0Mtx *m0);
 
+void NuMtxTranspose(Unk707da0Mtx *m, Unk707da0Mtx *m0);
+void NuVecMtxRotate(NUVEC *out, NUVEC *v, Unk707da0Mtx *m);
+void FUN_00692930(Unk707da0Mtx *out, Unk707da0Mtx *a, Unk707da0Mtx *b);
+void NuMtxInvH(Unk707da0Mtx *mi, Unk707da0Mtx *m0);
+
+// Views of the light and of the shader-constant block this fills.
+struct Unk707840Face {
+  Unk707da0Mtx m; // 0x0
+  u8 pad40[0xc0 - 0x40];
+  i32 f0c0;
+  f32 f0c4;
+  u8 pad0c8[0x2d0 - 0xc8];
+};
+struct Unk707840Light {
+  i32 type; // 0x0
+  u8 pad4[0x60 - 4];
+  Unk707da0Mtx m60;
+  u8 pada0[0xe0 - 0xa0];
+  Unk707da0Mtx me0;
+  u8 pad120[0x160 - 0x120];
+  f32 f160;
+  f32 f164;
+  f32 f168;
+  f32 f16c;
+  f32 f170;
+  f32 f174;
+  u8 pad178[8];
+  Unk707840Face faces[5]; // 0x180
+  u8 pad1050[0x1268 - 0x1050];
+  f32 f1268;
+};
+struct Unk707840View {
+  u8 pad0[0x10];
+  Unk707da0Mtx m10;
+  Unk707da0Mtx m50;
+};
+struct Unk707840Entry {
+  Unk707da0Mtx m;
+  f32 v[8];
+  i32 f08;
+  f32 f09;
+  f32 f10;
+  f32 f11;
+};
+struct Unk707840Dest {
+  u8 pad0[0x20];
+  f32 f20, f24, f28, f2c;
+  u8 pad30[0x40 - 0x30];
+  f32 f40, f44;
+  u8 pad48[4];
+  f32 f4c;
+  u8 pad50[0x124 - 0x50];
+  i32 count;
+  Unk707840View **views;
+  f32 f12c, f130, f134, f138;
+  f32 f13c;
+  f32 f140, f144;
+  f32 f148;
+  f32 f14c, f150, f154, f158;
+  Unk707840Entry entries[1]; // 0x15c
+};
+
+// STUB: LEGOBATMAN 0x00707840
+// The original takes the light in edi, then dest and face index on the stack;
+// written here with the light as a leading stack argument.
+void FUN_00707840(Unk707840Light *light, Unk707840Dest *dest, i32 face) {
+  Unk707da0Mtx inv;
+  Unk707da0Mtx tmp;
+  Unk707da0Mtx bias;
+  i32 i;
+  NUVEC *dir = (NUVEC *)&dest->f12c;
+  f32 f;
+  f32 far_plane;
+  Unk707840Face *light_face = light->faces;
+  Unk707840Face *src;
+  Unk707840Entry *entry;
+  if (light->type == 0) {
+    NuMtxInv(&inv, &light->me0);
+    dest->f12c = 0.0f;
+    dest->f130 = 0.0f;
+    dest->f134 = -1.0f;
+    dest->f138 = 0.0f;
+    NuVecMtxRotate(dir, dir, &inv);
+    NuVecMtxRotate(dir, dir, &light->m60);
+    NuVecNorm(dir, dir);
+  } else {
+    dest->f12c = dest->f20;
+    dest->f130 = dest->f24;
+    dest->f134 = dest->f28;
+    dest->f138 = dest->f2c;
+  }
+  dest->f13c = light->f160;
+  if (light->f164 <= 0.0f) {
+    f = 0.0f;
+  } else {
+    f = 1.0f / light->f164;
+  }
+  dest->f140 = f;
+  dest->f144 = 1.0f - light->f168;
+  dest->f148 = light->f16c;
+  far_plane = dest->count == 1 ? 1000.0f : light->f1268;
+  dest->f14c = far_plane;
+  dest->f150 = dest->f40;
+  dest->f154 = 1.0f / (dest->f44 - dest->f40);
+  dest->f158 = dest->f4c;
+  bias.f[0] = 0.5f;
+  bias.f[1] = 0.0f;
+  bias.f[2] = 0.0f;
+  bias.f[3] = 0.0f;
+  bias.f[4] = 0.0f;
+  bias.f[5] = -0.5f;
+  bias.f[6] = 0.0f;
+  bias.f[7] = 0.0f;
+  bias.f[8] = 0.0f;
+  bias.f[9] = 0.0f;
+  bias.f[10] = 0.5f;
+  bias.f[11] = 0.0f;
+  bias.f[12] = 0.5f;
+  bias.f[13] = 0.5f;
+  bias.f[14] = 0.5f;
+  bias.f[15] = 1.0f;
+  entry = dest->entries;
+  for (i = 0; i < dest->count; i++) {
+    Unk707840View *view = dest->views[i];
+    src = light_face;
+    if (light->type == 1) {
+      src = &light->faces[face];
+    }
+    NuMtxInv(&tmp, &src->m);
+    NuMtxTranspose(&entry->m, &view->m50);
+    FUN_00692930(&inv, &tmp, &view->m10);
+    FUN_00692930(&inv, &inv, &bias);
+    NuMtxInvH(&inv, &inv);
+    light_face++;
+    entry->v[0] = inv.f[2];
+    entry->v[1] = inv.f[6];
+    entry->v[2] = inv.f[10];
+    entry->v[3] = inv.f[14];
+    entry->v[4] = inv.f[3];
+    entry->v[5] = inv.f[7];
+    entry->v[6] = inv.f[11];
+    entry->v[7] = inv.f[15];
+    entry->f08 = src->f0c0;
+    entry->f09 = 1.0f - src->f0c4;
+    entry->f10 = light->f170;
+    entry->f11 = 1.0f / (light->f174 - light->f170);
+    entry++;
+  }
+}
+
 // STUB: LEGOBATMAN 0x00707cb0
 static void BuildLookMtx_00707cb0(Unk707da0Mtx *m, NUVEC *a, NUVEC *b,
                                   Unk707da0Mtx *out) {

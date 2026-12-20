@@ -290,6 +290,163 @@ Unk5a7140Ent *FindNearestTechno(Unk5a7140World *world, f32 *pos,
   return res;
 }
 
+struct Unk5a73d0Special {
+  char pad0[0xe];
+  u8 active;
+  char padf;
+};
+struct Unk5a73d0SlotA {
+  i16 id;
+  char pad2[0x12];
+};
+struct Unk5a73d0SlotB {
+  i16 id;
+  char pad2[6];
+  nuvec_s v;
+};
+struct Unk5a73d0Type {
+  char pad0[0x12];
+  u16 f12;
+  char pad14[0x16 - 0x14];
+  i16 id16;
+  char pad18[0x1c - 0x18];
+  Unk5a73d0SlotA a[4];
+  Unk5a73d0SlotB b[2];
+};
+struct Unk5a73d0PlayerRec {
+  char pad0[0x13c];
+  u32 f13c;
+  char pad140[0x148 - 0x140];
+  u32 f148;
+};
+struct Unk5a73d0PlayerMid {
+  char pad0[0x24];
+  Unk5a73d0PlayerRec *rec;
+};
+struct Unk5a73d0Link {
+  char pad0[0x14];
+  u8 b14;
+};
+struct Unk5a73d0Player {
+  char pad0[0x54];
+  Unk5a73d0PlayerMid *mid;
+  char pad58[0x1144 - 0x58];
+  Unk5a73d0Link *link;
+};
+struct Unk5a73d0Ent {
+  char pad0[0x50];
+  nuvec_s p50;
+  nuvec_s p5c;
+  f32 f68;
+  char pad6c[0x78 - 0x6c];
+  Unk5a73d0Type *type;
+  i16 s7c;
+  i16 s7e;
+  i16 s80;
+  char pad82[0x8b - 0x82];
+  u8 flags8b;
+  char pad8c[0xc0 - 0x8c];
+  f32 fc0;
+  char padc4[0xcc - 0xc4];
+};
+struct Unk5a73d0World {
+  char pad0[0x2b04];
+  Unk5a73d0Special *specials;
+  char pad2b08[0x51ec - 0x2b08];
+  Unk5a73d0Ent *ents;
+  i32 count;
+};
+
+// GLOBAL: LEGOBATMAN 0x00a96028
+extern f32 g_unk00a96028;
+// GLOBAL: LEGOBATMAN 0x00ab3960
+extern Unk5a73d0Player *g_unk00ab3960;
+// GLOBAL: LEGOBATMAN 0x00ab3964
+extern Unk5a73d0Player *g_unk00ab3964;
+
+f32 NuFmod(f32 a, f32 b);
+f32 NuSinApprox(i32 angle);
+void NuMtxSetRotationY(void *m, i32 a);
+void NuMtxTranslate(void *m, nuvec_s *v);
+void NuMtxRotateY(void *m, i32 a);
+void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+i32 NuSpecialDrawAt(Unk5a73d0Special *sp, void *mtx);
+i32 NuSpecialDrawAtAlpha(Unk5a73d0Special *sp, void *mtx, f32 alpha);
+void FUN_005a7310(Unk5a73d0Ent *ent, i32 index, void *mtx);
+void FloorTarget_Draw(Unk5a73d0World *world, nuvec_s *position, u16 x_rotation,
+                      u16 z_rotation, f32 alpha, f32 scale, i32 object0,
+                      i32 object1);
+
+static i32 Unk5a73d0_Wants(Unk5a73d0Player *p, u16 flags) {
+  if (p == 0)
+    return 0;
+  if (flags & 2) {
+    if (p->link != 0 && (p->link->b14 & 0x20))
+      return 1;
+    return (p->mid->rec->f13c & 1) != 0;
+  }
+  if ((i8)flags >= 0)
+    return 1;
+  return (p->mid->rec->f148 & 0x4000000) != 0;
+}
+
+// STUB: LEGOBATMAN 0x005a73d0
+// FUN_005a7310 takes the entry in ecx and the index in eax (not reproducible
+// from C), so this is written with stack arguments.
+void FUN_005a73d0(Unk5a73d0World *world) {
+  Unk5a73d0Ent *ent = world->ents;
+  f32 mtx[16];
+  f32 pulse;
+  i32 n, i, a;
+  if (ent == 0)
+    return;
+  NuFmod(g_unk00a96028, 0.5f);
+  pulse =
+      NuSinApprox((i32)(NuFmod(g_unk00a96028, 0.5f) * 2.0f * 65536.0)) * 0.15 +
+      0.85;
+  for (n = 0; n < world->count; n++, ent++) {
+    if (!(ent->flags8b & 2))
+      continue;
+    for (i = 0; i < 4; i++) {
+      if (i != 3 || (ent->flags8b & 0x10)) {
+        i16 id = ent->type->a[i].id;
+        if (id != -1 && world->specials[id].active) {
+          FUN_005a7310(ent, i, mtx);
+          NuSpecialDrawAt(&world->specials[ent->type->a[i].id], mtx);
+          i32 id16 = ent->type->id16;
+          if (i == 3 && (ent->flags8b & 1) && id16 != -1 &&
+              world->specials[id16].active) {
+            NuSpecialDrawAtAlpha(&world->specials[id16], mtx, pulse);
+          }
+        }
+      }
+    }
+    for (i = 0; i < 2; i++) {
+      i16 id = ent->type->b[i].id;
+      if (id != -1 && world->specials[id].active) {
+        a = (i32)((1.0 -
+                   (NuSinApprox(0x4000 - (i32)(ent->f68 * -32768.0)) + 1.0f) *
+                       0.5) *
+                  29127.0);
+        if (i != 0)
+          a = -a;
+        NuMtxSetRotationY(mtx, a);
+        NuMtxTranslate(mtx, &ent->type->b[i].v);
+        NuMtxRotateY(mtx, (u16)ent->s7c);
+        NuVecAdd((nuvec_s *)&mtx[12], (nuvec_s *)&mtx[12], &ent->p50);
+        NuSpecialDrawAt(&world->specials[ent->type->b[i].id], mtx);
+      }
+    }
+    if (ent->fc0 > 0.0f) {
+      if (Unk5a73d0_Wants(g_unk00ab3960, ent->type->f12) ||
+          Unk5a73d0_Wants(g_unk00ab3964, ent->type->f12)) {
+        FloorTarget_Draw(world, &ent->p5c, ent->s7e, ent->s80, ent->fc0, 1.0f,
+                         -1, -1);
+      }
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x005a7710
 i32 Technos_GetMaxGizmos(void *world_ptr) {
   WORLDINFO_s *world = (WORLDINFO_s *)world_ptr;

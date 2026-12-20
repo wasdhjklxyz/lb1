@@ -1722,6 +1722,147 @@ void CreateUsefulMaterials(void) {
   NuMtlUpdate(SolidMtl3D);
 }
 
+struct Unk5b1ec0Ent {
+  f32 x, m, y;
+  f32 pad[13];
+};
+struct Unk5b1ec0Tab {
+  char pad0[0x14];
+  i32 present[20];
+};
+struct Unk5b1ec0Area {
+  char pad0[0xb8];
+  f32 fb8;
+};
+struct Unk5b1ec0Obj {
+  char pad0[0x50];
+  Unk5b1ec0Tab *tab;
+  char pad54[0x60 - 0x54];
+  f32 f60;
+  char pad64[0x84 - 0x64];
+  f32 f84;
+  char pad88[0xa8 - 0x88];
+  f32 fa8;
+  char padac[0x190 - 0xac];
+  f32 f190;
+  char pad194[4];
+  f32 f198;
+  char pad19c[0x9db - 0x19c];
+  i8 b9db;
+  char pad9dc[0xbc8 - 0x9dc];
+  Unk5b1ec0Ent ents[20];
+  char pad10c8[0x1158 - 0x10c8];
+  Unk5b1ec0Obj *f1158;
+  char pad115c[0x1310 - 0x115c];
+  u8 b1310;
+  char pad1311[0x1528 - 0x1311];
+  f32 f1528;
+};
+struct Unk5b1ec0Msg {
+  char *text;
+  void *position;
+  void *target;
+  f32 scale;
+  f32 target_scale;
+  u8 red, green, blue, alpha;
+  u32 flags;
+  f32 duration;
+  f32 delay;
+  u32 pad24;
+  void *p28;
+  u32 pad2c[2];
+  u32 f34;
+  void *end_fn;
+  u32 pad3c[4];
+  i8 player;
+  u8 b4d;
+  u8 b4e;
+  u8 b4f;
+};
+
+// GLOBAL: LEGOBATMAN 0x00960c98
+extern Unk5b1ec0Msg AddGameMsg_Default;
+// GLOBAL: LEGOBATMAN 0x009604c0
+extern i32 g_unk009604c0;
+void *AddGameMsg(Unk5b1ec0Msg *message);
+
+#define UNK5B1EC0_ACC(e)                                                       \
+  if (present[e]) {                                                            \
+    n++;                                                                       \
+    sumx = ents[e].x + sumx;                                                   \
+    sumy = ents[e].y + sumy;                                                   \
+    if (ents[e].m > maxz)                                                      \
+      maxz = ents[e].m;                                                        \
+  }
+
+// STUB: LEGOBATMAN 0x005b1ec0
+void FUN_005b1ec0(Unk5b1ec0Obj *obj, char *text, u32 colour, u8 flag, f32 scale,
+                  f32 dz) {
+  Unk5b1ec0Msg msg;
+  f32 pos[3];
+  f32 sumx, sumy, maxz;
+  f32 factor;
+  i32 n, g;
+  Unk5b1ec0Area *area;
+  u8 c1, c2, c3;
+  WORLDINFO_s *world = WorldInfo_CurrentlyActive();
+  msg = AddGameMsg_Default;
+  area = (Unk5b1ec0Area *)world->area;
+  if (area == 0) {
+    factor = 1.0f;
+  } else {
+    factor = area->fb8;
+  }
+  c1 = (i32)colour >> 8;
+  c2 = (i32)colour >> 16;
+  c3 = (i32)colour >> 24;
+  if (obj->f1158 != 0 && g_unk009604c0 != -1 &&
+      obj->f1158->b9db == g_unk009604c0) {
+    obj = obj->f1158;
+  }
+  pos[0] = obj->f190;
+  pos[1] = obj->f1528 * obj->fa8 + obj->f60 + 0.05;
+  pos[2] = obj->f198;
+  if (obj->b1310 & 0x20) {
+    sumy = 0.0f;
+    sumx = 0.0f;
+    n = 0;
+    maxz = obj->f84;
+    Unk5b1ec0Ent *ents = obj->ents;
+    i32 *present = obj->tab->present;
+    for (g = 4; g != 0; g--) {
+      UNK5B1EC0_ACC(0)
+      UNK5B1EC0_ACC(1)
+      UNK5B1EC0_ACC(2)
+      UNK5B1EC0_ACC(3)
+      UNK5B1EC0_ACC(4)
+      present += 5;
+      ents += 5;
+    }
+    if (n > 0) {
+      factor = 1.0f / (f32)n;
+      pos[0] = (factor * sumx + pos[0]) * 0.5;
+      pos[2] = (pos[2] + sumy * factor) * 0.5;
+      pos[1] = 0.5 * (pos[1] + maxz + 0.05);
+    }
+  }
+  pos[1] = pos[1] + dz;
+  msg = AddGameMsg_Default;
+  msg.f34 = 0;
+  msg.b4e = 2;
+  msg.red = (u8)colour;
+  msg.b4f = flag;
+  msg.text = text;
+  msg.flags = 0x1087;
+  msg.position = pos;
+  msg.scale = (factor + factor) * scale;
+  msg.green = c1;
+  msg.blue = c2;
+  msg.alpha = c3;
+  AddGameMsg(&msg);
+}
+#undef UNK5B1EC0_ACC
+
 // GLOBAL: LEGOBATMAN 0x00aca578
 extern i32 BonusArea;
 

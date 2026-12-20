@@ -187,6 +187,102 @@ void GameObject_Release_00432420(GameObject_s *obj, i32 flag) {
   }
 }
 
+struct AISYS_s;
+struct AISCRIPT;
+struct Unk432480Char {
+  char pad0[4];
+  u32 flags4;
+  char pad8[4];
+  char *scriptName;
+};
+struct Unk432480Obj {
+  char pad0[0x54];
+  Unk432480Char *chr;
+  char pad58[0x1fc - 0x58];
+  u32 f1fc;
+  char pad200[0x24c - 0x200];
+  u8 b24c;
+  char pad24d[0x290 - 0x24d];
+  u32 f290;
+  char pad294[0x2f4 - 0x294];
+  u32 f2f4;
+  char pad2f8[0x1418 - 0x2f8];
+  u32 f1418;
+};
+struct Unk432480World {
+  char pad0[0x2bf8];
+  AISYS_s *aiSys;
+};
+
+int sprintf(char *buf, const char *fmt, ...);
+AISCRIPT *AIScriptFind(AISYS_s *sys, char *name, i32 can_use_default, i32 a,
+                       i32 b);
+void *Mission_Active(void *ms);
+void AIScriptProcessorInit(AISYS_s *sys, void *ai, void *process, void *a,
+                           char *name, void *c, i32 d, void *script,
+                           void *state);
+
+// GLOBAL: LEGOBATMAN 0x00960894
+extern Unk432480World *g_unk00960894;
+// GLOBAL: LEGOBATMAN 0x00ab0894
+extern i32 FreePlay;
+
+// STUB: LEGOBATMAN 0x00432480
+void InitPartyCharacterScript(Unk432480Obj *obj, i32 flag) {
+  char buf[32];
+  u32 f;
+  obj->f1418 &= 0xffff7fff;
+  if (obj->b24c == 0xff)
+    return;
+  if (flag != 0 && (obj->f1fc & 0x80) != 0 &&
+      AIScriptFind(g_unk00960894->aiSys, "PlayerControl", 0, 1, 0) != 0) {
+    sprintf(buf, "PlayerControl");
+    obj->f1418 |= 0x8000;
+    goto init;
+  }
+  if (FreePlay != 0) {
+    if (AIScriptFind(g_unk00960894->aiSys, "Freeplay", 0, 1, 0) != 0) {
+      sprintf(buf, "Freeplay");
+    } else if (AIScriptFind(g_unk00960894->aiSys, "party", 0, 1, 0) != 0) {
+      sprintf(buf, "party");
+    } else {
+      sprintf(buf, "GeneralParty");
+    }
+  } else if (Mission_Active(0) != 0) {
+    if (AIScriptFind(g_unk00960894->aiSys, "Mission", 0, 1, 0) != 0) {
+      sprintf(buf, "Mission");
+    } else {
+      goto party;
+    }
+  } else {
+    if (AIScriptFind(g_unk00960894->aiSys, obj->chr->scriptName, 0, 1, 0) !=
+        0) {
+      sprintf(buf, obj->chr->scriptName);
+    } else {
+      f = obj->chr->flags4;
+      if ((f & 8) != 0)
+        sprintf(buf, "Jedi");
+      else if ((i8)f < 0)
+        sprintf(buf, "Blaster");
+      else
+        sprintf(buf, "NoWeapon");
+      if (AIScriptFind(g_unk00960894->aiSys, buf, 0, 1, 0) == 0) {
+      party:
+        if (AIScriptFind(g_unk00960894->aiSys, "party", 0, 1, 0) != 0)
+          sprintf(buf, "party");
+        else
+          sprintf(buf, "GeneralParty");
+      }
+    }
+  }
+init:
+  obj->f290 = 0;
+  obj->f2f4 = 0;
+  AIScriptProcessorInit(g_unk00960894->aiSys, &obj->f290, &obj->f290, 0, buf,
+                        (obj->f1fc & 0x1000) == 0 ? (void *)"InActive" : 0, 1,
+                        0, 0);
+}
+
 extern i32 VehicleArea;
 extern i32 g_unk00aca57c;
 extern f32 g_unk009652c8;

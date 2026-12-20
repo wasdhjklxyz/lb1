@@ -8,9 +8,10 @@
 
 // saga: EdType (0x10 bytes here).
 struct EdType {
-  char *name; // 0x0
-  i32 size;   // 0x4
-  u8 pad8[0x10 - 8];
+  char *name;          // 0x0
+  i32 size;            // 0x4
+  void (*serialise)(); // 0x8
+  void (*extra)();     // 0xc
 };
 
 // theRegistry's type table.
@@ -74,6 +75,94 @@ void EdRef::SetMemberData(void *object, i32 requested_type, void *data,
       member = *(void **)member;
     NuMemCpy(member, data, type_size);
   }
+}
+
+struct EdTypeAlias {
+  char *name;
+  char *type_name;
+};
+
+// theRegistry (0x009a92f0), only the fields RegisterBaseTypes touches.
+struct EdRegistry {
+  u8 pad0[0x18];
+  EdType *types; // 0x18
+  u8 pad1c[4];
+  EdTypeAlias *aliases; // 0x20
+  u8 pad24[0x38 - 0x24];
+  i32 type_count; // 0x38
+  u8 pad3c[0x48 - 0x3c];
+  i32 alias_count; // 0x48
+
+  void RegisterBaseTypes();
+  i32 RegisterType(char *name, i32 size, void (*serialise)(), void (*extra)()) {
+    i32 index = type_count++;
+    EdType *type = &types[index];
+    type->name = name;
+    type->size = size;
+    type->serialise = serialise;
+    type->extra = extra;
+    return index;
+  }
+  void RegisterAlias(char *name, char *type_name) {
+    EdTypeAlias *alias = &aliases[alias_count++];
+    alias->name = name;
+    alias->type_name = type_name;
+  }
+};
+
+void FUN_0079d240();
+void FUN_0079d260();
+void FUN_00799230();
+void FUN_0079d290();
+void FUN_007992a0();
+void FUN_0079d2f0();
+void FUN_0079d310();
+void FUN_00799360();
+void FUN_00799380();
+void FUN_007993a0();
+void FUN_00799300();
+void FUN_00799320();
+void FUN_00799340();
+
+// GLOBAL: LEGOBATMAN 0x02a125d8
+extern i32 g_unk02a125d8;
+// GLOBAL: LEGOBATMAN 0x02a125dc
+extern i32 g_unk02a125dc;
+// GLOBAL: LEGOBATMAN 0x02a125e0
+extern i32 g_unk02a125e0;
+// GLOBAL: LEGOBATMAN 0x02a125e4
+extern i32 g_unk02a125e4;
+// GLOBAL: LEGOBATMAN 0x02a125e8
+extern i32 g_unk02a125e8;
+// GLOBAL: LEGOBATMAN 0x02a125ec
+extern i32 g_unk02a125ec;
+// GLOBAL: LEGOBATMAN 0x02a125f0
+extern i32 g_unk02a125f0;
+// GLOBAL: LEGOBATMAN 0x02a125f4
+extern i32 g_unk02a125f4;
+// GLOBAL: LEGOBATMAN 0x02a125f8
+extern i32 g_unk02a125f8;
+// GLOBAL: LEGOBATMAN 0x02a12604
+extern i32 g_unk02a12604;
+
+// FUNCTION: LEGOBATMAN 0x0079d780
+void EdRegistry::RegisterBaseTypes() {
+  g_unk02a125d8 = RegisterType("Char", 1, FUN_0079d240, 0);
+  g_unk02a125dc = RegisterType("Short", 2, FUN_0079d260, FUN_00799230);
+  g_unk02a125e0 = RegisterType("Int", 4, FUN_0079d290, FUN_007992a0);
+  g_unk02a125e4 = RegisterType("Int64", 8, FUN_0079d2f0, 0);
+  g_unk02a125e8 = RegisterType("Float", 4, FUN_0079d310, 0);
+  g_unk02a125ec = RegisterType("Enum", 4, FUN_0079d290, 0);
+  g_unk02a125f0 = RegisterType("String", -1, FUN_00799360, 0);
+  g_unk02a125f4 = RegisterType("Colour3", 12, FUN_00799380, 0);
+  g_unk02a125f8 = RegisterType("NuHSpecial", 12, FUN_007993a0, 0);
+  g_unk02a125fc = RegisterType("Vec3", 12, FUN_00799300, 0);
+  g_unk02a12600 = RegisterType("Vec4", 16, FUN_00799320, 0);
+  g_unk02a12604 = RegisterType("Mtx", 64, FUN_00799340, 0);
+  RegisterAlias("NuVec", "Vec3");
+  RegisterAlias("VuVec", "Vec4");
+  RegisterAlias("NuMtx", "Mtx");
+  RegisterAlias("VuMtx", "Mtx");
 }
 
 #include <string.h>

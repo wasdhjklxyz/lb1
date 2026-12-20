@@ -573,6 +573,116 @@ static i32 FUN_005e0970(nuvec_s *pos, Unk5e0970Obj *obj) {
   return 0;
 }
 
+struct Unk5e1230Model {
+  char pad0[0xc];
+  i32 *anims;
+};
+struct Unk5e1230Pad {
+  i32 *pad;
+};
+struct Unk5e1230Obj {
+  char pad0[8];
+  f32 f8;
+  char padc[0x50 - 0xc];
+  Unk5e1230Model *model;
+  char pad54[0x58 - 0x54];
+  u16 f58;
+  u16 f5a;
+  char pad5c[0x68 - 0x5c];
+  u32 f68, f6c, f70;
+  char pad74[0x988 - 0x74];
+  f32 f988;
+  char pad98c[0x9bc - 0x98c];
+  u32 f9bc;
+  char pad9c0[0x9d0 - 0x9c0];
+  i16 s9d0;
+  char pad9d2[0x9db - 0x9d2];
+  u8 b9db;
+  char pad9dc[0x9e4 - 0x9dc];
+  u32 f9e4;
+  char pad9e8[0x112c - 0x9e8];
+  Unk5e1230Pad *pad112c;
+  char pad1130[0x15b0 - 0x1130];
+  i16 s15b0;
+  char pad15b2[2];
+};
+
+f32 AnimDuration(i32 id, i32 anim, f32 a, f32 b, i32 c);
+f32 AnimListFrame(void *model, i32 anim, i32 frame);
+void ResetAnimPacket(void *packet, i32 animation);
+void NewBuzzFrames(i32 *pad, i32 frames, i32 unused);
+void PlayGruntSfx(void *obj);
+
+// GLOBAL: LEGOBATMAN 0x009618f4
+extern i16 g_unk009618f4;
+// GLOBAL: LEGOBATMAN 0x009618f8
+extern i16 g_unk009618f8;
+// GLOBAL: LEGOBATMAN 0x009618fc
+extern i16 g_unk009618fc;
+// GLOBAL: LEGOBATMAN 0x009619c4
+extern i16 g_unk009619c4;
+// GLOBAL: LEGOBATMAN 0x0096049c
+extern i32 g_unk0096049c;
+// GLOBAL: LEGOBATMAN 0x0096048c
+extern i32 g_unk0096048c;
+// GLOBAL: LEGOBATMAN 0x00ab056c
+extern u32 g_unkab056c[3];
+
+// STUB: LEGOBATMAN 0x005e1230
+i32 FUN_005e1230(Unk5e1230Obj *obj, u32 a, nuvec_s *pos, i32 angle) {
+  i32 has8 = g_unk009618f8 != -1 && obj->model->anims[g_unk009618f8] != 0;
+  obj->f9bc = a;
+  if (g_unk009618f4 == -1 || obj->model->anims[g_unk009618f4] == 0) {
+    if (has8)
+      goto use8;
+  } else {
+    if (g_unk0096049c != -1 && (i8)obj->b9db == g_unk0096049c &&
+        g_unk009619c4 != -1 && obj->s9d0 == g_unk009619c4) {
+      i32 anim = g_unk009618f4;
+      obj->s9d0 = g_unk009618f4;
+      obj->f988 = AnimDuration(obj->s15b0, anim, 0.0f, 0.0f, 1);
+      ResetAnimPacket(&obj->f8, -1);
+      obj->f9e4 |= 0x200;
+      goto done;
+    }
+    if (has8)
+      goto use8;
+    f32 frame = AnimListFrame(obj->model, g_unk009618f4, 0);
+    if (frame >= 1.0f) {
+      f32 dur = AnimDuration(obj->s15b0, g_unk009618f4, frame, 0.0f, 1);
+      if (dur > 0.0f) {
+        obj->s9d0 = g_unk009618f4;
+        ResetAnimPacket(&obj->f8, g_unk009618f4);
+        obj->f9e4 |= 0x200;
+        obj->f988 = dur;
+        obj->f8 = frame;
+        goto done;
+      }
+    }
+  }
+  obj->f9e4 &= 0xfffffdff;
+  obj->s9d0 = g_unk009618fc;
+  ResetAnimPacket(&obj->f8, -1);
+  goto done;
+use8:
+  i32 anim8 = g_unk009618f8;
+  obj->s9d0 = g_unk009618f8;
+  obj->f988 = AnimDuration(obj->s15b0, anim8, 0.0f, 0.0f, 1);
+  obj->f9e4 |= 0x200;
+  ResetAnimPacket(&obj->f8, -1);
+done:
+  obj->b9db = (u8)g_unk0096048c;
+  obj->f68 = g_unkab056c[0];
+  obj->f6c = g_unkab056c[1];
+  obj->f70 = g_unkab056c[2];
+  FUN_005e0870((Unk5e0870Obj *)obj, pos, (u16)(angle + 0x8000));
+  obj->f58 = obj->f5a;
+  *(u16 *)((char *)obj + 0x246) = obj->f5a;
+  NewBuzzFrames(obj->pad112c->pad, 2, 0);
+  PlayGruntSfx(obj);
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x005e1e80
 i32 Unk5e1e80_Calc(Unk5e1e80 *p) {
   p->o1440 = (f32)((p->f958 - p->f190) * 20.0);
@@ -586,4 +696,107 @@ void FUN_005e1ed0(Unk5e1ed0 *p, f32 *out) {
   out[0] = p->f958;
   out[1] = p->f95c - (p->f188 - p->f17c);
   out[2] = p->f960;
+}
+
+struct Unk5e1f10Node {
+  u32 f0;
+  f32 f4, f8, fc;
+  u32 f10;
+  u32 f14;
+  f32 f18;
+  u32 f1c;
+  f32 f20;
+  u8 pad24[0x5c - 0x24];
+};
+struct Unk5e1f10Tbl {
+  u8 pad0[0x7c];
+  Unk5e1f10Node *nodes;
+};
+struct Unk5e1f10Mid {
+  u8 pad0[8];
+  Unk5e1f10Tbl *tbl;
+};
+struct Unk5e1f10Ai {
+  u8 pad0[0x21c];
+  Unk5e1f10Mid *mid;
+};
+struct Unk5e1f10World {
+  u8 pad0[0x2bf8];
+  Unk5e1f10Ai *ai;
+  u8 pad2bfc[0x4784 - 0x2bfc];
+  struct Unk5e2220Table *tbl4784;
+};
+struct Unk5e1f10Link {
+  u8 pad0[0x10];
+  u8 a10;
+  u8 a11;
+  u16 angle12;
+};
+struct Unk5e2220Entry {
+  i32 id;
+  i32 f4;
+  i32 f8;
+  u8 b0c;
+  u8 b0d;
+  u8 b0e;
+  u8 pad0f;
+};
+struct Unk5e2220Table;
+struct Unk5e22c0;
+typedef i32 (*Unk5e2220Cb)(Unk5e2220Entry *, Unk5e22c0 *, i32, u8, u8);
+Unk5e2220Entry *FUN_005e2220(Unk5e2220Table *t, Unk5e22c0 *p, i32 id, u8 a,
+                             u8 b, Unk5e2220Cb cb);
+Unk5e2220Entry *FUN_005e2180(Unk5e2220Table *t, i32 id, u8 b, i32 c, u8 d);
+i32 FUN_005e09e0(void *a, void *b, f32 *pos, f32 *dir, f32 *c, i32 *out, i32 d,
+                 i32 e, i32 f);
+// GLOBAL: LEGOBATMAN 0x00851018
+extern const f64 g_unk00851018;
+// GLOBAL: LEGOBATMAN 0x008515ec
+extern const f32 g_unk008515ec;
+// GLOBAL: LEGOBATMAN 0x00851344
+extern const f32 g_unk00851344;
+// GLOBAL: LEGOBATMAN 0x00961664
+extern u8 g_unk00961664;
+
+// STUB: LEGOBATMAN 0x005e1f10
+void FUN_005e1f10(Unk5e1f10World *world, Unk5e1f10Link *link, i32 id, i32 a,
+                  i32 b, i32 mode) {
+  Unk5e1f10Link *l = link;
+  f32 pos[3], dir[3], c[3];
+  Unk5e1f10Node *nodes, *n1, *n0;
+  i32 flag;
+  Unk5e2220Entry *e;
+  if (link != 0) {
+    nodes = world->ai->mid->tbl->nodes;
+    n1 = &nodes[link->a11];
+    n0 = &nodes[link->a10];
+    pos[0] = (n1->f4 + n0->f4) * g_unk00851018;
+    pos[1] = (n1->f8 + n0->f8) * g_unk00851018;
+    pos[2] = (n1->fc + n0->fc) * g_unk00851018;
+    dir[0] = g_unk008515ec;
+    dir[1] = (n1->f18 + n0->f18) * g_unk00851018;
+    dir[2] = g_unk008515ec;
+    c[0] = g_unk00851344;
+    c[1] = (n1->f20 + n0->f20) * g_unk00851018;
+    c[2] = g_unk00851344;
+    if (mode < 0 || (flag = mode, flag > 1)) {
+      flag = 0;
+      i32 hit;
+      if (a != 0)
+        hit = FUN_005e09e0(0, world, pos, dir, c, (i32 *)&link, 0, 0, a);
+      else if (b != 0)
+        hit = FUN_005e09e0(0, world, pos, dir, c, (i32 *)&link, 0, 0, b);
+      else
+        hit = FUN_005e09e0(0, world, pos, dir, c, (i32 *)&link, 0, 0, 0);
+      if (hit != 0 && RotDiff(l->angle12, (u16)(i32)link) < 0)
+        flag = 1;
+    }
+    e = FUN_005e2220(world->tbl4784, 0, (i32)l, id, g_unk00961664, 0);
+    if (e != 0 ||
+        (e = FUN_005e2180(world->tbl4784, (i32)l, id, a, g_unk00961664)) != 0) {
+      e->b0e = (u8)flag;
+      e->f4 = a;
+      e->f8 = b;
+    }
+  }
 }

@@ -1126,50 +1126,46 @@ extern "C" void NuRndrEndReflectionRender(void) {
 
 extern f32 NuTrigTable[32768];
 
-extern u32 PCWindFrameCount;
+// GLOBAL: LEGOBATMAN 0x00adf694
+extern f32 g_unk00adf694;
 
 float NuRandFloatSeeded(unsigned int *seed);
+f32 FUN_006fd120(i32 angle);
 
+// GLOBAL: LEGOBATMAN 0x009a6e98
 extern f32 global_windspeed;
 
+// GLOBAL: LEGOBATMAN 0x009a6e94
 extern f32 global_windscale;
 
+// STUB: LEGOBATMAN 0x00713f50
 static void WindShearComponentsPC(f32 *shear_x, f32 *shear_z, i32 wind_scale,
                                   i32 wind_speed) {
   f32 amplitude = (f32)(((f64)wind_scale / 65535.0) * global_windscale);
   f32 speed = (f32)(((f64)wind_speed / 65535.0) * global_windspeed);
   u32 seed = (u32)wind_speed;
   f32 random_phase = NuRandFloatSeeded(&seed) * 3.142f * 2.0;
-  f32 phase = (f32)PCWindFrameCount * speed + random_phase;
-  f32 cos_half = (f32)(NuTrigTable[((0x4000 - (i32)(((f32)(phase * (f64)2.3f)) *
-                                                    -10430.3779296875)) >>
-                                    1) &
-                                   0x7fff] *
+  f32 phase = (f32)(g_unk00adf694 * 30.0) * speed + random_phase;
+  f32 sin_half =
+      (f32)(FUN_006fd120((i32)(((f32)(phase * (f64)2.1f)) * 10430.3779296875)) *
+            0.5);
+  f64 sin_sum = sin_half + FUN_006fd120((i32)(phase * 10430.3779296875));
+  *shear_x =
+      (f32)((sin_sum + (f32)(FUN_006fd120((i32)(((f32)(phase * (f64)4.2f)) *
+                                                10430.3779296875)) *
+                             0.25)) *
+            amplitude);
+  f32 cos_half = (f32)(FUN_006fd120(0x4000 - (i32)(((f32)(phase * (f64)2.3f)) *
+                                                   -10430.3779296875)) *
                        0.5);
-  f32 cos_quarter =
-      (f32)(NuTrigTable[((0x4000 - (i32)(((f32)(phase * (f64)4.4f)) *
-                                         -10430.3779296875)) >>
-                         1) &
-                        0x7fff] *
-            0.25);
-  f64 sin_sum =
-      (f32)(NuTrigTable[((i32)(((f32)(phase * (f64)2.1f)) * 10430.3779296875) >>
-                         1) &
-                        0x7fff] *
-            0.5) +
-      NuTrigTable[((i32)(phase * 10430.3779296875) >> 1) & 0x7fff];
-  *shear_x = (f32)((sin_sum +
-                    (f32)(0.25 * NuTrigTable[((i32)(((f32)(phase * (f64)4.2f)) *
-                                                    10430.3779296875) >>
-                                              1) &
-                                             0x7fff])) *
-                   amplitude);
+  f64 cos_sum = FUN_006fd120(0x4000 - (i32)(((f32)(phase * (f64)1.1f)) *
+                                            -10430.3779296875)) +
+                cos_half;
   *shear_z =
-      (f32)(((f64)NuTrigTable[((0x4000 - (i32)(((f32)(phase * (f64)1.1f)) *
-                                               -10430.3779296875)) >>
-                               1) &
-                              0x7fff] +
-             cos_half + cos_quarter) *
+      (f32)((cos_sum +
+             (f32)(FUN_006fd120(0x4000 - (i32)(((f32)(phase * (f64)4.4f)) *
+                                               -10430.3779296875)) *
+                   0.25)) *
             amplitude);
 }
 
@@ -1611,4 +1607,99 @@ extern "C" f32 NuCeilf(f32 value) {
 // FUNCTION: LEGOBATMAN 0x00714ee0
 extern "C" f32 NuRndrClampf(f32 value, f32 minimum, f32 maximum) {
   return value < minimum ? minimum : (value > maximum ? maximum : value);
+}
+
+struct Unk714f20Cam {
+  char pad0[0x40];
+  u32 flags;
+  char pad44[0x268 - 0x44];
+  u8 lightBits;
+};
+
+struct Unk714f20Light {
+  i32 type;
+  u8 active;
+  char pad5[0x1b];
+  u32 col[4];
+  char pad30[0x10];
+  f32 nearDist;
+  f32 farDist;
+  char pad48[0x9c - 0x48];
+  f32 pos[3];
+  f32 spot;
+  char padac[0xe4 - 0xac];
+  u32 mtx[16];
+};
+
+i32 Unk_006ff520(void);
+Unk714f20Light **Unk_006ff530(void);
+void FUN_00692d10(i32 id, void *data);
+
+// GLOBAL: LEGOBATMAN 0x029dcc24
+extern i32 g_unk029dcc24;
+// GLOBAL: LEGOBATMAN 0x02a10a60
+extern char g_unk02a10a60[0x100];
+// GLOBAL: LEGOBATMAN 0x02a10adc
+extern f32 g_unk02a10adc[];
+// GLOBAL: LEGOBATMAN 0x02a10af0
+extern f32 g_unk02a10af0[9];
+// GLOBAL: LEGOBATMAN 0x02a10b20
+extern u32 g_unk02a10b20[16];
+
+// STUB: LEGOBATMAN 0x00714f20
+void FUN_00714f20(Unk714f20Cam *cam) {
+  if (cam != 0 && g_unk029dcc24 == 1 && (cam->flags & 0xf) != 0) {
+    u32 mode = (cam->flags >> 14) & 3;
+    if (mode != 0 && mode != 2) {
+      i32 count = Unk_006ff520();
+      Unk714f20Light **lights = Unk_006ff530();
+      u8 bits = cam->lightBits;
+      i32 maxPoint = (bits >> 4) & 7;
+      u8 spotBit = bits & 0x80;
+      i32 maxSpot = 0 < spotBit;
+      i32 nPoint = 0;
+      i32 nSpot = 0;
+      memset(g_unk02a10a60, 0, 0x100);
+      char *p = g_unk02a10a60 + 4;
+      for (i32 i = 0; i != count; i++) {
+        Unk714f20Light *l = lights[i];
+        if (l != 0 && l->active != 0) {
+          if (l->type == 1) {
+            if (nPoint < maxPoint) {
+              nPoint++;
+              *(f32 *)(p - 4) = l->pos[0];
+              *(f32 *)(p + 0) = l->pos[1];
+              *(f32 *)(p + 4) = l->pos[2];
+              *(f32 *)(p + 8) = l->nearDist;
+              *(u32 *)(p + 0x3c) = l->col[0];
+              *(u32 *)(p + 0x40) = l->col[1];
+              *(u32 *)(p + 0x44) = l->col[2];
+              *(u32 *)(p + 0x48) = l->col[3];
+              *(f32 *)(p + 0x48) = 1.0f / (l->farDist - l->nearDist);
+              g_unk02a10adc[nPoint] = l->spot;
+              p += 0x10;
+            }
+          } else if (l->type == 2 && nSpot < maxSpot) {
+            g_unk02a10af0[0] = l->pos[0];
+            nSpot++;
+            g_unk02a10af0[1] = l->pos[1];
+            g_unk02a10af0[2] = l->pos[2];
+            g_unk02a10af0[3] = l->nearDist;
+            *(u32 *)&g_unk02a10af0[4] = l->col[0];
+            *(u32 *)&g_unk02a10af0[5] = l->col[1];
+            *(u32 *)&g_unk02a10af0[6] = l->col[2];
+            *(u32 *)&g_unk02a10af0[7] = l->col[3];
+            g_unk02a10af0[7] = 1.0f / (l->farDist - l->nearDist);
+            g_unk02a10af0[8] = l->spot;
+            for (i32 k = 0; k < 16; k++)
+              g_unk02a10b20[k] = l->mtx[k];
+          }
+        }
+      }
+      if (nPoint != 0)
+        FUN_00692d10(0x65, g_unk02a10a60);
+      if (nSpot != 0)
+        FUN_00692d10(0x69, g_unk02a10af0);
+    }
+  }
 }

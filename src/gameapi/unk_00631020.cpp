@@ -73,6 +73,155 @@ void Unk631040(Unk631040Obj *obj, f32 *m, nuvec_s *out) {
   }
 }
 
+struct nupad_s;
+struct Unk631670Rec {
+  char pad0[0xbc];
+  f32 fbc;
+  char pad0c0[0x13c - 0xc0];
+  u32 f13c;
+  char pad140[0x14c - 0x140];
+  u32 f14c;
+};
+struct Unk631670Mid {
+  char pad0[0x24];
+  Unk631670Rec *inner;
+};
+struct Unk631670Tab {
+  char pad0[0xc];
+  i32 *slots;
+};
+struct Unk631670Obj {
+  char pad0[0x50];
+  Unk631670Tab *tab;
+  Unk631670Mid *mid;
+  u16 f58;
+  u16 f5a;
+  char pad5c[0x68 - 0x5c];
+  f32 f68;
+  char pad6c[0x70 - 0x6c];
+  f32 f70;
+  char pad74[0x80 - 0x74];
+  nuvec_s pos;
+  char pad8c[0x1fc - 0x8c];
+  u32 flags1fc;
+  char pad200[0x246 - 0x200];
+  u16 f246;
+  char pad248[0x24c - 0x248];
+  i8 b24c;
+  u8 b24d;
+  char pad24e[0x254 - 0x24e];
+  u8 b254;
+  char pad255[0x98c - 0x255];
+  f32 f98c;
+  char pad990[0x998 - 0x990];
+  f32 f998;
+  char pad99c[0x9a8 - 0x99c];
+  Unk631670Obj *f9a8;
+  char pad9ac[0x9d0 - 0x9ac];
+  i16 f9d0;
+  char pad9d2[0x9d9 - 0x9d2];
+  u8 b9d9;
+  char pad9da;
+  i8 b9db;
+  char pad9dc[0x112c - 0x9dc];
+  nupad_s **pads;
+  char pad1130[0x11e4 - 0x1130];
+  f32 f11e4;
+  char pad11e8[0x131c - 0x11e8];
+  u8 b131c;
+  char pad131d[0x140c - 0x131d];
+  u32 f140c;
+  char pad1410[0x1464 - 0x1410];
+  f32 f1464;
+  char pad1468[4];
+  f32 f146c;
+};
+
+extern i32 g_unk009604ac;
+extern i32 g_unk00960488;
+extern i32 g_unk00960590;
+extern i32 g_unk009604f8;
+extern i16 g_unk00961ad0;
+extern i16 g_unk009618d0;
+void Player_ClearContext(Unk631670Obj *o, i32 mode);
+void Player_ResetContexts(Unk631670Obj *o);
+void NewBuzzFrames(nupad_s *pad, i32 frames, i32 mode);
+void NewBuzz(nupad_s *pad, f32 duration, i32 mode);
+void PlayHurtSfx(Unk631670Obj *o);
+void FUN_0043eab0(Unk631670Obj *o, i32 a, f32 b);
+void KillPlayer(Unk631670Obj *o, i32 a, i32 b, nuvec_s *c);
+void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+i32 NuAtan2D(f32 dx, f32 dy);
+i32 qrand(void);
+
+// STUB: LEGOBATMAN 0x00631670
+i32 FUN_00631670(Unk631670Obj *a, Unk631670Obj *b) {
+  Unk631670Rec *rec;
+  Unk631670Mid *mid;
+  u32 fl = a->flags1fc;
+  if ((i8)fl < 0 && (b->flags1fc & 0x80) == 0 &&
+      (g_unk009604ac == -1 || a->b9db != g_unk009604ac || a->f9a8 != b) &&
+      (b->f140c & 0x80000000) == 0 &&
+      (g_unk00960488 == -1 || b->b9db != g_unk00960488) &&
+      (g_unk00960590 == -1 || b->b9db != g_unk00960590) &&
+      (g_unk009604f8 == -1 || b->b9db != g_unk009604f8)) {
+    Unk631670Mid *mid = b->mid;
+    rec = mid->inner;
+    if ((rec->f13c & 0x40) == 0 && (rec->fbc == 0.0f || b->b131c != 1) &&
+        (fl & 4) == 0 && b->b24d != 0) {
+      if (b->mid->inner->f14c & 0x10) {
+        NewBuzzFrames(*a->pads, 1, 0);
+        if (b->b254 != 0) {
+          FUN_0043eab0(b, 1, 0.0f);
+        }
+        KillPlayer(b, 2, 1, 0);
+      } else {
+        if ((g_unk00961ad0 != -1 && b->tab->slots[g_unk00961ad0] != 0) ||
+            (g_unk009618d0 != -1 && b->tab->slots[g_unk009618d0] != 0)) {
+          nuvec_s d;
+          u16 ang;
+          i16 id;
+          Player_ClearContext(b, 0);
+          Player_ResetContexts(b);
+          b->b9db = (i8)g_unk00960590;
+          if (g_unk00961ad0 == -1 || b->tab->slots[g_unk00961ad0] == 0) {
+            id = g_unk009618d0;
+          } else {
+            id = g_unk00961ad0;
+          }
+          b->f9d0 = id;
+          b->f68 = b->f68 * 0.5;
+          b->f70 = 0.5 * b->f70;
+          b->f98c = 0.0f;
+          b->f998 = (f32)qrand() * 1.5259021893143654e-05 + 1.0;
+          if (b->b24c == -1) {
+            b->f998 = (f32)qrand() * 1.5259021893143654e-05 + b->f998;
+          }
+          NuVecSub(&d, &b->pos, &a->pos);
+          ang = NuAtan2D(d.x, d.z);
+          if (b->f1464 * d.x + b->f146c * d.z >= 0.0) {
+            b->b9d9 = 0;
+          } else {
+            ang += 0x8000;
+            b->b9d9 = 1;
+          }
+          if (g_unk00961ad0 == -1 || b->f9d0 != g_unk00961ad0) {
+            b->f246 = ang;
+            b->f58 = ang;
+            b->f5a = ang;
+          }
+          b->f11e4 = 0.0f;
+          NewBuzzFrames(*a->pads, 1, 0);
+          PlayHurtSfx(b);
+          NewBuzz(*b->pads, 0.1f, 0);
+          return 1;
+        }
+      }
+    }
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x00631be0
 i32 GCData_GetSfxId(i32 index) {
   if ((i16)GCDataList[index].sfx != -1) {
