@@ -23,14 +23,21 @@ permissions:
 
 jobs:
   progress:
+    # a label event counts only when the label is `claim`: the other labels a
+    # claim is opened with would each queue one more build of the same thing
     if: >-
       github.event_name != 'issues' || github.event.label.name == 'claim' ||
-      contains(github.event.issue.labels.*.name, 'claim')
+      (github.event.action != 'labeled' && github.event.action != 'unlabeled' &&
+      contains(github.event.issue.labels.*.name, 'claim'))
     # on the job, not the workflow: a skipped run (an issue that isn't a
     # claim) never queues, so it can't cancel a real build
     concurrency:
       group: progress
-      cancel-in-progress: true # only the newest main matters
+      # A push builds the newest main, so it replaces whatever is running. A
+      # claim event waits its turn instead: the merge that closes a claim
+      # fires a push and, two seconds later, that claim's `closed`, and
+      # cancelling there left every such merge with a cancelled run on main.
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
