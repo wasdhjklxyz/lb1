@@ -105,6 +105,222 @@ void FUN_004f2bc0(char *world) {
   }
 }
 
+struct nuvec_s {
+  f32 x, y, z;
+};
+struct Unk004f3110Slot {
+  nuvec_s pos;   // 0x00
+  nuvec_s hit;   // 0x0c
+  char *obj;     // 0x18
+  char *target;  // 0x1c
+  f32 f20;       // 0x20
+  f32 best_dist; // 0x24
+  f32 f28;       // 0x28
+  u16 state;     // 0x2c
+  i16 index;     // 0x2e
+};
+// GLOBAL: LEGOBATMAN 0x009cce50
+extern Unk004f3110Slot g_unk009cce50[2];
+// GLOBAL: LEGOBATMAN 0x00ab3648
+extern i32 g_unk00ab3648;
+// GLOBAL: LEGOBATMAN 0x00ab364c
+extern char *g_unk00ab364c;
+struct Unk004f3110Obj {
+  char raw[0x1648];
+};
+#define OBJ(n) (((Unk004f3110Obj *)g_unk00ab364c)[n])
+// GLOBAL: LEGOBATMAN 0x00851ae8
+extern const f64 g_unk00851ae8;
+f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+i32 NewRayCastScaleYMask(nuvec_s *position, nuvec_s *movement, f32 radius,
+                         f32 scale_y, i32 scan_flags, u32 terrain_mask);
+
+// GLOBAL: LEGOBATMAN 0x0095f624
+extern char *g_unk0095f624;
+// GLOBAL: LEGOBATMAN 0x00851088
+extern const f64 g_unk00851088;
+// GLOBAL: LEGOBATMAN 0x008510a8
+extern const f64 g_unk008510a8;
+// GLOBAL: LEGOBATMAN 0x00850f88
+extern const f64 g_unk00850f88;
+// GLOBAL: LEGOBATMAN 0x0085d3b8
+extern const f64 g_unk0085d3b8;
+// GLOBAL: LEGOBATMAN 0x00851344
+extern const f32 g_unk00851344;
+// GLOBAL: LEGOBATMAN 0x0095fd2c
+extern nuvec_s v001;
+f32 NuRandFloat(void);
+f32 NuVecDot(nuvec_s *a, nuvec_s *b);
+f32 FUN_004f29c0(f32 x);
+
+struct Unk004f2da0Part {
+  nuvec_s pos; // 0x00
+  nuvec_s dir; // 0x0c
+  f32 angle;   // 0x18
+  f32 f1c;     // 0x1c
+  f32 f20;     // 0x20
+  char p24[4];
+  u8 f28; // 0x28
+  char p29[3];
+  f32 f2c, f30, f34;
+};
+struct Unk004f2da0Obj {
+  char p00[0x10];
+  Unk004f2da0Part *parts; // 0x10
+  u16 count;              // 0x14
+  char p16[0x28 - 0x16];
+  nuvec_s v28; // 0x28
+  char p34[0x6c - 0x34];
+  f32 f6c; // 0x6c
+  f32 f70; // 0x70
+  f32 f74; // 0x74
+};
+
+// STUB: LEGOBATMAN 0x004f2da0
+static void FUN_004f2da0(char *target) {
+  i32 n = 0;
+  if (target != 0) {
+    i32 k = 0;
+    Unk004f3110Slot *p = &g_unk009cce50[0];
+    do {
+      if (p->obj == 0) {
+        return;
+      }
+      if (p->target == 0) {
+        break;
+      }
+      if (p->target == target && (*(u8 *)(p->obj + 0x1d0) & 2) != 0) {
+        return;
+      }
+      p++;
+      k++;
+    } while (p < &g_unk009cce50[2]);
+    if (k != 2) {
+      g_unk009cce50[k].f20 = 0.0f;
+      g_unk009cce50[k].target = target;
+      Unk004f2da0Obj *o = (Unk004f2da0Obj *)g_unk009cce50[k].obj;
+      g_unk009cce50[k].f28 = g_unk00851120;
+      g_unk009cce50[k].state = 1;
+      g_unk009cce50[k].index = 0;
+      g_unk009cce50[k].best_dist = g_unk00851344;
+      g_unk009cce50[k].pos = *(nuvec_s *)(g_unk0095f624 + 0x11c);
+      g_unk009cce50[k].pos.y = g_unk009cce50[k].pos.y + g_unk008510a8;
+      f64 t0 = NuRandFloat();
+      g_unk009cce50[k].pos.x =
+          (t0 + t0 - g_unk00851088) + g_unk009cce50[k].pos.x;
+      o->v28 = g_unk009cce50[k].pos;
+      o->f70 = g_unk008514cc;
+      o->f74 = g_unk008510a4;
+      if (o->count != 0) {
+        i32 j = 0;
+        do {
+          Unk004f2da0Part *e = (Unk004f2da0Part *)((char *)o->parts + n);
+          e->pos = g_unk009cce50[k].pos;
+          nuvec_s r;
+          f64 t1 = NuRandFloat();
+          r.x = t1 + t1 - g_unk00851088;
+          f64 t2 = NuRandFloat();
+          r.y = t2 + t2 - g_unk00851088;
+          f64 t3 = NuRandFloat();
+          r.z = t3 + t3 - g_unk00851088;
+          ((Unk004f2da0Part *)((char *)o->parts + n))->angle =
+              g_unk00850f88 - FUN_004f29c0(NuVecDot(&r, &v001));
+          if (r.x < 0.0f) {
+            ((Unk004f2da0Part *)((char *)o->parts + n))->angle =
+                g_unk0085d3b8 -
+                ((Unk004f2da0Part *)((char *)o->parts + n))->angle;
+          }
+          ((Unk004f2da0Part *)((char *)o->parts + n))->dir = r;
+          ((Unk004f2da0Part *)((char *)o->parts + n))->f1c = o->f6c;
+          j++;
+          ((Unk004f2da0Part *)((char *)o->parts + n))->f2c = 0.0f;
+          ((Unk004f2da0Part *)((char *)o->parts + n))->f30 = 0.0f;
+          ((Unk004f2da0Part *)((char *)o->parts + n))->f34 = 0.0f;
+          ((Unk004f2da0Part *)((char *)o->parts + n))->f28 = 0;
+          ((Unk004f2da0Part *)((char *)o->parts + n))->f20 = 0.0f;
+          n += 0x38;
+        } while (j < o->count);
+      }
+    }
+  }
+}
+
+void Unk_Caller_004f2da0(char *t) { FUN_004f2da0(t); }
+
+struct Unk004f3070Obj {
+  char p00[0x1c];
+  nuvec_s v1c;
+  nuvec_s v28;
+  char p34[0x90 - 0x34];
+  f32 f90;
+  char p94[0x1d0 - 0x94];
+  u16 flags;
+};
+
+// FUNCTION: LEGOBATMAN 0x004f3070
+static void FUN_004f3070(u32 index) {
+  if (index < 2) {
+    Unk004f3070Obj *o = (Unk004f3070Obj *)g_unk009cce50[index].obj;
+    if (o != 0 && g_unk009cce50[index].target != 0) {
+      g_unk009cce50[index].state = 2;
+      o->flags = (o->flags & 0xfff7) | 7;
+      o->v1c = g_unk009cce50[index].hit;
+      o->v1c.y = o->f90 + o->v1c.y;
+      o->v28 = g_unk009cce50[index].pos;
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x004f3110
+i32 FUN_004f3110(u32 index) {
+  if (index >= 2) {
+    g_unk009cce50[index].state = 0;
+    return -1;
+  }
+  i32 i = g_unk009cce50[index].index;
+  if (i < g_unk00ab3648) {
+    do {
+      if ((*(u32 *)((char *)&OBJ(i) + 0x1fc) & 0x1000) != 0 &&
+          *(u8 *)((char *)&OBJ(i) + 0x257) == 0 &&
+          *(u8 *)((char *)&OBJ(i) + 0x254) != 0 &&
+          *(u8 *)((char *)&OBJ(i) + 0x24c) == 0xff &&
+          (*(u8 *)((char *)&OBJ(i) + 0x1f8) & 1) != 0) {
+        f32 d =
+            NuVecDistSqr((nuvec_s *)((char *)&OBJ(i) + 0x80),
+                         (nuvec_s *)(g_unk009cce50[index].target + 0x80), 0);
+        if (d < g_unk009cce50[index].best_dist) {
+          nuvec_s dir;
+          NuVecSub(&dir, (nuvec_s *)((char *)&OBJ(i) + 0x80),
+                   &g_unk009cce50[index].pos);
+          if (NewRayCastScaleYMask(&g_unk009cce50[index].pos, &dir, 0.0f, 1.0f,
+                                   0, 0) == 0) {
+            g_unk009cce50[index].best_dist = d;
+            g_unk009cce50[index].hit =
+                *(nuvec_s *)(g_unk00ab364c + i * 0x1648 + 0x5c);
+            g_unk009cce50[index].index++;
+            if (g_unk009cce50[index].index >= g_unk00ab3648) {
+              goto finish;
+            }
+            break;
+          }
+        }
+      }
+      i++;
+
+    } while (i < g_unk00ab3648);
+  }
+  if (i != g_unk00ab3648) {
+    return 0;
+  }
+finish:
+  if (g_unk009cce50[index].best_dist == g_unk00851ae8) {
+    g_unk009cce50[index].hit = *(nuvec_s *)(g_unk009cce50[index].target + 0x5c);
+  }
+  FUN_004f3070(index);
+  return 1;
+}
+
 // FUNCTION: LEGOBATMAN 0x004f4280
 i32 FUN_004f4280(char *obj) {
   if (g_unk009cceb4 != 0 && Cheat_IsOn(&g_unk00937280) == 0) {

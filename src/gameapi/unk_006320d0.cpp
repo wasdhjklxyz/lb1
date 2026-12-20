@@ -305,3 +305,75 @@ i32 FUN_006326e0(List006326a0 *list, Big006326e0 *e) {
   }
   return -1;
 }
+
+// GLOBAL: LEGOBATMAN 0x008510e8
+extern const f64 g_unk008510e8;
+// GLOBAL: LEGOBATMAN 0x0086e000
+extern const f64 g_unk0086e000;
+// GLOBAL: LEGOBATMAN 0x008513fc
+extern f32 g_unk008513fc;
+// GLOBAL: LEGOBATMAN 0x008510d4
+extern const f32 g_unk008510d4;
+// GLOBAL: LEGOBATMAN 0x00966644
+extern i32 g_unk00966644;
+struct Rail00632800Ent {
+  char pad[0xa7c];
+  f32 f7c;
+};
+struct DrawRailSparksWorld {
+  char pad0[0x138];
+  char *p138;
+};
+extern "C" void AddVariableShotDebrisEffectTimed1(i32 effect, f32 *pos,
+                                                  i32 count, f32 time, i32 a,
+                                                  i32 b, i32 c);
+void ConstantRumble(void *obj, f32 a, f32 b);
+i32 GetSfxId(const char *name);
+void PlaySfxById(i32 sfx_id, nuvec_s *position);
+
+// STUB: LEGOBATMAN 0x00632800
+void DrawRailSparks(List006326a0 *list, i32 index, char *obj) {
+  u32 mask = 0;
+  DrawRailSparksWorld *world =
+      (DrawRailSparksWorld *)WorldInfo_CurrentlyActive();
+  if (list != 0 && index >= 0 && index <= list->count && obj != 0) {
+    char *e;
+    if (*(f32 *)(list->entries + index * 0xa84 + 0xa70) > g_unk008510e8) {
+      mask = 0xc;
+    } else {
+      e = list->entries + index * 0xa84;
+      if (*(f32 *)(e + 0xa70) < g_unk0086e000) {
+        mask = 3;
+      }
+    }
+    e = list->entries + index * 0xa84;
+    if (g_unk008513fc < ((Rail00632800Ent *)e)->f7c) {
+      mask |= 6;
+    }
+    if ((mask & 1) && *(i32 *)(*(char **)(obj + 0x50) + 0x1c) != 0) {
+      AddVariableShotDebrisEffectTimed1(
+          *(i32 *)(*(char **)(world->p138 + 8) + g_unk00966644 * 0x14),
+          (f32 *)(obj + 0xc48), 0x28, FRAMETIME, 0, 0, 0);
+    }
+    if ((mask & 2) && *(i32 *)(*(char **)(obj + 0x50) + 0x20) != 0) {
+      AddVariableShotDebrisEffectTimed1(
+          *(i32 *)(*(char **)(world->p138 + 8) + g_unk00966644 * 0x14),
+          (f32 *)(obj + 0xc88), 0x28, FRAMETIME, 0, 0, 0);
+    }
+    if ((mask & 4) && *(i32 *)(*(char **)(obj + 0x50) + 0x24) != 0) {
+      AddVariableShotDebrisEffectTimed1(
+          *(i32 *)(*(char **)(world->p138 + 8) + g_unk00966644 * 0x14),
+          (f32 *)(obj + 0xcc8), 0x28, FRAMETIME, 0, 0, 0);
+    }
+    if ((mask & 8) && *(i32 *)(*(char **)(obj + 0x50) + 0x28) != 0) {
+      AddVariableShotDebrisEffectTimed1(
+          *(i32 *)(*(char **)(world->p138 + 8) + g_unk00966644 * 0x14),
+          (f32 *)(obj + 0xd08), 0x28, FRAMETIME, 0, 0, 0);
+    }
+    if (mask != 0) {
+      ConstantRumble(obj, g_unk008510d4, 0.0f);
+      PlaySfxById(GetSfxId("sparks"), (nuvec_s *)(obj + 0x5c));
+      PlaySfxById(GetSfxId("minecart_wheels_squeal"), (nuvec_s *)(obj + 0x5c));
+    }
+  }
+}

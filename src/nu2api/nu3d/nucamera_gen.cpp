@@ -397,6 +397,46 @@ extern "C" f32 NuCameraCalcRootFStop(f32 focal_length, f32 aperture) {
   return NuFsqrt(ratio);
 }
 
+extern double g_unk00851130;
+
+// STUB: LEGOBATMAN 0x00717030
+void FUN_00717030(f32 x, f32 y, NUVEC *out_near, NUVEC *out_far,
+                  NUCAMERA *cam) {
+  __declspec(align(16)) NUVEC a;
+  NUVEC b, c, d, e;
+  f32 t, s;
+  if (cam == 0) {
+    cam = (NUCAMERA *)&g_unk029f3d20;
+  }
+  i32 ang = FUN_0073c990((f32)(cam->fov * g_unk00851018) * 10430.3779296875);
+  s = NuSinApprox(ang);
+  t = s / NuSinApprox(ang + 0x4000);
+  b.x = (t * (f32)(x * g_unk00852290 - 1.0)) / cam->aspect;
+  b.y = (f32)(1.0 - y * g_unk00852290) * t;
+  a.x = b.x * cam->near_clip;
+  a.y = b.y * cam->near_clip;
+  a.z = cam->near_clip;
+  b.x = cam->far_clip * b.x;
+  b.y = b.y * cam->far_clip;
+  b.z = cam->far_clip;
+  if (0.0f < cam->unknown_44) {
+    c.x = cam->unknown_44 * (f32)(x - g_unk00851018);
+    c.y = -((f32)(y - g_unk00851018) * cam->unknown_44 * cam->aspect);
+    c.z = cam->near_clip;
+    s = (f32)(g_unk00851130 * cam->far_clip);
+    d.x = s;
+    d.y = s;
+    d.z = s;
+    e.x = d.x + c.x;
+    e.y = d.y + c.y;
+    e.z = d.z + c.z;
+    a = c;
+    b = e;
+  }
+  NuVecMtxTransform(out_near, &a, (NUMTX *)cam);
+  NuVecMtxTransform(out_far, &b, (NUMTX *)cam);
+}
+
 // from saga-pc nu2api/nu3d_includes.cpp
 // FUNCTION: LEGOBATMAN 0x00717200
 void BoxTreeRndrRec(NUVISIBOXTREE *tree, u8 *results, NUVISIBOXTREENODE *node,

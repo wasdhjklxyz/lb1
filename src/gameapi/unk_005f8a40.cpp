@@ -307,6 +307,106 @@ void CopyTables_005f9580(u8 **cursor) {
   *cursor += 0x1dc;
 }
 
+struct Fpar005f95d0 {
+  char pad0[0x910];
+  char *word; // 0x910
+};
+Fpar005f95d0 *NuFParCreateMem(char *name, char *buffer, i32 size);
+i32 NuFParGetLine(Fpar005f95d0 *parser);
+i32 NuFParGetWord(Fpar005f95d0 *parser);
+f32 NuFParGetFloat(Fpar005f95d0 *parser);
+void NuFParDestroy(Fpar005f95d0 *parser);
+u32 SurfaceBit_FindByName(char *name);
+i16 FindGameDebris(void *page, char *name);
+extern "C" double fabs(double);
+#pragma intrinsic(fabs)
+i32 FUN_005f91b0(char *name);
+i32 FUN_005f91f0(char *name);
+
+// STUB: LEGOBATMAN 0x005f95d0
+void Surfaces_ConfigureOverrides(char *world, char *buffer) {
+  bool have_tables = g_unk00aca200 != 0;
+  *(char **)(world + 0x5390) = 0;
+  *(char **)(world + 0x5394) = 0;
+  if (!have_tables || g_unk00aca204 == 0) {
+    return;
+  }
+  Fpar005f95d0 *fp = NuFParCreateMem("terrain", buffer, 0xffff);
+  if (fp == 0) {
+    return;
+  }
+  for (i32 line = NuFParGetLine(fp); line != 0; line = NuFParGetLine(fp)) {
+    if (NuFParGetWord(fp) == 0) {
+      continue;
+    }
+    char *ent = 0;
+    if (NuStrICmp(fp->word, "surface") == 0) {
+      if (NuFParGetWord(fp) == 0) {
+        continue;
+      }
+      i32 idx = FUN_005f91b0(fp->word);
+      u8 *tbl = g_unk00aca200;
+      if (idx == -1) {
+        continue;
+      }
+      if (*(char **)(world + 0x5390) == 0) {
+        u32 p = (*(u32 *)(world + 0x104) + 3) & ~3;
+        *(u32 *)(world + 0x104) = p;
+        *(u32 *)(world + 0x5390) = p;
+        NuMemCpy((void *)p, tbl, 0x380);
+        *(i32 *)(world + 0x104) += 0x380;
+      }
+      ent = *(char **)(world + 0x5390) + idx * 0x1c;
+    } else {
+      if (NuStrICmp(fp->word, "layer") != 0 || NuFParGetWord(fp) == 0) {
+        continue;
+      }
+      i32 idx = FUN_005f91f0(fp->word);
+      u8 *tbl = g_unk00aca204;
+      if (idx == -1) {
+        continue;
+      }
+      if (*(char **)(world + 0x5394) == 0) {
+        u32 p = (*(u32 *)(world + 0x104) + 3) & ~3;
+        *(u32 *)(world + 0x104) = p;
+        *(u32 *)(world + 0x5394) = p;
+        NuMemCpy((void *)p, tbl, 0x1dc);
+        *(i32 *)(world + 0x104) += 0x1dc;
+      }
+      ent = *(char **)(world + 0x5394) + idx * 0x1c;
+    }
+    if (ent == 0) {
+      continue;
+    }
+    for (i32 more = NuFParGetWord(fp); more != 0; more = NuFParGetWord(fp)) {
+      if (NuStrICmp(fp->word, "turn_on") == 0) {
+        if (NuFParGetWord(fp) != 0) {
+          u32 bit = SurfaceBit_FindByName(fp->word);
+          if (bit != 0) {
+            *(u32 *)(ent + 0x14) |= bit;
+          }
+        }
+      } else if (NuStrICmp(fp->word, "turn_off") == 0) {
+        if (NuFParGetWord(fp) != 0) {
+          u32 bit = SurfaceBit_FindByName(fp->word);
+          if (bit != 0) {
+            *(u32 *)(ent + 0x14) &= ~bit;
+          }
+        }
+      } else if (NuStrICmp(fp->word, "friction") == 0) {
+        f32 f = NuFParGetFloat(fp);
+        *(f32 *)(ent + 0x10) = (f32)fabs((f64)f);
+      } else if (NuStrICmp(fp->word, "debris") == 0) {
+        if (NuFParGetWord(fp) != 0) {
+          *(i16 *)(ent + 0x18) =
+              FindGameDebris(*(void **)(world + 0x138), fp->word);
+        }
+      }
+    }
+  }
+  NuFParDestroy(fp);
+}
+
 extern u32 g_climbTypes_9623cc[][7];
 extern i32 (*g_climbCallback_ac74f4)(void *obj);
 
@@ -342,6 +442,89 @@ extern Unk005f9e70Entry g_unk009623c8[];
 extern f32 g_unk00960afc;
 extern i32 g_unk00aca574;
 extern u64 Cheats_CheckFlags(u64 flags);
+
+// GLOBAL: LEGOBATMAN 0x009604f8
+extern i32 g_unk009604f8;
+// GLOBAL: LEGOBATMAN 0x00aca588
+extern i32 g_unk00aca588;
+// GLOBAL: LEGOBATMAN 0x00960488
+extern i32 g_unk00960488;
+// GLOBAL: LEGOBATMAN 0x009604a0
+extern i32 g_unk009604a0;
+// GLOBAL: LEGOBATMAN 0x00858a78
+extern const f64 g_unk00858a78;
+// GLOBAL: LEGOBATMAN 0x00851338
+extern const f64 g_unk00851338;
+// GLOBAL: LEGOBATMAN 0x008510d4
+extern const f32 g_unk008510d4;
+// GLOBAL: LEGOBATMAN 0x00961ad4
+extern i16 g_unk00961ad4;
+// GLOBAL: LEGOBATMAN 0x009618d0
+extern i16 g_unk009618d0;
+struct Unk4b63e0View;
+void FUN_004b63e0(Unk4b63e0View *p);
+struct GameObject_s;
+void Player_ClearContext(GameObject_s *obj, i32 mode);
+
+// STUB: LEGOBATMAN 0x005f9990
+i32 FUN_005f9990(char *obj, i32 flag) {
+  i32 ret = 0;
+  u32 vx, vy, vz;
+  if (g_unk009604f8 == -1) {
+    return 0;
+  }
+  if ((g_unk00aca574 != 0 && g_unk00aca588 == 0) ||
+      (*(u32 *)(obj + 0x1414) & 0x2000) != 0 ||
+      (g_unk00960488 != -1 && *(i8 *)(obj + 0x9db) == g_unk00960488) ||
+      (g_unk009604a0 != -1 && *(i8 *)(obj + 0x9db) == g_unk009604a0)) {
+    return 0;
+  }
+  f32 lim = (*(f32 *)(obj + 0x188) - *(f32 *)(obj + 0x17c)) * g_unk00858a78;
+  f32 base =
+      *(f32 *)(obj + 0x1524) * *(f32 *)(obj + 0xa8) + *(f32 *)(obj + 0x60);
+  f32 sum = base + lim;
+  if ((flag == 0 || (*(u8 *)(obj + 0x24d) & 2)) &&
+      ClimbTypeAllowed(*(i8 *)(obj + 0x251), obj)) {
+    vx = *(u32 *)(obj + 0x144c);
+    vy = *(u32 *)(obj + 0x1450);
+    vz = *(u32 *)(obj + 0x1454);
+  } else {
+    if (*(i8 *)(obj + 0x15c0) == 0) {
+      return ret;
+    }
+    if (*(f32 *)(obj + 0x8ac) >= sum) {
+      return ret;
+    }
+    if (!ClimbTypeAllowed(*(i8 *)(obj + 0x8c0), obj)) {
+      return ret;
+    }
+    if (((*(u8 *)(obj + 0x24d) & 2) ||
+         (*(f32 *)(obj + 0x21c) != g_unk00851338 &&
+          base - *(f32 *)(obj + 0x21c) < lim)) &&
+        !ClimbTypeAllowed(*(i8 *)(obj + 0x251), obj)) {
+      return ret;
+    }
+    vx = *(u32 *)(obj + 0x8b4);
+    vy = *(u32 *)(obj + 0x8b8);
+    vz = *(u32 *)(obj + 0x8bc);
+  }
+  ret = 1;
+  FUN_004b63e0((Unk4b63e0View *)obj);
+  Player_ClearContext((GameObject_s *)obj, 0);
+  *(u8 *)(obj + 0x9db) = (u8)g_unk009604f8;
+  i16 s = g_unk00961ad4;
+  if (s == -1 ||
+      *(i32 *)(*(char **)(*(char **)(obj + 0x50) + 0xc) + s * 4) == 0) {
+    s = g_unk009618d0;
+  }
+  *(u32 *)(obj + 0x94c) = vx;
+  *(f32 *)(obj + 0x998) = g_unk008510d4;
+  *(u32 *)(obj + 0x950) = vy;
+  *(i16 *)(obj + 0x9d0) = s;
+  *(u32 *)(obj + 0x954) = vz;
+  *(u8 *)(obj + 0x131c) = 0;
+  return ret;
+}
 
 struct GameObject_s;
 i32 GameObjectNearFloor(GameObject_s *object, f32 height, f32 *distance);

@@ -195,7 +195,7 @@ void FillPairs(u32 *dest, u32 count, u32 *src, void *self, u32 *c,
                Unk006fb6a0Tag t);
 
 struct Unk006fb6a0Obj {
-  u32 *Run(u32 *a, u32 b, u32 *c);
+  __declspec(noinline) u32 *Run(u32 *a, u32 b, u32 *c);
 };
 
 // STUB: LEGOBATMAN 0x006fb6a0
@@ -211,7 +211,7 @@ void FillPairs2(u32 *dest, u32 count, u32 *src, void *self, u32 *c,
                 Unk006fb6a0Tag t);
 
 struct Unk006fb6e0Obj {
-  u32 *Run(u32 *a, u32 b, u32 *c);
+  __declspec(noinline) u32 *Run(u32 *a, u32 b, u32 *c);
 };
 
 // STUB: LEGOBATMAN 0x006fb6e0
@@ -239,7 +239,7 @@ u32 *CopyPairs(u32 *first, u32 *last, u32 *dest, void *self, u32 *c,
                Unk006fb800Tag t);
 
 struct Unk006fb800Obj {
-  u32 *Run(u32 *a, u32 *b, u32 *c);
+  __declspec(noinline) u32 *Run(u32 *a, u32 *b, u32 *c);
 };
 
 // STUB: LEGOBATMAN 0x006fb800
@@ -253,7 +253,7 @@ u32 *CopyPairs2(u32 *first, u32 *last, u32 *dest, void *self, u32 *c,
                 Unk006fb800Tag t);
 
 struct Unk006fb830Obj {
-  u32 *Run(u32 *a, u32 *b, u32 *c);
+  __declspec(noinline) u32 *Run(u32 *a, u32 *b, u32 *c);
 };
 
 // STUB: LEGOBATMAN 0x006fb830
@@ -307,12 +307,145 @@ struct Vec006fc060 {
   Pair006fc060 *first;
   Pair006fc060 *last;
   Pair006fc060 *end;
+  u32 Size() { return first == 0 ? 0 : (u32)(last - first); }
+  u32 Cap() { return first == 0 ? 0 : (u32)(end - first); }
   void FUN_006fbcc0(Vec006fc060 *wc, Pair006fc060 *wp, u32 n, u32 *val);
   Iter006fc060 *FUN_006fbfd0(Iter006fc060 *out, Iter006fc060 where, u32 *val);
   void FUN_006fba60(Vec006fc060 *wc, Pair006fc060 *wp, u32 n, u32 *val);
   Iter006fc060 *FUN_006fbf40(Iter006fc060 *out, Iter006fc060 where, u32 *val);
   void FUN_006fc060(u32 *val);
 };
+
+struct POST_VERTEX_SHADER_CACHE_ENTRY {
+  u32 f0;
+  u32 f4;
+};
+struct Unk006f33b0Entry {
+  u32 f0;
+  u32 f4;
+};
+namespace std {
+template <class T> T *_Allocate(unsigned int n, T *);
+}
+struct Pair8 {
+  u32 a;
+  u32 b;
+};
+void FUN_006fa470(Pair8 *first, Pair8 *last, const Pair8 *value);
+
+// STUB: LEGOBATMAN 0x006fba60
+void Vec006fc060::FUN_006fba60(Vec006fc060 *wc, Pair006fc060 *wp, u32 n,
+                               u32 *val) {
+  Pair006fc060 tmp = *(Pair006fc060 *)val;
+  u32 cap = Cap();
+  if (n != 0) {
+    if (0x1fffffffu - Size() < n) {
+      FUN_006fb8c0();
+    }
+    if (cap < Size() + n) {
+      cap = (0x1fffffff - (cap >> 1) < cap) ? 0 : cap + (cap >> 1);
+      if (cap < Size() + n) {
+        cap = Size() + n;
+      }
+      Pair006fc060 *nv = (Pair006fc060 *)std::_Allocate(
+          cap, (POST_VERTEX_SHADER_CACHE_ENTRY *)0);
+      Unk006fb800Tag t;
+      u32 *p;
+      try {
+        t.c = 0;
+        p = CopyPairs((u32 *)first, (u32 *)wp, (u32 *)nv, this, (u32 *)n, t);
+        p = ((Unk006fb6a0Obj *)this)->Run(p, n, (u32 *)&tmp);
+        t.c = 0;
+        CopyPairs((u32 *)wp, (u32 *)last, p, this, (u32 *)n, t);
+        n += Size();
+      } catch (...) {
+        operator delete(nv);
+        throw;
+      }
+      if (first) {
+        operator delete(first);
+      }
+      end = nv + cap;
+      last = nv + n;
+      first = nv;
+      return;
+    }
+    Pair006fc060 *l = last;
+    if ((u32)(l - wp) < n) {
+      ((Unk006fb800Obj *)this)->Run((u32 *)wp, (u32 *)l, (u32 *)(wp + n));
+      ((Unk006fb6a0Obj *)this)
+          ->Run((u32 *)last, n - (u32)(last - wp), (u32 *)&tmp);
+      last += n;
+      FUN_006fa470((Pair8 *)wp, (Pair8 *)(last - n), (Pair8 *)&tmp);
+      return;
+    }
+    Pair006fc060 *src = l - n;
+    last = (Pair006fc060 *)((Unk006fb800Obj *)this)
+               ->Run((u32 *)src, (u32 *)l, (u32 *)l);
+    CopyBackward8((Elem8_006fb5d0 *)wp, (Elem8_006fb5d0 *)src,
+                  (Elem8_006fb5d0 *)l);
+    FUN_006fa470((Pair8 *)wp, (Pair8 *)(wp + n), (Pair8 *)&tmp);
+  }
+}
+
+void FUN_006fa4a0(Pair8 *first, Pair8 *last, const Pair8 *value);
+Elem8_006fb5d0 *CopyBackward8b(Elem8_006fb5d0 *first, Elem8_006fb5d0 *last,
+                               Elem8_006fb5d0 *dest_end);
+
+// STUB: LEGOBATMAN 0x006fbcc0
+void Vec006fc060::FUN_006fbcc0(Vec006fc060 *wc, Pair006fc060 *wp, u32 n,
+                               u32 *val) {
+  Pair006fc060 tmp = *(Pair006fc060 *)val;
+  u32 cap = Cap();
+  if (n != 0) {
+    if (0x1fffffffu - Size() < n) {
+      FUN_006fb940();
+    }
+    if (cap < Size() + n) {
+      cap = (0x1fffffff - (cap >> 1) < cap) ? 0 : cap + (cap >> 1);
+      if (cap < Size() + n) {
+        cap = Size() + n;
+      }
+      Pair006fc060 *nv =
+          (Pair006fc060 *)std::_Allocate(cap, (Unk006f33b0Entry *)0);
+      Unk006fb800Tag t;
+      u32 *p;
+      try {
+        t.c = 0;
+        p = CopyPairs2((u32 *)first, (u32 *)wp, (u32 *)nv, this, (u32 *)n, t);
+        p = ((Unk006fb6e0Obj *)this)->Run(p, n, (u32 *)&tmp);
+        t.c = 0;
+        CopyPairs2((u32 *)wp, (u32 *)last, p, this, (u32 *)n, t);
+        n += Size();
+      } catch (...) {
+        operator delete(nv);
+        throw;
+      }
+      if (first) {
+        operator delete(first);
+      }
+      end = nv + cap;
+      last = nv + n;
+      first = nv;
+      return;
+    }
+    Pair006fc060 *l = last;
+    if ((u32)(l - wp) < n) {
+      ((Unk006fb830Obj *)this)->Run((u32 *)wp, (u32 *)l, (u32 *)(wp + n));
+      ((Unk006fb6e0Obj *)this)
+          ->Run((u32 *)last, n - (u32)(last - wp), (u32 *)&tmp);
+      last += n;
+      FUN_006fa4a0((Pair8 *)wp, (Pair8 *)(last - n), (Pair8 *)&tmp);
+      return;
+    }
+    Pair006fc060 *src = l - n;
+    last = (Pair006fc060 *)((Unk006fb830Obj *)this)
+               ->Run((u32 *)src, (u32 *)l, (u32 *)l);
+    CopyBackward8b((Elem8_006fb5d0 *)wp, (Elem8_006fb5d0 *)src,
+                   (Elem8_006fb5d0 *)l);
+    FUN_006fa4a0((Pair8 *)wp, (Pair8 *)(wp + n), (Pair8 *)&tmp);
+  }
+}
 
 // STUB: LEGOBATMAN 0x006fbf40
 Iter006fc060 *Vec006fc060::FUN_006fbf40(Iter006fc060 *out, Iter006fc060 where,

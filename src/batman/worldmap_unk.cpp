@@ -103,6 +103,8 @@ public:
   void InitializePerm(char *name, variptr_u *buf, variptr_u *end);
   void InitializeLevel(WORLDINFO_s *world);
   void DumpLevel(WORLDINFO_s *world);
+  void SetAreaOpenComplete(i32 area, i32 open, i32 complete);
+  void Update(f32 dt);
 };
 
 struct numtl_s;
@@ -165,6 +167,7 @@ public:
   void InitializePerm(char *name, variptr_u *buf, variptr_u *end);
   void InitializeLevel(WORLDINFO_s *world);
   void ActivateLevel(WORLDINFO_s *world);
+  void Update(f32 dt);
   void DumpLevel(WORLDINFO_s *world);
   void RenderLocations();
   void RenderFadeLayer();
@@ -195,7 +198,9 @@ public:
   u8 pad874[0x954 - 0x874];
   void *area954;      // 0x954
   nugscn_s *scene958; // 0x958
-  u8 pad95c[0x980 - 0x95c];
+  u8 pad95c[0x968 - 0x95c];
+  i32 tick968[3]; // 0x968
+  u8 pad974[0x980 - 0x974];
   WMBEACON_s *beacons;  // 0x980
   f32 f984;             // 0x984
   f32 f988;             // 0x988
@@ -211,7 +216,7 @@ public:
   WMLOCATION_s *loc9b0; // 0x9b0
   i32 i9b4;             // 0x9b4
   f32 f9b8;             // 0x9b8
-  i32 i9bc;             // 0x9bc
+  char *obj9bc;         // 0x9bc
   nugscn_s *scene;      // 0x9c0
   void *icons[8];       // 0x9c4
 };
@@ -455,7 +460,7 @@ void WorldMap::InitializeLevel(WORLDINFO_s *world) {
     }
     f9ac = 0.0f;
     loc9b0 = &locations[1];
-    i9bc = 0;
+    obj9bc = 0;
     f9b8 = 1.0f;
     f9a8 = 0.0f;
   }
@@ -497,13 +502,13 @@ void WorldMap::InitializePerm(char *name, variptr_u *buf, variptr_u *end) {
   loc9b0 = &locations[1];
   f9b8 = 1.0f;
   f9a8 = 0.0f;
-  i9bc = 0;
+  obj9bc = 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x00518880
 void WorldMap::ActivateLevel(WORLDINFO_s *world) {
   if (NuStrICmp((char *)world, level_name) == 0)
-    i9bc = 0;
+    obj9bc = 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x005188b0
@@ -592,6 +597,94 @@ char *WorldMap::GetPointerSpecialName(WORLDINFO_s *world, int pointer) const {
   else
     NuSPrintf(g_unk009cf69c, "hero_pointer_%s", suffix);
   return g_unk009cf69c;
+}
+
+// GLOBAL: LEGOBATMAN 0x00aca560
+extern i32 g_unk00aca560;
+// GLOBAL: LEGOBATMAN 0x00aca594
+extern u8 *g_unk00aca594;
+// GLOBAL: LEGOBATMAN 0x009c59cc
+extern u8 *g_unk009c59cc;
+// GLOBAL: LEGOBATMAN 0x00a95fe0
+extern f32 FRAMETIME;
+// GLOBAL: LEGOBATMAN 0x0085fb04
+extern i32 g_unk0085fb04[3];
+// GLOBAL: LEGOBATMAN 0x00960894
+extern char *WORLD;
+// GLOBAL: LEGOBATMAN 0x00945f64
+extern char *g_unk00945f64[];
+char *GetNamedGameObject(void *aisys, char *name);
+i32 Episode_CountOpenAreas(i32 episode, i32 filter);
+
+// STUB: LEGOBATMAN 0x0051b540
+void WorldMap::Update(f32 dt) {
+  for (i32 i = 0; i < g_unk00aca560; i++) {
+    ((WorldMapBase *)this)
+        ->SetAreaOpenComplete(i, g_unk00aca594[i * 12 + 2],
+                              g_unk009c59cc[i * 12 + 0x77db]);
+  }
+  UpdateOverallMode();
+  UpdatePlayerCharacterIcons();
+  ((WorldMapBase *)this)->Update(dt);
+  RenderTrueHeroInfo(dt);
+  for (i32 j = 0; j < location_count; j++) {
+    WMBEACON_s *b = &beacons[j];
+    WMLOCATION_s *loc = b->location;
+    if (loc->area != 0 && j != current_location &&
+        (loc->open != 0 || loc->complete != 0)) {
+      f32 t = (f32)(1.0 - b->f4 * 0.85);
+      b->f4 = t * FRAMETIME + b->f4;
+      b->f8 = b->f8 + FRAMETIME;
+      if (1.0f < b->f4) {
+        i32 k = b->i10;
+        b->f4 = 0.0f;
+        if (k < 2) {
+          f32 v;
+          if (k == 1) {
+            v = b->f8;
+          } else {
+            v = b->fc;
+          }
+          b->i10 = k + 1;
+          b->fc = v;
+        }
+        b->f8 = 0.0f;
+      }
+      if (IsInteractiveMode() != 0 && b->f4 == 0.0f) {
+        VuVec pos;
+        FUN_005c40b0(&pos, b->location);
+        GameAudio_PlaySfx(0xc1, &pos, 0, 0);
+      }
+    }
+  }
+  f32 target = area954 != 0 ? 1.0f : 1.5f;
+  f32 rate = (f32)(dt * 250.0);
+  f984 = SeekValF(f984, target, rate);
+  for (i32 n = 0; n < 3; n++) {
+    tick968[n] += (i32)(g_unk0085fb04[n] * dt);
+  }
+  f32 target2 = mode == 2 ? 0.5f : 0.0f;
+  if (IsInteractiveMode() != 0 || mode == 2) {
+    f9a8 = SeekValF(f9a8, target2, rate);
+  }
+  if (WORLD != 0) {
+    char *obj = obj9bc;
+    if (obj == 0) {
+      obj = GetNamedGameObject(*(void **)(WORLD + 0x2bf8),
+                               g_unk00945f64[episode_id]);
+    }
+    obj9bc = obj;
+    if (obj != 0 && *(char **)(obj + 0x54) != 0 &&
+        *(i32 *)(*(char **)(obj + 0x54) + 0x24) != 0) {
+      if (Episode_CountOpenAreas(episode_id, -1) != 0) {
+        obj9bc[0x9ed] &= 0xfd;
+      } else {
+        obj9bc[0x9ed] |= 2;
+      }
+      return;
+    }
+    obj9bc = 0;
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x0051c580

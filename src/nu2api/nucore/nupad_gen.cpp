@@ -6131,6 +6131,63 @@ void *NuMemFileUnk006db2d0(int file) {
   return data;
 }
 
+// GLOBAL: LEGOBATMAN 0x00b03938
+extern i32 g_unk00b03938;
+// GLOBAL: LEGOBATMAN 0x009d5844
+extern volatile i32 g_unk009d5844;
+#define VU50 (*(volatile i32 *)&nuapi.unk50)
+
+// STUB: LEGOBATMAN 0x006db310
+void NuFrameLimitUnk006db310(void) {
+  i32 frames;
+  NUTIME cur;
+  NUTIME delta;
+  f32 secs;
+  f32 per;
+  f32 base;
+  f64 lim;
+
+  switch (nuapi.video_swap_mode) {
+  case 1:
+    frames = 0;
+    break;
+  case 5:
+    frames = 1;
+    break;
+  case 6:
+    frames = 2;
+    break;
+  default:
+    Unk006d24b0();
+    break;
+  }
+  base = 1.0f / nuapi.fps;
+  per = base * frames;
+  if (g_unk00b03938 == 0 || g_unk009d5844 - VU50 < frames) {
+    if (g_unk009d5844 - VU50 < frames) {
+      while (g_unk009d5844 - VU50 < frames) {
+      }
+      nuapi.unk50 = g_unk009d5844;
+      return;
+    }
+  } else {
+    NuTimeGetChecked(&cur);
+    NuTimeSubInl(&delta, &cur, &nuapi.time);
+    secs = NuTimeSeconds(&delta);
+    if (0.9 * per < secs && secs < (lim = per * 1.1) &&
+        NuTimeSeconds(&delta) < lim) {
+      do {
+        NuTimeSeconds(&delta);
+        NuTimeGetChecked(&cur);
+        NuTimeSubInl(&delta, &cur, &nuapi.time);
+      } while (NuTimeSeconds(&delta) < lim);
+      nuapi.unk50 = g_unk009d5844;
+      return;
+    }
+  }
+  nuapi.unk50 = g_unk009d5844;
+}
+
 typedef struct rdpictxt_s {
   int cur_tok;
   int cur_val;

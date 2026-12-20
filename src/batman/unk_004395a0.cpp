@@ -403,6 +403,100 @@ void FUN_004396c0(void) {
   }
 }
 
+// GLOBAL: LEGOBATMAN 0x00851338
+extern const f64 g_unk00851338;
+// GLOBAL: LEGOBATMAN 0x00851018
+extern const f64 g_unk00851018;
+// GLOBAL: LEGOBATMAN 0x008539f8
+extern const f64 g_unk008539f8;
+// GLOBAL: LEGOBATMAN 0x008514b0
+extern const f64 g_unk008514b0;
+// GLOBAL: LEGOBATMAN 0x0096274c
+extern i32 g_unk0096274c[];
+extern f32 FRAMETIME;
+char *WorldInfo_CurrentlyActive(void);
+struct CHARACTERMODEL_s;
+f32 AnimSpeedZ(CHARACTERMODEL_s *model, i32 anim);
+i32 ParticlesPerSecond(f32 particles_per_second, f32 frame_time);
+extern "C" void AddVariableShotDebrisEffectTimed1(i32 effect, f32 *pos,
+                                                  i32 count, f32 time, i32 a,
+                                                  i32 b, i32 c);
+void AddVariableShotDebrisEffect(i32 effect, f32 *pos, i32 a, i32 b, i32 c);
+
+// STUB: LEGOBATMAN 0x00439850
+void FUN_00439850(char *obj) {
+  char *world = WorldInfo_CurrentlyActive();
+  if (*(i8 *)(obj + 0x257) != 0 || *(i8 *)(obj + 0x9db) == 0x2b) {
+    return;
+  }
+  i8 c = *(i8 *)(obj + 0x24f);
+  if (c != -1 && (g_unk0096274c[c * 7] & 1) != 0) {
+    return;
+  }
+  if (*(f32 *)(obj + 0x21c) == g_unk00851338 || c != 4 ||
+      !(*(f32 *)(obj + 0x17c) < *(f32 *)(obj + 0x220))) {
+    return;
+  }
+  f32 amount = *(f32 *)(obj + 0x22c);
+  f32 speed = AnimSpeedZ(*(CHARACTERMODEL_s **)(obj + 0x50), 0xe0);
+  if (speed <= 0.0f) {
+    speed = *(f32 *)(*(char **)(*(char **)(obj + 0x54) + 0x24) + 0xb0) *
+            g_unk00851018;
+  }
+  f32 top = *(f32 *)(obj + 0x220);
+  if (*(i32 *)(*(char **)(*(char **)(world + 0x138) + 8) + 0x71c) == -1) {
+    return;
+  }
+  if (speed > 0.0f) {
+    f32 rate = (amount / speed) * g_unk008539f8;
+    if (rate < 0.0f) {
+      rate = 0.0f;
+    }
+    if (g_unk00851338 != top) {
+      f32 pos[3];
+      pos[0] = *(f32 *)(obj + 0x5c);
+      pos[1] = *(f32 *)(obj + 0x220);
+      pos[2] = *(f32 *)(obj + 0x64);
+      AddVariableShotDebrisEffectTimed1(
+          *(i32 *)(*(char **)(*(char **)((char *)WORLD + 0x138) + 8) + 0x71c),
+          pos, (i32)rate, FRAMETIME, 0, 0, 0);
+      return;
+    }
+    nuvec_s a;
+    nuvec_s b;
+    nuvec_s pos;
+    a.x = *(f32 *)(obj + 0x5c);
+    a.y = *(f32 *)(obj + 0x21c);
+    a.z = *(f32 *)(obj + 0x64);
+    if (*(f32 *)(obj + 0x218) != g_unk00851338) {
+      b.x = *(f32 *)(obj + 0x8c);
+      b.y = *(f32 *)(obj + 0x218);
+      b.z = *(f32 *)(obj + 0x94);
+    } else {
+      b = a;
+    }
+    i32 n = ParticlesPerSecond(rate, FRAMETIME);
+    if (n > 0) {
+      f64 dx = a.x - b.x;
+      f64 dz = a.z - b.z;
+      do {
+        f32 r = qrand() * g_unk008514b0;
+        pos.x = dx * r + b.x;
+        if (top == g_unk00851338) {
+          pos.y = b.y + r * (a.y - b.y);
+        } else {
+          pos.y = top;
+        }
+        pos.z = dz * r + b.z;
+        AddVariableShotDebrisEffect(
+            *(i32 *)(*(char **)(*(char **)(world + 0x138) + 8) + 0x71c),
+            (f32 *)&pos, 1, 0, 0);
+        n--;
+      } while (n > 0);
+    }
+  }
+}
+
 // STUB: LEGOBATMAN 0x00439bf0
 void FUN_00439bf0(SplashObjView *obj, nuvec_s *pos, i32 flag) {
   f32 diff = obj->f220 - obj->f21c;
