@@ -1,8 +1,12 @@
 // batman/unk_0042f290.cpp: TU of unknown name, found by its header-static
 // copies (the functions after them are not matched yet).
 
+#include "../gameapi/gameobject_unk.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "batman_types.h"
+#include "leveldata_unk.h"
+#include "worldinfo_unk.h"
 
 // FUNCTION: LEGOBATMAN 0x0042f290
 static f32 NuSinApprox(i32 angle);
@@ -200,5 +204,72 @@ void FUN_0042fec0(Unk42fec0Obj *obj) {
     obj->f68 = obj->f1440 = 0.0f;
     obj->f6c = obj->f1444 = 0.0f;
     obj->f70 = obj->f1448 = 0.0f;
+  }
+}
+
+struct Unk430970Obj {
+  char pad0[8];
+  f32 frame; // 0x08
+  char pad0c[0x80 - 0x0c];
+  nuvec_s position; // 0x80
+  char pad8c[0x246 - 0x8c];
+  u16 facing; // 0x246
+  char pad248[0x9db - 0x248];
+  char kind; // 0x9db
+  char pad9dc[0x9e4 - 0x9dc];
+  u8 flags; // 0x9e4
+};
+
+extern WORLDINFO_s *WORLD;
+extern i32 g_unk00936c74;
+extern i32 g_unk00936c78;
+extern i32 g_unk00936c7c;
+// GLOBAL: LEGOBATMAN 0x009ca98c
+extern f32 g_unk009ca98c; // GameShadow probe height
+// GLOBAL: LEGOBATMAN 0x00851338
+extern const f64 g_unk00851338;
+void EvalAnim(nuhspecial_s *special, f32 frame, numtx_s *matrix, i32 flags);
+void NuMtxRotateY(numtx_s *m, i32 a);
+void NuMtxTranslate(numtx_s *m, nuvec_s *v);
+extern "C" void NuMtxGetTranslation(numtx_s *m, nuvec_s *t);
+i32 NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
+f32 GameShadow(GameObject_s *object, nuvec_s *position, f32 probe_height,
+               i32 terrain_mask);
+extern "C" i32 ShadowInfo(void);
+void ResetShadowMapRendering(void);
+i32 MatrixReflectionVU0_AXISY(numtx_s *matrix, f32 plane, f32 override_plane,
+                              numtx_s *result);
+extern "C" void NuRndrStartReflectionRender(i32 value);
+extern "C" void NuRndrEndReflectionRender(void);
+
+// FUNCTION: LEGOBATMAN 0x00430970
+void FUN_00430970(Unk430970Obj *obj) {
+  if (obj != 0 && obj->kind == '{' && WORLD->lev_objs[0xf3].active != 0 &&
+      (obj->flags & 1) != 0) {
+    i32 iv[3];
+    numtx_s mtx;
+    numtx_s refl;
+    nuvec_s pos;
+    iv[0] = g_unk00936c74;
+    iv[1] = g_unk00936c78;
+    iv[2] = g_unk00936c7c;
+    nuvec_s *v = (nuvec_s *)iv;
+    EvalAnim(&WORLD->lev_objs[0xf3].special, obj->frame, &mtx, 0);
+    NuMtxRotateY(&mtx, obj->facing + 0x8000);
+    NuVecRotateY(v, v, obj->facing);
+    NuVecAdd(v, v, &obj->position);
+    NuMtxTranslate(&mtx, v);
+    NuSpecialDrawAt(&WORLD->lev_objs[0xf3].special, &mtx);
+    NuMtxGetTranslation(&mtx, &pos);
+    f32 h = GameShadow(0, &pos, g_unk009ca98c, -1);
+    if (h != g_unk00851338 && ShadowInfo() == 2) {
+      ResetShadowMapRendering();
+      if (MatrixReflectionVU0_AXISY(&mtx, h, WORLD->current_level->reflect_y,
+                                    &refl) != 0) {
+        NuRndrStartReflectionRender(0);
+        NuSpecialDrawAt(&WORLD->lev_objs[0xf3].special, &refl);
+        NuRndrEndReflectionRender();
+      }
+    }
   }
 }

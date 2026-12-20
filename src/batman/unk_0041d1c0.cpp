@@ -1201,6 +1201,113 @@ i32 MatrixReflection(Unk424a20Mtx *matrix, i32 axis, f32 plane,
 extern "C" void NuRndrStartReflectionRender(i32 value);
 extern "C" void NuRndrEndReflectionRender(void);
 
+// GLOBAL: LEGOBATMAN 0x00962144
+extern i32 g_unk00962144;
+// GLOBAL: LEGOBATMAN 0x00965868
+extern f32 g_unk00965868;
+// GLOBAL: LEGOBATMAN 0x0096586c
+extern f32 g_unk0096586c;
+// GLOBAL: LEGOBATMAN 0x00965870
+extern f32 g_unk00965870;
+// GLOBAL: LEGOBATMAN 0x00ac9ffc
+extern void (*g_unkac9ffc)(char *, Unk424a20Mtx *, char *, f32);
+extern f32 g_unk008510a4;
+extern f32 g_unk008514cc;
+extern f64 g_unk00851018;
+extern f64 g_unk008513d0;
+extern "C" i32 FUN_0073c990(f32 v);
+f32 NuFmod(f32 a, f32 b);
+void DrawObjectOnCharacter(WORLDINFO_s *world, GameObject_s *gobj,
+                           i32 object_id, nuhspecial_s *special, i32 locator,
+                           i32 second_locator, numtx_s *joints, i32 reflect,
+                           u32 layers, numtx_s *rotation, nuvec_s *translation,
+                           f32 alpha, f32 scale, i32 extra, numtx_s *out);
+void FUN_00691d10(Unk424a20Mtx *out, char *src);
+extern "C" void FUN_0063e9b0(char *obj);
+
+// Draws the objects in a game object's effect list (register convention:
+// the owner is in edi).
+// STUB: LEGOBATMAN 0x00424720
+static __declspec(noinline) void FUN_00424720(char *obj) {
+  if (g_unk00962144 != 0) {
+    NULISTHDR *list = (NULISTHDR *)(obj + 0xb18);
+    for (char *n = (char *)NuListGetHead(list); n != 0;
+         n = (char *)NuListGetNext(list, (NULISTLNK *)n)) {
+      char *q = At<char *>(n, 0x14);
+      if (At<u8>(n, 0x26) == 0) {
+        if (q != 0 ? At<f32>(n, 0x1c) == At<f32>(q, 0x1c)
+                   : At<f32>(n, 0x1c) == 0.0f) {
+          q = At<char *>(n, 8) + 0x5c;
+        }
+      }
+      if (q != 0) {
+        i32 locator = At<i8>(At<char *>(At<char *>(obj, 0x54), 0x24),
+                             At<i16>(q, 0) + 0x1dc);
+        u8 qflags = At<u8>(q, 0x20);
+        nuvec_s *translation = 0;
+        Unk424a20Mtx *rotation = 0;
+        Unk424a20Mtx rot;
+        Unk424a20Mtx out;
+        i32 pulse = 0;
+        f32 period;
+        if (qflags & 1) {
+          translation = (nuvec_s *)(q + 4);
+        }
+        if (qflags & 2) {
+          FUN_00691d10(&rot, q + 0x10);
+          rotation = &rot;
+        }
+        char *p = At<char *>(n, 8);
+        f32 age = At<f32>(n, 0x20);
+        i32 go = 0;
+        if (At<i16>(p, 0xc8) == 0x57) {
+          if (age < 1.0f) {
+            period = g_unk008514cc;
+            go = 1;
+          } else if (age < g_unk00851400) {
+            period = g_unk008510a4;
+            go = 1;
+          }
+        } else if (((At<u32>(p, 0x30) & 1) | pulse) != 0 &&
+                   (At<u8>(n, 0x25) & 1) == 0 && At<u8>(n, 0x24) <= 2) {
+          period = At<u8>(n, 0x24) == 1 ? g_unk008510a4 : 1.0f;
+          go = 1;
+        }
+        if (go != 0) {
+          pulse = 1;
+          f32 s = (NuSinApprox(FUN_0073c990(NuFmod(g_unk00a96028, period) /
+                                            period * g_unk008513d0)) +
+                   1.0f) *
+                  g_unk00851018;
+          f32 r = 1.0f - s;
+          g_unk00965868 = s + s + r;
+          g_unk0096586c = r + s * g_unk00851018;
+          g_unk00965870 = g_unk0096586c;
+          FUN_0063e9b0(obj);
+        }
+        DrawObjectOnCharacter((WORLDINFO_s *)WORLD, (GameObject_s *)obj, -1,
+                              (nuhspecial_s *)(p + 0x100), locator, -1,
+                              (numtx_s *)(obj + 0xb98), 0, At<u32>(obj, 0x1584),
+                              (numtx_s *)rotation, translation, 1.0f,
+                              At<f32>(n, 0x1c), 1, (numtx_s *)&out);
+        if (g_unkac9ffc != 0) {
+          g_unkac9ffc(obj, &out, p, At<f32>(n, 0x20));
+        }
+        if (pulse != 0) {
+          FUN_0063e9b0(obj);
+        }
+        if (((At<u32>(At<char *>(n, 8), 0x30) & 1) | 0) != 0 &&
+            At<u8>(n, 0x26) == 2) {
+          NuVecMtxTransform((nuvec_s *)(obj + 0xb2c),
+                            (nuvec_s *)(At<char *>(n, 8) + 0x50),
+                            (numtx_s *)&out);
+        }
+      }
+    }
+  }
+}
+
+void Unk_Caller_00424720(char *obj) { FUN_00424720(obj); }
 // FUNCTION: LEGOBATMAN 0x00424a20
 static __declspec(noinline) void FUN_00424a20(Unk424a20Obj *obj, i32 reflect) {
   Unk424a20Ch *ch = obj->f54->f24;
@@ -1668,6 +1775,69 @@ static __declspec(noinline) void FUN_00425c60(GameObject_s *obj, i32 reflect) {
       NuRndrStartReflectionRender(0);
       Draw3DObjectMtx(0, model, &reflected);
       NuRndrEndReflectionRender();
+    }
+  }
+}
+
+extern i16 g_unk009363e0;
+extern f64 g_unk008510a8;
+extern f64 g_unk008522d0;
+extern f64 g_unk008522c0;
+extern f64 g_unk00851408;
+extern f64 g_unk00851048;
+void NuMtxScaleU(Unk424a20Mtx *m, f32 s);
+void NuMtxRotateX(Unk424a20Mtx *m, i32 a);
+void NuMtxRotateY(Unk424a20Mtx *m, i32 a);
+void DrawObjectOnCharacter(WORLDINFO_s *world, GameObject_s *gobj,
+                           i32 object_id, nuhspecial_s *special, i32 locator,
+                           i32 second_locator, numtx_s *joints, i32 reflect,
+                           u32 layers, numtx_s *rotation, nuvec_s *translation,
+                           f32 alpha, f32 scale, i32 extra, numtx_s *out);
+
+// STUB: LEGOBATMAN 0x00425ed0
+void FUN_00425ed0(i32 slot, CHARACTERMODEL_s *model, ANIMPACKET_s *packet,
+                  i32 anim, u16 angle, nuvec_s *pos, u32 layers,
+                  GameObject_s *obj, nuhspecial_s *special, f32 extra_scale) {
+  f32 last;
+  f32 start;
+  if (slot == g_unk009363e0) {
+    f32 *cur = AnimPlaying(packet, anim, 0, 0);
+    if (cur != 0) {
+      start = AnimListFrame(model, anim, 0);
+      if (start >= 1.0f) {
+        last = AnimListFrame(model, anim, 1);
+        if (last >= start && start < *cur && *cur < last) {
+          last = (*cur - start) / (last - start);
+          nuvec_s scaling;
+          Unk424a20Mtx m;
+          if (g_unk008510a8 > last) {
+            scaling.x = last / g_unk008510a8;
+          } else if (g_unk008522d0 > last) {
+            scaling.x = 1.0f;
+          } else {
+            scaling.x = 1.0f - (last - g_unk008522d0) / g_unk008510a8;
+          }
+          scaling.y = scaling.z = scaling.x;
+          NuMtxSetScale(&m, &scaling);
+          if (extra_scale != 0.0f) {
+            NuMtxScaleU(&m, extra_scale);
+          }
+          NuMtxRotateX(&m, (u16)(i32)(last * g_unk008522c0));
+          NuMtxRotateY(&m, angle);
+          NuMtxTranslate(&m, pos);
+          m.m[13] =
+              FUN_0073c990(m.m[13] * g_unk00851408) * g_unk00851048 + m.m[13];
+          if (special != 0) {
+            DrawObjectOnCharacter((WORLDINFO_s *)WORLD, obj, -1, special, 0, -1,
+                                  (numtx_s *)&m, 0, layers, 0, 0, 1.0f, 1.0f, 0,
+                                  0);
+            return;
+          }
+          DrawObjectOnCharacter((WORLDINFO_s *)WORLD, obj, 0xda, 0, 0, -1,
+                                (numtx_s *)&m, At<u8>(obj, 0x15c4),
+                                At<u32>(obj, 0x1584), 0, 0, 1.0f, 1.0f, 0, 0);
+        }
+      }
     }
   }
 }

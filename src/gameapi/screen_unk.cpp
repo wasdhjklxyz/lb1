@@ -813,6 +813,67 @@ extern "C" void DrawPauseScreenWipe(void) {
   NuRndrEndScene();
 }
 
+// GLOBAL: LEGOBATMAN 0x00a97d64
+extern i32 g_unk00a97d64;
+// GLOBAL: LEGOBATMAN 0x00a97dac
+extern i32 g_unk00a97dac;
+// GLOBAL: LEGOBATMAN 0x0094c07c
+extern i32 g_unk0094c07c;
+// GLOBAL: LEGOBATMAN 0x00a97d60
+extern f32 g_unk00a97d60;
+// GLOBAL: LEGOBATMAN 0x00851070
+extern f32 g_unk00851070;
+// GLOBAL: LEGOBATMAN 0x009a1e40
+extern i32 g_unk009a1e40;
+// GLOBAL: LEGOBATMAN 0x009a1e44
+extern i32 g_unk009a1e44;
+// GLOBAL: LEGOBATMAN 0x029f3f74
+extern i32 g_unk029f3f74;
+// GLOBAL: LEGOBATMAN 0x029f3f78
+extern i32 g_unk029f3f78;
+void FUN_006f5b20(i32 a, i32 b, void *c);
+void NuPrim2DAddXYZ(f32 x, f32 y, f32 z);
+void NuPrimFlushCount(void);
+void FUN_00714e70(i32 v);
+
+// STUB: LEGOBATMAN 0x005a57d0
+void FUN_005a57d0(void) {
+  if (g_unk00a97d64 != 0) {
+    NuRndrBeginScene(1);
+    NuPrimPushCoordSystemInline(0);
+    u32 colours[3] = {0x800000ff, 0x8000ff00, 0x80ff0000};
+    i32 k = 0x100;
+    for (i32 i = 0; i <= 0x100; i++, k--) {
+      FUN_006f5b20(0x10, 5, 0);
+      NuPrim2DAddCLR(colours[(u32)k % 3]);
+      NuPrim2DAddXYZ((f32)i * g_unk009a1e40 / g_unk029f3f74,
+                     (f32)(i - 0x20) * g_unk009a1e44 / g_unk029f3f78,
+                     g_unk00851070);
+      NuPrim2DAddCLR(colours[(u32)k % 3]);
+      NuPrim2DAddXYZ((f32)(k + 0x100) * g_unk009a1e40 / g_unk029f3f74,
+                     (f32)(k + 0xe0) * g_unk009a1e44 / g_unk029f3f78,
+                     g_unk00851070);
+      NuPrimFlushCount();
+    }
+    NuPrimPopCoordSystemInline();
+    NuRndrEndScene();
+  }
+  if (ScreenGrabNeeded != 0) {
+    i32 n = g_unk00a97dac;
+    if (n == 0)
+      n = g_unk0094c07c;
+    else
+      n = n - 1;
+    g_unk00a97dac = n;
+    if (n == 0)
+      ScreenGrabNeeded = 0;
+    NuRndrBeginScene(1);
+    FUN_00714e70(g_unk00a97d58);
+    NuRndrEndScene();
+    g_unk00a97d60 = 0.0f;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x005a5990
 void NeedScreenGrab(i32 needed) { ScreenGrabNeeded = needed != 0; }
 

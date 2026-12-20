@@ -6,6 +6,7 @@
 #include "../../nu2api/numath/numtx_inline_unk.h"
 #include "../../nu2api/numath/nutrig_unk.h"
 #include "cutscene_types.h"
+#include <string.h>
 
 // FUNCTION: LEGOBATMAN 0x006c8f30
 static void NuMtxCopyInline(f32 *dst, f32 *src);
@@ -718,4 +719,54 @@ static void NuGCutSceneUpdateMtx(Unk006c9c40CutScene *cs, f32 *mtx) {
 // are matched.
 void Unk_InlineUser_006c9c40(Unk006c9c40CutScene *cs, f32 *mtx) {
   NuGCutSceneUpdateMtx(cs, mtx);
+}
+
+struct Unk006c9ca0Alloc {
+  void *Alloc(i32 size, i32 flags, const char *file, i32 line);
+};
+// GLOBAL: LEGOBATMAN 0x00ad7584
+extern Unk006c9ca0Alloc *g_unk00ad7584_6c9ca0;
+
+struct Unk006c9ca0Out {
+  u32 w0;
+  u32 data;
+  u32 w8;
+  u32 wc;
+};
+
+// STUB: LEGOBATMAN 0x006c9ca0
+static Unk006c9ca0Out *Unk_006c9ca0(u32 *arena, i32 *count) {
+  Unk006c9ca0Out *out;
+  if (count == 0 || *count == 0)
+    return 0;
+  if (arena != 0) {
+    out = (Unk006c9ca0Out *)((*arena + 0xf) & 0xfffffff0);
+    *arena = (u32)(out + 1);
+    out->w0 = 0;
+    out->data = 0;
+    out->w8 = 0;
+    out->wc = 0;
+    *arena = (*arena + 0xf) & 0xfffffff0;
+    out->data = *arena;
+    *arena += *count * 4;
+    memset((void *)out->data, 0, *count * 4);
+    return out;
+  }
+  out = (Unk006c9ca0Out *)g_unk00ad7584_6c9ca0->Alloc(
+      0x10, 1,
+      "c:\\tt\\legobatman1_clean\\batman_resub2\\gameapi\\cutscene\\gcutscn."
+      "cpp",
+      0xbb4);
+  out->data =
+      (u32)g_unk00ad7584_6c9ca0->Alloc(*count * 4, 1,
+                                       "c:\\tt\\legobatman1_clean\\batman_"
+                                       "resub2\\gameapi\\cutscene\\gcutscn.cpp",
+                                       0xbb5);
+  return out;
+}
+
+// Keeps the register-convention static above alive until its real caller
+// is matched.
+Unk006c9ca0Out *__fastcall Unk_InlineUser_006c9ca0(u32 *arena, i32 *count) {
+  return Unk_006c9ca0(arena, count);
 }

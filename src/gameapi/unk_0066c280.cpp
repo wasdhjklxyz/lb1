@@ -51,7 +51,13 @@ typedef struct TELEPORT_s {
   nuhspecial_s special_c0; // 0xc0
   nuhspecial_s special_cc; // 0xcc
   nuhspecial_s special_d8; // 0xd8
-  u8 pade4[0x178 - 0xe4];
+  u8 pade4[0xec - 0xe4];
+  numtx_s mtx[2]; // 0xec
+  u16 s16c;       // 0x16c
+  u16 s16e;       // 0x16e
+  u16 s170;       // 0x170
+  u16 s172;       // 0x172
+  f32 f174;       // 0x174
 } TELEPORT;
 
 typedef struct TELEPORTPROGRESS_s {
@@ -231,6 +237,61 @@ void Teleports_StoreProgress(void *world_ptr, void *unused,
       if (!teleport->enabled)
         progress->enabled[word] &= ~bit;
     }
+  }
+}
+
+void EnableShadowMapRendering(i32 enable);
+void ResetShadowMapRendering(void);
+void NuMtxSetTranslation(numtx_s *m, nuvec_s *v);
+void NuMtxPreRotateY(numtx_s *m, i32 a);
+void NuMtxRotateY(numtx_s *m, i32 a);
+void NuMtxTranslate(numtx_s *m, nuvec_s *v);
+i32 NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
+void Unk005b2480(WORLDINFO_s *world, nuvec_s *pos, i32 rx, i32 rz, f32 scale,
+                 f32 alpha, i32 a, i32 b);
+// GLOBAL: LEGOBATMAN 0x00967f30
+extern nuvec_s g_unk00967f30;
+// GLOBAL: LEGOBATMAN 0x00ab056c
+extern nuvec_s g_unkab056c;
+
+// STUB: LEGOBATMAN 0x0066ca00
+void FUN_0066ca00(WORLDINFO_s *world) {
+  TELEPORT *t = world->teleports;
+  if (t != NULL) {
+    i32 i;
+    EnableShadowMapRendering(0);
+    for (i = 0; i < world->teleport_count; i++, t++) {
+      if (t->visible) {
+        i32 k;
+        g_unk00967f30.y = t->f94;
+        for (k = 0; k < 2; k++) {
+          numtx_s m;
+          nuvec_s p;
+          NuMtxSetTranslation(&m, &(&t->v70)[k]);
+          NuMtxPreRotateY(&m, (&t->saa)[k]);
+          NuSpecialDrawAt(&t->special_c0, &m);
+          m = t->mtx[k];
+          *(u32 *)&m.m30 = *(u32 *)&g_unkab056c.x;
+          *(u32 *)&m.m31 = *(u32 *)&g_unkab056c.y;
+          *(u32 *)&m.m32 = *(u32 *)&g_unkab056c.z;
+          NuMtxRotateY(&m, (&t->saa)[k]);
+          p = (&t->v70)[k];
+          p.x = g_unk00967f30.x + p.x;
+          p.y = g_unk00967f30.y + p.y;
+          p.z = g_unk00967f30.z + p.z;
+          NuMtxTranslate(&m, &p);
+          NuSpecialDrawAt(&(&t->special_cc)[k], &m);
+        }
+        if (t->f174 > 0.0f) {
+          Unk005b2480(world, &t->v40, t->s16c, t->s170, t->f174, 1.0f, -1, -1);
+          if ((*(u8 *)&t->sae & 1) == 0) {
+            Unk005b2480(world, &t->v64, t->s16e, t->s172, t->f174, 1.0f, -1,
+                        -1);
+          }
+        }
+      }
+    }
+    ResetShadowMapRendering();
   }
 }
 

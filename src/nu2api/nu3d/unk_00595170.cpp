@@ -4,6 +4,7 @@
 
 #include "../nucore/common.h"
 #include "../numath/nuinline_unk.h"
+#include "nucamera.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 // FUNCTION: LEGOBATMAN 0x00595080
@@ -81,6 +82,66 @@ void NuFmvBuffer::Free(void *ptr) {
 
 // FUNCTION: LEGOBATMAN 0x005951d0
 bool NuFmvStream::ReOpen(char const *name) { return false; }
+
+struct Unk005951e0Obj {
+  virtual void Vfn0() = 0;
+  virtual void Vfn1() = 0;
+  virtual void Vfn2() = 0;
+  virtual void Vfn3() = 0;
+  virtual void Vfn4() = 0;
+  virtual void Vfn5() = 0;
+  virtual i32 GetState() = 0;
+  i32 DrawWipe(void *material, f32 x_scale, f32 y_scale, f32 alpha);
+};
+
+extern "C" NUCAMERA *NuCameraCreate();
+void NuCameraDestroy(NUCAMERA *camera);
+void NuRndrBeginScene(i32 flags);
+void NuRndrClear(i32 clear_flags, i32 background_colour, f32 alpha);
+void FUN_006f1e80(NUCAMERA *cam);
+void NuSpecialConstAlpha(i32 enabled, f32 alpha);
+void FUN_0070f480(i32 a, i32 b);
+void FUN_006f5b20(i32 a, i32 b, void *c);
+void NuPrim2DAddXYZ(f32 x, f32 y, f32 z);
+void NuPrimFlushCount(void);
+void NuRndrEndScene(void);
+// GLOBAL: LEGOBATMAN 0x00a946b8
+extern NUCAMERA g_unk00a946b8;
+// GLOBAL: LEGOBATMAN 0x00a94724
+extern u8 g_unk00a94724;
+
+// STUB: LEGOBATMAN 0x005951e0
+i32 Unk005951e0Obj::DrawWipe(void *material, f32 x_scale, f32 y_scale,
+                             f32 alpha) {
+  if (!g_unk00a94724) {
+    NUCAMERA *cam = NuCameraCreate();
+    g_unk00a946b8 = *cam;
+    NuCameraDestroy(cam);
+    g_unk00a94724 = 1;
+  }
+  i32 state = GetState();
+  if (state == 1) {
+    NuRndrBeginScene(1);
+    NuRndrClear(0xb00, 0, 1.0f);
+    FUN_006f1e80(&g_unk00a946b8);
+    NuSpecialConstAlpha(0, 0.0f);
+    FUN_0070f480(0, 0);
+    FUN_006f5b20(0x10, 7, material);
+    u8 g = (u8)(alpha * 127.0);
+    NuPrim2DAddUVInline(0.0f, 0.0f);
+    u32 colour = g | ((g | ((0x7f00 | g) << 8)) << 8);
+    NuPrim2DAddCLR(colour);
+    f64 dy = y_scale * 112.0;
+    f64 dx = x_scale * 320.0;
+    NuPrim2DAddXYZ((f32)(320.0 - dx), (f32)(112.0 - dy), 0.0f);
+    NuPrim2DAddUVInline(1.0f, 1.0f);
+    NuPrim2DAddCLR(colour);
+    NuPrim2DAddXYZ((f32)(dx + 320.0), (f32)(dy + 112.0), 0.0f);
+    NuPrimFlushCount();
+    NuRndrEndScene();
+  }
+  return state;
+}
 
 // Keeps the header-static copies above alive until their real callers are
 // matched.
