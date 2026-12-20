@@ -335,7 +335,10 @@ struct BoltObj_s {
   NUVEC velocity; // 0x68
   u8 pad74[0x80 - 0x74];
   NUVEC collision_position; // 0x80
-  u8 pad8c[0x1dc - 0x8c];
+  u8 pad8c[0x178 - 0x8c];
+  NUVEC bbox_min; // 0x178
+  NUVEC bbox_max; // 0x184
+  u8 pad190[0x1dc - 0x190];
   f32 bounds_radius;      // 0x1dc
   f32 bounds_half_height; // 0x1e0
   u8 pad1e4[0x1f8 - 0x1e4];
@@ -358,11 +361,16 @@ struct BoltObj_s {
   u8 padf98[0x1108 - 0xf98];
   NUVEC attack_target_position; // 0x1108
   NUVEC attack_target_velocity; // 0x1114
-  u8 pad1120[0x11f4 - 0x1120];
+  u8 pad1120[0x1158 - 0x1120];
+  struct BoltObj_s *parent; // 0x1158
+  u8 pad115c[4];
+  struct BoltObj_s *f1160; // 0x1160
+  u8 pad1164[0x11f4 - 0x1164];
   f32 hit_cooldown[5]; // 0x11f4
   u8 pad1208[0x130c - 0x1208];
   u32 flags_130c; // 0x130c
-  u8 pad1310[0x131b - 0x1310];
+  u32 flags_1310; // 0x1310
+  u8 pad1314[0x131b - 0x1314];
   u8 shot_flags; // 0x131b
   u8 pad131c[0x1364 - 0x131c];
   NUVEC script_target_position;          // 0x1364
@@ -452,6 +460,7 @@ BOLT *Bolt_Alloc() {
 // temporary same-TU callers so the statics take their register conventions
 static i32 Bolt_HitBlowupPrivate(BOLT *bolt, NUVEC *points, NUVEC *minimum,
                                  NUVEC *maximum, f32 radius, u8 *hit_flags);
+static i32 Bolt_HitPlatformPrivate(BOLT *bolt, u8 *processed);
 void BoltsDummy(BOLT *b, NUVEC *p, NUVEC *q) {
   Bolt_RayCastPrivate(b, p, q);
   Bolt_RayCastPrivate(b, q, p);
@@ -461,6 +470,8 @@ void BoltsDummy(BOLT *b, NUVEC *p, NUVEC *q) {
   Bolt_OrientationPrivate(b + 1);
   Bolt_HitBlowupPrivate(b, 0, 0, 0, 0.0f, 0);
   Bolt_HitBlowupPrivate(b, p, q, q, 1.0f, 0);
+  Bolt_HitPlatformPrivate(b, 0);
+  Bolt_HitPlatformPrivate(b + 1, 0);
 }
 
 // FUNCTION: LEGOBATMAN 0x005e81c0
@@ -1176,6 +1187,87 @@ void BoltSys_FixUpBoltTypes(BTWorld_s *world) {
   }
 }
 
+NUFPAR *NuFParOpen(i32 file_handle);
+i32 NuFileOpen(char *path, i32 mode);
+void NuFileClose(i32 file);
+void NuFParClose(NUFPAR *parser);
+void *GameBufferAlloc(void *buf, void *buf_end, i32 size);
+// GLOBAL: LEGOBATMAN 0x00ab057c
+extern i32 g_unk00ab057c;
+
+// STUB: LEGOBATMAN 0x005e9790
+void BoltSys_Init(char *path, BTSys_s *system, void *buf, void *buf_end) {
+  i32 file;
+  i32 count;
+  i32 inside;
+  i32 perm_debris;
+  NUFPAR *parser;
+
+  if (system != 0) {
+    BoltSys = system;
+    if (system->debris == 0)
+      system->debris =
+          (void (*)(struct bolt_s *, NUVEC *, i32, NUVEC *, i32))FUN_005e95a0;
+    if (BoltSys->shoot_origin == 0)
+      BoltSys->shoot_origin =
+          (void (*)(struct BoltObj_s *, NUVEC *))Bolt_GetShootOrigin_Default;
+    if (BoltSys->shoot_direction == 0)
+      BoltSys->shoot_direction =
+          (i32 (*)(struct BoltObj_s *, NUVEC *,
+                   struct BoltTypeKw_s *))Bolt_GetShootDirection_Default;
+  }
+  if (BoltSys != 0) {
+    file = NuFileOpen(path, 0);
+    if (file != 0) {
+      count = 0;
+      parser = NuFParOpen(file);
+      if (parser != 0) {
+        while (NuFParGetLine(parser) != 0) {
+          if (NuFParGetWord(parser) != 0 &&
+              NuStrICmp("bolttype_start", parser->word_buf) == 0)
+            count++;
+        }
+        NuFParClose(parser);
+        if (count != 0) {
+          BoltSys->types =
+              (BoltTypeKw_s *)GameBufferAlloc(buf, buf_end, count * 0xb0);
+          BoltSys->count = 0;
+          parser = NuFParOpen(file);
+          NuFParPushCom(parser, BoltType_ConfigKeywords);
+          inside = 0;
+          if (parser != 0) {
+            while (NuFParGetLine(parser) != 0) {
+              if (NuFParGetWord(parser) != 0) {
+                if (inside != 0) {
+                  if (NuStrICmp(parser->word_buf, "bolttype_end") == 0) {
+                    inside = 0;
+                    if (NuStrICmp((char *)BT_bolttype, "null") != 0)
+                      BoltSys->count++;
+                  } else {
+                    NuFParInterpretWord(parser);
+                  }
+                } else if (NuStrICmp(parser->word_buf, "bolttype_start") == 0) {
+                  inside = 1;
+                  perm_debris = g_unk00ab057c;
+                  BT_worldinfo = 0;
+                  BT_scene = things_scene;
+                  BT_bolttype = &BoltSys->types[BoltSys->count];
+                  g_unk00ac75ac = perm_debris;
+                  *BT_bolttype = GlobalBoltType_Default;
+                  BT_gdeb_moving_count = 0;
+                }
+              }
+            }
+            NuFParClose(parser);
+          }
+        }
+      }
+      NuFileClose(file);
+    }
+    BoltSys_FixUpBoltTypes(0);
+  }
+}
+
 // from saga-pc legoapi/bolts.cpp
 // FUNCTION: LEGOBATMAN 0x005e9330
 f32 Bolt_ObjTargetPosYAdjust(BTObject_s *object) {
@@ -1545,6 +1637,89 @@ void Bolt_AddDeflectedBolt(BOLT *bolt, NUVEC *incoming, NUVEC *normal,
       processed[created->index] = 1;
     }
   }
+}
+
+struct BoltBlowup_s {
+  u8 pad0[0xa4];
+  u32 flags; // 0xa4
+  i16 f0a8;  // 0xa8
+};
+struct BoltOwner_s {
+  u8 pad0[0x112c];
+  BoltPad_s *pad112c; // 0x112c
+  u8 pad1130[0x1158 - 0x1130];
+  i32 f1158; // 0x1158
+};
+extern BTWorld_s *WORLD;
+// GLOBAL: LEGOBATMAN 0x00ac7390
+extern i32 g_unk00ac7390;
+i32 GizmoSys_BoltHitPlat(void *gizmo_sys, void *world, BOLT *bolt,
+                         u8 *processed);
+BoltBlowup_s *GizmoBlowUp_FindFromPlatID(void *world, i32 platform_id);
+i32 GizmoBlowupBlowup(void *blowup, i32 effects, i32 hit_type, i32 damage,
+                      void *obj, i32 flag);
+void GameCam_HitJudder(void);
+
+// FUNCTION: LEGOBATMAN 0x005e9c00
+static i32 Bolt_HitPlatformPrivate(BOLT *bolt, u8 *processed) {
+  BoltBlowup_s *blowup;
+  BoltOwner_s *owner;
+  i32 found = 0;
+  BoltTypeKw_s *type;
+  i32 dmg;
+  u32 tflags;
+  i16 sfx = bolt->type->sfx_hit;
+
+  if (sfx != (i16)0xfffe) {
+    if (sfx != (i16)0xffff)
+      GameAudio_PlaySfxById(sfx, &bolt->position, 0, 0);
+    else
+      GameAudio_PlaySfx(0x3b, &bolt->position, 0, 0);
+  }
+  if ((bolt->hit_flags & 0x800) != 0 &&
+      GizmoSys_BoltHitPlat(*(void **)((u8 *)WORLD + 0x2b0c), WORLD, bolt,
+                           processed) != 0)
+    return 1;
+  blowup = GizmoBlowUp_FindFromPlatID(WORLD, bolt->hit_platform);
+  if (blowup != 0) {
+    if (g_unk00ac7390 == 0 && blowup->f0a8 != 0)
+      return 0;
+    tflags = blowup->flags;
+    if ((tflags & 0x8000) != 0 ||
+        ((tflags & 2) != 0 && (bolt->type->flags & 0x100000000ULL) != 0)) {
+      owner = (BoltOwner_s *)bolt->owner;
+      if (owner != 0 && (tflags & 0x80000) != 0 && owner->f1158 == 0)
+        return 0;
+      if ((tflags & 2) != 0 && (bolt->type->flags & 0x100000000ULL) == 0)
+        return 0;
+      type = bolt->type;
+      if ((type->flags & 0x200000000ULL) != 0) {
+        dmg = type->damage;
+        GizmoBlowupBlowup(blowup, 1, 0xe, dmg, 0, 1);
+      } else if (GizmoBlowupBlowup(blowup, 1, 3, dmg = type->damage, 0, 1) ==
+                 0) {
+        return 1;
+      }
+      if (bolt->owner != 0)
+        NewRumble(*(nupad_s **)((BoltOwner_s *)bolt->owner)->pad112c, 0.4f, 0);
+      return 1;
+    }
+    found = 1;
+  }
+  if (((bolt->impact_surface != -1 &&
+        (TerSurface[bolt->impact_surface].flags & 0x1800) != 0 &&
+        (bolt->flags & 0x100000100ULL) == 0) ||
+       found != 0) &&
+      (bolt->flags & 0x100) == 0) {
+    GameAudio_PlaySfx(0x3c, &bolt->position, 0, 0);
+    Bolt_AddDeflectedBolt(bolt, &bolt->direction, &bolt->hit_normal, processed);
+    owner = (BoltOwner_s *)bolt->owner;
+    if (owner != 0 && (((BoltObj_s *)owner)->flags_1fc & 0x80) != 0) {
+      NewRumble(*(nupad_s **)owner->pad112c, 0.4f, 0);
+      GameCam_HitJudder();
+    }
+  }
+  return 0;
 }
 
 i32 GizmoBlowUp_Hit(BoltObj_s *owner, NUVEC *points, i32 count, f32 radius,
@@ -2044,6 +2219,71 @@ i32 Bolt_HitGameObject(BOLT *bolt, BoltObj_s *object, NUVEC *points,
       Bolt_HitGameObjectRC(*(NETMESSAGE *)&message);
       return 1;
     }
+  }
+  return 0;
+}
+
+struct BoltCInfo_s {
+  u8 pad0[8];
+  unsigned __int64 flags; // 0x08
+};
+// GLOBAL: LEGOBATMAN 0x0094176c
+extern BoltCInfo_s *CInfo;
+// GLOBAL: LEGOBATMAN 0x00aca574
+extern i32 VehicleArea;
+// GLOBAL: LEGOBATMAN 0x00ab3648
+extern i32 HIGHGAMEOBJECT;
+
+// FUNCTION: LEGOBATMAN 0x005eb160
+i32 FUN_005eb160(BOLT *bolt, NUVEC *points, NUVEC *minimum, NUVEC *maximum,
+                 f32 radius, u8 *hit_flags) {
+  BoltObj_s *o = Obj;
+  BoltObj_s *p;
+  i32 i = 0;
+  unsigned __int64 flag80;
+  unsigned __int64 flag8000000;
+
+  if (0 < HIGHGAMEOBJECT) {
+    do {
+      if ((o->flags_1fc & 1) != 0 && (o->flags_1fc & 0x1000) != 0 &&
+          o->dead == 0) {
+        p = bolt->owner;
+        if (o != p && (o->flags_130c & 0x20) == 0 &&
+            (p == 0 || p->parent == 0 || o != p->parent)) {
+          flag80 = bolt->flags & 0x80;
+          if ((flag80 == 0 || o->player_index != 0xff ||
+               (o->parent != 0 && o->parent->player_index != 0xff)) &&
+              (CInfo[(i8)o->character_context].flags & 0x8080) == 0 &&
+              (o->flags_1310 & 0x40000) == 0 &&
+              (VehicleArea == 0 || BonusArea != 0 || p == 0 ||
+               p->player_index == 0xff || o->player_index == 0xff) &&
+              (o->char_data->game_character->flags_13c & 0x8000) == 0 &&
+              !(o->bbox_max.x < minimum->x) && !(o->bbox_min.x > maximum->x) &&
+              !(o->bbox_max.z < minimum->z) && !(o->bbox_min.z > maximum->z)) {
+            flag8000000 = bolt->flags & 0x8000000;
+            if ((flag8000000 != 0 || (!(o->bbox_max.y < minimum->y) &&
+                                      !(o->bbox_min.y > maximum->y))) &&
+                o->f1160 != p && (p == 0 || p->parent == 0 || o != p->parent) &&
+                (flag80 == 0 || o->player_index != 0xff ||
+                 (o->parent != 0 && o->parent->player_index != 0xff)) &&
+                (VehicleArea == 0 || BonusArea != 0 || p == 0 ||
+                 p->player_index == 0xff || o->player_index == 0xff) &&
+                !(o->bbox_max.x < minimum->x) &&
+                !(o->bbox_min.x > maximum->x) &&
+                !(o->bbox_max.z < minimum->z) &&
+                !(o->bbox_min.z > maximum->z) &&
+                (flag8000000 != 0 || (!(o->bbox_max.y < minimum->y) &&
+                                      !(o->bbox_min.y > maximum->y)))) {
+              if (Bolt_HitGameObject(bolt, o, points, minimum, maximum, radius,
+                                     hit_flags) != 0)
+                return 1;
+            }
+          }
+        }
+      }
+      i++;
+      o++;
+    } while (i < HIGHGAMEOBJECT);
   }
   return 0;
 }

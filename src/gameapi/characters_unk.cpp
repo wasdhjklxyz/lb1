@@ -18,7 +18,8 @@ typedef struct CHARACTERDATA_s {
   u32 model_flags; // 0x04
   char *dir;       // 0x08
   char *file;      // 0x0c
-  u32 pad10[2];
+  u16 pad10[3];
+  i16 level_index;  // 0x16
   void *move_fn;    // 0x18
   void *animate_fn; // 0x1c
   void *draw_fn;    // 0x20
@@ -312,6 +313,64 @@ NUGSCN *IconScene_FindById(i32 id) {
   return IconScene[id];
 }
 
+extern "C" i32 NuMtlSetCurrentRenderPlane(i32 plane);
+char *LevelObject_FindNameFromIndex(i32 index);
+
+typedef struct ICONLISTENT_s {
+  i16 id;
+  u8 enabled; // 0x02
+  u8 pad3;
+} ICONLISTENT;
+
+typedef struct GSCNIconView_s {
+  u8 pad0[0x110];
+  u8 *extra; // 0x110, flags dword at +0x74
+} GSCNIconView;
+
+// FUNCTION: LEGOBATMAN 0x0061f6b0
+void IconScenes_Load(ICONLISTENT *list, i32 unused, VARIPTR *buf_a,
+                     VARIPTR *buf_end) {
+  char name[96];
+  char hat[64];
+  char path[256];
+  i32 plane;
+  i32 id;
+  NUGSCN *scene;
+
+  if (list != NULL && IconScene != NULL) {
+    plane = NuMtlSetCurrentRenderPlane(0);
+    id = list->id;
+    while (id != -1) {
+      i32 lvl;
+      if (IconScene[id] == NULL && list->enabled != 0 &&
+          (lvl = CDataList[id].level_index) != -1) {
+        memset(GCDataList[id].icon_special, 0, 12);
+        NuStrCpy(name, LevelObject_FindNameFromIndex(lvl));
+        NuStrCpy(path, IconPath);
+        NuStrCat(path, name);
+        NuStrCat(path, ".gsc");
+        scene = NuGScnRead(buf_a, *buf_end, path);
+        IconScene[id] = scene;
+        if (scene != NULL) {
+          GSCNIconView *view = (GSCNIconView *)scene;
+          char *p;
+          if (view->extra != NULL)
+            *(u32 *)(view->extra + 0x74) |= 0x10;
+          char *found = NuStrIStr(name, "icon_");
+          p = (found == name) ? name + 5 : name;
+          NuStrCpy(hat, "hat_");
+          NuStrCat(hat, p);
+          NuSpecialFind(IconScene[id],
+                        (NUHSPECIAL *)GCDataList[id].icon_special, hat, 1);
+        }
+      }
+      list++;
+      id = list->id;
+    }
+    NuMtlSetCurrentRenderPlane(plane);
+  }
+}
+
 // saga legoapi/menus/screens/gamemenuall.cpp, plus the icon special reset
 // FUNCTION: LEGOBATMAN 0x0061f890
 void IconScenes_Dump() {
@@ -323,6 +382,117 @@ void IconScenes_Dump() {
       IconScene[i] = NULL;
       memset(GCDataList[i].icon_special, 0, sizeof(GCDataList[i].icon_special));
     }
+  }
+}
+
+struct IconDrawWorld {
+  u8 pad0[0x2b04];
+  u8 *specials; // 0x2b04, 0x10 per special
+};
+struct IconDrawName {
+  u8 pad0[0xc];
+  char *text; // 0x0c
+};
+struct IconObjTab {
+  u32 pad0;
+  char *name; // 0x04, 8 per entry
+};
+IconDrawWorld *WorldInfo_CurrentlyActive(void);
+i32 DrawPanel3DObject(f32 x, f32 y, f32 z, f32 scale_x, f32 scale_y,
+                      f32 scale_z, u16 rotate_x, u16 rotate_y, u16 rotate_z,
+                      void *special, i32 rotate_order, f32 alpha);
+// GLOBAL: LEGOBATMAN 0x00aca8dc
+extern IconObjTab *IconObjTabList;
+// GLOBAL: LEGOBATMAN 0x00a958ac
+extern NUGSCN *IconThingsScene;
+// GLOBAL: LEGOBATMAN 0x00acb844
+extern i32 g_unk00acb844;
+// GLOBAL: LEGOBATMAN 0x00963cc8
+extern i32 g_unk00963cc8;
+// GLOBAL: LEGOBATMAN 0x009631b4
+extern i32 g_unk009631b4;
+// GLOBAL: LEGOBATMAN 0x009631b8
+extern i32 g_unk009631b8;
+// GLOBAL: LEGOBATMAN 0x00851088
+extern f64 g_unk00851088;
+
+// FUNCTION: LEGOBATMAN 0x0061f8f0
+void FUN_0061f8f0(i32 id, IconDrawName *name, f32 x, f32 y, f32 z, f32 scale,
+                  i32 special_index, f32 alpha_a, f32 alpha_b, i32 draw_icon,
+                  NUHSPECIAL *special) {
+  NUHSPECIAL local;
+  char path[96];
+  f32 draw_z;
+  f32 draw_z2;
+  i32 saved;
+  i32 idx;
+  NUGSCN *scene;
+  IconDrawWorld *world;
+
+  world = WorldInfo_CurrentlyActive();
+  saved = g_unk00acb844;
+  g_unk00acb844 = 0;
+  g_unk00963cc8 = -1;
+  if (IconObjTabList == 0 || world == 0)
+    return;
+  if (special_index != -1) {
+    if (saved != 0)
+      NuSpecialFind(IconThingsScene, &local, IconObjTabList[special_index].name,
+                    1);
+    else
+      local = *(NUHSPECIAL *)(world->specials + special_index * 0x10);
+    if (NuSpecialExistsFn(&local)) {
+      draw_z = z + g_unk00851088;
+      DrawPanel3DObject(x, y, draw_z, scale, scale, scale, 0, 0, 0, &local, 0,
+                        alpha_b);
+    }
+  }
+  if (draw_icon == 0)
+    return;
+  if (special != 0 && NuSpecialExistsFn(special) != 0) {
+    draw_z = z + g_unk00851088;
+    DrawPanel3DObject(x, y, draw_z, scale, scale, scale, 0, 0, 0, special, 0,
+                      alpha_a);
+  } else {
+    if (id == -1) {
+      idx = g_unk009631b4;
+    } else {
+      idx = CDataList[id].level_index;
+      if (idx == -1)
+        return;
+      if (GCDataList[id].movement_type == 0 && idx != g_unk009631b8)
+        idx = idx + 1;
+    }
+    if (idx == -1)
+      return;
+    if (name != 0 && name->text != 0) {
+      scene = IconScene_FindById(id);
+      if (scene != 0) {
+        NuStrCpy(path, IconObjTabList[idx].name);
+        NuStrCat(path, name->text);
+        NuSpecialFind(scene, &local, path, 1);
+        goto check;
+      }
+    }
+    if (saved != 0) {
+      if (id != -1) {
+        scene = IconScene_FindById(id);
+        if (scene != 0) {
+          NuSpecialFind(scene, &local, IconObjTabList[idx].name, 1);
+          goto check;
+        }
+      }
+      NuSpecialFind(IconThingsScene, &local, IconObjTabList[idx].name, 1);
+    } else {
+      local = *(NUHSPECIAL *)(world->specials + idx * 0x10);
+    }
+  check:
+    if (NuSpecialExistsFn(&local) == 0)
+      return;
+    special = &local;
+    draw_z2 = z + g_unk00851088;
+    DrawPanel3DObject(x, y, draw_z2, scale, scale, scale, 0, 0, 0, special, 0,
+                      alpha_a);
   }
 }
 
@@ -607,7 +777,72 @@ void initHose() {
   NuMtlUpdate(g_hoseMtl);
   g_hoseMtlTextured = NuMtlCreate(1);
 }
-void DrawHoseEx(HOSECHARDATA_s *data, numtx_s *mtx, HOSEMTL_s *mtl, f32 width);
+// GLOBAL: LEGOBATMAN 0x00851084
+extern f32 g_unk00851084;
+// GLOBAL: LEGOBATMAN 0x00963fb0
+extern f32 g_unk00963fb0;
+extern "C" void NuRndrCurve(f32 *points, i32 count, i32 a, f32 b, f32 c,
+                            HOSEMTL_s *material, u32 colour, f32 d);
+
+// STUB: LEGOBATMAN 0x00620160
+void DrawHoseEx(HOSECHARDATA_s *data, numtx_s *mtx, HOSEMTL_s *mtl, f32 width) {
+  __declspec(align(16)) f32 in[4][3];
+  __declspec(align(16)) f32 out[4][4];
+  i8 *loc;
+  f32 *m;
+  i32 n;
+  i32 i;
+
+  if (data != 0 && mtx != 0) {
+    if (width >= 1.0f) {
+      if (mtl == 0)
+        mtl = g_hoseMtl;
+      loc = (i8 *)&data->hose_locator;
+      if (loc[0] != -1) {
+        i32 first = loc[0];
+        n = 0;
+        if (first != -1) {
+          m = (f32 *)((u8 *)mtx + first * 0x40 + 0x30);
+          in[0][0] = m[0];
+          in[0][1] = m[1];
+          in[0][2] = m[2];
+        }
+        n = (first != -1);
+        if (loc[1] != -1) {
+          m = (f32 *)((u8 *)mtx + loc[1] * 0x40 + 0x30);
+          in[n][0] = m[0];
+          in[n][1] = m[1];
+          in[n][2] = m[2];
+          n++;
+        }
+        if (loc[2] != -1) {
+          m = (f32 *)((u8 *)mtx + loc[2] * 0x40 + 0x30);
+          in[n][0] = m[0];
+          in[n][1] = m[1];
+          in[n][2] = m[2];
+          n++;
+        }
+        if (loc[3] != -1) {
+          m = (f32 *)((u8 *)mtx + loc[3] * 0x40 + 0x30);
+          in[n][0] = m[0];
+          in[n][1] = m[1];
+          in[n][2] = m[2];
+          n++;
+        }
+        if (n >= 3) {
+          for (i = 0; i < n; i++) {
+            out[i][0] = in[i][0];
+            out[i][1] = in[i][1];
+            out[i][2] = in[i][2];
+            out[i][3] = 1.0f;
+          }
+          NuRndrCurve(out[0], n, 3, g_unk00851084, g_unk00963fb0, mtl, -1,
+                      0.0f);
+        }
+      }
+    }
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x00620370
 void DrawHose(GameObject_s *object) {
