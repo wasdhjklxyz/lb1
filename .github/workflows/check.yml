@@ -31,7 +31,7 @@ jobs:
         with:
           persist-credentials: false # else the token sits in .git/config, where a build could read it
 
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
 
       # VC8 + Windows SDK from Microsoft's ISO, DirectX SDK from the archive
       # (both hash-checked by the scripts): 1.7 GB of downloads, 360 MB kept.
