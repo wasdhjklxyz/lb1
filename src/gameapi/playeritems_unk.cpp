@@ -35,6 +35,27 @@ extern AREADATA *ADataList;
 
 // FUNCTION: LEGOBATMAN 0x005ed9a0
 void Unk_005ed9a0(void) {}
+// GLOBAL: LEGOBATMAN 0x00aca8f8
+extern i32 g_unk00aca8f8;
+
+struct Unk5edb40Type {
+  char pad0[0x30];
+  u64 flags;
+};
+struct Unk5edb40Item {
+  char pad0[8];
+  Unk5edb40Type *type;
+  char pad0c[0x25 - 0xc];
+  u8 f25;
+};
+
+// FUNCTION: LEGOBATMAN 0x005edb40
+static __declspec(noinline) i32 Unk_005edb40(Unk5edb40Item *item) {
+  if (g_unk00aca8f8 != 0 &&
+      ((item->f25 & 1) != 0 || (item->type->flags & 0x2020001) != 0))
+    return 1;
+  return 0;
+}
 
 struct Unk5edb70A {
   char pad0[0xf6];
@@ -638,6 +659,31 @@ void FUN_005f0720(Unk5f0720 *o) {
   o->pos.y = o->vel.y * t + py;
   o->pos.z = o->vel.z * t + pz;
   o->vel.y = t * o->f_e8 + o->vel.y;
+}
+
+struct Unk5f0ec0Pad;
+void NewBuzzFrames(Unk5f0ec0Pad *pad, i32 frames, i32 unused);
+i32 GameAudio_GetPlrSfxBits(void *object_ptr);
+void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
+
+struct Unk5f0ec0Type {
+  char pad0[0xe6];
+  i16 sfx;
+};
+struct Unk5f0ec0Obj {
+  char pad0[0x80];
+  nuvec_s pos;
+  char pad8c[0x112c - 0x8c];
+  Unk5f0ec0Pad **pad;
+};
+
+// FUNCTION: LEGOBATMAN 0x005f0ec0
+static void Unk_005f0ec0(Unk5f0ec0Type *type, Unk5f0ec0Obj *obj) {
+  if (type == 0 || type->sfx == -1)
+    GameAudio_PlaySfx(0x92, &obj->pos, GameAudio_GetPlrSfxBits(obj), 0);
+  else
+    GameAudio_PlaySfxById(type->sfx, &obj->pos, 0, 0);
+  NewBuzzFrames(*obj->pad, 1, 0);
 }
 
 // STUB: LEGOBATMAN 0x005f0f60
@@ -1435,6 +1481,69 @@ void LightList_DestroyAll(LightList005f2830 *list) {
   }
 }
 
+void NuMtxSetTranslation(numtx_s *m, nuvec_s *v);
+i32 FUN_006f2490(nuvec_s *min, nuvec_s *max, numtx_s *m, f32 r, i32 z);
+
+struct Unk00492cb0 {
+  u32 f0;
+  u8 f4;
+  u8 f5;
+  char pad6[0x30 - 6];
+  f32 f30;
+  f32 f34;
+  char pad38[0x48 - 0x38];
+  nuvec_s col;
+  void SetPos(const f32 *v);
+};
+Unk00492cb0 *FUN_0072afd0(void);
+
+struct Unk5f2880Set {
+  Unk00492cb0 **entries;
+  i8 cap;
+  i8 count;
+  i8 cur;
+};
+struct Unk5f2880Mtx {
+  f32 m[16];
+};
+
+// STUB: LEGOBATMAN 0x005f2880
+void Unk_005f2880(Unk5f2880Set *set, f32 *pos, f32 r, u32 color) {
+  nuvec_s c;
+  nuvec_s lo;
+  nuvec_s hi;
+  Unk5f2880Mtx m;
+  c.x = (f32)(color & 0xff) / 255.0;
+  c.y = (f32)((color >> 8) & 0xff) / 255.0;
+  c.z = (f32)((color >> 16) & 0xff) / 255.0;
+  if (set != 0 && pos != 0 && set->cur != set->cap) {
+    lo.x = pos[0] - r;
+    lo.y = pos[1] - r;
+    lo.z = pos[2] - r;
+    hi.x = r + pos[0];
+    hi.y = r + pos[1];
+    hi.z = r + pos[2];
+    NuMtxSetTranslation((numtx_s *)&m, (nuvec_s *)pos);
+    if (FUN_006f2490(&lo, &hi, 0, 0.0f, 0) != 0) {
+      if (set->cur == set->count) {
+        set->entries[set->cur] = FUN_0072afd0();
+        if (set->entries[set->cur] == 0)
+          return;
+        set->entries[set->cur]->f5 = 1;
+        set->entries[set->cur]->f0 = 1;
+        set->count++;
+      }
+      set->entries[set->cur]->f4 = 1;
+      Unk00492cb0 *e = set->entries[set->cur];
+      e->f30 = r * 0.5;
+      e->f34 = r;
+      set->entries[set->cur]->SetPos(pos);
+      set->entries[set->cur]->col = c;
+      set->cur++;
+    }
+  }
+}
+
 extern f32 g_unk0096217c[];
 extern char GAMERAND[];
 f32 NuFloatRand(void *rand);
@@ -1520,7 +1629,6 @@ struct Unk5f3520Type {
 
 Unk5f3520Res *FUN_005f2d70(i32 a, void *b, nuvec_s *c, void *d, void *e, i32 f,
                            i32 g, void *h, f32 i);
-void FUN_005f0ec0(void *t);
 
 // STUB: LEGOBATMAN 0x005f3520
 Unk5f3520Res *FUN_005f3520(Unk5f3520Src *src, Unk5f3520Target *dst) {
@@ -1540,7 +1648,7 @@ Unk5f3520Res *FUN_005f3520(Unk5f3520Src *src, Unk5f3520Target *dst) {
         Unk5f3520Res *r =
             FUN_005f2d70(0, dst, &vec, type, &id, 1, 0, src, type->f40);
         if (r) {
-          FUN_005f0ec0(type);
+          Unk_005f0ec0((Unk5f0ec0Type *)type, (Unk5f0ec0Obj *)src);
           r->f10c |= 0x400;
           r->f248 = g_unk008510a4;
           r->f23d = 1;
@@ -1550,6 +1658,32 @@ Unk5f3520Res *FUN_005f3520(Unk5f3520Src *src, Unk5f3520Target *dst) {
     }
   }
   return 0;
+}
+
+struct Unk5f3630Entry {
+  char pad0[4];
+  u8 f4;
+};
+struct Unk5f3630Set {
+  Unk5f3630Entry **entries;
+  i8 pad4;
+  i8 count;
+  u8 f6;
+};
+
+// FUNCTION: LEGOBATMAN 0x005f3630
+void Unk_005f3630(Unk5f3630Set *set) {
+  FUN_005f2a00(FRAMETIME);
+  if (set != 0) {
+    i32 i = 0;
+    if (set->count > 0) {
+      do {
+        set->entries[i]->f4 = 0;
+        i++;
+      } while (i < set->count);
+    }
+    set->f6 = 0;
+  }
 }
 
 // STUB: LEGOBATMAN 0x005f3670
@@ -1723,8 +1857,66 @@ void PlayerItems_Consume(PlayerItemOwnerView *obj, u8 amount) {
   }
 }
 
-extern int g_playeritem_960550;
-int FUN_005f3ca0(GameObject_s *obj, PLAYERITEM_s *item, int a, int b);
+f32 AnimDuration(i32 id, i32 anim, f32 a, f32 b, i32 c);
+// GLOBAL: LEGOBATMAN 0x00960550
+extern u8 g_unk00960550;
+// GLOBAL: LEGOBATMAN 0x00961aa4
+extern i16 g_unk00961aa4;
+// GLOBAL: LEGOBATMAN 0x00961aa8
+extern i16 g_unk00961aa8;
+
+struct Unk5f3ca0Obj {
+  int Unk_005f3ca0(PLAYERITEM_s *item, int a, int b);
+};
+
+// STUB: LEGOBATMAN 0x005f3ca0
+int Unk5f3ca0Obj::Unk_005f3ca0(PLAYERITEM_s *item, int a, int b) {
+  GameObject_s *obj = (GameObject_s *)this;
+  u8 *o = (u8 *)this;
+  u8 *it = (u8 *)item;
+  if (o != 0 && it != 0) {
+    if (g_playeritem_962148 > 0.0f &&
+        ((*(u64 *)(*(u8 **)(it + 8) + 0x30)) & 1) != 0 && (it[0x25] & 1) == 0 &&
+        it[0x24] == 0 && PlayerItems_DropItem(obj, item, 0, 0) != 0)
+      return 1;
+    if ((*(u64 *)(*(u8 **)(it + 8) + 0x30) & 0x4000) != 0) {
+      if (b != 0 && (it[0x25] & 1) == 0 &&
+          PlayerItems_DropItem(obj, item, 1, 0) != 0)
+        return 1;
+      return 0;
+    }
+    if (a != 0)
+      FUN_005f3bf0(o);
+    if (it[0x26] != 0 && it[0x26] != 1) {
+      if (a != 0) {
+        FUN_005f3420(o, it, 1);
+        o[0x9db] = g_unk00960550;
+        o[0x9d9] = 4;
+        o[0x9e1] = (u8)b;
+        u16 anim = *(u16 *)(*(u8 **)(it + 8) + 0xd0);
+        if (anim != 0xffff)
+          *(u16 *)(o + 0x9d0) = anim;
+        else
+          *(i16 *)(o + 0x9d0) = g_unk00961aa4;
+        f32 d = AnimDuration(*(i16 *)(o + 0x15b0), *(i16 *)(o + 0x9d0), 0.0f,
+                             0.0f, 1);
+        *(f32 *)(o + 0x98c) = d;
+        if (d <= 0.0f)
+          *(f32 *)(o + 0x98c) = g_unk008510a4;
+        *(u8 **)(o + 0x9bc) = it;
+        i16 sfx = *(i16 *)(*(u8 **)(it + 8) + 0xf0);
+        if (sfx != -1)
+          GameAudio_PlaySfxById(sfx, (nuvec_s *)(o + 0x80), 0, 0);
+      } else {
+        i16 sfx = *(i16 *)(*(u8 **)(it + 8) + 0xf0);
+        if (sfx != -1)
+          GameAudio_PlaySfxById(sfx, (nuvec_s *)(o + 0x80), 0, 0);
+        return FUN_005f3b10(b);
+      }
+    }
+  }
+  return 1;
+}
 
 struct Unk5f3e70Type {
   char pad0[0x5e];
@@ -1747,7 +1939,7 @@ int PlayerItems_CanAddItem_005f3e70(GameObject_s *obj, Unk5f3e70Type *type,
       u8 k = *((u8 *)node + 0x26);
       if (k == 2 || k == 3) {
         if (type->mask & ((Unk5f3e70Type *)node->type)->mask) {
-          if (FUN_005f3ca0(obj, node, 0, 1) == 0) {
+          if (((Unk5f3ca0Obj *)obj)->Unk_005f3ca0(node, 0, 1) == 0) {
             result = 0;
           }
         }
@@ -1755,6 +1947,227 @@ int PlayerItems_CanAddItem_005f3e70(GameObject_s *obj, Unk5f3e70Type *type,
     }
   }
   return result;
+}
+
+// STUB: LEGOBATMAN 0x005f3f00
+u8 *Unk_005f3f00(u8 *obj, u8 *item, i32 c, i32 b) {
+  if (obj == 0 || item == 0)
+    return 0;
+  if (g_playeritem_962148 > 0.0f &&
+      ((*(u64 *)(*(u8 **)(item + 8) + 0x30)) & 1) != 0 &&
+      (item[0x25] & 1) == 0 && item[0x24] == 0)
+    return 0;
+  if (Unk_005edb40((Unk5edb40Item *)item) != 0)
+    return 0;
+  FUN_005f3bf0(obj);
+  item[0x27] |= 2;
+  if (*(i16 *)(*(u8 **)(item + 8) + 0x5c) == -1)
+    return 0;
+  FUN_005f3bf0(obj);
+  i32 held = c;
+  if (item[0x26] == 2) {
+    *(f32 *)(item + 0x18) = *(f32 *)(*(u8 **)(item + 8) + 0x38);
+  } else {
+    if (PlayerItems_CanAddItem_005f3e70((GameObject_s *)obj,
+                                        *(Unk5f3e70Type **)(item + 8),
+                                        (PLAYERITEM_s *)item) != 0) {
+      i16 sfx;
+      if (b != 0) {
+        FUN_005f3420(obj, item, 3);
+        obj[0x9db] = g_unk00960550;
+        obj[0x9d9] = 5;
+        *(u8 **)(obj + 0x9bc) = item;
+        obj[0x9e1] = (u8)held;
+        u16 anim = *(u16 *)(*(u8 **)(item + 8) + 0xd2);
+        if (anim != 0xffff)
+          *(u16 *)(obj + 0x9d0) = anim;
+        else
+          *(i16 *)(obj + 0x9d0) = g_unk00961aa8;
+        f32 d = AnimDuration(*(i16 *)(obj + 0x15b0), *(i16 *)(obj + 0x9d0),
+                             0.0f, 0.0f, 1);
+        *(f32 *)(obj + 0x98c) = d;
+        if (d <= 0.0f)
+          *(f32 *)(obj + 0x98c) = g_unk008510a4;
+        sfx = *(i16 *)(*(u8 **)(item + 8) + 0xf2);
+        if (sfx != -1)
+          GameAudio_PlaySfxById(sfx, (nuvec_s *)(obj + 0x80), 0, 0);
+      } else {
+        FUN_005f3420(obj, item, 2);
+        u8 *type = *(u8 **)(item + 8);
+        *(u8 **)(item + 0x14) = type + 0x5c;
+        *(f32 *)(item + 0x18) = *(f32 *)(type + 0x38);
+        sfx = *(i16 *)(type + 0xf2);
+        if (sfx != -1)
+          GameAudio_PlaySfxById(sfx, (nuvec_s *)(obj + 0x80), 0, 0);
+      }
+    }
+  }
+  if (item[0x26] == 2) {
+    if (held != 0)
+      *(u8 **)(obj + 0xb20) = item;
+    return item;
+  }
+  return 0;
+}
+
+struct Unk5f40d0Type {
+  u32 pad0[0x30 / 4];
+  u64 flags;
+  u32 pad38[(0x5c - 0x38) / 4];
+  i16 anim;
+  u16 pad5e;
+  u32 pad60[(0xfc - 0x60) / 4];
+  i8 prio;
+  u8 pad_fd;
+  u8 bit;
+};
+struct Unk5f40d0Item {
+  NULISTLNK link;
+  Unk5f40d0Type *type;
+  u32 pad0c[(0x25 - 0xc) / 4];
+  u8 pad24[1];
+  u8 flags25;
+  u8 state;
+};
+
+// FUNCTION: LEGOBATMAN 0x005f40d0
+u8 *Unk_005f40d0(u8 *obj, u64 need, u64 excl, i32 c, i32 b) {
+  if (obj != 0) {
+    i32 best = -1;
+    Unk5f40d0Item *cand = 0;
+    if ((*(u64 *)(obj + 0xb38) & need) == need) {
+      NULISTHDR *list = (NULISTHDR *)(obj + 0xb18);
+      Unk5f40d0Item *node = (Unk5f40d0Item *)NuListGetHead(list);
+      Unk5f40d0Item *next;
+      if (node != 0) {
+        do {
+          next = (Unk5f40d0Item *)NuListGetNext(list, &node->link);
+          Unk5f40d0Type *t = node->type;
+          if ((t->flags & need) == need &&
+              (excl == 0 || (t->flags & excl) != excl)) {
+            u64 held = *(u64 *)(obj + 0xb48);
+            if ((held == 0 || (node->flags25 & 1) == 0 || t->bit >= 0x40 ||
+                 ((1ull << t->bit) & held) == 0) &&
+                t->anim != -1 &&
+                (cand == 0 ||
+                 (((node->flags25 & 1) == 0 || (cand->flags25 & 1) != 0) &&
+                  (((node->flags25 & 1) == 0 && (cand->flags25 & 1) != 0) ||
+                   t->prio > best || node->state == 2 || node->state == 3)))) {
+              best = t->prio;
+              cand = node;
+            }
+          }
+          node = next;
+        } while (next != 0);
+        if (cand != 0)
+          return Unk_005f3f00(obj, (u8 *)cand, c, b);
+      }
+    }
+  }
+  return 0;
+}
+
+struct Unk5f4550Anim {
+  i16 id;
+};
+struct Unk5f4550Sub24 {
+  char pad0[0x1dc];
+  i8 f1dc[0x2c];
+  i8 f208;
+};
+struct Unk5f4550Sub54 {
+  char pad0[0x24];
+  Unk5f4550Sub24 *f24;
+};
+struct Unk5f4550Sub50 {
+  char pad0[0x14];
+  i32 f14[1];
+};
+struct Unk5f4550Type {
+  u32 pad0[0x30 / 4];
+  u64 flags;
+};
+struct Unk5f4550Item {
+  NULISTLNK link;
+  Unk5f4550Type *type;
+  u32 pad0c[(0x14 - 0xc) / 4];
+  Unk5f4550Anim *f14;
+  u32 pad18[(0x26 - 0x18) / 4];
+  u8 pad24[2];
+  u8 state;
+};
+struct Unk5f4550Obj {
+  char pad0[0x50];
+  Unk5f4550Sub50 *f50;
+  Unk5f4550Sub54 *f54;
+  char pad58[0x80 - 0x58];
+  nuvec_s f80;
+  char pad8c[0xbc8 - 0x8c];
+  char fbc8[1];
+};
+
+// STUB: LEGOBATMAN 0x005f4550
+u32 FUN_005f4550(Unk5f4550Obj *a, u8 *b, i32 c) {
+  u32 r = 0;
+  if (a != 0 && b != 0) {
+    nuvec_s v;
+    nuvec_s *pv = 0;
+    Unk5f4550Item *best = 0;
+    if ((*(u32 *)(b + 0x140c) & 0x80000000) == 0 && b[0x24c] == 0xff) {
+      NULISTHDR *list = (NULISTHDR *)(b + 0xb18);
+      Unk5f4550Item *node = (Unk5f4550Item *)NuListGetHead(list);
+      Unk5f4550Item *next;
+      if (node != 0) {
+        do {
+          next = (Unk5f4550Item *)NuListGetNext(list, &node->link);
+          if (node->state == 2 && (node->type->flags & 0x8000000000ull) == 0 &&
+              PlayerItems_DontPickUpItemType(
+                  (GameObject_s *)a, (PLAYERITEMTYPE_s *)node->type) == 0) {
+            if (c != -1) {
+              u64 m = (u64)(i64)c;
+              if ((node->type->flags & m) != m)
+                goto skip;
+            }
+            if (best == 0 || (node->type->flags & 1) != 0)
+              best = node;
+          }
+        skip:
+          node = next;
+        } while (next != 0);
+        if (best != 0) {
+          Unk5f4550Obj *ob = (Unk5f4550Obj *)b;
+          Unk5f4550Anim *an = best->f14;
+          i32 i1;
+          if (an == 0)
+            i1 = ob->f54->f24->f208;
+          else
+            i1 = ob->f54->f24->f1dc[an->id];
+          nuvec_s *p1;
+          if (i1 == -1 || ob->f50->f14[i1] == 0)
+            p1 = &ob->f80;
+          else
+            p1 = (nuvec_s *)(ob->fbc8 + i1 * 0x40);
+          i32 i2;
+          if (an == 0)
+            i2 = a->f54->f24->f208;
+          else
+            i2 = a->f54->f24->f1dc[an->id];
+          nuvec_s *p2;
+          if (i2 == -1 || a->f50->f14[i2] == 0)
+            p2 = &a->f80;
+          else
+            p2 = (nuvec_s *)(a->fbc8 + i2 * 0x40);
+          if (FUN_005f14c0(p1, p2, &v) != 0)
+            pv = &v;
+          i32 d = PlayerItems_DropItem((GameObject_s *)b, (PLAYERITEM_s *)best,
+                                       1, pv);
+          if (d != 0)
+            SetUnk5f06a0Field238((Unk5f06a0View *)d, (i32)a);
+        }
+      }
+    }
+  }
+  return r;
 }
 
 // STUB: LEGOBATMAN 0x005f4d80
@@ -1767,9 +2180,9 @@ static void FUN_005f4d80(GameObject_s *obj, int flag, int arg) {
     if (!(*((u8 *)node + 0x27) & 2)) {
       if (flag != 0 && (*((char *)obj + 0x9db) != g_playeritem_960550 ||
                         *((u8 *)obj + 0x9d9) != 4)) {
-        FUN_005f3ca0(obj, node, 1, arg);
+        ((Unk5f3ca0Obj *)obj)->Unk_005f3ca0(node, 1, arg);
       } else if (flag == 0 || *(PLAYERITEM_s **)((char *)obj + 0x9bc) != node) {
-        FUN_005f3ca0(obj, node, 0, arg);
+        ((Unk5f3ca0Obj *)obj)->Unk_005f3ca0(node, 0, arg);
       }
     }
   }
