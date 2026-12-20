@@ -286,6 +286,69 @@ void FUN_00703430(Unk703350View *a, f32 *v, f32 *out) {
   out[2] = out[2] - 0.5;
 }
 
+struct Unk703550View {
+  char pad0[0x80];
+  f32 f80;
+  f32 f84;
+  u32 f88;
+  u32 f8c;
+  char *f90;
+};
+
+void FUN_00702860(char *c0, char *c1, f32 *frac, u8 *ma, u8 *mb, f32 *o0,
+                  f32 *o1, f32 *o2);
+
+// STUB: LEGOBATMAN 0x00703550
+void FUN_00703550(Unk703550View *a, f32 *v, f32 *out) {
+  f32 p[3];
+  f32 fr[3];
+  f32 o1[9];
+  f32 o2[9];
+  char *cells[4];
+  u8 s7c, s79;
+  u32 face;
+  FUN_00703430((Unk703350View *)a, v, p);
+  p[0] = a->f80 * p[0];
+  p[2] = a->f84 * p[2];
+  u32 idx = (u32)p[0] * a->f8c;
+  idx += (u32)p[2];
+  fr[0] = p[0] - (f32)(i32)p[0];
+  fr[2] = p[2] - (f32)(i32)p[2];
+  if (fr[0] < g_unk008510a4) {
+    if (fr[2] < g_unk008510a4)
+      face = 0;
+    else
+      face = 2;
+  } else {
+    face = 1;
+    if (fr[2] >= g_unk008510a4)
+      face = 3;
+  }
+  char *c0 = a->f90 + idx * 16;
+  char *c1 = a->f90 + (a->f8c + idx) * 16;
+  cells[0] = c0;
+  cells[1] = c1;
+  cells[2] = c0 + 16;
+  cells[3] = c1 + 16;
+  u8 m = FUN_007027a0(&face, (u8 *)(cells[face] + 0xc));
+  s79 = m & 2;
+  s7c = m & 1;
+  FUN_00702860(c0, c1, fr, &s7c, &s79, &o1[0], &o1[3], &o1[6]);
+  s7c = m & 8;
+  s79 = m & 4;
+  FUN_00702860(c0 + 16, cells[3], fr, &s79, &s7c, &o2[0], &o2[3], &o2[6]);
+  f32 w = 1.0f - fr[2];
+  out[0] = o1[0] * w + o2[0] * fr[2];
+  out[1] = o1[1] * w + o2[1] * fr[2];
+  out[2] = o1[2] * w + o2[2] * fr[2];
+  out[3] = o1[3] * w + o2[3] * fr[2];
+  out[4] = o1[4] * w + o2[4] * fr[2];
+  out[5] = o1[5] * w + o2[5] * fr[2];
+  out[6] = o1[6] * w + o2[6] * fr[2];
+  out[7] = o1[7] * w + o2[7] * fr[2];
+  out[8] = w * o1[8] + o2[8] * fr[2];
+}
+
 // FUNCTION: LEGOBATMAN 0x007037d0
 bool FUN_007037d0(Unk703350View *a, f32 *v, f32 *out) {
   f32 t[3];
@@ -311,7 +374,7 @@ struct Unk703f10Obj {
 extern Unk703f10Obj *g_adf710;
 extern f32 g_adf700, g_adf704, g_adf708;
 extern f32 g_29f1b40, g_29f1b44, g_29f1b48;
-void FUN_00703d20(void *a, V3_703f *b, V3_703f *c, V3_703f *d);
+i32 FUN_00703d20(void *obj, V3_703f *v, V3_703f *out, V3_703f *axes);
 void FUN_006fd220(V3_703f *a0, V3_703f *a1, V3_703f *a2, V3_703f *a3,
                   V3_703f *a4, V3_703f *a5);
 void NuRndrSetAmbientLightPS(V3_703f *colour);
@@ -359,6 +422,148 @@ void FUN_007038b0(Unk7038b0View *a, f32 *v, f32 *out) {
       break;
     out[1] = (f32)i;
   }
+}
+
+struct Unk703a70View {
+  char pad0[0x80];
+  f32 f80;
+  f32 f84;
+  u32 f88;
+  u32 f8c;
+  char pad90[0x9c - 0x90];
+  char *f9c;
+};
+
+// STUB: LEGOBATMAN 0x00703a70
+void FUN_00703a70(Unk703a70View *a, f32 *v, f32 *out) {
+  f32 p[3];
+  f32 fr[3];
+  f32 o1[9];
+  f32 o2[9];
+  char *cells[4];
+  u8 s7c, s79;
+  u32 face;
+  FUN_007038b0((Unk7038b0View *)a, v, p);
+  p[0] = a->f80 * p[0];
+  p[2] = a->f84 * p[2];
+  u32 idx = (u32)p[1] * a->f88;
+  idx += (u32)p[0];
+  idx = idx * a->f8c + (u32)p[2];
+  fr[0] = p[0] - (f32)(i32)p[0];
+  fr[2] = p[2] - (f32)(i32)p[2];
+  if (fr[0] < g_unk008510a4) {
+    if (fr[2] < g_unk008510a4)
+      face = 0;
+    else
+      face = 2;
+  } else {
+    face = 1;
+    if (fr[2] >= g_unk008510a4)
+      face = 3;
+  }
+  char *c0 = a->f9c + idx * 16;
+  char *c1 = a->f9c + (a->f8c + idx) * 16;
+  cells[0] = c0;
+  cells[1] = c1;
+  cells[2] = c0 + 16;
+  cells[3] = c1 + 16;
+  u8 m = FUN_007027a0(&face, (u8 *)(cells[face] + 0xc));
+  s79 = m & 2;
+  s7c = m & 1;
+  FUN_00702860(c0, c1, fr, &s7c, &s79, &o1[0], &o1[3], &o1[6]);
+  s7c = m & 8;
+  s79 = m & 4;
+  FUN_00702860(c0 + 16, cells[3], fr, &s79, &s7c, &o2[0], &o2[3], &o2[6]);
+  f32 w = 1.0f - fr[2];
+  out[0] = o1[0] * w + o2[0] * fr[2];
+  out[1] = o1[1] * w + o2[1] * fr[2];
+  out[2] = o1[2] * w + o2[2] * fr[2];
+  out[3] = o1[3] * w + o2[3] * fr[2];
+  out[4] = o1[4] * w + o2[4] * fr[2];
+  out[5] = o1[5] * w + o2[5] * fr[2];
+  out[6] = o1[6] * w + o2[6] * fr[2];
+  out[7] = o1[7] * w + o2[7] * fr[2];
+  out[8] = w * o1[8] + o2[8] * fr[2];
+}
+
+struct Unk703d20Set {
+  u32 n0, n1, n2;
+  char *a0;
+  char *a1;
+  char *a2;
+};
+
+extern const f32 g_unk0085ca5c;
+extern const f32 g_unk00897da8, g_unk00897dac, g_unk00897db0, g_unk00897db4;
+extern const f32 g_unk00867c98, g_unk00adf70c;
+void FUN_00702e00(char *a, f32 *v, f32 *out);
+
+// STUB: LEGOBATMAN 0x00703d20
+i32 FUN_00703d20(void *obj, V3_703f *pv, V3_703f *pout, V3_703f *paxes) {
+  Unk703d20Set *s = (Unk703d20Set *)obj;
+  f32 *v = (f32 *)pv;
+  f32 *out = (f32 *)pout;
+  f32 *axes = (f32 *)paxes;
+  f32 best = g_unk0085ca5c;
+  i32 count = 0;
+  u32 i;
+  out[0] = 0.0f;
+  out[1] = 0.0f;
+  out[2] = 0.0f;
+  out[3] = 0.0f;
+  out[4] = 0.0f;
+  out[5] = 0.0f;
+  out[6] = 0.0f;
+  out[7] = 0.0f;
+  out[8] = 0.0f;
+  axes[0] = g_unk00897db4;
+  f32 t3 = g_unk00897db0;
+  axes[1] = t3;
+  axes[2] = 0.0f;
+  f32 t2 = g_unk00897dac;
+  axes[3] = t2;
+  axes[4] = t3;
+  axes[5] = g_unk00897da8;
+  axes[6] = t2;
+  axes[7] = t3;
+  axes[8] = g_unk00867c98;
+  if (s->a0) {
+    for (i = 0; i < s->n0; i++) {
+      if (FUN_00702b80((Unk702b80View *)(s->a0 + i * 0x9c), v)) {
+        FUN_00702e00(s->a0 + i * 0x9c, v, out);
+        count++;
+      }
+    }
+  }
+  if (s->a1) {
+    for (i = 0; i < s->n1; i++) {
+      if (FUN_00703350((Unk703350View *)(s->a1 + i * 0x94), v, &best)) {
+        FUN_00703550((Unk703550View *)(s->a1 + i * 0x94), v, out);
+        count++;
+      }
+    }
+  }
+  if (s->a2) {
+    for (i = 0; i < s->n2; i++) {
+      if (FUN_007037d0((Unk703350View *)(s->a2 + i * 0xa0), v, &best)) {
+        FUN_00703a70((Unk703a70View *)(s->a2 + i * 0xa0), v, out);
+        count++;
+      }
+    }
+  }
+  if (count == 0)
+    return 0;
+  f32 k = g_unk00adf70c + g_unk00adf70c;
+  out[0] = k * out[0];
+  out[1] = k * out[1];
+  out[2] = k * out[2];
+  out[3] = k * out[3];
+  out[4] = k * out[4];
+  out[5] = k * out[5];
+  out[6] = out[6] * k;
+  out[7] = out[7] * k;
+  out[8] = k * out[8];
+  return 1;
 }
 
 // STUB: LEGOBATMAN 0x00703f10

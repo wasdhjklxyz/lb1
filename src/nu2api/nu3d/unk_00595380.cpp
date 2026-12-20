@@ -83,6 +83,104 @@ void FUN_00595520(int a, char *p, unsigned char flag) {
   }
 }
 
+struct Unk595670Vtbl {
+  char pad0[0x5c];
+  i32(__stdcall *CreateTexture)(void *dev, i32 w, i32 h, i32 levels, i32 usage,
+                                i32 fmt, i32 pool, void **out, void *shared);
+};
+struct Unk595670Dev {
+  Unk595670Vtbl *vt;
+};
+struct Unk595670Rel {
+  Unk595520Vtbl *vt;
+};
+i32 FUN_005955b0(i32 a, i32 fmt, i32 b, i32 c, void *out, void *p1, void *p2,
+                 void *src);
+
+// STUB: LEGOBATMAN 0x00595670
+i32 FUN_00595670(Unk595670Dev *dev, char *obj, u8 flag) {
+  i32 i;
+  i32 w, h;
+  Unk595670Rel *tex;
+  if (flag == 0) {
+    for (i = 0; i < *(i32 *)(obj + 0x40); i++) {
+      u32 *slot = (u32 *)(obj + 0x10 + i * 0x20);
+      char *ent = obj + 0x58 + i * 0x30;
+      u32 *src = (u32 *)(obj + i * 0x20);
+      slot[0] = 0;
+      slot[2] = 0;
+      slot[1] = 0;
+      slot[3] = 0;
+      if (*(i32 *)(ent + 0) != 0 &&
+          FUN_005955b0(0, 0x32, 2, 1, &slot[0], ent + 4, ent + 8, &src[0]) == 0)
+        goto fail;
+      if (*(i32 *)(ent + 0xc) != 0 &&
+          FUN_005955b0(0, 0x32, 2, 1, &slot[1], ent + 0x10, ent + 0x14,
+                       &src[1]) == 0)
+        goto fail;
+      if (*(i32 *)(ent + 0x18) != 0 &&
+          FUN_005955b0(0, 0x32, 2, 1, &slot[2], ent + 0x1c, ent + 0x20,
+                       &src[2]) == 0)
+        goto fail;
+      if (*(i32 *)(ent + 0x24) != 0 &&
+          FUN_005955b0(0, 0x32, 2, 1, &slot[3], ent + 0x28, ent + 0x2c,
+                       &src[3]) == 0)
+        goto fail;
+    }
+  }
+  *(u32 *)(obj + 0xc8) = 0;
+  *(u32 *)(obj + 0xd0) = 0;
+  *(u32 *)(obj + 0xcc) = 0;
+  *(u32 *)(obj + 0xd4) = 0;
+  if (*(i32 *)(obj + 0x58) != 0) {
+    h = *(i32 *)(obj + 0x48);
+    w = *(i32 *)(obj + 0x44);
+    tex = 0;
+    if (dev->vt->CreateTexture(dev, w, h, 1, 0x200, 0x32, 0, (void **)&tex, 0) <
+        0)
+      goto release;
+    *(Unk595670Rel **)(obj + 0xc8) = tex;
+    *(i32 *)(obj + 0xb8) = w * h;
+  }
+  if (*(i32 *)(obj + 0x64) != 0) {
+    h = *(i32 *)(obj + 0x50);
+    w = *(i32 *)(obj + 0x4c);
+    tex = 0;
+    if (dev->vt->CreateTexture(dev, w, h, 1, 0x200, 0x32, 0, (void **)&tex, 0) <
+        0)
+      goto release;
+    *(Unk595670Rel **)(obj + 0xcc) = tex;
+    *(i32 *)(obj + 0xbc) = w * h;
+  }
+  if (*(i32 *)(obj + 0x70) != 0) {
+    h = *(i32 *)(obj + 0x50);
+    w = *(i32 *)(obj + 0x4c);
+    tex = 0;
+    if (dev->vt->CreateTexture(dev, w, h, 1, 0x200, 0x32, 0, (void **)&tex, 0) <
+        0)
+      goto release;
+    *(Unk595670Rel **)(obj + 0xd0) = tex;
+    *(i32 *)(obj + 0xc0) = w * h;
+  }
+  if (*(i32 *)(obj + 0x7c) != 0) {
+    h = *(i32 *)(obj + 0x48);
+    w = *(i32 *)(obj + 0x44);
+    tex = 0;
+    if (dev->vt->CreateTexture(dev, w, h, 1, 0x200, 0x32, 0, (void **)&tex, 0) <
+        0) {
+    release:
+      if (tex != 0)
+        tex->vt->release(tex);
+    fail:
+      FUN_00595520((i32)dev, obj, flag);
+      return 0;
+    }
+    *(Unk595670Rel **)(obj + 0xd4) = tex;
+    *(i32 *)(obj + 0xc4) = w * h;
+  }
+  return 1;
+}
+
 struct Unk595910Obj;
 struct Unk595910Vtbl {
   char pad0[0x4c];
@@ -198,6 +296,114 @@ void FUN_00595a20(void *a1, char *obj, char *rects) {
       dev->vtbl->f7c(dev, sl[7], *(i32 *)(obj + 0xd4));
     }
   }
+}
+
+extern const double g_unk0085f330;
+extern f32 g_unk0095e97c;
+extern u8 g_unk0095e940[];
+
+struct Unk595ba0Dev;
+struct Unk595ba0Vt {
+  char pad0[0xe4];
+  void(__stdcall *SetRenderState)(Unk595ba0Dev *, i32, i32);
+  char pad1[0x104 - 0xe8];
+  void(__stdcall *SetTexture)(Unk595ba0Dev *, i32, void *);
+  char pad2[0x114 - 0x108];
+  void(__stdcall *SetSamplerState)(Unk595ba0Dev *, i32, i32, i32);
+  char pad3[0x14c - 0x118];
+  void(__stdcall *DrawPrimitiveUP)(Unk595ba0Dev *, i32, i32, void *, i32);
+  char pad4[0x15c - 0x150];
+  void(__stdcall *SetDecl)(Unk595ba0Dev *, Unk595Obj *);
+  char pad5[0x1ac - 0x160];
+  void(__stdcall *SetPixelShader)(Unk595ba0Dev *, Unk595Obj *);
+  char pad6[0x1b4 - 0x1b0];
+  void(__stdcall *SetPSConst)(Unk595ba0Dev *, i32, void *, i32);
+};
+struct Unk595ba0Dev {
+  Unk595ba0Vt *vt;
+  void SetRenderState(i32 a, i32 b) { vt->SetRenderState(this, a, b); }
+  void SetTexture(i32 a, void *b) { vt->SetTexture(this, a, b); }
+  void SetSamplerState(i32 a, i32 b, i32 c) {
+    vt->SetSamplerState(this, a, b, c);
+  }
+  void DrawPrimitiveUP(i32 a, i32 b, void *c, i32 e) {
+    vt->DrawPrimitiveUP(this, a, b, c, e);
+  }
+  void SetDecl(Unk595Obj *o) { vt->SetDecl(this, o); }
+  void SetPixelShader(Unk595Obj *o) { vt->SetPixelShader(this, o); }
+  void SetPSConst(i32 a, void *b, i32 c) { vt->SetPSConst(this, a, b, c); }
+};
+struct Unk595ba0Vtx {
+  f32 x, y, z, w, u, v;
+};
+
+// STUB: LEGOBATMAN 0x00595ba0
+void FUN_00595ba0(Unk595ba0Dev *d, char *obj, i32 a, i32 b, f32 x, f32 y,
+                  f32 scale, f32 unused, f32 level) {
+  void **slot = (void **)(obj + *(i32 *)(obj + 0x54) * 0x20);
+  i32 i;
+  Unk595ba0Vtx vtx[4];
+  for (i = 0; i < 4; i++) {
+    d->SetSamplerState(i, 5, 2);
+    d->SetSamplerState(i, 6, 2);
+    d->SetSamplerState(i, 1, 3);
+    d->SetSamplerState(i, 2, 3);
+    d->SetSamplerState(i, 3, 3);
+  }
+  d->SetRenderState(7, 0);
+  d->SetRenderState(0xe, 0);
+  d->SetRenderState(0x16, 1);
+  d->SetTexture(0, *(void **)(obj + 0xc8));
+  d->SetTexture(1, *(void **)(obj + 0xcc));
+  d->SetTexture(2, *(void **)(obj + 0xd0));
+  g_unk0095e97c = level;
+  d->SetPSConst(0, g_unk0095e940, 4);
+  if (slot[7] != 0) {
+    d->SetTexture(3, *(void **)(obj + 0xd4));
+    d->SetPixelShader(g_unk00a9472c);
+    d->SetRenderState(0x1b, 1);
+    d->SetRenderState(0x13, 5);
+    d->SetRenderState(0x14, 6);
+  } else {
+    d->SetPixelShader(g_unk00a94728);
+    if (g_unk0085f330 < level) {
+      d->SetRenderState(0x1b, 1);
+      d->SetRenderState(0x13, 5);
+      d->SetRenderState(0x14, 6);
+    } else {
+      d->SetRenderState(0x1b, 0);
+    }
+  }
+  d->SetDecl(g_unk00a94730);
+  vtx[0].x = x;
+  vtx[0].y = y;
+  vtx[0].z = 0.0f;
+  vtx[0].w = 1.0f;
+  vtx[0].u = 0.0f;
+  vtx[0].v = 0.0f;
+  vtx[1].x = (f32)a * scale + x;
+  vtx[1].y = y;
+  vtx[1].z = 0.0f;
+  vtx[1].w = 1.0f;
+  vtx[1].u = 1.0f;
+  vtx[1].v = 0.0f;
+  vtx[2].x = x;
+  vtx[2].y = (f32)b * scale + y;
+  vtx[2].z = 0.0f;
+  vtx[2].w = 1.0f;
+  vtx[2].u = 0.0f;
+  vtx[2].v = 1.0f;
+  vtx[3].x = vtx[1].x;
+  vtx[3].y = vtx[2].y;
+  vtx[3].z = 0.0f;
+  vtx[3].w = 1.0f;
+  vtx[3].u = 1.0f;
+  vtx[3].v = 1.0f;
+  d->DrawPrimitiveUP(5, 2, vtx, 0x18);
+  d->SetTexture(0, 0);
+  d->SetTexture(1, 0);
+  d->SetTexture(2, 0);
+  d->SetTexture(3, 0);
 }
 
 // FUNCTION: LEGOBATMAN 0x00595e80

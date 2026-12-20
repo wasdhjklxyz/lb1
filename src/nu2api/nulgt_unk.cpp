@@ -176,6 +176,129 @@ typedef struct nudisplay_scene_view_s {
   void *local_state; // 0x80
 } NUDISPLAY_LIST_VIEW;
 
+f32 NuFloorF(f32 x);
+
+// GLOBAL: LEGOBATMAN 0x00851018
+extern f64 g_unk00851018;
+// GLOBAL: LEGOBATMAN 0x00851088
+extern f64 g_unk00851088;
+// GLOBAL: LEGOBATMAN 0x0085ad50
+extern f64 g_unk0085ad50;
+// GLOBAL: LEGOBATMAN 0x00898298
+extern f64 g_unk00898298;
+// GLOBAL: LEGOBATMAN 0x008982a0
+extern f64 g_unk008982a0;
+
+// Vertex-colour/normal lookup: reads the 256x256 table at +0x40 (+0x44 in
+// the twin below) bilinearly at the wrapped (a, b) position.
+struct Unk71f3f0View {
+  i32 slots[16];
+  f32 *tab40;
+  f32 *tab44;
+  i32 idx;
+  f32 scale;
+  i32 pad50;
+  f32 off;
+};
+
+// STUB: LEGOBATMAN 0x0071f3f0
+void FUN_0071f3f0(Unk71f3f0View *obj, f32 *out, f32 a, f32 b) {
+  f32 u, v, s, t, w;
+  f64 h;
+  f32 *p;
+  f32 f0, f1, f2, f3, g0, g1, g2, g3;
+  i32 ix, iy;
+  if (obj != 0 && obj->idx >= 0 && obj->slots[obj->idx] >= 0) {
+    h = obj->scale * g_unk00851018;
+    u = (a + h) / obj->scale + obj->off;
+    v = (h + b) / obj->scale + obj->off;
+    if (u >= 1.0f) {
+      u = NuFmod(u, 1.0f);
+    }
+    if (v >= 1.0f) {
+      v = NuFmod(v, 1.0f);
+    }
+    iy = (i32)(v * g_unk008982a0);
+    ix = (i32)(u * g_unk008982a0);
+    p = (f32 *)((u8 *)obj->tab40 - ((iy * 0x100 + ix) << 4));
+    f0 = NuFloorF(p[0]);
+    g0 = (p[0] - f0) - g_unk00851018;
+    f1 = NuFloorF(p[1]);
+    g1 = (p[1] - f1) - g_unk00851018;
+    f2 = NuFloorF(p[2]);
+    g2 = (p[2] - f2) - g_unk00851018;
+    f3 = NuFloorF(p[3]);
+    g3 = (p[3] - f3) - g_unk00851018;
+    s = u * g_unk00898298;
+    s = s - NuFloorF(s);
+    t = 1.0f - s;
+    w = v * g_unk00898298;
+    w = w - NuFloorF(w);
+    out[0] = ((f0 * g_unk0085ad50 - g_unk00851088) * t +
+              s * (f1 * g_unk0085ad50 - g_unk00851088)) *
+                 (1.0f - w) +
+             ((f2 * g_unk0085ad50 - g_unk00851088) * t +
+              s * (f3 * g_unk0085ad50 - g_unk00851088)) *
+                 w;
+    out[2] = (1.0f - w) * ((g0 + g0) * t + s * (g1 + g1)) +
+             (t * (g2 + g2) + (g3 + g3) * s) * w;
+    out[1] = 0.0f;
+    return;
+  }
+  out[0] = 0.0f;
+  out[2] = 0.0f;
+  out[1] = 0.0f;
+}
+
+// STUB: LEGOBATMAN 0x0071f6b0
+void FUN_0071f6b0(Unk71f3f0View *obj, f32 *out, f32 a, f32 b) {
+  f32 u, v, s, t, w;
+  f64 h;
+  f32 *p;
+  f32 f0, f1, f2, f3, g0, g1, g2, g3;
+  i32 ix, iy;
+  if (obj != 0 && obj->idx >= 0 && obj->slots[obj->idx] >= 0) {
+    h = obj->scale * g_unk00851018;
+    u = (a + h) / obj->scale + obj->off;
+    v = (h + b) / obj->scale + obj->off;
+    if (u >= 1.0f) {
+      u = NuFmod(u, 1.0f);
+    }
+    if (v >= 1.0f) {
+      v = NuFmod(v, 1.0f);
+    }
+    iy = (i32)(v * g_unk008982a0);
+    ix = (i32)(u * g_unk008982a0);
+    p = (f32 *)((u8 *)obj->tab44 - ((iy * 0x100 + ix) << 4));
+    f0 = NuFloorF(p[0]);
+    g0 = (p[0] - f0) - g_unk00851018;
+    f1 = NuFloorF(p[1]);
+    g1 = (p[1] - f1) - g_unk00851018;
+    f2 = NuFloorF(p[2]);
+    g2 = (p[2] - f2) - g_unk00851018;
+    f3 = NuFloorF(p[3]);
+    g3 = (p[3] - f3) - g_unk00851018;
+    s = u * g_unk00898298;
+    s = s - NuFloorF(s);
+    t = 1.0f - s;
+    w = v * g_unk00898298;
+    w = w - NuFloorF(w);
+    out[0] = ((f0 * g_unk0085ad50 - g_unk00851088) * t +
+              s * (f1 * g_unk0085ad50 - g_unk00851088)) *
+                 (1.0f - w) +
+             ((f2 * g_unk0085ad50 - g_unk00851088) * t +
+              s * (f3 * g_unk0085ad50 - g_unk00851088)) *
+                 w;
+    out[2] = (1.0f - w) * ((g0 + g0) * t + s * (g1 + g1)) +
+             (t * (g2 + g2) + (g3 + g3) * s) * w;
+    out[1] = 0.0f;
+    return;
+  }
+  out[0] = 0.0f;
+  out[2] = 0.0f;
+  out[1] = 0.0f;
+}
+
 // FUNCTION: LEGOBATMAN 0x0071f990
 static void ResetSceneBeforeFramePC(NUDISPLAY_LIST_VIEW *scene, i32 force) {
   i32 blocks;

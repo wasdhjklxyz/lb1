@@ -192,6 +192,237 @@ void InitPostFilterPrograms(void) {
   }
 }
 
+extern u8 g_unk00874418[];
+extern u8 g_unk008746b8[];
+extern u8 g_unk00874890[];
+extern u8 g_unk008749b0[];
+extern u8 g_unk00874dc8[];
+extern u8 g_unk00874ea8[];
+extern u8 g_unk00875000[];
+extern u8 g_unk00875118[];
+extern u8 g_unk008753c8[];
+extern u8 g_unk008754f0[];
+extern u8 g_unk008755e0[];
+extern u8 g_unk00875a00[];
+extern u8 g_unk00875af8[];
+extern u8 g_unk00875cb8[];
+extern u8 g_unk00875f60[];
+extern u8 g_unk00876120[];
+extern u8 g_unk008763c8[];
+extern u8 g_unk00876548[];
+extern u8 g_unk008767a0[];
+extern u8 g_unk00876920[];
+extern u8 g_unk00876b78[];
+extern u8 g_unk00876d38[];
+extern u8 g_unk00876fe0[];
+extern u8 g_unk008771a0[];
+extern u8 g_unk00877448[];
+extern u8 g_unk00877540[];
+extern u8 g_unk00877810[];
+extern u8 g_unk00877c08[];
+extern u8 g_unk00877e30[];
+extern u8 g_unk00878138[];
+extern u8 g_unk00878360[];
+extern u8 g_unk00878668[];
+extern u8 g_unk00878890[];
+extern u8 g_unk00878b98[];
+extern u8 g_unk00878e58[];
+extern u8 g_unk00878fc0[];
+extern u8 g_unk00879248[];
+extern u8 g_unk008794d8[];
+extern u8 g_unk00879d60[];
+extern u8 g_unk0087a738[];
+extern u8 g_unk0087b2b8[];
+extern u8 g_unk0087bf80[];
+extern u8 g_unk0087c6c0[];
+extern u8 g_unk0087cf50[];
+extern u8 g_unk0087da20[];
+extern u8 g_unk0087e640[];
+extern u8 g_unk0087eeb8[];
+extern u8 g_unk0087f880[];
+extern u8 g_unk00880400[];
+extern u8 g_unk008810c8[];
+extern u8 g_unk00881908[];
+extern u8 g_unk00882298[];
+extern u8 g_unk00882e18[];
+extern u8 g_unk00883ae0[];
+extern u8 g_unk00884538[];
+extern u8 g_unk00884e48[];
+extern u8 g_unk00885890[];
+extern u8 g_unk008862a0[];
+extern u8 g_unk00886e20[];
+extern u8 g_unk00887858[];
+extern u8 g_unk008883c8[];
+extern u8 g_unk00888f00[];
+extern u8 g_unk00889ac8[];
+extern u8 g_unk0088a558[];
+extern u8 g_unk0088b120[];
+extern u8 g_unk0088bca0[];
+extern u8 g_unk0088c990[];
+extern u8 g_unk0088d548[];
+extern u8 g_unk0088e238[];
+// GLOBAL: LEGOBATMAN 0x009d1020
+extern u8 g_unk009d1020;
+extern i32 g_unk029dcc14;
+extern i32 g_unk029f3e70;
+extern i32 g_unk029f3e74;
+extern i32 g_unk029f3e78;
+extern i32 g_unk029f3e7c;
+extern i32 g_unk029f3e80;
+extern i32 g_unk029f3e84;
+extern i32 g_unk029f3e88;
+extern i32 g_unk029f3e90;
+extern i32 g_unk029f3e94;
+
+struct NuMainFilterGen : NuPostFilterGen {
+  virtual void initResources();
+
+  i32 f0c;
+  i32 f10;
+  i32 f14;
+  i32 f18;
+  i32 f1c;
+  i32 f20;
+  i32 f24;
+  i32 f28;
+  i32 f2c;
+  i32 f30[5];
+  i32 f44;
+  i32 f48;
+  i32 f4c;
+  i32 f50;
+  i32 f54[63];
+  i32 f150;
+  i32 f154;
+  i32 f158;
+  i32 f15c;
+  i32 f160;
+  i32 f164;
+};
+
+struct NuMainFilter : NuMainFilterGen {
+  virtual void initResources();
+};
+
+struct NuDeferredFilterGen : NuPostFilterGen {
+  virtual void initResources();
+};
+
+struct NuDeferredFilter : NuDeferredFilterGen {
+  virtual void initResources();
+};
+
+// FUNCTION: LEGOBATMAN 0x006fc470
+void NuMainFilter::initResources() {
+  NuMainFilterGen::initResources();
+  if (g_unk0094c0bb) {
+    if (g_unk009d0ff8 != 0) {
+      if (!g_unk009d1021) {
+        f1c = Unk006fc310(2, g_unk00877448, g_unk00878668);
+        f24 = Unk006fc310(2, g_unk00877540, g_unk00878890);
+        f2c = Unk006fc310(2, g_unk00877810, g_unk00878890);
+        program = Unk006fc310(2, g_unk00875a00, g_unk00876b78);
+        f10 = Unk006fc310(2, g_unk00875a00, g_unk00876d38);
+        f14 = Unk006fc310(2, g_unk00875a00, g_unk00876fe0);
+        f18 = Unk006fc310(2, g_unk00875a00, g_unk008771a0);
+      } else {
+        f1c = Unk006fc310(2, g_unk00877448, g_unk00878138);
+        f24 = Unk006fc310(2, g_unk00877540, g_unk00878360);
+        f2c = Unk006fc310(2, g_unk00877810, g_unk00878360);
+        program = Unk006fc310(2, g_unk00875a00, g_unk008763c8);
+        f10 = Unk006fc310(2, g_unk00875a00, g_unk00876548);
+        f14 = Unk006fc310(2, g_unk00875a00, g_unk008767a0);
+        f18 = Unk006fc310(2, g_unk00875a00, g_unk00876920);
+      }
+    } else if (!g_unk0094c0ba || !g_unk009d1021) {
+      f1c = Unk006fc310(2, g_unk00877448, g_unk00877c08);
+      f24 = Unk006fc310(2, g_unk00877540, g_unk00877e30);
+      f2c = Unk006fc310(2, g_unk00877810, g_unk00877e30);
+      program = Unk006fc310(2, g_unk00875a00, g_unk00875af8);
+      f10 = Unk006fc310(2, g_unk00875a00, g_unk00875cb8);
+      f14 = Unk006fc310(2, g_unk00875a00, g_unk00875f60);
+      f18 = Unk006fc310(2, g_unk00875a00, g_unk00876120);
+    } else {
+      Unk006e40d0();
+    }
+    f44 = Unk006fc310(2, g_unk008736f0, g_unk00878b98);
+    if (g_unk0094c0bb) {
+      f20 = Unk006fc310(2, g_unk00874418, g_unk008746b8);
+      f28 = Unk006fc310(2, g_unk008749b0, g_unk008746b8);
+      f150 = Unk006fc310(2, g_unk00874418, g_unk00874890);
+      f154 = Unk006fc310(2, g_unk008749b0, g_unk00874890);
+      f50 = Unk006fc310(2, g_unk00874dc8, g_unk00874ea8);
+      f48 = Unk006fc310(2, g_unk00873120, g_unk00875000);
+      f158 = 0x82;
+      f15c = 0x88;
+      f160 = 0x89;
+      f164 = 0x8a;
+      return;
+    }
+  }
+  f20 = Unk006fc310(2, g_unk00875118, g_unk008753c8);
+  f28 = Unk006fc310(2, g_unk008755e0, g_unk008753c8);
+  f150 = Unk006fc310(2, g_unk00875118, g_unk008754f0);
+  f154 = Unk006fc310(2, g_unk008755e0, g_unk008754f0);
+  f158 = 0;
+  f15c = 1;
+  f160 = 2;
+  f164 = 3;
+}
+
+// FUNCTION: LEGOBATMAN 0x006fc7b0
+void NuDeferredFilter::initResources() {
+  NuDeferredFilterGen::initResources();
+  g_unk029f3e88 = g_unk029dcc14 = Unk006fc310(2, g_unk008731b8, g_unk00878fc0);
+  if (g_unk009d0ff8 != 0) {
+    if (!g_unk009d1020) {
+      if (!g_unk009d1021) {
+        g_unk029f3e70 = Unk006fc310(2, g_unk00878e58, g_unk0087e640);
+        g_unk029f3e74 = Unk006fc310(2, g_unk00879248, g_unk00884e48);
+        g_unk029f3e78 = Unk006fc310(2, g_unk00879248, g_unk0088a558);
+        g_unk029f3e7c = Unk006fc310(2, g_unk00878e58, g_unk0087eeb8);
+        g_unk029f3e80 = Unk006fc310(2, g_unk00879248, g_unk00887858);
+        g_unk029f3e84 = Unk006fc310(2, g_unk00879248, g_unk0088d548);
+        g_unk029f3e90 = Unk006fc310(2, g_unk00879248, g_unk0087f880);
+        g_unk029f3e94 = Unk006fc310(2, g_unk00879248, g_unk00880400);
+      } else {
+        g_unk029f3e70 = Unk006fc310(2, g_unk00878e58, g_unk0087bf80);
+        g_unk029f3e74 = Unk006fc310(2, g_unk00879248, g_unk00884538);
+        g_unk029f3e78 = Unk006fc310(2, g_unk00879248, g_unk00889ac8);
+        g_unk029f3e7c = Unk006fc310(2, g_unk00878e58, g_unk0087c6c0);
+        g_unk029f3e80 = Unk006fc310(2, g_unk00879248, g_unk00886e20);
+        g_unk029f3e84 = Unk006fc310(2, g_unk00879248, g_unk0088c990);
+        g_unk029f3e90 = Unk006fc310(2, g_unk00879248, g_unk0087cf50);
+        g_unk029f3e94 = Unk006fc310(2, g_unk00879248, g_unk0087da20);
+      }
+      return;
+    }
+  } else if (!g_unk009d1020 && !g_unk009d1021) {
+    g_unk029f3e70 = Unk006fc310(2, g_unk00878e58, g_unk008810c8);
+    g_unk029f3e74 = Unk006fc310(2, g_unk00879248, g_unk00885890);
+    g_unk029f3e78 = Unk006fc310(2, g_unk00879248, g_unk0088b120);
+    g_unk029f3e7c = Unk006fc310(2, g_unk00878e58, g_unk00881908);
+    g_unk029f3e80 = Unk006fc310(2, g_unk00879248, g_unk008883c8);
+    g_unk029f3e84 = Unk006fc310(2, g_unk00879248, g_unk0088e238);
+    g_unk029f3e90 = Unk006fc310(2, g_unk00879248, g_unk00882298);
+    g_unk029f3e94 = Unk006fc310(2, g_unk00879248, g_unk00882e18);
+    return;
+  }
+  if (g_unk0094c0ba &&
+      (g_unk009d0ff8 != 0 || !g_unk009d1020 || g_unk009d1021)) {
+    Unk006e40d0();
+    return;
+  }
+  g_unk029f3e70 = Unk006fc310(2, g_unk00878e58, g_unk008794d8);
+  g_unk029f3e74 = Unk006fc310(2, g_unk00879248, g_unk00883ae0);
+  g_unk029f3e78 = Unk006fc310(2, g_unk00879248, g_unk00888f00);
+  g_unk029f3e7c = Unk006fc310(2, g_unk00878e58, g_unk00879d60);
+  g_unk029f3e80 = Unk006fc310(2, g_unk00879248, g_unk008862a0);
+  g_unk029f3e84 = Unk006fc310(2, g_unk00879248, g_unk0088bca0);
+  g_unk029f3e90 = Unk006fc310(2, g_unk00879248, g_unk0087a738);
+  g_unk029f3e94 = Unk006fc310(2, g_unk00879248, g_unk0087b2b8);
+}
+
 // FUNCTION: LEGOBATMAN 0x006fcad0
 void NuMotionAccumFilter::initResources() {
   NuMotionAccumFilterGen::initResources();
