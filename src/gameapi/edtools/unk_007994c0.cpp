@@ -11,6 +11,9 @@
 #include "../../nu2api/numath/nuvec.h"
 
 #include "../../nu2api/numath/nufloat.h"
+#include "../../nu2api/numath/numtx.h"
+#include "../../nu2api/numath/numtx_inline_unk.h"
+#include "../gameapi_types.h"
 #include "edtools_types.h"
 #include <stddef.h>
 
@@ -69,6 +72,8 @@ struct EdRegistry {
   i32 mapping_count;     // 0x48
   i32 notifier_cap;      // 0x4c
   i32 notifier_count;    // 0x50
+  i32 AddTable14Name(char *name);
+  u32 *AddTable1cEntry(u32 a, u32 *prev, u32 b, char *name);
 
   void Initialise(VARIPTR &buffer, VARIPTR &unused, i32 table_1c_capacity,
                   i32 table_18_capacity, i32 mapping_capacity,
@@ -178,6 +183,36 @@ void EdRegistry::Initialise(VARIPTR &buffer, VARIPTR &, i32 table_1c_capacity,
   buffer.addr += notifier_cap * 4;
   memset(notifiers, 0, notifier_cap * 4);
   initialised = 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x007997c0
+i32 EdRegistry::AddTable14Name(char *name) {
+  if (name == 0)
+    return 0;
+  i32 index = 1;
+  while (index < table_14_count) {
+    if (NuStrICmp((char *)(table_14 + index * 0x20), name) == 0)
+      return index;
+    index++;
+  }
+  index = table_14_count;
+  table_14_count++;
+  NuStrNCpy((char *)(table_14 + index * 0x20), name, 0x20);
+  return index;
+}
+
+// FUNCTION: LEGOBATMAN 0x00799860
+u32 *EdRegistry::AddTable1cEntry(u32 a, u32 *prev, u32 b, char *name) {
+  i32 slot = table_1c_count;
+  table_1c_count = slot + 1;
+  u32 *entry = (u32 *)(table_1c + slot * 0x28);
+  entry[0] = a;
+  entry[9] = (u32)prev;
+  entry[1] = b;
+  entry[2] = AddTable14Name(name);
+  if (prev != 0)
+    prev[1] = (u32)entry;
+  return entry;
 }
 
 // FUNCTION: LEGOBATMAN 0x007998e0
@@ -829,6 +864,29 @@ i32 LineToSphereIntersection(VuVec &origin, VuVec &direction, VuVec &center,
 
 // TCS layout, from saga-pc editor/edlevelall.h
 
+// GLOBAL: LEGOBATMAN 0x02a125cc
+extern ChainOwnerB *g_unk02a125cc;
+
+// Placeable destructor body: the string members release themselves.
+struct DtorString {
+  u8 *data;
+  ~DtorString() {
+    if (data != NULL)
+      g_unk02a125cc->Release((ChainNodeB *)data, *data, 0);
+  }
+};
+
+struct PlaceableDtorView {
+  u32 unknown_04;
+  u32 unknown_08;
+  DtorString name;   // 0xc
+  DtorString params; // 0x10
+  virtual ~PlaceableDtorView();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c8a0
+PlaceableDtorView::~PlaceableDtorView() {}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x0079c930
@@ -919,6 +977,115 @@ EdPlaceableDerived::EdPlaceableDerived() {
   unknown_34 = 0;
 }
 
+// Two virtual transform getters of an editor placeable-like class: the
+// position vector lives at 0x40.
+struct EdPositionObject {
+  u32 unknown_00[16];
+  f32 position[3]; // 0x40
+  void GetTransformA(f32 *out);
+  void GetTransformB(f32 *out);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079cc00
+void EdPositionObject::GetTransformA(f32 *out) {
+  __declspec(align(16)) f32 m[16];
+  m[0] = 1.0f;
+  m[1] = 0.0f;
+  m[2] = 0.0f;
+  m[3] = 0.0f;
+  m[4] = 0.0f;
+  m[5] = 1.0f;
+  m[6] = 0.0f;
+  m[7] = 0.0f;
+  m[8] = 0.0f;
+  m[9] = 0.0f;
+  m[10] = 1.0f;
+  m[11] = 0.0f;
+  m[12] = position[0];
+  m[13] = position[1];
+  m[14] = position[2];
+  m[15] = 1.0f;
+  NuMtxCopyInline(out, m);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079cc70
+void EdPositionObject::GetTransformB(f32 *out) {
+  __declspec(align(16)) f32 m[16];
+  m[0] = 1.0f;
+  m[1] = 0.0f;
+  m[2] = 0.0f;
+  m[3] = 0.0f;
+  m[4] = 0.0f;
+  m[5] = 1.0f;
+  m[6] = 0.0f;
+  m[7] = 0.0f;
+  m[8] = 0.0f;
+  m[9] = 0.0f;
+  m[10] = 1.0f;
+  m[11] = 0.0f;
+  m[12] = position[0];
+  m[13] = position[1];
+  m[14] = position[2];
+  m[15] = 1.0f;
+  NuMtxCopyInline(out, m);
+}
+
+// View-list item (size 0x20) and view (stack of items at 0x10, count 0x50).
+struct ViewLink {
+  ViewLink *next;     // 0x0
+  ViewLink *previous; // 0x4
+  ViewLink() {
+    ViewLink *link = this;
+    if (link != NULL) {
+      link->next = NULL;
+      link->previous = NULL;
+    }
+  }
+};
+
+struct ViewItemList {
+  struct ViewListItem *first;
+  struct ViewListItem *last;
+  i32 count;
+  ViewItemList() : first(NULL), last(NULL), count(0) {}
+};
+
+struct ViewListItem : ViewLink {
+  EdString name; // 0x8
+  u32 unknown_0c;
+  u32 unknown_10;
+  ViewItemList list; // 0x14
+  static void *operator new(size_t size) {
+    return g_unk02a125cc->Alloc(size, 1, (i32) "EdViewItem", 0);
+  }
+};
+
+struct ViewStackOwner {
+  u32 unknown_00[2];
+  EdString name;           // 0x8
+  ViewListItem *current;   // 0xc
+  ViewListItem *items[16]; // 0x10: items[count - 1] is the current item
+  i32 count;               // 0x50
+  void AddItem(char *text);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079cf40
+void ViewStackOwner::AddItem(char *text) {
+  ViewListItem *item = new ViewListItem;
+  item->name.Set(text);
+  ViewItemList *list = &items[count - 1]->list;
+  item->next = NULL;
+  item->previous = (ViewLink *)list->last;
+  if (list->last != NULL)
+    list->last->next = item;
+  list->last = item;
+  if (list->first == NULL)
+    list->first = item;
+  list->count++;
+  if (count < 16)
+    items[count++] = item;
+}
+
 struct BaseEditor {
   virtual void unknown_slot0();
   virtual void unknown_slot1();
@@ -926,7 +1093,7 @@ struct BaseEditor {
   virtual void unknown_slot3();
   virtual void unknown_slot4();
   virtual void unknown_slot5();
-  virtual void unknown_slot6();
+  virtual void unknown_slot6(i32 scene);
   virtual void unknown_slot7();
   virtual void Flush();
   BaseEditor *next; // 0x4
@@ -935,11 +1102,49 @@ struct BaseEditor {
 // from saga-pc editor/edlevelall.cpp
 struct LevelEditor {
   u32 unknown_00[12];
-  i32 reset_pending;   // 0x30
-  u32 scenes[0x540];   // 0x34
+  i32 reset_pending; // 0x30
+  struct SceneEntry {
+    char name[0x20];
+    u32 unknown_20[0x20];
+    u32 value;         // 0xa0
+    u32 flags;         // 0xa4
+  } scenes[0x20];      // 0x34
   BaseEditor *editors; // 0x1534
   void Flush();
+  i32 AddScene(char *name, u32 value, u32 flag);
 };
+
+// STUB: LEGOBATMAN 0x0079d0b0
+i32 LevelEditor::AddScene(char *name, u32 value, u32 flag) {
+  i32 i = 0;
+  i32 found = -1;
+  if (i < reset_pending) {
+    do {
+      if (NuStrICmp(scenes[i].name, name) == 0) {
+        scenes[i].value = value;
+        scenes[i].flags =
+            scenes[i].flags & 0xfffffff6 | (flag & 1) | (flag & 1) * 8;
+        found = i;
+      }
+      i++;
+    } while (i < reset_pending);
+    if (found != -1)
+      goto notify;
+  }
+  i = reset_pending;
+  if (i < 0x20) {
+    found = i;
+    reset_pending = i + 1;
+    NuStrNCpy(scenes[i].name, name, 0x20);
+    scenes[i].value = value;
+    scenes[i].flags =
+        scenes[i].flags & 0xfffffff6 | (flag & 1) | (flag & 1) * 8;
+  }
+notify:
+  for (BaseEditor *editor = editors; editor != NULL; editor = editor->next)
+    editor->unknown_slot6(found);
+  return found;
+}
 
 // FUNCTION: LEGOBATMAN 0x0079d200
 void LevelEditor::Flush() {
@@ -954,6 +1159,21 @@ void LevelEditor::Flush() {
 // FUNCTION: LEGOBATMAN 0x0079d240
 void SerialiseChar(EdStream &stream, void *data, i32) {
   stream.SerialiseBuffer(data, 1, 1);
+}
+
+// GLOBAL: LEGOBATMAN 0x02a125e0
+extern i32 g_unk02a125e0;
+void Unk007992a0(i32 type, void *dst, i32 unused, void *src, i32 size);
+
+// FUNCTION: LEGOBATMAN 0x0079d290
+void SerialiseConvertedInt(EdStream &stream, void *data, i32 unused, i32 type) {
+  if (type != -1 && type != g_unk02a125e0) {
+    i32 original = type;
+    stream.SerialiseBuffer(&type, 4, 1);
+    Unk007992a0(original, data, unused, &type, 4);
+    return;
+  }
+  stream.SerialiseBuffer(data, 4, 1);
 }
 
 // theRegistry

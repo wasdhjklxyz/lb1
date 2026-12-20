@@ -101,7 +101,7 @@ extern Unk0058f760Entry g_unk00a37550[];
 
 i32 Unk_0058ff60(void);
 
-void NuStreamProcessManager_Initialize(u32 a);
+i32 NuStreamProcessManager_Initialize(u32 a);
 
 // FUNCTION: LEGOBATMAN 0x0058f6c0
 void StreamProcessInit(u32 a) { NuStreamProcessManager_Initialize(a); }
@@ -412,6 +412,65 @@ struct Unk0058feb0Obj {
   i32 Init();
 };
 
+struct Unk00590650Obj {
+  char pad0[4];
+  u8 f4;
+  u8 f5;
+  char pad6[2];
+  void *f8;
+  char padc[0x9c - 0xc];
+  u8 f9c;
+  char pad9d[0xac - 0x9d];
+  i32 fac;
+  char padb0[0x5b4 - 0xb0];
+  i32 f5b4;
+  i32 f5b8;
+  u8 f5bc;
+  void Init();
+  void Reset();
+  Unk00590650Obj *Reset2();
+};
+
+struct Unk0058f820Obj {
+  char pad0[0x808];
+  Unk00590650Obj entries[1];
+  char pad_[0x5c810 - 0x808 - 0x5c0];
+  i32 f5c810;
+  i32 f5c814;
+  void Init();
+};
+
+extern i32 g_unk00a375d8;
+extern u32 g_unk00a93e08;
+extern u32 g_unk00a93dfc[];
+extern u32 g_unk00a93e0c;
+// GLOBAL: LEGOBATMAN 0x02a17974
+extern u32(__stdcall *g_unk02a17974)(void *, i32, i32, void *);
+void Unk_0058fd30(i32 *arg);
+i32 NuThreadCreate(void *func, void *param, i32 priority);
+
+// FUNCTION: LEGOBATMAN 0x0058fe00
+i32 NuStreamProcessManager_Initialize(u32 count) {
+  do {
+  } while (0);
+  do {
+  } while (0);
+  if (g_unk00a375d0) {
+    return 0;
+  }
+  ((Unk0058feb0Obj *)&g_unk00a375d8)->Init();
+  ((Unk0058f820Obj *)&g_unk00a375d8)->Init();
+  g_unk00a375d0 = 1;
+  g_unk00a93e08 = count;
+  for (u32 i = 0; i < count; i++) {
+    g_unk00a93dfc[i] =
+        NuThreadCreate((void *)Unk_0058fd30, &g_unk00a93dfc[i], 1);
+  }
+  g_unk00a93e0c = g_unk02a17974(0, 0, 8, 0);
+  printf("Initialized NuStreamProcessManager [%ukB]", 0x172);
+  return 0;
+}
+
 // STUB: LEGOBATMAN 0x0058feb0
 i32 Unk0058feb0Obj::Init() {
   cs = NuThreadCreateCriticalSection();
@@ -566,8 +625,74 @@ extern void(__stdcall *g_unk02a1793c)(u32, i32);
 void Unk_00590300(i32 a) { g_unk02a1793c(g_unk00a93e0c, a); }
 #pragma optimize("", on)
 
+extern "C" int sprintf(char *dst, const char *fmt, ...);
+
+void Unk_00590550(char *);
+
+struct Unk00590320Block {
+  u32 w[128];
+};
+
+#pragma optimize("", off)
+// STUB: LEGOBATMAN 0x00590320
+void NuStreamProcessManager_DebugPrintCommandList(void) {
+  u32 current;
+  i32 offset;
+  char buf[0x2800];
+
+  buf[0] = 0;
+  current = ((Unk0058ff70Obj *)Unk_0058f9b0())->f5c820;
+  for (u32 i = 0; i < 0x100; i++) {
+    Unk0058fba0Obj *entry =
+        (Unk0058fba0Obj *)((char *)Unk_0058f9b0() + i * 8 + 4);
+    i32 value;
+    i32 value2;
+    if (i == current) {
+      if (entry->GetF4() != 0) {
+        value = ((Unk0058f800Obj *)entry->GetF4())->DerefB4();
+      } else {
+        value = 0;
+      }
+      sprintf(buf, "%s%u*%u|", buf, ((Unk00590090Obj *)entry)->GetFirst(),
+              value);
+    } else {
+      if (entry->GetF4() != 0) {
+        value2 = ((Unk0058f800Obj *)entry->GetF4())->DerefB4();
+      } else {
+        value2 = 0;
+      }
+      sprintf(buf, "%s%u:%u|", buf, ((Unk00590090Obj *)entry)->GetFirst(),
+              value2);
+    }
+  }
+  Unk_0058f9b0();
+  sprintf(buf, "%s[%u - pc: %u na: %u]\n", buf, Unk_0058f9c0(2, 0), current,
+          ((Unk00590140Obj *)Unk_0058f9b0())->f804);
+  {
+    i32 length;
+    char *s = buf;
+    char *s1 = s + 1;
+    char ch;
+    do {
+      ch = *s;
+      s++;
+    } while (ch != 0);
+    i32 tmp = s - s1;
+    length = tmp;
+    offset = 0;
+    while (length > 0) {
+      char block[0x200];
+      *(Unk00590320Block *)block = *(Unk00590320Block *)(buf + offset);
+      block[0x1ff] = 0;
+      Unk_00590550(block);
+      offset += 0x200;
+    }
+  }
+}
+#pragma optimize("", on)
+
 // STUB: LEGOBATMAN 0x00590550
-void Unk_00590550(void) {}
+void Unk_00590550(char *) {}
 
 struct Unk590590 {
   int pad0;
@@ -621,25 +746,6 @@ Unk005905e0Obj::Unk005905e0Obj() {
   f4 = 0;
 }
 
-struct Unk00590650Obj {
-  char pad0[4];
-  u8 f4;
-  u8 f5;
-  char pad6[2];
-  void *f8;
-  char padc[0x9c - 0xc];
-  u8 f9c;
-  char pad9d[0xac - 0x9d];
-  i32 fac;
-  char padb0[0x5b4 - 0xb0];
-  i32 f5b4;
-  i32 f5b8;
-  u8 f5bc;
-  void Init();
-  void Reset();
-  Unk00590650Obj *Reset2();
-};
-
 // FUNCTION: LEGOBATMAN 0x00590610
 void Unk00590650Obj::Init() {
   Reset();
@@ -647,15 +753,6 @@ void Unk00590650Obj::Init() {
   f5bc = 0;
   f8 = (char *)this + 0x134;
 }
-
-struct Unk0058f820Obj {
-  char pad0[0x808];
-  Unk00590650Obj entries[1];
-  char pad_[0x5c810 - 0x808 - 0x5c0];
-  i32 f5c810;
-  i32 f5c814;
-  void Init();
-};
 
 // FUNCTION: LEGOBATMAN 0x0058f820
 void Unk0058f820Obj::Init() {
@@ -852,6 +949,82 @@ void Unk005909b0Obj::Fn() {
     Unk_005902c0();
   }
   FUN_00590260(this);
+}
+
+template <typename N> inline N AtlAlignUp(N n, u32 nAlign) {
+  return (N)((n + (nAlign - 1)) & ~(N)(nAlign - 1));
+}
+
+struct Unk005909e0Chunk {
+  i32 size;     // 0x0
+  char *data;   // 0x4
+  i32 dataSize; // 0x8
+};
+
+struct Unk005909e0Block {
+  u32 f0;
+  u32 f4;
+  u32 f8;
+  u32 fc;
+  u32 f10;
+  u32 f14;
+  i32 f18;
+  i32 f1c;
+  u32 f20;
+  u32 f24;
+  u32 f28;
+  u32 f2c;
+  u32 f30;
+  u32 f34;
+  u32 f38;
+};
+
+struct Unk005909e0Obj {
+  u8 unknown_00[5];
+  u8 index; // 0x5
+  u16 unknown_06;
+  Unk005909e0Block *blocks[9]; // 0x8
+  Unk005909e0Chunk chunks[9];  // 0x2c
+  char *end;                   // 0x98
+  u8 unknown_9c[0x5bc - 0x9c];
+  u8 locked; // 0x5bc
+  void Add(i32 a, u32 b, u32 c, void *src, i32 size, u8 f, u8 g);
+};
+
+// STUB: LEGOBATMAN 0x005909e0
+void Unk005909e0Obj::Add(i32 a, u32 b, u32 c, void *src, i32 size, u8 f, u8 g) {
+  Unk005909e0Block *block;
+  Unk005909e0Chunk *chunk;
+  i32 id;
+  chunk = &chunks[index];
+  id = b;
+  block = blocks[index];
+  if (locked == 0) {
+    chunk->size = AtlAlignUp<i32>(0x40, 0x10);
+    block->f0 = 0;
+    block->f10 = 0;
+    block->f34 = f;
+    block->f38 = g;
+    chunk->data = (char *)block + chunk->size;
+    chunk->dataSize = AtlAlignUp<i32>(size, 0x10);
+    if (index != 0) {
+      blocks[index - 1]->f10 = (char *)block - (char *)blocks[index - 1];
+    }
+    blocks[index] = block;
+    end = (char *)blocks[index] + chunk->size + chunk->dataSize;
+    if (index + 1 < 9) {
+      blocks[index + 1] = (Unk005909e0Block *)end;
+    }
+  }
+  block->f28 = 0;
+  block->f30 = c;
+  block->f4 = id;
+  *(i64 *)&block->f18 = a;
+  block->f8 = chunk->size;
+  if (src != 0) {
+    memcpy(chunk->data, src, size);
+  }
+  index++;
 }
 
 // FUNCTION: LEGOBATMAN 0x00590b90
@@ -1096,8 +1269,33 @@ char *Alloc00590df0::Alloc(i32 n) {
   return (char *)cur + Bit() + Bit2();
 }
 
+struct MemTypeEntry {
+  i32 size;
+  char *name;
+  MemTypeEntry *next;
+};
+
+struct MemFreeNode {
+  MemFreeNode *next;
+  i32 size;
+};
+
+struct MemoryManager {
+  char pad0[8];
+  MemFreeNode *freeList;
+  i32 pools[0x90];
+  i32 initialSize;
+  i32 remaining;
+  char showTypes;
+  char pad1[0x484 - 0x255];
+  MemTypeEntry *head;
+  void RenderTypes();
+  void RenderMemory();
+  void DrawText(f32 x, f32 y, char *text, f32 scale, u32 colour);
+};
+
 // FUNCTION: LEGOBATMAN 0x00590f20
-void __stdcall Unk_00590f20(f32 x, f32 y, char *text, f32 scale, u32 colour) {
+void MemoryManager::DrawText(f32 x, f32 y, char *text, f32 scale, u32 colour) {
   if (text) {
     x = x * 640.0 * 16.0 / 640.0;
     y = y * 224.0 * 16.0 * 0.001953125;
@@ -1118,6 +1316,56 @@ void __stdcall Unk_00590f20(f32 x, f32 y, char *text, f32 scale, u32 colour) {
     NuQFntPopPrintMode();
   }
   return;
+}
+
+// STUB: LEGOBATMAN 0x00591040
+void MemoryManager::RenderTypes() {
+  if (showTypes) {
+    i32 unknownTotal = 0;
+    i32 unknownCount = 0;
+    i32 counts[128];
+    MemTypeEntry *types[128];
+    char text[100];
+    memset(counts, 0, 0x200);
+    i32 numTypes = 0;
+    i32 total = 0;
+    for (MemTypeEntry *e = head; e != 0; e = e->next) {
+      i32 raw = e->size;
+      if (raw < 0) {
+        unknownCount++;
+        unknownTotal += raw * 2 >> 1;
+      } else {
+        i32 j = 0;
+        for (; j < numTypes; j++) {
+          if (e->name == types[j]->name) {
+            counts[j]++;
+            break;
+          }
+        }
+        if (j == numTypes) {
+          counts[numTypes] = 1;
+          types[numTypes] = e;
+          numTypes++;
+        }
+      }
+      total += 0x30 + (raw * 2 >> 1);
+    }
+    sprintf(text, "Unknown -- %i = %ib = %iK", unknownCount, unknownTotal,
+            unknownTotal / 1024);
+    DrawText(315.0f, 30.0f, text, 1.0f, 0xff00ff00);
+    f32 y = 45.0f;
+    for (i32 k = 0; k < numTypes; k++) {
+      i32 size = types[k]->size * 2 >> 1;
+      i32 sum = counts[k] * size;
+      sprintf(text, "%s -- %i x %ib = %i = %iK", types[k]->name, counts[k],
+              size, sum, sum / 1024);
+      DrawText(315.0f, y, text, 1.0f, 0xff00ff00);
+      y = y + 15.0;
+    }
+    sprintf(text, "Total Memory Alloted - %ib = %iK", total, total / 1024);
+    y = y + 15.0;
+    DrawText(315.0f, y, text, 1.0f, 0xff00ff00);
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x00591290
@@ -1308,6 +1556,68 @@ void UnkPool00591f90::Free(int n) {
         break;
     }
   }
+}
+
+// STUB: LEGOBATMAN 0x00592080
+void MemoryManager::RenderMemory() {
+  char text[100];
+  i32 initSize = initialSize + remaining;
+  sprintf(text, "InitSize = %i = %iK", initSize, initSize / 1024);
+  DrawText(25.0f, 120.0f, text, 1.0f, 0xff00ff00);
+  sprintf(text, "Remaining = %i = %iK", remaining, remaining / 1024);
+  DrawText(25.0f, 135.0f, text, 1.0f, 0xff00ff00);
+  f32 y = 165.0f;
+  i32 poolTotal = 0;
+  i32 index = 0;
+  i32 size = 0x20;
+  i32 *count = pools;
+  do {
+    if (*count != 0) {
+      i32 bytes = *count * size;
+      sprintf(text, "Pool(%i) = %ib * %i = %i = %iK", index, size, *count,
+              bytes, bytes / 1024);
+      DrawText(25.0f, y, text, 1.0f, 0xff00ff00);
+      poolTotal += bytes;
+      y = y + 15.0;
+    }
+    index++;
+    size += 0x20;
+    count++;
+  } while (size < 0x1180);
+  f32 fInit = (f32)initSize;
+  sprintf(text, "Total In Pools = %i = %iK = %i%%", poolTotal, poolTotal / 1024,
+          (i32)(poolTotal / fInit * 100.0));
+  DrawText(25.0f, y, text, 1.0f, 0xff00ff00);
+  MemFreeNode *node = freeList;
+  i32 freeTotal = 0;
+  i32 freeCount = 0;
+  i32 largest = 0;
+  i32 smallest = 0;
+  if (node != 0) {
+    smallest = node->size;
+    largest = smallest;
+    do {
+      i32 s = node->size;
+      if (largest < s) {
+        largest = s;
+      }
+      if (s < smallest) {
+        smallest = s;
+      }
+      node = node->next;
+      freeTotal += s;
+      freeCount++;
+    } while (node != 0);
+  }
+  y = 15.0 + y + 15.0;
+  sprintf(text, "Total In Free Memory = %i = %iK = %i%% ( %i )", freeTotal,
+          freeTotal / 1024, (i32)(freeTotal / fInit * 100.0), freeCount);
+  DrawText(25.0f, y, text, 1.0f, 0xff00ff00);
+  sprintf(text, "Largest = %ib = %iK -- Smallest = %ib = %iK", largest,
+          largest / 1024, smallest, smallest / 1024);
+  y = y + 15.0;
+  DrawText(25.0f, y, text, 1.0f, 0xff00ff00);
+  RenderTypes();
 }
 
 // SYNTHETIC: LEGOBATMAN 0x005923a0 BaseThing::`scalar deleting destructor'
@@ -1792,12 +2102,95 @@ Unk005929c0Node *Unk005929c0List::Add(void *a) {
   return n;
 }
 
+struct Unk00592b00Tmp {
+  i32 len;
+  i32 cap;
+  char *data;
+  u32 tail[64];
+};
+
 struct Unk00592df0Obj {
-  char pad0[0x234];
-  const char *name;
-  void FUN_00592b00(i32 b);
+  char pad0[0x110];
+  i32 file; // 0x110
+  char pad1[0x220 - 0x114];
+  i32 line; // 0x220
+  i32 col;  // 0x224
+  char pad2[4];
+  Unk00591c70Obj buf; // 0x22c
+  void FUN_00592b00(Unk00591c70Obj *out);
   void Find(i32 *out, char **list);
 };
+
+char NuFilePeekCharUnk006deb50(int file);
+unsigned char NuFileReadUnsignedChar(int file);
+
+// STUB: LEGOBATMAN 0x00592b00
+void Unk00592df0Obj::FUN_00592b00(Unk00591c70Obj *out) {
+  bool done = false;
+  i32 c;
+  Unk00592b00Tmp tmp;
+  tmp.cap = 0x100;
+  tmp.data = (char *)tmp.tail;
+  memset(tmp.data, 0, 0x100);
+  tmp.len = NuStrLen("");
+  NuStrNCpy(tmp.data, "", tmp.len + 1);
+  Unk00591c70Obj *b = &buf;
+  b->Copy((Unk00591c70Obj *)&tmp);
+  if (file != 0 && NuFilePeekCharUnk006deb50(file) >= 0) {
+    done = false;
+    do {
+      c = 0;
+      col++;
+      c = (char)NuFileReadUnsignedChar(file);
+      if (c == '"') {
+        col++;
+        c = (char)NuFileReadUnsignedChar(file);
+        while (c != '"') {
+          if (b->len + 1 < b->cap) {
+            b->data[b->len] = c;
+            b->len++;
+            b->data[b->len] = 0;
+          }
+          col++;
+          c = (char)NuFileReadUnsignedChar(file);
+        }
+        col++;
+        c = (char)NuFileReadUnsignedChar(file);
+      }
+      if (c == ' ' || c == ',' || c <= 13 || c == ';') {
+        goto separator;
+      }
+      if (b->len + 1 < b->cap) {
+        b->data[b->len] = c;
+        b->len++;
+        b->data[b->len] = 0;
+      }
+    check_newline:
+      if (c == '\n') {
+        line++;
+        col = 0;
+      }
+    next:;
+    } while (NuFilePeekCharUnk006deb50(file) >= 0 && !done);
+  }
+  if (out != 0) {
+    char *s = b->data;
+    memset(out->data, 0, out->cap);
+    out->len = NuStrLen(s);
+    NuStrNCpy(out->data, s, out->len + 1);
+  }
+  return;
+separator:
+  if (b->len > 0) {
+    done = true;
+    goto check_newline;
+  }
+  if (c != ',') {
+    goto check_newline;
+  }
+  done = true;
+  goto next;
+}
 
 struct Unk00592d30Child {
   virtual void v0();
@@ -1860,7 +2253,7 @@ void Unk00592df0Obj::Find(i32 *out, char **list) {
   FUN_00592b00(0);
   for (i32 i = 0; *list[i]; i++) {
     char *s = list[i];
-    if (NuStrCmp(name, s) == 0) {
+    if (NuStrCmp(buf.data, s) == 0) {
       *out = i;
       return;
     }
