@@ -308,6 +308,126 @@ void Plug_MakeDrawMtx(CARRY_PLUG *plug, NUMTX *matrix) {
   NuMtxTranslate(matrix, &plug->position);
 }
 
+#include "gameobject_unk.h"
+
+struct Unk5f1810View;
+u16 GetUnk5f1810(Unk5f1810View *p);
+f32 SeekLinearF(f32 current, f32 target, f32 step);
+void *AddPulseGameMsg(void *position, f32 intensity);
+char FUN_006f2490(f32 *min, f32 *max, f32 *mtx, f32 r, i32 z);
+void NuMtxSetTranslation(NUMTX *m, nuvec_s *v);
+
+// GLOBAL: LEGOBATMAN 0x009604fc
+extern i32 LEGOCONTEXT_SUPERCARRY;
+// GLOBAL: LEGOBATMAN 0x00ab3960
+extern GameObject_s *Player[8];
+// GLOBAL: LEGOBATMAN 0x00a95fe0
+extern f32 FRAMETIME;
+
+struct Unk66e9c0Plug {
+  u8 pad0[0x10];
+  nuvec_s position; // 0x10
+  u8 pad1c[0x22 - 0x1c];
+  u16 s22;
+  u8 pad24[2];
+  u8 active : 1;  // 0x26
+  u8 visible : 1; // 0x26 bit 1
+  u8 plugged : 1; // 0x26 bit 2
+  u8 pad27;
+  u8 pad28[4];
+  u16 w2c;
+  u8 pad2e[0x3c - 0x2e];
+  f32 f3c;
+  u8 pad40[0x44 - 0x40];
+};
+
+struct Unk66e9c0Sys {
+  Unk66e9c0Plug *plugs;
+  i32 count;
+};
+
+struct Unk66e9c0World {
+  u8 pad0[0x52f8];
+  Unk66e9c0Sys *plugs;
+};
+
+struct Unk66e9c0Techno {
+  u8 pad0[0xaa];
+  u16 mask;
+};
+
+// FUNCTION: LEGOBATMAN 0x0066e9c0
+void FUN_0066e9c0(Unk66e9c0World *world) {
+  Unk66e9c0Plug *plug;
+  Unk66e9c0Sys *sys;
+  GameObject_s **pp;
+  GameObject_s *p;
+  i32 i;
+  f32 target;
+  f32 r;
+  f32 lo[3];
+  f32 hi[3];
+  f32 mtx[16];
+
+  if (world != 0 && (sys = world->plugs) != 0) {
+    i = 0;
+    plug = sys->plugs;
+    if (0 < sys->count) {
+      do {
+        r = 0.2f;
+        lo[0] = plug->position.x - r;
+        lo[1] = plug->position.y - r;
+        lo[2] = plug->position.z - r;
+        hi[0] = plug->position.x + r;
+        hi[1] = plug->position.y + r;
+        hi[2] = r + plug->position.z;
+        NuMtxSetTranslation((NUMTX *)mtx, &plug->position);
+        plug->plugged = FUN_006f2490(lo, hi, mtx, 0.0f, 0);
+        target = 0.0f;
+        if (plug->active && plug->w2c == 0 && LEGOCONTEXT_SUPERCARRY != -1) {
+          pp = Player;
+          do {
+            if ((i32)pp >= (i32)&Player[8]) {
+              break;
+            }
+            p = *pp;
+            if (p != 0 && (p->flags1fc & 0x80) != 0) {
+              if (p->b9db == LEGOCONTEXT_SUPERCARRY &&
+                  (plug->s22 & ((Unk66e9c0Techno *)p->techno)->mask) != 0 &&
+                  (p->b9d9 == 2 || p->b9d9 == 3 || p->b9d9 == 6 ||
+                   p->b9d9 == 7)) {
+                if (*(void **)((u8 *)p + 0xb64) == plug &&
+                    *((u8 *)p + 0xb82) == 0xf) {
+                  target = 0.0f;
+                } else {
+                  target = 1.0f;
+                }
+              } else if ((plug->s22 & GetUnk5f1810((Unk5f1810View *)p)) != 0) {
+                if (*(void **)((u8 *)*pp + 0xb64) != plug ||
+                    (*((u8 *)*pp + 0xb82) != 0xe &&
+                     *((u8 *)*pp + 0xb82) != 0xa)) {
+                  target = 1.0f;
+                } else {
+                  target = 0.0f;
+                }
+              }
+            }
+            pp++;
+          } while (target == 0.0f);
+        }
+        if (plug->f3c != target) {
+          plug->f3c = SeekLinearF(plug->f3c, target, FRAMETIME * 3.0);
+        }
+        if (plug->f3c > 0.0f) {
+          AddPulseGameMsg(&plug->position, plug->f3c);
+        }
+        i++;
+        plug++;
+      } while (i < world->plugs->count);
+    }
+  }
+}
+
 struct Unk66ebf0 {
   char pad0[0x22];
   u16 f22;

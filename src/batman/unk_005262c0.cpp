@@ -240,6 +240,141 @@ char *ParseArgumentToken(char *p, char delim, char **out) {
   return p;
 }
 
+#include "../nu2api/nucore/nustring.h"
+#include <errno.h>
+
+// GLOBAL: LEGOBATMAN 0x0094d3f4
+extern i32 g_unk0094d3f4;
+// GLOBAL: LEGOBATMAN 0x009d1388
+extern char g_unk009d1388[];
+// GLOBAL: LEGOBATMAN 0x009d11a0
+extern char *g_unk009d11a0[];
+// GLOBAL: LEGOBATMAN 0x00ad2db8
+extern char g_unk00ad2db8[];
+// GLOBAL: LEGOBATMAN 0x009d1354
+extern i32 g_unk009d1354;
+// GLOBAL: LEGOBATMAN 0x009d1334
+extern i32 g_unk009d1334;
+// GLOBAL: LEGOBATMAN 0x009d1338
+extern i32 g_unk009d1338;
+// GLOBAL: LEGOBATMAN 0x009d133c
+extern i32 g_unk009d133c;
+// GLOBAL: LEGOBATMAN 0x0094c0c4
+extern i32 g_unk0094c0c4;
+
+// STUB: LEGOBATMAN 0x00526b40
+void NuPCProcessCommandLineArguments(char *cmd) {
+  i32 i;
+  i32 n;
+  char c;
+  g_unk0094d3f4 = 1;
+  GetModuleFileNameA(GetModuleHandleA(0), g_unk009d1388, 0x104);
+  g_unk009d11a0[0] = g_unk009d1388;
+  i = 0;
+  do {
+    c = g_unk009d1388[i];
+    g_unk00ad2db8[i] = c;
+    i++;
+  } while (c != 0);
+  g_unk009d1354 = 0;
+  g_unk009d1334 = 0;
+  if (*cmd == 0) {
+    return;
+  }
+  do {
+    char *p = cmd;
+    while (*p == ' ') {
+      p++;
+    }
+    n = 0;
+    if (*p == '"') {
+      p++;
+      g_unk009d11a0[g_unk0094d3f4] = p;
+      if (*p != 0) {
+        do {
+          if (*p == '"') {
+            *p = 0;
+            p++;
+            break;
+          }
+          p++;
+          n++;
+        } while (*p != 0);
+        if (n == 0) {
+          g_unk009d11a0[g_unk0094d3f4] = 0;
+        }
+      } else {
+        g_unk009d11a0[g_unk0094d3f4] = 0;
+      }
+    } else {
+      if (*p == ' ') {
+        p++;
+      }
+      g_unk009d11a0[g_unk0094d3f4] = p;
+      if (*p != 0) {
+        do {
+          if (*p == ' ') {
+            *p = 0;
+            p++;
+            break;
+          }
+          p++;
+          n++;
+        } while (*p != 0);
+        if (n == 0) {
+          g_unk009d11a0[g_unk0094d3f4] = 0;
+        }
+      } else {
+        g_unk009d11a0[g_unk0094d3f4] = 0;
+      }
+    }
+    cmd = p;
+    if (NuStrICmp(g_unk009d11a0[g_unk0094d3f4], "-RelaunchMCE") == 0) {
+      g_unk009d1354 = 1;
+    } else if (NuStrICmp(g_unk009d11a0[g_unk0094d3f4], "-NoFocus_Pause") == 0) {
+      g_unk009d1334 = 0;
+    } else if (NuStrICmp(g_unk009d11a0[g_unk0094d3f4], "-NoFocus_Process") ==
+               0) {
+      g_unk009d1334 = 1;
+    } else if (NuStrIStr(g_unk009d11a0[g_unk0094d3f4], "/timeout:") != 0) {
+      char **slot;
+      i32 t;
+      i32 cmpres = NuStrICmp(g_unk009d11a0[g_unk0094d3f4], "/timeout:");
+      slot = &g_unk009d11a0[g_unk0094d3f4];
+      if (cmpres == 0) {
+        cmd = ParseArgumentToken(cmd, ' ', slot);
+      } else {
+        *slot += 9;
+      }
+      t = 0x5a;
+      if (*slot != 0) {
+        t = NuAToI(*slot);
+      }
+      if (errno == ERANGE || t > 0x5a || t < 0) {
+        t = 0x5a;
+      }
+      g_unk0094c0c4 = t;
+    } else if (NuStrICmp(g_unk009d11a0[g_unk0094d3f4], "-AllowCrashDump") !=
+               0) {
+      if (NuStrICmp(g_unk009d11a0[g_unk0094d3f4], "-Windowed") == 0) {
+        g_unk009d1338 = 1;
+      } else if (NuStrICmp(g_unk009d11a0[g_unk0094d3f4], "-Fullscreen") == 0) {
+        g_unk009d133c = 1;
+      } else if (NuStrICmp(g_unk009d11a0[g_unk0094d3f4], "-openautomate") ==
+                 0) {
+        char *p = (char *)SkipArgumentSpaces(cmd);
+        if (*p == '"') {
+          cmd = ParseArgumentToken(p, '"', &g_unk009d11a0[g_unk0094d3f4]);
+        } else {
+          cmd = ParseArgumentToken(p, ' ', &g_unk009d11a0[g_unk0094d3f4]);
+        }
+      } else if (g_unk009d11a0[g_unk0094d3f4] != 0) {
+        g_unk0094d3f4++;
+      }
+    }
+  } while (*cmd != 0);
+}
+
 extern const GUID PcPlatformPolicyClassId;
 extern const GUID PcPlatformPolicyInterfaceId;
 extern char PcExecutableFilename[];

@@ -346,6 +346,31 @@ void ClassEditorView::Unk7969f0() {
   }
 }
 
+// GLOBAL: LEGOBATMAN 0x009a9224
+extern f32 g_unk009a9224;
+// GLOBAL: LEGOBATMAN 0x029f3d50
+extern NUVEC g_unk029f3d50;
+
+// FUNCTION: LEGOBATMAN 0x00796a50
+i32 Unk796a50(NUVEC *p) {
+  __declspec(align(16)) NUVEC a;
+  __declspec(align(16)) NUVEC d;
+  f32 dist;
+  i32 result = 1;
+
+  if (g_unk009a9224 > 0.0f) {
+    a = g_unk029f3d50;
+    d.x = a.x - p->x;
+    d.y = a.y - p->y;
+    d.z = a.z - p->z;
+    dist = d.x * d.x + d.y * d.y + d.z * d.z;
+    if (dist > g_unk009a9224 * g_unk009a9224) {
+      result = 0;
+    }
+  }
+  return result;
+}
+
 // from saga-pc nu3d/numtl.h (attribs word at 0x40)
 typedef struct numtl_s {
   u8 pad0[0x40];

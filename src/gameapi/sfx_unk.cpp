@@ -1852,6 +1852,129 @@ typedef struct CHARPIVOT_s {
 // GLOBAL: LEGOBATMAN 0x00ad2a54
 static CHARPIVOT *CharPivot;
 
+#include "anim_unk.h"
+
+void FUN_00631040(char *obj, i32 mode, f32 *out);
+
+// STUB: LEGOBATMAN 0x006757a0
+void FUN_006757a0(char *obj, NUVEC *out) {
+  NUVEC a;
+  NUVEC b;
+  f32 bb[12];
+  i32 s;
+  f32 t;
+  char *ctx;
+  char *ctx2;
+  i32 k;
+  if (*(u16 *)(obj + 0x246) == *(u16 *)(obj + 0x15aa)) {
+    return;
+  }
+  ctx = *(char **)(*(char **)(obj + 0x54) + 0x24);
+  if (ctx[0x230] == 0 || (*(u32 *)(ctx + 0x13c) & 0x200000) == 0) {
+    k = ctx[0x20c];
+    if (k == -1) {
+      goto tail;
+    }
+    if (*(i32 *)(*(char **)(obj + 0x50) + 0x14 + k * 4) == 0) {
+      return;
+    }
+    if ((obj[0x1310] & 0x20) == 0) {
+      return;
+    }
+    a.x = *(f32 *)(obj + k * 0x40 + 0xbc8);
+    s = 2;
+    a.z = *(f32 *)(obj + k * 0x40 + 0xbd0);
+    b = a;
+    k = ctx[0x20d];
+    if (k == -1 || *(i32 *)(*(char **)(obj + 0x50) + 0x14 + k * 4) == 0) {
+      goto zero;
+    }
+    b.x = *(f32 *)(obj + k * 0x40 + 0xbc8);
+    s = 4;
+    b.z = *(f32 *)(obj + k * 0x40 + 0xbd0);
+    goto compute;
+  } else {
+    FUN_00631040(obj, 0, bb);
+    b.x = (bb[0] + bb[3]) * 0.5;
+    s = *(u8 *)(*(char **)(*(char **)(obj + 0x54) + 0x24) + 0x230);
+    b.z = (bb[2] + bb[5]) * 0.5;
+    a.x = (bb[6] + bb[9]) * 0.5;
+    a.z = (bb[8] + bb[11]) * 0.5;
+    if (s == 0) {
+      goto tail;
+    }
+    t = 0.5f;
+    if (s != 1) {
+      if (s == 2) {
+        goto zero;
+      }
+      if (s != 3) {
+        goto compute;
+      }
+      t = 1.0f;
+    }
+    goto apply;
+  }
+zero:
+  t = 0.0f;
+  goto apply;
+compute:
+  ctx2 = *(char **)(*(char **)(obj + 0x54) + 0x24);
+  t = (NuFsqrt(*(f32 *)(obj + 0x68) * *(f32 *)(obj + 0x68) +
+               *(f32 *)(obj + 0x70) * *(f32 *)(obj + 0x70)) -
+       *(f32 *)(ctx2 + 0xa8)) /
+      (*(f32 *)(ctx2 + 0xb0) - *(f32 *)(ctx2 + 0xa8));
+  if (0.0f <= t) {
+    if (1.0f < t) {
+      t = 1.0f;
+    }
+  } else {
+    t = 0.0f;
+  }
+  if (s == 5) {
+    t = 1.0f - t;
+  }
+apply:
+  a.x = t * (b.x - a.x) + a.x;
+  a.z = a.z + (b.z - a.z) * t;
+  Unk_006756d0(obj, &a, out);
+  if (s != 0) {
+    return;
+  }
+tail:
+  if (CharPivot != 0) {
+    CHARPIVOT *e = CharPivot;
+    if (e->character_id != -1) {
+      for (;;) {
+        if (*(i16 *)(obj + 0x15b0) == e->character_id) {
+          if (e->action == -1) {
+            break;
+          }
+          f32 *f = AnimPlaying((ANIMPACKET_s *)(obj + 8), e->action, 1, 1);
+          if (f != 0 && !(e->start_frame > *f) && !(e->end_frame < *f)) {
+            break;
+          }
+        }
+        e++;
+        if (e->character_id == -1) {
+          return;
+        }
+      }
+      if (e->locator == -1) {
+        u16 v = *(u16 *)(obj + 0x15aa);
+        *(u16 *)(obj + 0x246) = v;
+        *(u16 *)(obj + 0x5a) = v;
+        *(u16 *)(obj + 0x58) = v;
+        return;
+      }
+      if (*(i32 *)(*(char **)(obj + 0x50) + 0x14 + e->locator * 4) != 0 &&
+          (obj[0x1310] & 0x20) != 0) {
+        Unk_006756d0(obj, (NUVEC *)(obj + e->locator * 0x40 + 0xbc8), out);
+      }
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x006754c0
 void CharPivot_Init(char *file, VARIPTR *buf) {
   i32 count = 0;

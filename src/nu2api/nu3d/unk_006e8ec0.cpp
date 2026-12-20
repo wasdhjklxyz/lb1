@@ -281,6 +281,69 @@ void Unk_006e8cd0(void) {}
 // FUNCTION: LEGOBATMAN 0x006e8ce0
 void __stdcall Unk_006e8ce0(int, int) {}
 
+#include <math.h>
+#include <stdlib.h>
+
+#pragma pack(push, 1)
+struct Unk006e8d00Tga {
+  u8 id_length;     // 0x0
+  u8 colormap_type; // 0x1
+  u8 image_type;    // 0x2: 2 = uncompressed true colour
+  u16 cmap_first;   // 0x3
+  u16 cmap_length;  // 0x5
+  u8 cmap_bits;     // 0x7
+  u16 x_origin;     // 0x8
+  u16 y_origin;     // 0xa
+  u16 width;        // 0xc
+  u16 height;       // 0xe
+  u8 bits;          // 0x10
+  u8 descriptor;    // 0x11
+  u8 pixels[0x4000];
+};
+#pragma pack(pop)
+
+// GLOBAL: LEGOBATMAN 0x029dcc1c
+extern u32 g_unk029dcc1c;
+extern "C" void PCDeviceUnk00531350(void *data, u32 size, void *dest);
+
+// A 64x64 BGRA image of random unit vectors (x, y in b, g, noise in r).
+struct Unk006e8d00Obj {
+  char pad0[0x14];
+  i32 divisor; // 0x14
+  void Unk006e8d00(i32 a, i32 b);
+};
+
+// FUNCTION: LEGOBATMAN 0x006e8d00
+void Unk006e8d00Obj::Unk006e8d00(i32 a, i32 b) {
+  Unk006e8d00Tga tga;
+  i32 i;
+
+  tga.id_length = 0;
+  tga.colormap_type = 0;
+  tga.image_type = 2;
+  tga.cmap_first = 0;
+  tga.cmap_length = 0;
+  tga.cmap_bits = 0;
+  tga.x_origin = 0;
+  tga.y_origin = 0;
+  tga.width = 0x40;
+  tga.height = 0x40;
+  tga.bits = 0x20;
+  tga.descriptor = 0;
+  u8 *p = (u8 *)&tga;
+  for (i = 0x12; i < 0x4012; i += 4) {
+    f32 r = (f32)rand();
+    f32 angle = r * (f64)6.2831855f / 32767.0 / divisor;
+    p[i] = (u8)(cosf(angle) * 127.0 + 128.0);
+    p[i + 1] = (u8)(sinf(angle) * 127.0 + 128.0);
+    i32 rv = rand();
+    p[i + 3] = 0;
+    f32 q = (f32)rv / 32767.0;
+    p[i + 2] = (u8)(q * 255.0);
+  }
+  PCDeviceUnk00531350(&tga, 0x4012, &g_unk029dcc1c);
+}
+
 // FUNCTION: LEGOBATMAN 0x006e8ea0
 void Unk_006e8ea0(void) {}
 

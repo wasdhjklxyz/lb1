@@ -20,6 +20,80 @@ void Unk_InlineUser_00430b90(f32 *v, f32 a, i32 i) {
   NuVec4Set(v, a, a, a, a);
 }
 
+#include "../gameapi/gameobject_unk.h"
+#include "../nu2api/numath/nurand.h"
+
+struct CHEAT_s;
+i32 Cheat_IsOn(CHEAT_s *cheat);
+i32 KillGameObject(GameObject_s *obj, i32 a, i32 b);
+void ReleaseTakeOver(GameObject_s *obj, i32 a);
+void ObjHitObj(GameObject_s *a, GameObject_s *b, i32 c, i32 d, i32 e, i32 f);
+void FUN_0043de90(GameObject_s *obj, i32 a, i32 b, i32 c, f32 d, i32 e, i32 f,
+                  f32 g);
+i32 GetSfxId(const char *name);
+void PlaySfxById(i32 sfx_id, nuvec_s *position);
+void FUN_00636890(nuvec_s *pos, i32 d, i32 type, i32 b, i32 e);
+void FUN_005d52f0(i32 id);
+
+// GLOBAL: LEGOBATMAN 0x009372f0
+extern CHEAT_s g_unk009372f0;
+// GLOBAL: LEGOBATMAN 0x00937230
+extern CHEAT_s g_unk00937230;
+// GLOBAL: LEGOBATMAN 0x00ab056c
+extern nuvec_s v000;
+// GLOBAL: LEGOBATMAN 0x00aca574
+extern i32 VehicleArea;
+// GLOBAL: LEGOBATMAN 0x00960ea0
+extern i32 g_unk00960ea0;
+
+// FUNCTION: LEGOBATMAN 0x00430ca0
+i32 FreezePlayer(GameObject_s *obj, f32 amount, GameObject_s *attacker) {
+  i32 delay;
+
+  obj->velocity = v000;
+  if ((obj->p54->p24->flags14c & 0x100000) != 0) {
+    return 0;
+  }
+  if ((obj->p54->model_flags & 0x2000) != 0 && VehicleArea == 0) {
+    return 0;
+  }
+  if (obj->p1144 != 0 && (((u8 *)obj->p1144)[0x14] & 1) != 0 &&
+      Cheat_IsOn(&g_unk009372f0) != 0) {
+    return 0;
+  }
+  if ((obj->flags1fc & 0x80) != 0 && Cheat_IsOn(&g_unk00937230) != 0) {
+    return 0;
+  }
+  if ((obj->flags140c & 0x80000000) != 0) {
+    return 0;
+  }
+  if (g_unk00960578 == -1 ||
+      (obj->b9db != g_unk00960578 && (obj->flags1418 & 0x4000) == 0)) {
+    ReleaseTakeOver(obj, 1);
+    obj->flags1418 |= 0x4000;
+    obj->f988 = 10.0f;
+    obj->b9db = 0x1e;
+    *(f32 *)((u8 *)obj + 0x99c) = 0.0f;
+    PlaySfxById(GetSfxId("FreezeGun_Hit"), &obj->v80);
+  } else if (obj->f988 < 9.25f) {
+    if (obj->f1534 > 0.0f || (obj->flags1410 & 0x4000000) != 0) {
+      ObjHitObj(attacker, obj, 1, 0, 0, 1);
+    } else {
+      FUN_0043de90(obj, -1, -1, 1, 0.0f, 0, 0, 0.0f);
+      KillGameObject(obj, 2, 0);
+      PlaySfxById(GetSfxId("FreezeGun_Hit"), &obj->v80);
+    }
+    if (obj->b24c == -1) {
+      delay = (50 - (i32)(qrand() * (f64)(-15.0f / 32767.5f))) / 10 * 10;
+    } else {
+      delay = 0;
+    }
+    FUN_00636890(&obj->v80, -1, delay, 0, 1);
+  }
+  FUN_005d52f0(g_unk00960ea0);
+  return 1;
+}
+
 struct Item00430f30 {
   u8 pad0[0x44];
   u8 flags;

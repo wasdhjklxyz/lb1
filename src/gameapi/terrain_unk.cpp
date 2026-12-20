@@ -216,7 +216,14 @@ extern "C" void Text3D(char *text, f32 x, f32 y, f32 z, f32 x_scale,
                        f32 y_scale, f32 z_scale, u32 alignment, u32 red,
                        u32 green, u32 blue);
 extern i32 g_unk009cac28;
-extern i32 g_unk00ab39d0;
+struct StreamState00ab39d0 {
+  i32 abort;   // 0x0
+  f32 timer;   // 0x4
+  i32 target;  // 0x8
+  i32 current; // 0xc
+};
+// GLOBAL: LEGOBATMAN 0x00ab39d0
+extern StreamState00ab39d0 g_unk00ab39d0;
 extern char *LDataList;
 extern f64 g_unk0086a218, g_unk0086a208, g_unk0085c9d8;
 
@@ -225,7 +232,7 @@ void LevelStreaming_DrawDebugText(int idx, float time) {
   char buf[128];
   u32 r, g;
   if (g_unk009cac28 != 0 && bgGetProcActive() != 0) {
-    if (g_unk00ab39d0 != 0) {
+    if (g_unk00ab39d0.abort != 0) {
       NuSPrintf(buf, "Aborting ''%s''", LDataList + idx * 0x150 + 0x40);
       r = 0xff;
       g = 0;
@@ -243,6 +250,63 @@ void LevelStreaming_DrawDebugText(int idx, float time) {
                 g_unk0085c9d8 -
             STATSPOSY,
         1.0f, 0.3f, 0.3f, 0.3f, 0, r, g, 0);
+  }
+}
+
+struct AreaView005c9920 {
+  char pad0[0x7c];
+  u8 flags; // 0x7c
+  char pad7d[7];
+  u8 area; // 0x84
+};
+struct LevelView005c9920 {
+  char pad0[0x64];
+  u32 flags; // 0x64
+};
+struct LDataView005c9920 {
+  char pad0[0xab];
+  char area; // 0xab
+  char pad0ac[0x150 - 0xac];
+};
+struct WorldView005c9920 {
+  char pad0[0x124];
+  i32 unk124; // 0x124
+  char pad128[4];
+  LevelView005c9920 *level; // 0x12c
+  AreaView005c9920 *area;   // 0x130
+};
+
+// GLOBAL: LEGOBATMAN 0x00aca89c
+extern i32 g_unk00aca89c;
+// GLOBAL: LEGOBATMAN 0x00acb6d8
+extern i32 g_unk00acb6d8;
+i32 FUN_005c8410(void *world);
+// GLOBAL: LEGOBATMAN 0x00a95ff0
+extern f32 g_unk00a95ff0;
+extern i32 FUN_005fa160(i32 area);
+
+// FUNCTION: LEGOBATMAN 0x005c8820
+void LevelStreaming_DrawDebugDestination(WorldView005c9920 *world) {
+  char buf[256];
+  i32 idx;
+  if (g_unk009cac28 != 0 && g_unk00aca89c == 0 && world->area != NULL &&
+      (world->area->flags & 8) == 0) {
+    if (FUN_005fa160(world->area->area) != 0 &&
+        ((world->level->flags & 0x1000000) == 0 || g_unk00acb6d8 == 0)) {
+      idx = FUN_005c8410(world);
+      if (idx != -1) {
+        NuSPrintf(buf, "''%s''", LDataList + idx * 0x150 + 0x40);
+        Text3D(buf,
+               (f32)NuSinApprox((u16)(i32)(NuFmod(g_unk00a95ff0, 0.479f) /
+                                           g_unk0086a208 * 65536.0)) *
+                   g_unk0085c9d8,
+               NuSinApprox((u16)(i32)(NuFmod(g_unk00a95ff0, 0.43f) /
+                                      g_unk0086a218 * 65536.0)) *
+                       g_unk0085c9d8 -
+                   STATSPOSY,
+               1.0f, 0.3f, 0.3f, 0.3f, 0, 0xff, 0xff, 0xff);
+      }
+    }
   }
 }
 
@@ -335,7 +399,6 @@ extern void EndUnk009d58f4Section(void);
 extern void PCDeviceSetDefaultRenderStates(void);
 extern i32 FUN_005fa160(i32 area);
 extern char *ADataList;
-extern i32 g_unk00ab39d8, g_unk00ab39dc;
 void FUN_00401866(void *w);
 // FUNCTION: LEGOBATMAN 0x005c9860
 void FUN_005c9860(void) {
@@ -351,12 +414,69 @@ void FUN_005c9860(void) {
   } else {
     LWORLD = &WorldInfo[0];
   }
-  if (FUN_005c9620(LWORLD, g_unk00ab39d8) != 0) {
-    g_unk00ab39dc = g_unk00ab39d8;
+  if (FUN_005c9620(LWORLD, g_unk00ab39d0.target) != 0) {
+    g_unk00ab39d0.current = g_unk00ab39d0.target;
     FUN_00401866(LWORLD);
   }
-  g_unk00ab39dc = -1;
+  g_unk00ab39d0.current = -1;
   if (*(i32 *)((char *)LWORLD + 0x114) != 0) {
-    g_unk009608a8 = g_unk00ab39d8;
+    g_unk009608a8 = g_unk00ab39d0.target;
+  }
+}
+
+// GLOBAL: LEGOBATMAN 0x009cac38
+extern i32 g_unk009cac38;
+// GLOBAL: LEGOBATMAN 0x0096089c
+extern i32 g_unk0096089c;
+// GLOBAL: LEGOBATMAN 0x00ab39e4
+extern i32 g_unk00ab39e4;
+void *Mission_Active(void *ms);
+void bgPostRequest(void *fn, void *par, void *a, void *b);
+void Unk_00719d90Set(i32 v);
+
+// STUB: LEGOBATMAN 0x005c9920
+void FUN_005c9920(WorldView005c9920 *w) {
+  if (g_unk009cac38 != 0 || g_unk00940f40 == 0) {
+    return;
+  }
+  AreaView005c9920 *area = w->area;
+  if (area == NULL) {
+    return;
+  }
+  if ((area->flags & 8) != 0) {
+    return;
+  }
+  if (FUN_005fa160(area->area) == 0) {
+    return;
+  }
+  if (g_unk00aca89c != 0) {
+    return;
+  }
+  if (Mission_Active(NULL) != NULL) {
+    return;
+  }
+  if ((w->level->flags & 0x1000000) != 0 && g_unk00acb6d8 != 0) {
+    return;
+  }
+  g_unk0096089c = -1;
+  if (g_unk00ab39e4 == 0) {
+    g_unk0096089c = FUN_005c8410(w);
+  }
+  if (g_unk00ab39d0.current == -1 && bgGetProcActive() == 0 &&
+      g_unk0096089c != -1 &&
+      g_unk0096089c != WorldInfo_OtherLevel((WORLDINFO *)w) &&
+      ((LDataView005c9920 *)LDataList)[g_unk0096089c].area == w->unk124) {
+    g_unk00ab39d0.timer = 0.0f;
+    g_unk00ab39d0.current = g_unk0096089c;
+    g_unk00ab39d0.target = g_unk0096089c;
+    g_unk00ab39d0.abort = 0;
+    bgPostRequest((void *)FUN_005c9860, NULL, NULL, NULL);
+    return;
+  }
+  if (g_unk00ab39d0.current != -1 && bgGetProcActive() != 0 &&
+      g_unk0096089c != -1 && g_unk0096089c != g_unk00ab39d0.current &&
+      ((LDataView005c9920 *)LDataList)[g_unk0096089c].area == w->unk124) {
+    Unk_00719d90Set(1);
+    g_unk00ab39d0.abort = 1;
   }
 }

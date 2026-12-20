@@ -474,6 +474,118 @@ void FUN_006efba0(Unk006efba0Mtl *m) {
   g_unk009a195c = -1.0f;
 }
 
+class CD3DCore {
+public:
+  void FUN_0052bb00(char a, char b, i32 mode);
+};
+char *Unk_006930b0(u32 index);
+
+// GLOBAL: LEGOBATMAN 0x009d08d0
+extern CD3DCore g_d3dCoreGrab;
+// GLOBAL: LEGOBATMAN 0x0094c0bb
+extern u8 g_unk0094c0bb;
+
+struct Unk006efcf0Obj {
+  u8 pad0[0x40];
+  u8 f40; // 0x40
+  u8 pad41[0x9c - 0x41];
+  u32 f9c; // 0x9c
+  u8 pada0[0x130 - 0xa0];
+  f32 f130; // 0x130
+  u8 pad134[0x1b4 - 0x134];
+  f32 f1b4; // 0x1b4
+  u8 pad1b8[0x1f4 - 0x1b8];
+  i16 f1f4; // 0x1f4
+  u8 pad1f6[0x26e - 0x1f6];
+  u8 f26e; // 0x26e
+  u8 pad26f;
+  u32 f270; // 0x270
+};
+
+// STUB: LEGOBATMAN 0x006efcf0
+void FUN_006efcf0(Unk006efcf0Obj *obj) {
+  char *mtl = Unk_006930b0(obj->f1f4);
+  char a = (obj->f9c & 0xffffff) != 0;
+  u32 x;
+  u32 y;
+
+  if ((obj->f270 & 0x2000) != 0) {
+    g_d3dCoreGrab.FUN_0052bb00(1, 1, 0);
+    x = 1;
+  } else {
+    if ((obj->f40 & 0xf) == 0) {
+      g_d3dCoreGrab.FUN_0052bb00(a, 0, 0);
+      g_d3dCoreGrab.FUN_0052bb00((~*(u32 *)(mtl + 0x5ac) & 2) >> 1, 0, 1);
+      x = (~*(u32 *)(mtl + 0x5ac) & 8) >> 3;
+      g_d3dCoreGrab.FUN_0052bb00(x, x, 3);
+      y = (*(u32 *)(mtl + 0x5ac) & 0x20) >> 5;
+      x = y;
+      goto tail;
+    }
+    if ((obj->f26e & 1) == 0) {
+      g_d3dCoreGrab.FUN_0052bb00(a, 1, 0);
+      g_d3dCoreGrab.FUN_0052bb00((~*(u32 *)(mtl + 0x5ac) & 2) >> 1, 0, 1);
+      g_d3dCoreGrab.FUN_0052bb00((~*(u32 *)(mtl + 0x5ac) & 8) >> 3, 1, 3);
+      x = 1;
+      y = (*(u32 *)(mtl + 0x5ac) & 0x20) >> 5;
+      goto tail;
+    }
+    g_d3dCoreGrab.FUN_0052bb00(a, 1, 0);
+    x = 0;
+  }
+  g_d3dCoreGrab.FUN_0052bb00(1, x, 1);
+  g_d3dCoreGrab.FUN_0052bb00(1, 1, 3);
+  y = 1;
+  x = 1;
+tail:
+  g_d3dCoreGrab.FUN_0052bb00(y, x, 4);
+  if (g_unk0094c0bb == 0) {
+    PCDeviceSetRenderState(0x34, 0);
+    if ((obj->f270 & 0x100) != 0) {
+      g_d3dCoreGrab.FUN_0052bb00(0, 0, 0);
+      return;
+    }
+    g_d3dCoreGrab.FUN_0052bb00(0, 1, 0);
+    return;
+  }
+  x = obj->f270;
+  if ((x & 0x100000) == 0) {
+    i32 lvl = (i32)(obj->f130 / 100.0 * 15.0 + 0.5);
+    if (lvl > 0xf) {
+      lvl = 0xf;
+    }
+    if (obj->f1b4 > 0.0f) {
+      if (obj->f1b4 > 0.6666667f) {
+        lvl |= 0x30;
+      } else if (obj->f1b4 > 0.3333333f) {
+        lvl |= 0x20;
+      } else {
+        lvl |= 0x10;
+      }
+    }
+    y = (x >> 0x16) & 1;
+    if (y != 0) {
+      lvl |= 0x40;
+    }
+    if ((x & 0x100) != 0) {
+      lvl |= 0x80;
+    }
+    if ((obj->f40 & 0xf) == 0 || y != 0) {
+      PCDeviceSetRenderState(0x34, 1);
+      PCDeviceSetRenderState(0xb9, 0);
+      PCDeviceSetRenderState(0x38, 8);
+      PCDeviceSetRenderState(0x37, 3);
+      PCDeviceSetRenderState(0x35, 1);
+      PCDeviceSetRenderState(0x36, 1);
+      PCDeviceSetRenderState(0x39, lvl);
+      PCDeviceSetRenderState(0x3a, -1);
+      PCDeviceSetRenderState(0x3b, -1);
+      return;
+    }
+  }
+  PCDeviceSetRenderState(0x34, 0);
+}
+
 // STUB: LEGOBATMAN 0x006f0050
 void fun_00601630(NUMTL *material, NUMTL *source) {
   MtlView *m = (MtlView *)material;
@@ -1168,6 +1280,97 @@ void Unk72b080::Init(u32 *mem, u32 end) {
   maxv[1] = mx;
   maxv[2] = mx;
   maxv[3] = mx;
+}
+
+struct Unk005909e0Obj {
+  void Add(i32 a, u32 b, u32 c, void *src, i32 size, u8 f, u8 g);
+};
+struct Unk005909b0Obj {
+  void Fn();
+};
+Unk005909e0Obj *Unk_00590970(i32 key);
+
+// GLOBAL: LEGOBATMAN 0x029f3e98
+extern i32 g_unk029f3e98;
+// GLOBAL: LEGOBATMAN 0x029f557c
+extern i32 g_unk029f557c;
+// GLOBAL: LEGOBATMAN 0x029f82b0
+extern f32 g_unk029f82b0[16];
+// GLOBAL: LEGOBATMAN 0x00897c08
+extern i32 g_unk00897c08;
+
+struct Unk0072bd40Obj {
+  u8 pad0[0x10];
+  i32 count; // 0x10
+  u8 pad14[0x30 - 0x14];
+  void *buf30[2]; // 0x30
+  i32 f38;
+  i32 f3c; // 0x3c
+  u8 pad40[4];
+  void *f44; // 0x44
+  u8 pad48[0x74 - 0x48];
+  u32 flags74;                // 0x74
+  struct Unk0072bd40Src *p78; // 0x78
+};
+
+struct Unk0072bd40Src {
+  u8 pad0[0x12c];
+  void *f12c;
+};
+
+// STUB: LEGOBATMAN 0x0072bd40
+void FUN_0072bd40(Unk0072bd40Obj *obj) {
+  __declspec(align(16)) f32 m[16];
+  i32 n;
+  i32 sz;
+  Unk005909e0Obj *o;
+
+  if (g_unk029f3e98 != 0) {
+    g_unk029f82b0[0] = 5.0f;
+    g_unk029f82b0[1] = 5.0f;
+    g_unk029f82b0[2] = -10.0f;
+    g_unk029f82b0[3] = 1.0f;
+    g_unk029f82b0[4] = -5.0f;
+    g_unk029f82b0[6] = -5.0f;
+    g_unk029f82b0[8] = -5.0f;
+    g_unk029f82b0[9] = -5.0f;
+    g_unk029f82b0[10] = -5.0f;
+    g_unk029f82b0[13] = -5.0f;
+    g_unk029f82b0[5] = 5.0f;
+    g_unk029f82b0[12] = 5.0f;
+    g_unk029f82b0[7] = 1.0f;
+    g_unk029f82b0[11] = 1.0f;
+    g_unk029f82b0[15] = 1.0f;
+    g_unk029f82b0[14] = -10.0f;
+    n = (obj->count + 7) / 8;
+    sz = (n * 2 + 0xf) & ~0xf;
+    {
+      f32 *s = (f32 *)&g_unk009a6fd0;
+      m[0] = s[0];
+      m[1] = s[1];
+      m[2] = s[2];
+      m[3] = s[3];
+      m[4] = s[4];
+      m[5] = s[5];
+      m[6] = s[6];
+      m[7] = s[7];
+      m[8] = s[8];
+      m[9] = s[9];
+      m[10] = s[10];
+      m[11] = s[11];
+      m[12] = s[12];
+      m[13] = s[13];
+      m[14] = s[14];
+      m[15] = s[15];
+    }
+    o = Unk_00590970(g_unk029f557c);
+    o->Add((i32)obj->buf30[(obj->flags74 >> 15) & 1], sz, 0, &obj->f3c, 4, 1,
+           1);
+    o->Add((i32)((Unk0072bd40Src *)obj->p78)->f12c, n, 0, &obj->count, 4, 1, 0);
+    o->Add((i32)obj->f44, obj->f3c << 5, 0x100, &m, 0x40, 1, 0);
+    o->Add((i32)g_unk029f82b0, 0x40, 0, &g_unk00897c08, 4, 1, 0);
+    ((Unk005909b0Obj *)o)->Fn();
+  }
 }
 
 // name is a pairing hint (saga-pc-guess): verify
