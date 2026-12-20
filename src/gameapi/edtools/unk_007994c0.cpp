@@ -21,6 +21,8 @@
 
 struct EdClass;
 struct numtx_s;
+// GLOBAL: LEGOBATMAN 0x00969630
+extern f32 g_unk00969630[16];
 
 // LB1 view of the editor object-class interface (saga EdClassInterface).
 class EdClassInterface {
@@ -905,6 +907,11 @@ struct SplinePointList {
   i32 count;               // 0x8
   ~SplinePointList();
 };
+
+// STUB: LEGOBATMAN 0x0079c950
+void FUN_0079c950(f32 *dst) { NuMtxCopyInline(dst, g_unk00969630); }
+
+void FUN_0079c970(f32 *dst) { NuMtxCopyInline(dst, g_unk00969630); }
 
 // FUNCTION: LEGOBATMAN 0x0079c9e0
 SplinePointList::~SplinePointList() {
