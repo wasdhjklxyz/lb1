@@ -778,6 +778,94 @@ Unk00606ea0Inner *Unk_00606ea0(Unk00606ea0Obj *obj, i32 *out) {
   return NULL;
 }
 
+struct WhipTargetObj {
+  i16 id; // 0x00
+  char pad2[0x16 - 2];
+  u8 b16; // 0x16
+};
+
+struct WhipPlayerPart {
+  char pad0[0x148];
+  u32 flags; // 0x148
+};
+
+struct WhipPlayerInner {
+  char pad0[0x24];
+  WhipPlayerPart *part; // 0x24
+};
+
+struct WhipPlayerObj {
+  char pad0[0x54];
+  WhipPlayerInner *inner; // 0x54
+  char pad58[0x19c - 0x58];
+  nuvec_s pos; // 0x19c
+  char pad1a8[0x1fc - 0x1a8];
+  u8 b1fc; // 0x1fc
+  char pad1fd[0x1418 - 0x1fd];
+  u32 f1418; // 0x1418
+};
+
+// GLOBAL: LEGOBATMAN 0x00960de4
+extern i32 g_unk00960de4;
+// GLOBAL: LEGOBATMAN 0x00960de8
+extern i32 g_unk00960de8;
+// GLOBAL: LEGOBATMAN 0x008515d4
+extern f32 g_unk008515d4;
+
+// STUB: LEGOBATMAN 0x00606f10
+i32 FUN_00606f10(WhipTargetObj *obj) {
+  if (obj->b16 != 0) {
+    return 0;
+  }
+  WORLDINFO_s *world = WorldInfo_CurrentlyActive();
+  WHIPPER *ws;
+  i32 which;
+  if (world == NULL || (ws = world->whippers) == NULL) {
+    return 0;
+  }
+  if (world->area != NULL &&
+      (*(u8 *)((char *)world->area + 0x7c) & 0x40) != 0) {
+    return 0;
+  }
+  if (!((g_unk00960de4 != -1 && (which = g_unk00960de4, obj->id == which)) ||
+        (g_unk00960de8 != -1 && (which = g_unk00960de8, obj->id == which)))) {
+    return 0;
+  }
+  {
+    WhipPlayerObj *list[8];
+    i32 n = 0;
+#define WHIP_COLLECT(e)                                                        \
+  {                                                                            \
+    WhipPlayerObj *p = (WhipPlayerObj *)(e);                                   \
+    if (p != NULL && (p->b1fc & 0x80) != 0 &&                                  \
+        (p->inner->part->flags & 0x200) != 0 && (p->f1418 & 0x400000) == 0) {  \
+      list[n++] = p;                                                           \
+    }                                                                          \
+  }
+    for (i32 i = 0; i < 8; i += 4) {
+      WHIP_COLLECT(g_unk00ab3960[i]);
+      WHIP_COLLECT(g_unk00ab3960[i + 1]);
+      WHIP_COLLECT(g_unk00ab3960[i + 2]);
+      WHIP_COLLECT(g_unk00ab3960[i + 3]);
+    }
+#undef WHIP_COLLECT
+    if (n != 0) {
+      WHIPPER *w = ws;
+      for (i32 k = 0; k < world->whipper_count; k++, w++) {
+        if ((which == g_unk00960de4 && w->b6e == 0) ||
+            (which == g_unk00960de8 && w->b6e == 1)) {
+          for (i32 j = 0; j < n; j++) {
+            if (NuVecDistSqr(&list[j]->pos, &w->v1c, 0) < g_unk008515d4) {
+              return 1;
+            }
+          }
+        }
+      }
+    }
+  }
+  return 0;
+}
+
 struct Unk00607140Obj {
   char pad0[0x9d9];
   u8 b9d9;
@@ -814,6 +902,74 @@ i32 Unk_00607140(Unk00607140Obj *obj, i32 flag) {
     return 1;
   }
   return 0;
+}
+
+struct WhipDrawInner {
+  numtx_s mtx; // 0x00, rotation part used; translation at 0x30
+  char pad40[0xb0 - 0x40];
+  char *special; // 0xb0, +0x30 is the special handle
+};
+
+struct WhipDrawObj {
+  char pad0[0x246];
+  u16 f246; // 0x246
+  char pad248[0x988 - 0x248];
+  f32 f988;
+  f32 f98c;
+  char pad990[0x998 - 0x990];
+  f32 f998;
+  char pad99c[0x9bc - 0x99c];
+  WhipDrawInner *inner; // 0x9bc
+  char pad9c0[0x9ca - 0x9c0];
+  u16 f9ca; // 0x9ca
+  char pad9cc[0x9d9 - 0x9cc];
+  u8 mode; // 0x9d9
+  char pad9da[0x9e4 - 0x9da];
+  u8 flags; // 0x9e4
+};
+
+void NuMtxSetIdentity(numtx_s *m);
+void FUN_00643aa0(char *obj, void *m, nuvec_s *out);
+void FUN_00643d10(char *obj, f32 *out, f32 offset);
+void QuatInterpolateRotationMatrix(void *result, void *first, void *second,
+                                   f32 fraction);
+i32 NuSpecialDrawAt(void *sp, numtx_s *mtx);
+
+// FUNCTION: LEGOBATMAN 0x006071b0
+void FUN_006071b0(WhipDrawObj *o) {
+  numtx_s scratch, rotY, res, A;
+  nuvec_s add, start, off;
+  if (o->mode == 6 && (o->flags & 0x40) != 0 && o->inner != NULL) {
+    FUN_00643aa0((char *)o, &scratch, &add);
+    start = *(nuvec_s *)&o->inner->mtx.m30;
+    NuMtxSetIdentity(&A);
+    u32 *src = (u32 *)o->inner;
+    u32 *dst = (u32 *)&A;
+    dst[0] = src[0];
+    dst[1] = src[1];
+    dst[2] = src[2];
+    dst[4] = src[4];
+    dst[5] = src[5];
+    dst[6] = src[6];
+    dst[8] = src[8];
+    dst[9] = src[9];
+    dst[10] = src[10];
+    FUN_00643d10((char *)o, &off.x, 0.0f);
+    NuVecAdd(&off, &off, &add);
+    NuMtxSetRotationY(&rotY, o->f9ca + o->f246);
+    f32 t;
+    if (o->f998 > o->f988) {
+      t = (o->f98c - o->f988) / (o->f998 - o->f988);
+    } else {
+      t = 1.0f;
+    }
+    QuatInterpolateRotationMatrix(&res, &A, &rotY, t);
+    res.m30 = t * (off.x - start.x) + start.x;
+    res.m31 = t * (off.y - start.y) + start.y +
+              NuSinApprox((i32)(t * 32768.0)) * 0.25;
+    res.m32 = start.z + (off.z - start.z) * t;
+    NuSpecialDrawAt(o->inner->special + 0x30, &res);
+  }
 }
 
 struct CHARACTERMODEL_s;

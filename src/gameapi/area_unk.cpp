@@ -492,6 +492,70 @@ LEVELDATA *Area_FindNextPlayLevel(i32 levelIdx) {
   return level;
 }
 
+struct AreaExtraModel {
+  i16 *model_list; // 0x0
+  i32 type;        // 0x4
+  i16 *extra_id;   // 0x8
+};
+
+struct AreaGCDataView {
+  char pad0[0x22b];
+  i8 movement_type; // 0x22b
+  char pad22c[0x240 - 0x22c];
+};
+
+extern "C" i32 InModelList(APICHARACTERMODELLIST_s *list, i32 id,
+                           i32 *out_index);
+// GLOBAL: LEGOBATMAN 0x00aca45c
+extern APICHARACTERMODELLIST_s Area_PlayerModelList[];
+// GLOBAL: LEGOBATMAN 0x00acb82c
+extern AreaGCDataView *GCDataList;
+
+// STUB: LEGOBATMAN 0x005fb300
+void AddToModelList(APICHARACTERMODELLIST_s *list, i32 *count, i32 max, i32 id,
+                    i32 type, AreaExtraModel *extra, u8 flag) {
+  i32 index;
+  i32 sel;
+  i16 *m;
+  i16 *e;
+  i16 v;
+
+  if (InModelList(list, id, &index) != 0) {
+    if (type == 2) {
+      list[index].load = 2;
+    }
+  } else if (*count < max) {
+    list[*count].model_id = (i16)id;
+    list[*count].load = (u8)type;
+    list[*count].pad03 = flag;
+    *count = *count + 1;
+    list[*count].model_id = -1;
+  }
+  if (extra != 0 && list != Area_PlayerModelList && type != 0) {
+    sel = -1;
+    for (; (m = extra->model_list) != 0 || extra->type != -1; extra++) {
+      if ((e = extra->extra_id) != 0 && (v = *e) != -1) {
+        if (m != 0) {
+          if (*m != -1 && id == *m) {
+            sel = v;
+          }
+        } else if (GCDataList[id].movement_type == extra->type) {
+          sel = v;
+        }
+        if (sel != -1 && *count < max) {
+          if (InModelList(list, sel, 0) == 0) {
+            list[*count].model_id = (i16)sel;
+            list[*count].load = (u8)type;
+            list[*count].pad03 = 2;
+            *count = *count + 1;
+            list[*count].model_id = -1;
+          }
+        }
+      }
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x005fc2b0
 void DumpAreaData(i32 mode, i32) {
   if (big_icon_scene != 0) {

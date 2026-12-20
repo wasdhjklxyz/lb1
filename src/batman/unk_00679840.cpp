@@ -103,6 +103,7 @@ class WorldMapBase {
 public:
   static void parse_worldmap_end(NUFPAR *fp);
   static void parse_levelpath(NUFPAR *fp);
+  static void parse_location(NUFPAR *fp);
   static void parse_reversedirection(NUFPAR *fp);
   static void parse_zoomplaybackminmax(NUFPAR *fp);
   static void parse_zoominteractiveminmax(NUFPAR *fp);
@@ -132,6 +133,7 @@ public:
   void ZoomFull(f32 duration);
   void UpdatePointer(f32 dt);
   void Unk00679170(f32 dt);
+  void ToggleInteractive(int a, int b);
   void Unk006792c0(f32 dt);
   // Slots 0..16 as in InteractiveDisplay (src/batman/unk_006000c0.cpp).
   virtual void InitializePerm(char *name, variptr_u *buf, variptr_u *end);
@@ -192,10 +194,17 @@ public:
   VuVec zoom_to;     // 0x8e0
   f32 fade_target;   // 0x8f0
   f32 fade_duration; // 0x8f4
-  u8 pad8f8[0x910 - 0x8f8];
+  u8 pad8f8[0x900 - 0x8f8];
+  VuVec v900;       // 0x900
   VuVec camera_pos; // 0x910
   f32 f920;         // 0x920
-  u8 pad924[0x958 - 0x924];
+  i32 i924;         // 0x924
+  i32 location_idx; // 0x928
+  u8 pad92c[0x930 - 0x92c];
+  VuVec v930; // 0x930
+  VuVec v940; // 0x940
+  i32 i950;   // 0x950
+  u8 pad954[0x958 - 0x954];
   nugscn_s *scene; // 0x958
   struct {
     i32 a, b, c;
@@ -575,6 +584,117 @@ void WorldMapBase::Update(f32 dt) {
   UpdateLocationNodesScale(dt, 0);
   Unk00679170(dt);
   Unk006792c0(dt);
+}
+
+// GLOBAL: LEGOBATMAN 0x0086efe0
+extern f32 g_unk0086efe0;
+// GLOBAL: LEGOBATMAN 0x00859b64
+extern f32 g_unk00859b64;
+
+// STUB: LEGOBATMAN 0x0067a3e0
+void WorldMapBase::ToggleInteractive(int a, int b) {
+  i950 = -1;
+  if (IsInteractiveMode() != 0) {
+    if (a != 0) {
+      FadeOut(g_unk0086efe0);
+      fade_target = fade_target - (f64)0.2f;
+      return;
+    }
+    mode = 0;
+    return;
+  }
+  UpdateLocationNodesScale(0.0f, 1);
+  i924 = 0;
+  i32 id;
+  if (GetLastCompletedLocationId() + 1 < 0)
+    id = 0;
+  else
+    id = GetLastCompletedLocationId() + 1;
+  location_idx = id;
+  f8b4 = GetTotalDistance(0, location_idx);
+  v940.x = 0.0f;
+  v940.y = 0.0f;
+  v940.z = 0.0f;
+  v940.w = 1.0f;
+  if (b != 0)
+    v930 = locations[location_idx].pos;
+  camera_pos = GetDefaultCameraPosition();
+  v900.x = 0.0f;
+  v900.y = 0.0f;
+  v900.z = 0.0f;
+  v900.w = 1.0f;
+  f32 inv = 1.0f / zoom_interactive_max;
+  mode = 1;
+  fade_mode = 1;
+  f920 = inv;
+  fade_end = 1.0f;
+  fade_duration = g_unk0086efe0;
+  fade_target = g_unk00859b64;
+  fade_from = alpha;
+  Unk00679170(0.0f);
+}
+
+// GLOBAL: LEGOBATMAN 0x008515b0
+extern f32 g_unk008515b0;
+WMAREA_s *Area_FindByName(char *name, i32 *unk);
+
+struct WorldMapInfoView {
+  i32 cur; // 0x360
+  u8 pad4[0x10 - 4];
+  WorldMapLocation locations[16];
+  i32 count; // 0x870
+};
+
+// STUB: LEGOBATMAN 0x0067a590
+void WorldMapBase::parse_location(NUFPAR *fp) {
+  WorldMapBase *map = pCurrentLoadDataMap;
+  WorldMapInfoView *info = (WorldMapInfoView *)&map->i360;
+  WorldMapLocation *loc = &info->locations[info->count];
+  WorldMapLocation tmp;
+  tmp.pos.z = 0.0f;
+  tmp.pos.y = 0.0f;
+  tmp.pos.x = 0.0f;
+  tmp.v10.z = 0.0f;
+  tmp.v10.y = 0.0f;
+  tmp.v10.x = 0.0f;
+  tmp.f24 = g_unk008515b0;
+  tmp.scale = 1.0f;
+  info->count++;
+  tmp.area = 0;
+  tmp.complete = 0;
+  tmp.open = 0;
+  tmp.type = 0;
+  tmp.scaling = 0;
+  tmp.i2c = -1;
+  tmp.id = -1;
+  *loc = tmp;
+  loc->i44 = (i32)map;
+  while (NuFParGetWord(fp) != 0) {
+    if (NuStrICmp(fp->word_buf, "position") == 0) {
+      loc->pos.x = NuFParGetFloat(fp);
+      loc->pos.y = NuFParGetFloat(fp);
+    } else if (NuStrICmp(fp->word_buf, "nameoffset") == 0) {
+      loc->v10.x = NuFParGetFloat(fp);
+      loc->v10.y = NuFParGetFloat(fp);
+    } else if (NuStrICmp(fp->word_buf, "levelfilename") == 0 &&
+               NuFParGetWord(fp) != 0) {
+      loc->area = Area_FindByName(fp->word_buf, 0);
+      if (loc->area != 0 && (loc->area->flags & 0x40) != 0)
+        info->cur = info->count - 1;
+    } else if (NuStrICmp(fp->word_buf, "levelloadtime") == 0) {
+      loc->f24 = NuFParGetFloat(fp);
+    } else if (NuStrICmp(fp->word_buf, "nextleggoby") == 0 &&
+               NuFParGetWord(fp) != 0) {
+      if (NuStrICmp(fp->word_buf, "GOBY_BIPED") == 0)
+        loc->type = 1;
+      else
+        loc->type = NuStrICmp(fp->word_buf, "GOBY_TELEPORT") == 0 ? 2 : 0;
+    } else if (NuStrICmp(fp->word_buf, "arriveatbycutscene") == 0) {
+      loc->i2c = NuFParGetInt(fp);
+    } else if (NuStrICmp(fp->word_buf, "cutscenelocationid") == 0) {
+      loc->id = NuFParGetInt(fp);
+    }
+  }
 }
 
 // Keeps the header-static copies above alive until their real callers are

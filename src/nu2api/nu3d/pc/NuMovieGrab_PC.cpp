@@ -776,6 +776,60 @@ void FUN_006ea930() {
   }
 }
 
+extern i32 g_shadowMethod;
+extern "C" void PCDeviceSetWorldIdentity(void);
+extern u8 g_unk0094c0a4;
+extern i32 g_unk029f4630;
+extern void *g_unk029dcc40;
+void FUN_00727880(i32 a, i32 b);
+
+// STUB: LEGOBATMAN 0x006ea9b0
+void FUN_006ea9b0() {
+  i32 z = 0;
+  if (g_unk0094c0a4 != z && g_shadowMethod == 1 && g_unk029f4630 != z) {
+    FUN_00727880(0x80, z);
+    PCDeviceSetVertexShader(0);
+    PCDeviceSetPixelShader(0);
+    PCDeviceSetTexture(0, 0);
+    PCDeviceSetWorldIdentity();
+    PCDeviceSetVertexDeclaration(g_unk029dcc40);
+    PCDeviceSetRenderState(0xe, z);
+    PCDeviceSetRenderState(7, 1);
+    PCDeviceSetRenderState(0x17, 4);
+    PCDeviceSetRenderState(0xf, z);
+    PCDeviceSetRenderState(0x1b, 1);
+    PCDeviceSetRenderState(0x13, 1);
+    PCDeviceSetRenderState(0x14, 2);
+    g_d3dCoreGrab.FUN_0052bb00(1, 1, 0);
+    PCDeviceSetRenderState(0x34, 1);
+    PCDeviceSetRenderState(0xb9, 0);
+    PCDeviceSetRenderState(0x38, 8);
+    PCDeviceSetRenderState(0x37, 1);
+    PCDeviceSetRenderState(0x35, 1);
+    PCDeviceSetRenderState(0x36, 1);
+    PCDeviceSetRenderState(0x39, 0xff);
+    PCDeviceSetRenderState(0x3a, 0xff);
+    PCDeviceSetRenderState(0x3b, 0xff);
+    PCDeviceSetRenderState(0x16, 2);
+    PCDeviceSetRenderState(0x36, 4);
+    FUN_006ea930();
+    PCDeviceSetRenderState(0x16, 3);
+    PCDeviceSetRenderState(0x36, 5);
+    FUN_006ea930();
+    PCDeviceSetRenderState(0x1b, 0);
+    g_d3dCoreGrab.FUN_0052bb00(0, 0, 0);
+    MovieGrab_SetupQuadState();
+    PCDeviceSetRenderState(7, 1);
+    PCDeviceSetRenderState(0x34, 0);
+    PCDeviceSetRenderState(0xe, 1);
+    PCDeviceSetRenderState(0x1b, 0);
+    PCDeviceSetRenderState(0x16, 3);
+  }
+  g_unk029f463c = 0;
+  g_unk029f4634 = 0;
+  g_unk029f4630 = 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x006eab50
 void FUN_006eab50() { PCDeviceReleaseTexture(&g_unk029dcc44); }
 

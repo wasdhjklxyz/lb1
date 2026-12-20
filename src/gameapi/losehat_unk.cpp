@@ -131,9 +131,74 @@ void FUN_00684ad0(nuvec_s *out, nuvec_s *v, i32 a);
 void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 void FUN_0065bb40(void *);
 void FUN_005f7cc0(void *);
-void FUN_0065bed0(void *);
+i32 FUN_0065bed0(void *part);
 void FUN_005f7bb0(void *);
 void FUN_005f8a10(void *);
+
+struct HatPartDraw {
+  u8 pad0[0x30];
+  nuvec_s pos; // 0x30
+  u8 pad3c[0x148 - 0x3c];
+  u32 flags;    // 0x148
+  u32 hasLight; // 0x14c
+  u8 special[0x21a - 0x150];
+  u8 f21a;
+};
+
+// GLOBAL: LEGOBATMAN 0x00a361b0
+extern char *Part;
+
+// GLOBAL: LEGOBATMAN 0x009631cc
+extern i32 g_unk009631cc;
+// GLOBAL: LEGOBATMAN 0x00966734
+extern f32 g_unk00966734[];
+// GLOBAL: LEGOBATMAN 0x00a96020
+extern f32 g_unk00a96020;
+// GLOBAL: LEGOBATMAN 0x008514d0
+extern f32 g_unk008514d0;
+
+i32 FUN_005f7d00(void *part);
+void SetLevelLights(void *set, f32 scale);
+i32 NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
+void NuMtxSetRotationZ(numtx_s *m, i32 a);
+void NuMtxMulR(numtx_s *m, numtx_s *m0, numtx_s *m1);
+void NuMtxTranslate(numtx_s *m, nuvec_s *v);
+float NuFmod(float a, float b);
+
+// STUB: LEGOBATMAN 0x0065bed0
+// Part draw callback: lights the part, draws its special, and draws the
+// level object marker rotating beside it.
+i32 FUN_0065bed0(void *vp) {
+  HatPartDraw *p = (HatPartDraw *)vp;
+  numtx_s m;
+  f32 sign;
+  i32 r = FUN_005f7d00(p);
+  if (r != 0 && (p->flags & 2) != 0 && (p->f21a & 0x20) != 0) {
+    p->flags &= ~0x200;
+    if (p->hasLight != 0) {
+      u16 t;
+      u32 idx = (u32)((char *)p - Part) / 0x250;
+      m = *(numtx_s *)p;
+      SetLevelLights(g_unk00960894->rtl_set, g_unk00966734[(i32)(idx & 3)]);
+      if (NuSpecialDrawAt((nuhspecial_s *)p->special, &m) != 0) {
+        p->flags |= 0x600;
+        if (g_unk009631cc != -1 &&
+            g_unk00960894->lev_objs[g_unk009631cc].active != 0) {
+          sign = (idx & 1) ? 1.0f : g_unk008514d0;
+          t = (u16)(NuFmod(g_unk00a96020, 15.0f) / 15.0 * 65536.0);
+          i32 ang = (i32)((((i32)(idx & 3) << 14) - t) * sign);
+          NuMtxSetRotationZ(&m, ang);
+          NuMtxMulR(&m, &m, (numtx_s *)((u8 *)g_unk0095f624 + 0xb8));
+          NuMtxTranslate(&m, &p->pos);
+          NuSpecialDrawAt(&g_unk00960894->lev_objs[g_unk009631cc].special, &m);
+        }
+      }
+      SetLevelLights(g_unk00960894->rtl_set, 1.0f);
+    }
+    r = 0;
+  }
+  return r;
+}
 
 // FUNCTION: LEGOBATMAN 0x0065c0b0
 void Unk0065c0b0(void *mtx, nuvec_s *vel, GameObject_s *object, i32 b) {
@@ -162,7 +227,7 @@ void Unk0065c0b0(void *mtx, nuvec_s *vel, GameObject_s *object, i32 b) {
   params.owner_byte = *(u8 *)((char *)o + 0x259);
   params.fd4 = 0x22;
   params.f50 = FUN_005f7cc0;
-  params.f58 = FUN_0065bed0;
+  params.f58 = (void (*)(void *))FUN_0065bed0;
   params.f3c = FUN_005f7bb0;
   params.f40 = FUN_005f8a10;
   char *r = (char *)AddPart(&params);

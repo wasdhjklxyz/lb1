@@ -115,8 +115,8 @@ struct Unk659a20Climb {
 };
 extern i32 g_unk009604bc;
 extern i32 g_unk009604b8;
-extern i32 g_unk00961928;
-extern i32 g_unk0096192c;
+extern i16 g_unk00961928;
+extern i16 g_unk0096192c;
 extern Unk659a20Climb ClimbTypes[];
 i32 ClimbType_Allowed(void *obj, u32 type);
 u16 GamePad_InputAngle(void *object, void *pad);
@@ -218,6 +218,111 @@ i32 FUN_00659cc0(void *a, Unk00659cc0Data *data, void **out) {
   return 0;
 }
 
+struct Unk659d40Model {
+  char pad0[0xc];
+  void **anims; // 0x0c
+};
+struct Unk659d40Part {
+  char pad0[0x24];
+  struct {
+    char pad0[0x14c];
+    u8 f14c;
+  } *f24;
+};
+struct Unk659d40Obj {
+  char pad0[0x50];
+  Unk659d40Model *f50;
+  Unk659d40Part *f54;
+  u16 f58;
+  u16 f5a;
+  char pad5c[0x246 - 0x5c];
+  u16 f246;
+  char pad248[0x998 - 0x248];
+  f32 f998;
+  char pad99c[0x9d0 - 0x99c];
+  i16 f9d0;
+  char pad9d2[0x9db - 0x9d2];
+  i8 b9db;
+  char pad9dc[0x112c - 0x9dc];
+  f32 *f112c;
+  char pad1130[0x1440 - 0x1130];
+  f32 f1440;
+  char pad1444[0x1448 - 0x1444];
+  f32 f1448;
+  char pad144c[0x15c0 - 0x144c];
+  u8 b15c0;
+};
+
+// GLOBAL: LEGOBATMAN 0x00961924
+extern i16 g_unk00961924;
+// GLOBAL: LEGOBATMAN 0x00857e00
+extern f32 g_unk00857e00;
+// GLOBAL: LEGOBATMAN 0x0085cc50
+extern f32 g_unk0085cc50;
+// GLOBAL: LEGOBATMAN 0x008510a4
+extern f32 g_unk008510a4;
+// GLOBAL: LEGOBATMAN 0x00a95fe0
+extern f32 FRAMETIME;
+f32 PushingTowardsAngle(u16 input_angle, u16 direction);
+f32 AnimSpeedZ(void *model, i32 animation);
+f32 FUN_00659c90(void *obj);
+
+// STUB: LEGOBATMAN 0x00659d40
+i32 FUN_00659d40(Unk659d40Obj *obj, u16 input) {
+  u16 ang = obj->f5a;
+  obj->f1440 = NuSinApprox(ang);
+  obj->f1448 = NuSinApprox(ang + 0x4000);
+  u16 side = (u16)(ang + 0x4000);
+  f32 a = PushingTowardsAngle(input, side);
+  f32 b = PushingTowardsAngle(input, obj->f5a);
+  f32 speed = 0.0f;
+  if (obj->f112c[10] == 0.0f) {
+    obj->f9d0 = g_unk00961924;
+  } else {
+    f32 lim = NuSinApprox(0x6aaa);
+    if (a <= lim) {
+      if (-lim <= a) {
+        if ((f64)b < NuSinApprox(0x5555)) {
+          obj->f9d0 = g_unk00961924;
+          obj->f998 = obj->f998 + FRAMETIME;
+          if (g_unk0085cc50 < obj->f998) {
+            obj->f998 = FUN_00659c90(obj);
+            return 0;
+          }
+          goto after;
+        }
+        obj->f9d0 = g_unk00961924;
+      } else if (g_unk00961928 == -1 || obj->f50->anims[g_unk00961928] == 0) {
+        speed = g_unk00857e00;
+      } else {
+        obj->f9d0 = g_unk00961928;
+        speed = -AnimSpeedZ(obj->f50, g_unk00961928);
+      }
+    } else if (g_unk0096192c == -1 || obj->f50->anims[g_unk0096192c] == 0) {
+      speed = g_unk008510a4;
+    } else {
+      obj->f9d0 = g_unk0096192c;
+      speed = AnimSpeedZ(obj->f50, g_unk0096192c);
+    }
+  }
+  obj->f998 = 0.0f;
+after:
+  if (obj->b9db == g_unk009604a4 && obj->b15c0 == 0) {
+    if ((obj->f54->f24->f14c & 4) == 0) {
+      u16 w = obj->f5a + 0x8000;
+      obj->f246 = w;
+      obj->f58 = w;
+      obj->f5a = w;
+    }
+    obj->b9db = (i8)0xff;
+  }
+  if (speed != 0.0f) {
+    obj->f1440 = NuSinApprox(side) * speed + obj->f1440;
+    obj->f1448 = NuSinApprox(side + 0x4000) * speed + obj->f1448;
+  }
+  return 0;
+}
+
 struct Unk659fb0Info {
   char pad0[8];
   u64 flags;
@@ -237,7 +342,6 @@ struct Unk659fb0Obj {
 extern Unk659fb0Info *CInfo;
 extern i32 g_unk009604bc;
 void GameCam_Blend(void *camera, f32 duration, f32 curve, i32 mode);
-void FUN_00659c90(Unk659fb0Obj *obj);
 
 // STUB: LEGOBATMAN 0x00659fb0
 void FUN_00659fb0(Unk659fb0Obj *obj) {
