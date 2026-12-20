@@ -75,6 +75,8 @@ public:
   void FUN_0052b2f0(char flag);
   void FUN_0052b370(char flag);
   void FUN_0052b3f0(char flag);
+  void FUN_0052b470(f32 *mtx, f32 fov, f32 width, f32 depth, f32 farDepth,
+                    char flag);
   void FUN_0052bb00(char a, char b, i32 mode);
   void SetViewport(const D3DVIEWPORT9 *vp);
   i32 FUN_0052bac0();
@@ -84,10 +86,13 @@ public:
   i32 FUN_0052bae0();
   void FUN_0052d040();
   void FUN_0052b7b0();
+  void FUN_0052b8b0();
   void FUN_0052d130(struct RtView *rt, i32 index);
   void FUN_0052bb90(i32 index, IDirect3DSurface9 *surface);
   i32 FUN_0052be50();
+  u32 FUN_0052bec0();
   void FUN_0052ddc0(char skip);
+  void FUN_0052df40(u32 color);
 
   u8 pad0[4];
   IDirect3D9 *d3d;          // 0x004
@@ -862,6 +867,96 @@ void CD3DCore::FUN_0052b3f0(char flag) {
   }
 }
 
+struct Unk_VtObj2;
+void FUN_005314f0(i32 a, i32 b, i32 c, i32 d, Unk_VtObj2 *o);
+struct Unk_VtObj;
+i32 FUN_00531520(Unk_VtObj *o);
+// GLOBAL: LEGOBATMAN 0x00851018
+extern f64 g_unk00851018;
+// GLOBAL: LEGOBATMAN 0x00856f30
+extern f64 g_unk00856f30;
+
+// STUB: LEGOBATMAN 0x0052b470
+void CD3DCore::FUN_0052b470(f32 *mtx, f32 fov, f32 width, f32 depth,
+                            f32 farDepth, char flag) {
+  f32 *lock;
+  f32 *v;
+  f32 half;
+  f32 w;
+  f32 r;
+  f32 tmp[4];
+  __declspec(align(16)) f32 m[16];
+  f64 t;
+  f32 *p;
+  i32 n;
+  i32 ang;
+  if (flag == 0) {
+    half = (f32)(fov * g_unk00851018);
+    ang = (i32)(half * g_unk00856f30);
+    t = NuSinApprox(ang) * depth;
+    lock = 0;
+    half = (f32)(t / NuSinApprox(ang + 0x4000));
+    w = half * width;
+    r = farDepth / depth;
+    FUN_005314f0(0, 0, (i32)&lock, 0x2000,
+                 *(Unk_VtObj2 **)((u8 *)this + 0x6b8));
+    v = lock;
+    v[0] = -w;
+    v[1] = -half;
+    v[2] = depth;
+    v[3] = 1.0f;
+    v[7] = 1.0f;
+    v[4] = -w;
+    v[5] = half;
+    v[6] = depth;
+    v[8] = w;
+    v[9] = half;
+    v[10] = depth;
+    v[0xb] = 1.0f;
+    v[0xf] = 1.0f;
+    v[0xc] = w;
+    v[0xd] = -half;
+    v[0xe] = depth;
+    NuVecScaleInline(tmp, v, r);
+    NuVec4Copy(v + 0x10, tmp);
+    NuVecScaleInline(tmp, v + 4, r);
+    NuVec4Copy(v + 0x14, tmp);
+    NuVecScaleInline(tmp, v + 8, r);
+    NuVec4Copy(v + 0x18, tmp);
+    NuVecScaleInline(tmp, v + 0xc, r);
+    NuVec4Copy(v + 0x1c, tmp);
+    p = v;
+    n = 8;
+    do {
+      p[3] = 1.0f;
+      m[0] = mtx[0];
+      m[1] = mtx[1];
+      m[2] = mtx[2];
+      m[3] = mtx[3];
+      m[4] = mtx[4];
+      m[5] = mtx[5];
+      m[6] = mtx[6];
+      m[7] = mtx[7];
+      m[8] = mtx[8];
+      m[9] = mtx[9];
+      m[10] = mtx[10];
+      m[11] = mtx[11];
+      m[12] = mtx[12];
+      m[13] = mtx[13];
+      m[14] = mtx[14];
+      m[15] = mtx[15];
+      NuVecMtxTransformInline(p, p, m);
+      p += 4;
+      n--;
+    } while (n != 0);
+    FUN_00531520(*(Unk_VtObj **)((u8 *)this + 0x6b8));
+  }
+  PCDeviceSetFVFPc(0x4002);
+  PCDeviceSetStreamSource(0, *(void **)((u8 *)this + 0x6b8), 0, 0x10);
+  PCDeviceSetIndices(ib6ac);
+  PCDeviceDrawIndexedPrimitive(4, 0, 0, 8, 0, 0xc);
+}
+
 // FUNCTION: LEGOBATMAN 0x0052b750
 void CD3DCore::SetViewport(const D3DVIEWPORT9 *vp) {
   device->SetViewport(vp);
@@ -895,6 +990,162 @@ void CD3DCore::FUN_0052b7b0() {
   viewport.MinZ = 0.0f;
   viewport.MaxZ = 1.0f;
   NuVpSubmit(&viewport);
+}
+
+struct PCSettingsView3 {
+  void SetV(i32 v);
+  void FUN_00524330();
+};
+extern PCSettingsView3 g_PCSettings;
+struct Unk52b8b0Settings {
+  void SetFlag(bool v);
+};
+struct Unk52b8b0View {
+  u8 p0[0x638];
+  i32 f638;
+  u8 p63c[0x65c - 0x63c];
+  u32 f65c;
+  u32 f660;
+  u8 p664[0x674 - 0x664];
+  u16 f674;
+  u8 p676[0x70c - 0x676];
+  u32 list[14];
+  u32 f744;
+};
+// GLOBAL: LEGOBATMAN 0x0094c096
+extern u8 g_unk0094c096;
+// GLOBAL: LEGOBATMAN 0x0094c098
+extern u8 g_unk0094c098;
+// GLOBAL: LEGOBATMAN 0x0094c099
+extern u8 g_unk0094c099;
+// GLOBAL: LEGOBATMAN 0x0094c09c
+extern i32 g_shadowMethod;
+// GLOBAL: LEGOBATMAN 0x0094c0a8
+extern i32 g_unk0094c0a8;
+// GLOBAL: LEGOBATMAN 0x0094c0ac
+extern i32 g_unk0094c0ac;
+// GLOBAL: LEGOBATMAN 0x0094c0b0
+extern u8 g_unk0094c0b0;
+// GLOBAL: LEGOBATMAN 0x0094c0b1
+extern u8 g_unk0094c0b1;
+// GLOBAL: LEGOBATMAN 0x0094c0b3
+extern u8 g_unk0094c0b3;
+// GLOBAL: LEGOBATMAN 0x0094c0b5
+extern u8 g_unk0094c0b5;
+// GLOBAL: LEGOBATMAN 0x0094c0b7
+extern u8 g_unk0094c0b7;
+// GLOBAL: LEGOBATMAN 0x0094c0b9
+extern u8 g_unk0094c0b9;
+// GLOBAL: LEGOBATMAN 0x0094c0bb
+extern u8 g_unk0094c0bb;
+// GLOBAL: LEGOBATMAN 0x009d10c4
+extern i32 g_unk009d10c4;
+
+// STUB: LEGOBATMAN 0x0052b8b0
+void CD3DCore::FUN_0052b8b0() {
+  Unk52b8b0View *v = (Unk52b8b0View *)this;
+  i32 mode;
+  u32 n;
+  i32 a8;
+  ((Unk52b8b0Settings *)&g_PCSettings)->SetFlag(true);
+  g_unk0094c098 = 1;
+  g_unk0094c099 = 1;
+  a8 = g_unk0094c0ac;
+  g_unk0094c0a8 = a8;
+  g_unk0094c0b1 = 1;
+  g_unk0094c0b3 = 1;
+  g_unk0094c0b5 = 1;
+  g_unk0094c0b7 = 1;
+  g_unk0094c0b9 = 0;
+  if (g_unk0094c0bb != 0) {
+    mode = 2;
+    g_shadowMethod = mode;
+    a8 = mode;
+    g_unk0094c0a8 = a8;
+  } else {
+    mode = 1;
+    g_shadowMethod = 1;
+    if (a8 == 2) {
+      a8 = 1;
+      g_unk0094c0a8 = a8;
+    }
+    g_unk0094c0b0 = 0;
+    g_unk0094c099 = 0;
+    g_unk0094c0b5 = 0;
+    g_unk0094c0b7 = 0;
+    g_unk0094c098 = 0;
+    g_unk0094c0b3 = 0;
+  }
+  if (g_unk009d10c4 <= 2) {
+    if (mode > 1) {
+      mode = 1;
+      g_shadowMethod = 1;
+    }
+    g_unk0094c099 = 0;
+    if (a8 >= 2) {
+      a8 = 1;
+      g_unk0094c0a8 = a8;
+      g_unk0094c0b0 = 0;
+    }
+  }
+  if (v->f638 != 0) {
+    if (mode > 1) {
+      g_shadowMethod = 0;
+    }
+    g_unk0094c099 = 0;
+    if (a8 >= 2) {
+      a8 = 0;
+      g_unk0094c0a8 = a8;
+      g_unk0094c0b0 = 0;
+    }
+  }
+  v->f65c = 1;
+  v->f660 = 1;
+  if (g_shadowMethod == 2 || g_unk0094c0a8 >= 2) {
+    v->f65c = 0x21;
+    v->f660 = 0x33;
+  }
+  if (g_unk0094c096 != 0) {
+    v->f65c |= 4;
+  }
+  if (g_unk0094c0b1 != 0) {
+    v->f65c |= 0x80;
+  }
+  if (g_unk0094c0b3 != 0) {
+    v->f65c |= 0x200;
+  }
+  if (g_unk0094c0b9 != 0) {
+    v->f65c |= 0x40;
+  }
+  if (g_unk0094c0b5 != 0) {
+    v->f65c |= 0x100;
+  }
+  if (g_unk0094c0b7 != 0) {
+    v->f65c |= 0x400;
+  }
+  if (g_unk0094c099 != 0) {
+    v->f65c |= 8;
+    v->f660 |= 0x10;
+  }
+  n = 0;
+  if (v->f638 == 0) {
+    v->list[0] = 0;
+    n = 1;
+  }
+  if (v->f660 & 2) {
+    v->list[n] = 1;
+    n++;
+  }
+  if (v->f660 & 0x20) {
+    v->list[n] = 3;
+    n++;
+  }
+  if ((v->f660 & 0x10) && v->f744 == 0) {
+    v->list[n] = 4;
+    n++;
+  }
+  v->f674 = (u16)n;
+  g_PCSettings.FUN_00524330();
 }
 
 // FUNCTION: LEGOBATMAN 0x0052bac0
@@ -967,6 +1218,89 @@ i32 CD3DCore::FUN_0052be50() {
       *(i32 *)(p + 0x670) == *(i32 *)(p + 0x638) &&
       *(u16 *)(p + 0x674) == *(u16 *)(p + 0x71c)) {
     return 0;
+  }
+  return 1;
+}
+
+i32 FUN_0053249a();
+void FUN_0053251a(i32 code, char *msg);
+i32 FUN_00532526(i32 handle, u32 *info);
+i32 FUN_0053253e(char *buf, u32 *out);
+i32 FUN_00532538(char *buf, u32 *out);
+i32 FUN_00532688(void *dev, u32 *a);
+i32 FUN_0053267c(void *dev, u32 *b);
+i32 FUN_00532682(void *dev, i32 v);
+
+struct Unk52bec0Info {
+  u32 ver;
+  u32 rest[34];
+};
+
+// STUB: LEGOBATMAN 0x0052bec0
+u32 CD3DCore::FUN_0052bec0() {
+  char buf2[256];
+  char buf1[256];
+  char msg[64];
+  Unk52bec0Info info;
+  u32 a[4];
+  u32 b[3];
+  u32 x;
+  u32 y;
+  u32 r;
+  r = FUN_0053249a();
+  if (r != 0) {
+    FUN_0053251a(r, msg);
+  } else {
+    memset(info.rest, 0, 0x88);
+    info.ver = 0x1008c;
+    r = FUN_00532526(0, (u32 *)&info);
+    if (r != 0) {
+      FUN_0053251a(r, msg);
+    } else {
+      r = FUN_0053253e(buf1, &y);
+      if (r != 0) {
+        FUN_0053251a(r, msg);
+      } else {
+        r = FUN_00532538(buf2, &x);
+        if (r != 0) {
+          FUN_0053251a(r, msg);
+        } else if (y < x) {
+          a[1] = r;
+          a[2] = r;
+          a[3] = r;
+          b[0] = r;
+          b[1] = r;
+          b[2] = r;
+          a[0] = 0x10010;
+          r = FUN_00532688(device, a);
+          if (r != 0) {
+            FUN_0053251a(r, msg);
+          }
+          b[0] = 0x1000c;
+          r = FUN_0053267c(device, b);
+          if (r != 0) {
+            FUN_0053251a(r, msg);
+          }
+          r = FUN_00532682(device, 1);
+          if (r != 0) {
+            FUN_0053251a(r, msg);
+          }
+          a[0] = 0x10010;
+          r = FUN_00532688(device, a);
+          if (r != 0) {
+            FUN_0053251a(r, msg);
+          }
+          b[0] = 0x1000c;
+          r = FUN_0053267c(device, b);
+          if (r != 0) {
+            FUN_0053251a(r, msg);
+          }
+          if (b[1] == 1) {
+            return x;
+          }
+        }
+      }
+    }
   }
   return 1;
 }
@@ -1079,11 +1413,6 @@ void Unk_InlineUser_VecWrap_00529f60(f32 *v) {
   NuVecMtxTransformInline(v, v + 4, v + 8);
 }
 
-struct PCSettingsView3 {
-  void SetV(i32 v);
-  void FUN_00524330();
-};
-extern PCSettingsView3 g_PCSettings;
 extern i32 g_unk0094c070;
 extern i32 g_unkadf658;
 
@@ -1308,6 +1637,60 @@ void CD3DCore::FUN_0052ddc0(char skip) {
   g_unk029f3f78 = h;
   g_unk0968f64 = h / 2;
   FUN_0052b7b0();
+}
+// GLOBAL: LEGOBATMAN 0x008080ff
+extern u8 g_unk008080ff;
+
+// FUNCTION: LEGOBATMAN 0x0052df40
+void CD3DCore::FUN_0052df40(u32 color) {
+  u8 *p = (u8 *)this;
+  IDirect3DSurface9 *surf;
+  if (*(i32 *)(p + 0x638) != 0) {
+    FUN_0052d040();
+    device->Clear(0, 0, 7, color, 1.0f, 0xc0);
+    return;
+  }
+  FUN_0052bb90(0, *(IDirect3DSurface9 **)(p + 0x6e8));
+  device->SetDepthStencilSurface(depth_surface_724);
+  if (depth_surface_724 != 0) {
+    device->Clear(0, 0, 7, color, 1.0f, 0xc0);
+  } else {
+    device->Clear(0, 0, 1, color, 1.0f, 0);
+  }
+  if (*(i32 *)(p + 0x6fc) != 0) {
+    SetUnk6e5290Value(*(Unk6e5270View **)(p + 0x6ec));
+    FUN_0052bb90(0, *(IDirect3DSurface9 **)(p + 0x6fc));
+  } else {
+    FUN_0052bb90(0, *(IDirect3DSurface9 **)(p + 0x6e8));
+  }
+  surf = depth_surface_72c;
+  IDirect3DDevice9 *d = device;
+  if (surf != 0) {
+    d->SetDepthStencilSurface(surf);
+  } else {
+    surf = depth_surface_724;
+    d->SetDepthStencilSurface(surf);
+  }
+  device->Clear(0, 0, 7, color, 1.0f, 0xc0);
+  if (*(i32 *)(p + 0x700) != 0) {
+    SetUnk6e5290Value(*(Unk6e5270View **)(p + 0x6f0));
+    FUN_0052bb90(1, 0);
+    FUN_0052bb90(0, *(IDirect3DSurface9 **)(p + 0x700));
+    device->Clear(0, 0, 1, (u32)&g_unk008080ff, 1.0f, 0);
+  }
+  if (*(i32 *)(p + 0x704) != 0) {
+    SetUnk6e5290Value(*(Unk6e5270View **)(p + 0x6f4));
+    FUN_0052bb90(2, 0);
+    FUN_0052bb90(0, *(IDirect3DSurface9 **)(p + 0x704));
+    device->Clear(0, 0, 1, 0xff000000, 1.0f, 0);
+  }
+  if (*(i32 *)(p + 0x708) != 0) {
+    SetUnk6e5290Value(*(Unk6e5270View **)(p + 0x6f8));
+    FUN_0052bb90(3, 0);
+    FUN_0052bb90(0, *(IDirect3DSurface9 **)(p + 0x708));
+    device->Clear(0, 0, 1, 0xffffffff, 1.0f, 0);
+  }
+  FUN_0052ddc0(0);
 }
 
 // STUB: LEGOBATMAN 0x0052e170

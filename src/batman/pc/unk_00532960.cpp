@@ -83,6 +83,99 @@ i32 FUN_00532160(u32 *out) {
   return r - r;
 }
 
+extern "C" __declspec(dllimport) void *__stdcall LoadLibraryA(const char *name);
+extern "C" __declspec(dllimport) void *__stdcall
+GetProcAddress(void *module, const char *name);
+extern "C" __declspec(dllimport) i32 __stdcall FreeLibrary(void *module);
+extern "C" int printf(const char *fmt, ...);
+i32 FUN_00532060(void **adapter, void *openAdapterFromHdc);
+
+struct Unk532210Escape {
+  void *adapter;
+  u32 device;
+  u32 type;
+  u32 flags;
+  void *data;
+  u32 size;
+  u32 context;
+};
+
+struct Unk532210Buf {
+  u32 w[0x86];
+};
+
+typedef i32(__stdcall *Unk532210EscapeFn)(Unk532210Escape *);
+
+// STUB: LEGOBATMAN 0x00532210
+i32 FUN_00532210(u32 *out) {
+  void *adapter = 0;
+  void *user32 = LoadLibraryA("user32.dll");
+  if (user32 == 0) {
+    printf("ERROR: Could Not Load user32.dll\n");
+    return 0;
+  }
+  if (GetProcAddress(user32, "EnumDisplayDevicesA") == 0) {
+    FreeLibrary(user32);
+    printf("ERROR: Could Not Find Required procs in user32.dll\n");
+    return 0;
+  }
+  void *gdi32 = LoadLibraryA("gdi32.dll");
+  if (gdi32 == 0) {
+    printf("ERROR: Could Not Load gdi32.dll\n");
+    return 0;
+  }
+  Unk532210EscapeFn escape =
+      (Unk532210EscapeFn)GetProcAddress(gdi32, "D3DKMTEscape");
+  void *open = GetProcAddress(gdi32, "D3DKMTOpenAdapterFromHdc");
+  if (escape == 0 || open == 0) {
+    printf("ERROR: \n");
+    if (escape == 0) {
+      printf("\tCould Not Find D3DKMTEscape in gdi32.dll\n");
+    }
+    if (open == 0) {
+      printf("\tCould Not Find D3DKMTOpenAdapterFromHdc in gdi32.dll\n");
+    }
+    return 0x80004005;
+  }
+  if (FUN_00532060(&adapter, open) != 0) {
+    FreeLibrary(user32);
+    FreeLibrary(gdi32);
+    printf("ERROR: Could Not Get Primary Adapter Handle\n");
+    return 0;
+  }
+  Unk532210Buf buf;
+  Unk532210Escape esc;
+  i32 ok = 1;
+  memset(&buf, 0, 0x218);
+  buf.w[0x35] = 0x140;
+  buf.w[0x36] = 0x140;
+  esc.device = 0;
+  esc.type = 0;
+  esc.context = 0;
+  esc.flags = 0;
+  buf.w[0] = 0x80;
+  buf.w[1] = 0x10000;
+  buf.w[2] = 0x3000003;
+  buf.w[0x20] = 0x50;
+  buf.w[0x21] = 0x10;
+  buf.w[0x22] = 0x400134;
+  buf.w[0x23] = 0;
+  buf.w[0x24] = 0;
+  buf.w[0x25] = 0x40;
+  buf.w[0x26] = 1;
+  esc.adapter = adapter;
+  esc.data = &buf;
+  esc.size = 0x218;
+  if (escape(&esc) >= 0) {
+    *out = buf.w[0x36];
+  } else {
+    ok = 0;
+  }
+  FreeLibrary(adapter);
+  FreeLibrary(gdi32);
+  return ok;
+}
+
 // STUB: LEGOBATMAN 0x00532460
 u32 FUN_00532460(void) {
   u32 v;
@@ -123,6 +216,180 @@ i32 Unk_005329c0::FUN_005329c0() {
   return 0;
 }
 
+struct Unk532a90Option {
+  u32 type;
+  const char *name;
+  const char *value;
+  u32 pad0c[7];
+  const char *dep_name;
+  u32 dep_a;
+  u32 dep_b;
+  u32 tail;
+};
+extern "C" void oaInitOption(Unk532a90Option *option);
+extern "C" void oaAddOption(const Unk532a90Option *option);
+
+// FUNCTION: LEGOBATMAN 0x00532a90
+void FUN_00532a90(void) {
+  Unk532a90Option opt;
+  oaInitOption(&opt);
+  opt.name = "Resolution";
+  opt.type = 4;
+  opt.value = "800x600";
+  oaAddOption(&opt);
+  opt.value = "1024x768";
+  oaAddOption(&opt);
+  opt.value = "1280x1024";
+  oaAddOption(&opt);
+  opt.value = "1600x1200";
+  oaAddOption(&opt);
+  oaInitOption(&opt);
+  opt.name = "VSync";
+  opt.type = 5;
+  oaAddOption(&opt);
+  oaInitOption(&opt);
+  opt.name = "Widescreen";
+  opt.type = 5;
+  oaAddOption(&opt);
+  oaInitOption(&opt);
+  opt.name = "HiresTextures";
+  opt.type = 5;
+  oaAddOption(&opt);
+  oaInitOption(&opt);
+  opt.name = "EnhancedGraphics";
+  opt.type = 5;
+  oaAddOption(&opt);
+  oaInitOption(&opt);
+  opt.name = "FSAA";
+  opt.type = 4;
+  opt.dep_name = "EnhancedGraphics";
+  opt.dep_a = 1;
+  opt.dep_b = 0;
+  opt.value = "OFF";
+  oaAddOption(&opt);
+  opt.value = "2x";
+  oaAddOption(&opt);
+  opt.value = "4x";
+  oaAddOption(&opt);
+  opt.value = "8x";
+  oaAddOption(&opt);
+  opt.value = "16x";
+  oaAddOption(&opt);
+  oaInitOption(&opt);
+  opt.name = "EdgeAA";
+  opt.type = 5;
+  opt.dep_name = "EnhancedGraphics";
+  opt.dep_a = 1;
+  opt.dep_b = 0;
+  oaAddOption(&opt);
+  oaInitOption(&opt);
+  opt.name = "Shadows";
+  opt.type = 5;
+  oaAddOption(&opt);
+  oaInitOption(&opt);
+  opt.name = "Bloom";
+  opt.type = 5;
+  oaAddOption(&opt);
+  oaInitOption(&opt);
+  opt.name = "DoF";
+  opt.type = 5;
+  oaAddOption(&opt);
+}
+
+static i32 Unk532cb0Both(u8 x, u8 y) {
+  if (x == 0 || y == 0) {
+    return 0;
+  }
+  return 1;
+}
+
+// GLOBAL: LEGOBATMAN 0x0094c04c
+extern i32 g_unk0094c04c;
+// GLOBAL: LEGOBATMAN 0x0094c050
+extern i32 g_unk0094c050;
+// GLOBAL: LEGOBATMAN 0x0094c068
+extern u8 g_unk0094c068;
+// GLOBAL: LEGOBATMAN 0x0094c06c
+extern i32 g_unk0094c06c;
+// GLOBAL: LEGOBATMAN 0x0094c070
+extern i32 g_unk0094c070;
+// GLOBAL: LEGOBATMAN 0x0094c074
+extern i32 g_unk0094c074;
+// GLOBAL: LEGOBATMAN 0x0094c0bb
+extern u8 g_unk0094c0bb;
+// GLOBAL: LEGOBATMAN 0x0094c0b6
+extern u8 g_unk0094c0b6;
+// GLOBAL: LEGOBATMAN 0x0094c0b5
+extern u8 g_unk0094c0b5;
+// GLOBAL: LEGOBATMAN 0x0094c0a4
+extern u8 g_unk0094c0a4;
+// GLOBAL: LEGOBATMAN 0x0094c097
+extern u8 g_unk0094c097;
+// GLOBAL: LEGOBATMAN 0x0094c096
+extern u8 g_unk0094c096;
+// GLOBAL: LEGOBATMAN 0x0094c09a
+extern u8 g_unk0094c09a;
+// GLOBAL: LEGOBATMAN 0x0094c099
+extern u8 g_unk0094c099;
+extern "C" void oaAddOptionValue(const char *name, i32 type, const void *value);
+
+// FUNCTION: LEGOBATMAN 0x00532cb0
+void FUN_00532cb0(void) {
+  union {
+    const char *s;
+    u32 v;
+    u32 pad[2];
+  } val;
+  if (g_unk0094c04c == 800) {
+    if (g_unk0094c050 == 600) {
+      val.s = "800x600";
+      goto add_resolution;
+    }
+  } else if (g_unk0094c04c != 0x400) {
+    if (g_unk0094c04c == 0x500) {
+      if (g_unk0094c050 == 0x400) {
+        val.s = "1280x1024";
+        goto add_resolution;
+      }
+    } else if (g_unk0094c04c == 0x640) {
+      val.s = "1600x1200";
+      if (g_unk0094c050 == 0x4b0) {
+        goto add_resolution;
+      }
+    }
+  }
+  val.s = "1024x768";
+add_resolution:
+  oaAddOptionValue("Resolution", 4, &val);
+  val.v = g_unk0094c068 != 0;
+  oaAddOptionValue("VSync", 5, &val);
+  val.v = g_unk0094c070 != 0;
+  oaAddOptionValue("Widescreen", 5, &val);
+  val.v = g_unk0094c074 == 1;
+  oaAddOptionValue("HiresTextures", 5, &val);
+  val.v = g_unk0094c0bb != 0;
+  oaAddOptionValue("EnhancedGraphics", 5, &val);
+  if (g_unk0094c06c == 0) {
+    val.s = "OFF";
+  } else if (g_unk0094c06c == 1) {
+    val.s = "2x";
+  } else if (g_unk0094c06c == 2) {
+    val.s = "4x";
+  } else if (g_unk0094c06c == 3) {
+    val.s = "8x";
+  } else if (g_unk0094c06c == 4) {
+    val.s = "16x";
+  }
+  oaAddOptionValue("FSAA", 4, &val);
+  val.v = (u8)Unk532cb0Both(g_unk0094c0b6, g_unk0094c0b5) != 0;
+  oaAddOptionValue("EdgeAA", 5, &val);
+  val.v = g_unk0094c0a4 != 0;
+  oaAddOptionValue("Shadows", 5, &val);
+  val.v = (u8)Unk532cb0Both(g_unk0094c097, g_unk0094c096) != 0;
+  oaAddOptionValue("Bloom", 5, &val);
+  val.v = (u8)Unk532cb0Both(g_unk0094c09a, g_unk0094c099) != 0;
+  oaAddOptionValue("DoF", 5, &val);
+}
 struct NUTIME_ {
   u32 low;
   i32 high;
