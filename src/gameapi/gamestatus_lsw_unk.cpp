@@ -39,6 +39,95 @@ void Unk_0064c5a0(char *o) {
   }
 }
 
+struct numtx_s;
+struct nuvec_s;
+struct VUFNT;
+void NuQFntSetJustifiedTolerances(f32 squash, f32 stretch);
+void NuMtxSetIdentity(struct numtx_s *m);
+void NuMtxSetRotationX(struct numtx_s *m, i32 a);
+void NuMtxRotateY(struct numtx_s *m, i32 a);
+void NuMtxRotateZ(struct numtx_s *m, i32 a);
+void NuMtxTranslate(struct numtx_s *m, struct nuvec_s *v);
+struct nuvec_s *NuCameraGetAxes2(void);
+void NuMtxMul(struct numtx_s *m, struct numtx_s *m0, struct numtx_s *m1);
+void NuQFntSet(VUFNT *font);
+void NuQFntSetMtx(VUFNT *font, struct numtx_s *mtx);
+void NuQFntPushPrintMode(u32 mode);
+i32 NuQFntSetCoordinateSystem(i32 mode);
+void NuQFntPopPrintMode(void);
+void NuQFntSetColour(VUFNT *font, u32 colour);
+void NuQFntSetScale(VUFNT *font, f32 x_scale, f32 y_scale);
+f32 NuQFntHeight(VUFNT *font);
+f32 FUN_007105a0(VUFNT *font, u16 *text, f32 arg);
+void NuQFntMove(VUFNT *font, f32 x, f32 y, f32 z);
+void NuQFntPrintW(VUFNT *font, u16 *text);
+void Text3DStringEncode(void *text, u16 *out);
+extern u8 g_unk00ad1a18[];
+extern VUFNT *g_unk00ad7444;
+extern f32 g_unk0085d4ac;
+extern f32 g_unk0085948c;
+extern f32 g_unk00966b6c;
+extern f32 g_unk00966b70;
+extern f64 g_unk00851018;
+extern f64 g_unk0086e388;
+extern f64 g_unk0086e390;
+extern u32 g_unk00850fe4;
+extern char *Game_OptionsSave;
+
+// STUB: LEGOBATMAN 0x0064c5d0
+void FUN_0064c5d0(void *text, u16 angle, f32 x, f32 y, f32 scale, u32 colour,
+                  i32 mode) {
+  u16 encoded[512];
+  f32 off[3];
+  f32 pos[3];
+  off[0] = 0.0f;
+  off[1] = 0.0f;
+  off[2] = g_unk0085d4ac;
+  pos[0] = g_unk00966b6c * x;
+  pos[1] = g_unk00966b70 * y;
+  pos[2] = 0.0f;
+  u32 b = (u8)(i32)((f64)((colour >> 16) & 0xff) * g_unk00851018);
+  u32 a = (u32)(i32)((f64)(colour >> 24) * g_unk00851018);
+  u32 g = (u8)(i32)((f64)((colour >> 8) & 0xff) * g_unk00851018);
+  u32 r = (u8)(i32)(g_unk00851018 * (f64)(colour & 0xff));
+  if (Game_OptionsSave[0xc] != 0) {
+    pos[0] = (f32)(pos[0] * g_unk0086e390);
+    pos[1] = (f32)(pos[1] * g_unk0086e388);
+  }
+  NuQFntSetJustifiedTolerances(g_unk0085948c, g_unk0085948c);
+  NuMtxSetIdentity((struct numtx_s *)g_unk00ad1a18);
+  NuMtxSetRotationX((struct numtx_s *)g_unk00ad1a18, 0);
+  NuMtxRotateY((struct numtx_s *)g_unk00ad1a18, 0);
+  NuMtxRotateZ((struct numtx_s *)g_unk00ad1a18, angle);
+  NuMtxTranslate((struct numtx_s *)g_unk00ad1a18, (struct nuvec_s *)off);
+  NuMtxTranslate((struct numtx_s *)g_unk00ad1a18, (struct nuvec_s *)pos);
+  NuMtxMul((struct numtx_s *)g_unk00ad1a18, (struct numtx_s *)g_unk00ad1a18,
+           (struct numtx_s *)NuCameraGetAxes2());
+  NuQFntSet(g_unk00ad7444);
+  NuQFntSetMtx(g_unk00ad7444, (struct numtx_s *)g_unk00ad1a18);
+  NuQFntPushPrintMode(4);
+  NuQFntSetCoordinateSystem(4);
+  NuQFntSetColour(g_unk00ad7444, (((b | (a << 8)) << 8 | g) << 8) | r);
+  NuQFntSetScale(g_unk00ad7444, scale, scale);
+  Text3DStringEncode(text, encoded);
+  f32 fx;
+  f32 fy;
+  if (mode == 2) {
+    fy = (f32)(-NuQFntHeight(g_unk00ad7444) * g_unk00851018);
+    fx = 0.0f;
+  } else if (mode == 8) {
+    fy = (f32)(-NuQFntHeight(g_unk00ad7444) * g_unk00851018);
+    fx = -FUN_007105a0(g_unk00ad7444, encoded, fy);
+  } else {
+    fy = (f32)(-NuQFntHeight(g_unk00ad7444) * g_unk00851018);
+    fx = (f32)(-FUN_007105a0(g_unk00ad7444, encoded, fy) * g_unk00851018);
+  }
+  NuQFntMove(g_unk00ad7444, fx, fy, 0.0f);
+  NuQFntPrintW(g_unk00ad7444, encoded);
+  NuQFntPopPrintMode();
+  NuQFntSetCoordinateSystem(3);
+}
+
 struct Unk0064cdd0Entry {
   char pad0[0xc];
   i32 id;

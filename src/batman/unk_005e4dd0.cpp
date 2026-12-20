@@ -23,9 +23,9 @@ typedef struct TUBE_s {
   f32 f34;          // 0x34
   f32 top;          // 0x38
   f32 radius_sq;    // 0x3c
-  u8 pad40[0x44 - 0x40];
-  u8 active : 1;  // 0x44
-  u8 visible : 1; // 0x44 bit 1
+  f32 f40;          // 0x40
+  u8 active : 1;    // 0x44
+  u8 visible : 1;   // 0x44 bit 1
   u8 b2 : 1;
   u8 reversed : 1; // 0x44 bit 3
   u8 b4 : 1;       // 0x44 bit 4
@@ -300,6 +300,99 @@ i32 FUN_005e54c0(Unk005e54c0A *a, Unk005e54c0B *b, f32 *out, i32 force) {
   return 1;
 }
 
+struct Unk5e5570P24 {
+  char pad0[0x13c];
+  u32 flags; // 0x13c
+};
+struct Unk5e5570P54 {
+  char pad0[0x24];
+  Unk5e5570P24 *p24; // 0x24
+};
+struct Unk5e5570Obj {
+  char pad0[0x54];
+  Unk5e5570P54 *p54; // 0x54
+  char pad58[0x80 - 0x58];
+  f32 x80;
+  f32 y80;
+  f32 z80;
+  char pad8c[0x17c - 0x8c];
+  f32 f17c;
+  char pad180[0x188 - 0x180];
+  f32 f188;
+  char pad18c[0x1dc - 0x18c];
+  f32 radius;
+};
+
+struct __declspec(align(16)) NUVEC4 {
+  f32 x, y, z, w;
+
+  f32 Length() const;
+  nuvec_s operator-(const NUVEC4 &o) const;
+};
+
+struct Unk4b8340Vec {
+  f32 x, y, z;
+};
+Unk4b8340Vec *FUN_004b8380(Unk4b8340Vec *out, f32 s, Unk4b8340Vec *v);
+f32 NuSinApprox(i32 angle);
+
+// STUB: LEGOBATMAN 0x005e5570
+i32 FUN_005e5570(Unk5e5570Obj *player, TUBE *tube, f32 *out, i32 force) {
+  if (tube == 0 || player == 0) {
+    return 0;
+  }
+  if (tube->b5 == 0) {
+    if (player->p54->p24->flags & 0x2000) {
+      return 0;
+    }
+    if (force == 0) {
+      if (player->f188 < tube->position.y) {
+        return 0;
+      }
+      if (!(player->f17c <= tube->top)) {
+        return 0;
+      }
+    }
+    f32 dx = player->x80 - tube->position.x;
+    f32 dz = player->z80 - tube->position.z;
+    f32 d2 = dx * dx + dz * dz;
+    f32 r = player->radius + tube->radius;
+    if (d2 <= r * r) {
+      if (out != 0) {
+        *out = d2;
+      }
+      return 1;
+    }
+    return 0;
+  }
+  NUVEC4 pos;
+  NUVEC4 delta;
+  union {
+    NUVEC4 dir;
+    nuvec_s diff;
+  } u;
+  pos.x = tube->position.x;
+  pos.y = tube->position.y;
+  pos.z = tube->position.z;
+  u.dir.x = player->x80;
+  u.dir.y = player->y80;
+  u.dir.z = player->z80;
+  delta.x = u.dir.x - pos.x;
+  delta.y = u.dir.y - pos.y;
+  delta.z = u.dir.z - pos.z;
+  u.dir.x = NuSinApprox((i32)(tube->f28 * (f64)182.04445f));
+  u.dir.y = 0.0f;
+  u.dir.z = NuSinApprox(0x4000 - (i32)(tube->f28 * (f64)-182.04445f));
+  u.dir.w = 1.0f;
+  f32 dot = u.dir.x * delta.x + delta.y * 0.0 + u.dir.z * delta.z;
+  if (dot < 0.0f || dot > tube->height) {
+    return 0;
+  }
+  u.diff = delta - *(NUVEC4 *)FUN_004b8380((Unk4b8340Vec *)&pos, dot,
+                                           (Unk4b8340Vec *)&u.dir);
+  return u.dir.Length() <= tube->radius;
+}
+
 // FUNCTION: LEGOBATMAN 0x005e57f0
 void BitsObj005e57f0Set(BitsObj005e57f0 *o, i32 idx) {
   o->bits[idx / 32] |= 1 << (idx & 0x1f);
@@ -308,6 +401,95 @@ void BitsObj005e57f0Set(BitsObj005e57f0 *o, i32 idx) {
 // FUNCTION: LEGOBATMAN 0x005e5820
 i32 BitsObj005e57f0Test(BitsObj005e57f0 *o, i32 idx) {
   return (o->bits[idx / 32] & (1 << (idx & 0x1f))) != 0;
+}
+
+struct GameObject_s;
+void Player_ClearContext(struct GameObject_s *obj, i32 mode);
+void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
+
+struct Unk5e5850Obj {
+  char pad0[0x80];
+  nuvec_s v80; // 0x80
+  char pad8c[0x1fc - 0x8c];
+  u8 b1fc; // 0x1fc
+  char pad1fd[0x9bc - 0x1fd];
+  TUBE *link; // 0x9bc
+  i32 i9c0;   // 0x9c0
+  i32 i9c4;   // 0x9c4
+  char pad9c8[0x9db - 0x9c8];
+  signed char slot; // 0x9db
+  char pad9dc[0x131c - 0x9dc];
+  u8 b131c; // 0x131c
+  char pad131d[0x1418 - 0x131d];
+  u32 flags1418; // 0x1418
+};
+
+struct HeadCharInfo {
+  u32 pad0[2];
+  u64 flags; // 0x08
+};
+// GLOBAL: LEGOBATMAN 0x0094176c
+extern HeadCharInfo *CInfo;
+// GLOBAL: LEGOBATMAN 0x00960474
+extern i32 g_unk00960474;
+// GLOBAL: LEGOBATMAN 0x0096058c
+extern i32 g_unk0096058c;
+// GLOBAL: LEGOBATMAN 0x00ac74fc
+extern u16 g_unk00ac74fc;
+
+// STUB: LEGOBATMAN 0x005e5850
+void FUN_005e5850(Unk5e5850Obj *obj, WORLDINFO_s *world) {
+  i32 i;
+  if (obj == 0 || (obj->flags1418 & 0x8000000) != 0) {
+    return;
+  }
+  if (g_unk00960478 != -1 && obj->slot == g_unk00960478 && obj->link != 0) {
+    if (FUN_005e5570((Unk5e5570Obj *)obj, obj->link, 0, 0) == 0) {
+      obj->link = 0;
+    }
+    return;
+  }
+  if (g_unk00960474 == -1) {
+    return;
+  }
+  if (obj->slot == g_unk00960474) {
+    if (FUN_005e5570((Unk5e5570Obj *)obj, obj->link, 0, 0) == 0) {
+      obj->slot = -1;
+    }
+    return;
+  }
+  if ((CInfo[obj->slot].flags & 0x400000) != 0) {
+    return;
+  }
+  i = 0;
+  TUBE *t = world->tubes;
+  if (t != 0 && 0 < world->tube_count) {
+    do {
+      if (t->visible && t->active && !t->b2 &&
+          (FUN_005e5570((Unk5e5570Obj *)obj, t, 0, 0) != 0 ||
+           (obj->i9c0 == 5 && obj->i9c4 != 0))) {
+        g_unk00ac74fc = 0;
+        if (!t->b5 && g_unk00960478 != -1 && obj->slot == g_unk00960478) {
+          obj->link = t;
+          g_unk00ac74fc = 1;
+          return;
+        }
+        Player_ClearContext((struct GameObject_s *)obj, 0);
+        obj->link = t;
+        if (g_unk00ac74fc != 0 || (!t->b4 && obj->slot != g_unk0096058c)) {
+          obj->slot = (u8)g_unk00960474;
+          obj->b131c = 0;
+        }
+        if ((obj->b1fc & 0x80) != 0 && t->f40 == 0.0f) {
+          t->f40 = 4.0f;
+          GameAudio_PlaySfx(6, &obj->v80, 0, 0);
+        }
+        return;
+      }
+      i++;
+      t++;
+    } while (i < world->tube_count);
+  }
 }
 
 struct Unk5e5a20Link {
@@ -320,7 +502,6 @@ struct Unk5e5a20Obj {
   char pad9c0[0x9db - 0x9c0];
   signed char slot;
 };
-extern i32 g_unk00960474;
 
 // FUNCTION: LEGOBATMAN 0x005e5a20
 int FUN_005e5a20(Unk5e5a20Obj *o) {
@@ -932,13 +1113,6 @@ static void HeadMovementOrdinary(HeadObj *object) {
     object->count = object->count + 1;
   }
 }
-
-struct HeadCharInfo {
-  u32 pad0[2];
-  u64 flags; // 0x08
-};
-// GLOBAL: LEGOBATMAN 0x0094176c
-extern HeadCharInfo *CInfo;
 
 // FUNCTION: LEGOBATMAN 0x005e71b0
 void HeadMovement(HeadObj *object) {

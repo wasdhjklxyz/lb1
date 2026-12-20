@@ -197,7 +197,108 @@ struct DeferredItemList {
   DeferredItem **items;
   i32 count;
   void FUN_00708c80(i32 a, i32 b, i32 c);
+  void FUN_00708a40(i32 a, i32 b, i32 c);
 };
+
+struct UnkGraphicsRenderTexture;
+struct UnkRenderTexFilter;
+struct Unk006fe540Shaders;
+void Nu3dSetShaders(Unk006fe540Shaders *shaders);
+u32 *PCGraphicsEffectTextureSampler(UnkGraphicsRenderTexture *texture);
+void PCGraphicsSetSamplerTuple(u32 stage, const u32 *tuple);
+void FUN_006e84a0();
+void PCGraphicsEffectTextureSetFilterFields(UnkRenderTexFilter *texture,
+                                            i32 first, i32 second, i32 third);
+extern "C" void PCDeviceSetRenderState(i32 state, u32 value);
+extern "C" void PCDeviceSetPixelShaderConstantsF(u32 reg, const f32 *data,
+                                                 u32 count);
+struct CD3DCoreView {
+  void FUN_0052bb00(char a, char b, i32 mode);
+};
+
+// GLOBAL: LEGOBATMAN 0x0094e324
+extern char g_unk0094e324;
+// GLOBAL: LEGOBATMAN 0x009d6b64
+extern i32 g_unk009d6b64;
+// GLOBAL: LEGOBATMAN 0x009d08d0
+extern CD3DCoreView g_d3dCoreGrab;
+// GLOBAL: LEGOBATMAN 0x00851018
+extern f64 g_unk00851018;
+// GLOBAL: LEGOBATMAN 0x00851088
+extern f64 g_unk00851088;
+// GLOBAL: LEGOBATMAN 0x029f3e88
+extern Unk006fe540Shaders *g_unk029f3e88;
+// GLOBAL: LEGOBATMAN 0x029dcc0c
+extern PCEffectTexView *g_unk029dcc0c;
+// GLOBAL: LEGOBATMAN 0x00b09808
+extern i32 g_unk00b09808[][2];
+
+static void Unk_BindSampled(PCEffectTexView *tex, u32 stage) {
+  if (tex != 0) {
+    u32 *s = PCGraphicsEffectTextureSampler((UnkGraphicsRenderTexture *)tex);
+    if (g_unk00b09808[stage][0] != (i32)s[0] ||
+        g_unk00b09808[stage][1] != (i32)s[1]) {
+      PCGraphicsSetSamplerTuple(stage, PCGraphicsEffectTextureSampler(
+                                           (UnkGraphicsRenderTexture *)tex));
+    }
+  }
+  PCGraphicsBindEffectTexture(tex, stage);
+}
+
+struct DeferredFilterView {
+  char pad0[8];
+  i32 program; // 0x08
+  char pad1[8];
+  UnkRenderTexFilter *filter14; // 0x14
+  char pad2[4];
+  char b1c; // 0x1c
+  char pad3[0x1f];
+  f32 f3c; // 0x3c
+  f32 f40; // 0x40
+  f32 f44; // 0x44
+};
+
+// STUB: LEGOBATMAN 0x00708a40
+void DeferredItemList::FUN_00708a40(i32 a, i32 b, i32 c) {
+  DeferredFilterView *f = (DeferredFilterView *)this;
+  PCEffectTexView *t2 = (PCEffectTexView *)b;
+  PCEffectTexView *t0 = (PCEffectTexView *)c;
+  PCDeviceSetRenderState(0x16, 1);
+  PCDeviceSetRenderState(0xf, 0);
+  PCDeviceSetRenderState(0x1b, 0);
+  PCDeviceSetRenderState(7, 0);
+  PCDeviceSetRenderState(0x34, 0);
+  if (g_unk0094e324 == 0 || g_unk009d6b64 != 1) {
+    PCDeviceSetRenderState(0xce, 0);
+    PCDeviceSetRenderState(0x1b, 1);
+    PCDeviceSetRenderState(0xab, 1);
+    PCDeviceSetRenderState(0x13, 5);
+    PCDeviceSetRenderState(0x14, 6);
+    g_unk009d6b64 = 1;
+  }
+  f32 v = 0.0f;
+  if (v < f->f3c) {
+    v = (f32)((f64)f->program - g_unk00851088);
+  }
+  Nu3dSetShaders(g_unk029f3e88);
+  Unk_BindSampled(t0, 0);
+  Unk_BindSampled(t2, 2);
+  Unk_BindSampled(g_unk029dcc0c, 6);
+  f32 data[4];
+  f32 x = (f32)(f->f3c * g_unk00851018);
+  data[0] = x;
+  data[1] = v;
+  data[2] = f->f40;
+  data[3] = f->f44;
+  PCDeviceSetPixelShaderConstantsF(0xa0, data, 1);
+  i32 n = 2 - (f->b1c != 0);
+  PCGraphicsEffectTextureSetFilterFields(f->filter14, n, n, 0);
+  Unk_BindSampled((PCEffectTexView *)f->filter14, 5);
+  g_d3dCoreGrab.FUN_0052bb00(0, 1, 0);
+  FUN_006e84a0();
+  g_d3dCoreGrab.FUN_0052bb00(0, 0, 0);
+  PCGraphicsBindEffectTexture(0, 5);
+}
 
 // FUNCTION: LEGOBATMAN 0x00708c80
 void DeferredItemList::FUN_00708c80(i32 a, i32 b, i32 c) {

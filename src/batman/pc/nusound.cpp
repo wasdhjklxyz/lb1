@@ -130,6 +130,141 @@ void Unk533e40Obj::FreeSlot(int i) {
   g_unk02a17934(g_unk009e6db4);
 }
 
+#include <string.h>
+
+// DirectSound interfaces, declared by vtable slot (stdcall, self last).
+struct NuDSound {
+  virtual int __stdcall V0();
+  virtual int __stdcall V1();
+  virtual int __stdcall V2();
+  virtual int __stdcall CreateSoundBuffer(void *desc, void **out, void *outer);
+  virtual int __stdcall GetCaps(void *caps);
+  virtual int __stdcall V5();
+  virtual int __stdcall SetCooperativeLevel(void *hwnd, unsigned level);
+  virtual int __stdcall V7();
+  virtual int __stdcall GetSpeakerConfig(unsigned *cfg);
+};
+struct NuDSoundBuffer {
+  virtual int __stdcall QueryInterface(const void *iid, void **out);
+  virtual int __stdcall V1();
+  virtual int __stdcall V2();
+  virtual int __stdcall V3();
+  virtual int __stdcall V4();
+  virtual int __stdcall V5();
+  virtual int __stdcall V6();
+  virtual int __stdcall V7();
+  virtual int __stdcall V8();
+  virtual int __stdcall V9();
+  virtual int __stdcall V10();
+  virtual int __stdcall V11();
+  virtual int __stdcall V12();
+  virtual int __stdcall V13();
+  virtual int __stdcall SetFormat(void *fmt);
+};
+struct NuDSound3DListener {
+  virtual int __stdcall V0();
+  virtual int __stdcall V1();
+  virtual int __stdcall V2();
+  virtual int __stdcall V3();
+  virtual int __stdcall V4();
+  virtual int __stdcall V5();
+  virtual int __stdcall V6();
+  virtual int __stdcall V7();
+  virtual int __stdcall V8();
+  virtual int __stdcall V9();
+  virtual int __stdcall V10();
+  virtual int __stdcall V11();
+  virtual int __stdcall V12();
+  virtual int __stdcall SetOrientation(float fx, float fy, float fz, float tx,
+                                       float ty, float tz, unsigned apply);
+  virtual int __stdcall SetPosition(float x, float y, float z, unsigned apply);
+  virtual int __stdcall SetRolloffFactor(float f, unsigned apply);
+  virtual int __stdcall V16();
+  virtual int __stdcall CommitDeferredSettings();
+};
+struct NuSoundBufDesc {
+  unsigned size, flags, bytes, reserved;
+  void *wfx;
+  unsigned guid3d[4];
+};
+struct NuSoundFormat {
+  unsigned short tag, channels;
+  unsigned rate, avg;
+  unsigned short align, bits, cb;
+};
+struct Unk53a170Obj {
+  Unk53a170Obj(int a, int b);
+  char data[0x400];
+};
+struct Unk535df0If;
+extern "C" int __stdcall DirectSoundCreate(void *guid, NuDSound **ds,
+                                           void *outer);
+// GLOBAL: LEGOBATMAN 0x00ad31c4
+extern void *g_hwnd_0ad31c4;
+// GLOBAL: LEGOBATMAN 0x009e6e1c
+extern Unk535df0If *g_nuSoundUnk009e6e1c;
+// GLOBAL: LEGOBATMAN 0x008a6ab4
+extern char g_unk008a6ab4[16];
+
+struct Unk533eb0Mgr {
+  char pad0[5];
+  unsigned char b5;
+  unsigned char b6;
+  char pad7[0xd18 - 7];
+  NuDSound *ds;
+  unsigned capsSize;
+  char capsRest[0x5c];
+  unsigned speaker;
+  NuDSoundBuffer *buf;
+  NuSoundBufDesc desc;
+  void FUN_00533eb0(int a, unsigned char b, unsigned char c);
+};
+
+// FUNCTION: LEGOBATMAN 0x00533eb0
+void Unk533eb0Mgr::FUN_00533eb0(int a, unsigned char b, unsigned char c) {
+  b5 = b;
+  b6 = c;
+  int hr = 0;
+  hr = DirectSoundCreate(0, &ds, 0);
+  if (hr >= 0) {
+    ds->SetCooperativeLevel(g_hwnd_0ad31c4, 2);
+    capsSize = 0x60;
+    ds->GetCaps(&capsSize);
+    ds->GetSpeakerConfig(&speaker);
+    NuSoundBufDesc *p = &desc;
+    memset(&p->flags, 0, 0x20);
+    desc.size = 0x24;
+    desc.bytes = 0;
+    desc.wfx = 0;
+    desc.flags = 0x11;
+    ds->CreateSoundBuffer(&desc, (void **)&buf, 0);
+    if (buf) {
+      NuSoundFormat fmt;
+      fmt.tag = 1;
+      fmt.channels = 2;
+      fmt.bits = 0x10;
+      fmt.rate = 0xac44;
+      fmt.align = 4;
+      fmt.avg = 0x2b110;
+      fmt.cb = 0;
+      buf->SetFormat(&fmt);
+    }
+    buf->QueryInterface(g_unk008a6ab4, (void **)&g_nuSoundUnk009e6e1c);
+    NuDSound3DListener *&l = (NuDSound3DListener *&)g_nuSoundUnk009e6e1c;
+    if (l) {
+      l->SetPosition(0.0f, 0.0f, 0.0f, 1);
+      l->SetOrientation(0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1);
+      l->SetRolloffFactor(0.0f, 1);
+      l->CommitDeferredSettings();
+    }
+    memset((char *)this + 0xc, 0, 0xd00);
+    g_nuSoundObjs[0] =
+        (UnkNuSoundObj *)new Unk53a170Obj(g_nuSoundUnk009e7b48, 6);
+    g_nuSoundObjs[1] =
+        (UnkNuSoundObj *)new Unk53a170Obj(g_nuSoundUnk009e7b48, 6);
+  }
+}
+
 #include <stdlib.h>
 
 struct Unk534bd0Vtbl {
@@ -1029,9 +1164,6 @@ struct Unk534c90Rec {
   char pad4[8];
   int f0c;
   char pad10[0x1c - 0x10];
-};
-struct Unk533eb0Mgr {
-  void FUN_00533eb0(int a, int b, int c);
 };
 extern int g_nuSoundUnk009e6dcc;
 extern "C" void NuFileGetAppDirectory(char *dest);

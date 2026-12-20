@@ -1,6 +1,7 @@
 // gameapi/unk_005fa140.cpp: TU of unknown name, found by its header-static
 // copies (the functions after them are not matched yet).
 
+#include "../nu2api/nucore/numem.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
@@ -305,4 +306,124 @@ AREAX *Areas_ConfigureList(char *path, variptr_u *buffer, variptr_u *buffer_end,
   }
   Unk_005fa130(path);
   return 0;
+}
+
+extern i32 g_unk00aca560;
+i32 CharIDFromName(char *name);
+
+typedef struct AreaModelEntry {
+  i16 id;
+  u8 flag;
+  u8 attr;
+} AreaModelEntry;
+
+// FUNCTION: LEGOBATMAN 0x005facd0
+static void Area_ShuffleModelList(AreaModelEntry *list, i32 count) {
+  AreaModelEntry tmp[48];
+  i32 i;
+  i32 n;
+  AreaModelEntry *out;
+
+  NuMemCpy(tmp, list, count * 4);
+  n = 0;
+  for (i = 0; i < count; i++) {
+    if (tmp[i].attr & 0x10) {
+      list[n] = tmp[i];
+      n++;
+    }
+  }
+  i = 0;
+  if (0 < count) {
+    out = list + n;
+    do {
+      if ((tmp[i].attr & 0x10) == 0) {
+        *out = tmp[i];
+        out++;
+      }
+      i++;
+    } while (i < count);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x005fad40
+void Areas_ConfigurePlayersAndResidents(variptr_u *buffer) {
+  i32 a;
+  AREAX *area;
+  char path[0x100];
+  AreaModelEntry players[8];
+  AreaModelEntry residents[64];
+  i32 player_count;
+  i32 resident_count;
+  NUFPAR *parser;
+  AreaModelEntry *res;
+  i32 id;
+
+  if (ADataList == 0) {
+    return;
+  }
+  *(u32 *)buffer = (*(u32 *)buffer + 3) & ~3u;
+  area = ADataList;
+  for (a = 0; a < g_unk00aca560; a++, area++) {
+    area->padA8 = 0;
+    area->padAC = 0;
+    if (area->flags & 2) {
+      continue;
+    }
+    player_count = 0;
+    resident_count = 0;
+    res = residents;
+    NuStrCpy(path, "levels\\");
+    NuStrCat(path, area->dir);
+    NuStrCat(path, "\\");
+    NuStrCat(path, area->file);
+    NuStrCat(path, ".txt");
+    parser = NuFParCreate(path);
+    if (parser == 0) {
+      continue;
+    }
+    while (NuFParGetLine(parser) != 0) {
+      if (NuFParGetWord(parser) == 0 ||
+          NuStrICmp(parser->word_buf, "character") != 0 ||
+          NuFParGetWord(parser) == 0) {
+        continue;
+      }
+      id = CharIDFromName(parser->word_buf);
+      if (id == -1 || NuFParGetWord(parser) == 0) {
+        continue;
+      }
+      if (NuStrICmp(parser->word_buf, "player") == 0) {
+        players[player_count].id = (i16)id;
+        players[player_count].flag = 1;
+        players[player_count].attr = 4;
+        player_count++;
+      } else if (NuStrICmp(parser->word_buf, "resident") == 0) {
+        res->id = (i16)id;
+        res->flag = 1;
+        res->attr = 0;
+        while (NuFParGetWord(parser) != 0) {
+          if (NuStrICmp(parser->word_buf, "expendable") == 0) {
+            res->attr |= 1;
+          } else if (NuStrICmp(parser->word_buf, "boss") == 0) {
+            res->attr |= 0x10;
+          }
+        }
+        resident_count++;
+        res++;
+      }
+    }
+    NuFParDestroy(parser);
+    if (area->padA8 == 0 && player_count > 0) {
+      area->padA8 = *(u32 *)buffer;
+      NuMemCpy((void *)area->padA8, players, player_count * 4);
+      *(i16 *)(area->padA8 + player_count * 4) = -1;
+      *(u32 *)buffer = area->padA8 + player_count * 4 + 4;
+    }
+    if (area->padAC == 0 && resident_count > 0) {
+      area->padAC = *(u32 *)buffer;
+      NuMemCpy((void *)area->padAC, residents, resident_count * 4);
+      Area_ShuffleModelList((AreaModelEntry *)area->padAC, resident_count);
+      *(i16 *)(area->padAC + resident_count * 4) = -1;
+      *(u32 *)buffer = area->padAC + resident_count * 4 + 4;
+    }
+  }
 }

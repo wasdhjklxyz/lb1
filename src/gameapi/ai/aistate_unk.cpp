@@ -315,11 +315,11 @@ static f32 (*g_ad692c)(struct APIOBJECT *);
 // FUNCTION: LEGOBATMAN 0x006a61d0
 void FUN_006a61d0(void *v) { g_ad692c = (f32 (*)(struct APIOBJECT *))v; }
 
-static void (*g_ad6940)(struct AISYS_s *, nuhspecial_s *);
+static i32 (*g_ad6940)(struct AISYS_s *, nuhspecial_s *);
 
 // FUNCTION: LEGOBATMAN 0x006a61e0
 void FUN_006a61e0(void *v) {
-  g_ad6940 = (void (*)(struct AISYS_s *, nuhspecial_s *))v;
+  g_ad6940 = (i32 (*)(struct AISYS_s *, nuhspecial_s *))v;
 }
 
 // FUNCTION: LEGOBATMAN 0x006a61f0
@@ -2262,7 +2262,83 @@ struct AIRoutePacketView {
   } path_info;
 };
 
-void FUN_006a9f40(void *context, AIPATH *path, AIPATHNODE *node);
+struct AINodeAnimView {
+  char pad0[0x40];
+  f32 tfactor; // 0x40
+  char pad44[0xc];
+  u8 flags; // 0x50
+};
+void FUN_006a9e20(void *context, AIPATH *path, AIPATHNODE *node);
+void *NuSpecialGetInstAnim(nuhspecial_s *sp);
+
+// FUNCTION: LEGOBATMAN 0x006a9f40
+void FUN_006a9f40(void *context, AIPATH *path, AIPATHNODE *node) {
+  i32 node_index;
+  i32 connection_index;
+  AIPATHCNX *connection;
+  AIPATHNODE *other;
+  NUVEC previous_position;
+  AINodeAnimView *animation;
+
+  if (node->has_special == 0) {
+    return;
+  }
+  node_index = node - path->nodes;
+  if ((path->updated_node_bits[node_index / 8] & (1 << (node_index % 8))) !=
+      0) {
+    return;
+  }
+  path->updated_node_bits[node_index / 8] |= 1 << (node_index % 8);
+
+  if ((node->runtime_flags & 0x04) != 0) {
+    if (NuSpecialGetVisibilityFn(&node->special_handle) == 0) {
+      return;
+    }
+    node->runtime_flags &= (u8)~0x04;
+    for (connection_index = 0; connection_index < node->connection_count;
+         ++connection_index) {
+      connection = node->connections[connection_index];
+      if (connection->node_indices[0] == node_index) {
+        other = &path->nodes[connection->node_indices[1]];
+      } else {
+        other = &path->nodes[connection->node_indices[0]];
+      }
+      if ((other->runtime_flags & 0x04) == 0) {
+        connection->traversal_flags[0] &= ~0x10000000;
+        connection->traversal_flags[1] &= ~0x10000000;
+      }
+    }
+  } else if (NuSpecialGetVisibilityFn(&node->special_handle) == 0) {
+    if (g_ad6940 == NULL ||
+        g_ad6940((AISYS_s *)context, &node->special_handle) == 0) {
+      node->runtime_flags |= 0x04;
+      for (connection_index = 0; connection_index < node->connection_count;
+           ++connection_index) {
+        connection = node->connections[connection_index];
+        connection->traversal_flags[0] |= 0x10000000;
+        connection->traversal_flags[1] |= 0x10000000;
+      }
+      return;
+    }
+  }
+
+  previous_position = node->position;
+  NuVecMtxTransform((nuvec_s *)&node->position,
+                    (nuvec_s *)&node->special_position,
+                    NuSpecialGetDrawMtx(&node->special_handle));
+  FUN_006a9e20(context, path, node);
+
+  if (node->position.x != previous_position.x ||
+      node->position.y != previous_position.y ||
+      node->position.z != previous_position.z ||
+      ((animation = (AINodeAnimView *)NuSpecialGetInstAnim(
+            &node->special_handle)) != NULL &&
+       (animation->flags & 1) != 0 && animation->tfactor != 0.0f)) {
+    node->runtime_flags |= 0x02;
+  } else {
+    node->runtime_flags &= (u8)~0x02;
+  }
+}
 f32 NuVecXZDistSqr(NUVEC *a, NUVEC *b, NUVEC *delta);
 
 #define WITHIN_RESULT(distance_value, width_value)                             \
