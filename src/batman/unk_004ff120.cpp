@@ -79,6 +79,213 @@ struct Unk4fff00Obj {
 // GLOBAL: LEGOBATMAN 0x00ab056c
 extern nuvec_s v000;
 
+struct FzItem {
+  char pad0[0x28];
+  nuvec_s pos;
+  struct {
+    char pad0[0x18];
+    i32 f18;
+  } *f34;
+  char pad38[0x94 - 0x38];
+  u8 f94;
+  char pad95[0xc8 - 0x95];
+  u32 flags;
+  char padcc[0xcc - 0xcc];
+};
+struct FzList {
+  FzItem *items;
+  char pad4[4];
+  u16 count;
+};
+struct FzWorld {
+  char pad0[0x47b4];
+  FzList *list;
+};
+struct FzChar {
+  char pad0[0x237];
+  u8 f237;
+};
+struct FzObj {
+  char pad0[0x54];
+  struct {
+    char pad0[0x24];
+    FzChar *ch;
+  } *f54;
+  char pad58[0x5a - 0x58];
+  u16 f5a;
+  char pad5c[0x80 - 0x5c];
+  nuvec_s v80;
+};
+extern i8 g_unk009ce749;
+extern "C" void NuVecRotateY(nuvec_s *out, nuvec_s *v, i32 a);
+extern "C" f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+extern "C" int NuSPrintf(char *buf, char *fmt, ...);
+// GLOBAL: LEGOBATMAN 0x0095fd2c
+extern nuvec_s v001;
+// GLOBAL: LEGOBATMAN 0x009451c8
+extern i16 g_unk009451c8;
+
+// STUB: LEGOBATMAN 0x004ff6d0
+FzItem *Transform_FindFreezeObstacleTarget(FzWorld *world, FzObj *obj, f32 *out,
+                                           f32 radius) {
+  FzItem *found;
+  FzItem *item;
+  nuvec_s dir;
+  nuvec_s d;
+  nuvec_s lo;
+  nuvec_s hi;
+  f32 dist;
+  i32 i;
+  char buf[32];
+  found = 0;
+  if (out == 0) {
+    return 0;
+  }
+  radius = *out;
+  item = world->list->items;
+  NuVecRotateY(&dir, &v001, obj->f5a);
+  NuVecNorm(&dir, &dir);
+  i = 0;
+  lo.x = obj->v80.x - radius;
+  lo.y = obj->v80.y - radius;
+  lo.z = obj->v80.z - radius;
+  hi.x = radius + obj->v80.x;
+  hi.y = obj->v80.y + radius;
+  hi.z = radius + obj->v80.z;
+  if (world->list->count != 0) {
+    do {
+      if ((item->flags & 1) != 0 && (item->flags & 2) != 0 &&
+          (item->f94 & 2) != 0 && obj->f54->ch->f237 == g_unk009ce749 &&
+          item->f34->f18 != 2 && item->pos.x >= lo.x && item->pos.x <= hi.x &&
+          item->pos.z >= lo.z && item->pos.z <= hi.z && item->pos.y >= lo.y &&
+          item->pos.y <= hi.y) {
+        dist = NuVecDistSqr(&item->pos, &obj->v80, &d);
+        d.y = 0.0f;
+        NuVecNorm(&d, &d);
+        if (dist < *out) {
+          if (FUN_004ff310(dir.x * d.x + dir.z * d.z) < g_unk009451c8) {
+            NuSPrintf(buf, "%p [%p]", FUN_004ff310(dir.x * d.x + dir.z * d.z),
+                      g_unk009451c8);
+            *out = dist;
+            found = item;
+          } else {
+            NuSPrintf(buf, "%p [%p]", FUN_004ff310(dir.x * d.x + dir.z * d.z),
+                      g_unk009451c8);
+          }
+        }
+      }
+      i++;
+      item = (FzItem *)((char *)item + 0xcc);
+    } while (i < (i32)world->list->count);
+  }
+  return found;
+}
+
+struct DrawBeamP8 {
+  char pad0[0x348];
+  i32 e348;
+  char pad1[0x5dc - 0x34c];
+  i32 e5dc;
+  char pad2[0x870 - 0x5e0];
+  i32 e870;
+};
+struct DrawBeamP138 {
+  char pad0[8];
+  DrawBeamP8 *p8;
+};
+struct DrawBeamWorld {
+  char pad0[0x138];
+  DrawBeamP138 *p138;
+};
+struct DrawBeamChar {
+  char pad0[0x1f0];
+  i8 f1f0;
+  char pad1[0x237 - 0x1f1];
+  u8 f237;
+};
+struct DrawBeamObj {
+  char pad0[0x54];
+  struct {
+    char pad0[0x24];
+    DrawBeamChar *ch;
+  } *f54;
+  char pad58[0x80 - 0x58];
+  nuvec_s v80;
+  char pad8c[0x246 - 0x8c];
+  u16 f246;
+};
+extern "C" f32 NuVecDot(nuvec_s *a, nuvec_s *b);
+f32 NuVecMag(nuvec_s *v);
+f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
+void NuMtxSetRotationX(void *m, i32 a);
+void NuMtxRotateY(void *m, i32 a);
+void AddVariableShotDebrisEffectTimed5(i32 effect, nuvec_s *position,
+                                       nuvec_s *momentum, nuvec_s *delta,
+                                       i32 count, f32 duration, void *emitter,
+                                       void *particle, u16 priority, i8 flags);
+extern "C" void AddVariableShotDebrisEffectTimed1(i32 effect, nuvec_s *pos,
+                                                  i32 count, f32 time, i32 a,
+                                                  i32 b, i32 c);
+i32 ParticlesPerSecond(f32 particles_per_second, f32 frame_time);
+i32 GetSfxId(const char *name);
+void PlaySfxById(i32 sfx_id, nuvec_s *position);
+// GLOBAL: LEGOBATMAN 0x00960894
+extern DrawBeamWorld *WORLD;
+// GLOBAL: LEGOBATMAN 0x00a95fe0
+extern f32 FRAMETIME;
+// GLOBAL: LEGOBATMAN 0x00851400
+extern f32 g_unk00851400;
+// GLOBAL: LEGOBATMAN 0x009ce749
+extern i8 g_unk009ce749;
+// GLOBAL: LEGOBATMAN 0x009ce74a
+extern i8 g_unk009ce74a;
+
+// STUB: LEGOBATMAN 0x004ffbf0
+void Transform_DrawBeam(DrawBeamObj *obj, nuvec_s *target) {
+  nuvec_s v;
+  nuvec_s w;
+  f32 m[16];
+  nuvec_s *from;
+  i32 kind;
+  u16 ang;
+  i8 c = obj->f54->ch->f1f0;
+  if (c != -1) {
+    from = (nuvec_s *)((char *)obj + c * 0x40 + 0xbc8);
+  } else {
+    from = &obj->v80;
+  }
+  NuVecDist(target, from, &v);
+  kind = obj->f54->ch->f237;
+  if (kind == g_unk009ce749) {
+    w = v;
+    w.y = 0.0f;
+    i16 s = 0x4000;
+    s -= NuASin(
+        (f32)((f64)NuVecDot(&w, &v) / ((f64)NuVecMag(&v) * (f64)NuVecMag(&w))));
+    ang = s;
+    if (v.y > 0.0f) {
+      ang = -ang;
+    }
+    NuMtxSetRotationX(&m, ang + 0x4000);
+    NuMtxRotateY(&m, obj->f246);
+    AddVariableShotDebrisEffectTimed5(WORLD->p138->p8->e870, from, &v, &v, 0x40,
+                                      FRAMETIME, &m, 0, 20000, 0);
+    AddVariableShotDebrisEffectTimed5(WORLD->p138->p8->e870, from, &v, &v, 0x40,
+                                      FRAMETIME, &m, 0, 20000, 0);
+    AddVariableShotDebrisEffectTimed1(WORLD->p138->p8->e5dc, target, 0x12,
+                                      FRAMETIME, 0, 0, 0);
+    if (ParticlesPerSecond(g_unk00851400, FRAMETIME) != 0) {
+      PlaySfxById(GetSfxId("FreezeGun_Shoot"), target);
+    }
+  } else if (kind == g_unk009ce74a) {
+    AddVariableShotDebrisEffectTimed5(WORLD->p138->p8->e348, from, &v, 0, 5,
+                                      FRAMETIME, 0, 0, 0, 0);
+    if (ParticlesPerSecond(g_unk00851400, FRAMETIME) != 0) {
+      PlaySfxById(GetSfxId("Jump"), target);
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x004fff00
 void Unk_ResetGlowState(Unk4fff00Obj *o) {
   if (o->b83 == 0x25 || o->b83 == 0x24) {

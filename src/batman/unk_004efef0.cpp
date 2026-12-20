@@ -35,27 +35,36 @@ void Unk_InlineUser_004efef0(f32 *v, f32 a, i32 i) {
 #include <string.h>
 
 typedef struct SIGNAL_s {
-  u8 pad0[0x40];
+  u8 pad0[0x30];
+  nuvec_s v30; // 0x30
+  u32 pad3c;
   char name[0x10];  // 0x40
   nuvec_s position; // 0x50
   u32 special5c[3]; // 0x5c, nuhspecial_s
   i16 s68;          // 0x68
-  u8 pad6a[0x74 - 0x6a];
+  u16 ang6a;        // 0x6a
+  u16 ang6c;        // 0x6c
+  u16 s6e, s70, s72;
   char b74; // 0x74
   char b75; // 0x75
   u8 pad76;
-  u8 visible : 1;      // 0x77
-  u8 active : 1;       // 0x77 bit 1
-  u8 b77_2 : 1;        // 0x77 bit 2
-  u8 has_platform : 1; // 0x77 bit 3
-  u8 pad78[0x9c - 0x78];
-  nuvec_s v9c;     // 0x9c
-  i16 platform_id; // 0xa8
-  u16 saa;         // 0xaa
-  u8 padac[0xb0 - 0xac];
+  u8 visible : 1;                                    // 0x77
+  u8 active : 1;                                     // 0x77 bit 1
+  u8 b77_2 : 1;                                      // 0x77 bit 2
+  u8 has_platform : 1;                               // 0x77 bit 3
+  u8 cnt : 2;                                        // 0x77 bits 4-5
+  f32 f78, f7c;                                      // 0x78
+  nuvec_s v80;                                       // 0x80
+  char *item8c;                                      // 0x8c
+  nuvec_s v90;                                       // 0x90
+  nuvec_s v9c;                                       // 0x9c
+  i16 platform_id;                                   // 0xa8
+  u16 saa;                                           // 0xaa
+  u16 sac;                                           // 0xac
+  i16 sae;                                           // 0xae
   struct GIZMOBLOWUP_s *blowups[(0x3d0 - 0xb0) / 4]; // 0xb0
   f32 f3d0;                                          // 0x3d0
-  u8 pad3d4[0x3d8 - 0x3d4];
+  f32 f3d4;                                          // 0x3d4
 } SIGNAL;
 
 typedef struct SIGNALPROGRESS_s {
@@ -235,7 +244,88 @@ extern const f32 g_unk0085d324;
 extern const f32 g_unk0085d328;
 
 extern char *Unk_FindItemByByte19(char key);
-extern void FUN_004f0700(void);
+extern "C" void NewTerrPlatformsOff(void);
+extern "C" void NuMtxSetRotationY(numtx_s *m, i32 a);
+extern "C" void NuMtxRotateZ(numtx_s *m, i32 a);
+extern "C" void NuMtxRotateX(numtx_s *m, i32 a);
+extern "C" void NuMtxTranslate(numtx_s *m, nuvec_s *v);
+extern "C" void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
+extern "C" void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
+extern "C" void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+void FUN_00684ad0(nuvec_s *out, nuvec_s *in, i32 a);
+void FindAnglesZX(nuvec_s *normal, u16 *x_rotation, u16 *z_rotation);
+f32 GameShadow(void *object, nuvec_s *position, f32 probe_height, i32 a);
+void FUN_0063e260(void *c, void *b, void *a);
+extern "C" nuvec_s ShadNorm;
+extern "C" f32 ShadRoofY;
+extern nuvec_s g_unk0095fd20;
+extern f32 g_unk009ca98c;
+extern f32 g_unk00943e94;
+extern i16 g_unk009363bc;
+extern i16 g_unk009363c0;
+extern char **g_unk00965a14;
+struct SignalAnimView;
+static void Signal_ResetAnim(SignalAnimView *signal);
+
+// FUNCTION: LEGOBATMAN 0x004f0700
+static void FUN_004f0700(SIGNAL *s) {
+  u8 b;
+  s->f3d4 = 1.0f;
+  if (NuSpecialExistsFn((nuhspecial_s *)s->special5c) == 0) {
+    f32 y;
+    f32 d;
+    NewTerrPlatformsOff();
+    y = GameShadow(0, &s->position, g_unk009ca98c, -1);
+    if (y != 2000000.0) {
+      s->position.y = y;
+      FindAnglesZX(&ShadNorm, &s->ang6a, &s->ang6c);
+    }
+    if (ShadRoofY != 2000000.0) {
+      d = ShadRoofY - s->position.y;
+      if (d > 0.0f && d < g_unk00943e94) {
+        s->f3d4 = d / g_unk00943e94;
+      }
+    }
+  }
+  s->f78 = 0.85f;
+  s->f7c = 1.0f;
+  FUN_00684ad0(&s->v80, &g_unk0095fd20, s->ang6c);
+  NuVecRotateX(&s->v80, &s->v80, s->ang6a);
+  NuVecScale(&s->v90, &s->v80, 0.6f);
+  NuVecAdd(&s->v90, &s->v90, &s->position);
+  s->item8c = Unk_FindItemByByte19(s->b75);
+  if (s->item8c == 0) {
+    s->item8c = *g_unk00965a14;
+  }
+  s->b74 = s->item8c[0x18];
+  s->b75 = s->item8c[0x19];
+  if (s->b74 == 'r') {
+    s->s6e = 0x29;
+    s->s70 = 0x2a;
+    s->s72 = 0x2b;
+    s->sae = g_unk009363c0;
+  } else {
+    s->s6e = 0x26;
+    s->s70 = 0x27;
+    s->s72 = 0x28;
+    s->sae = g_unk009363bc;
+  }
+  b = *((u8 *)s + 0x77) & 0xbb | 3;
+  *((u8 *)s + 0x77) = b;
+  if (s->saa & 1) {
+    b &= 0xf7;
+  } else {
+    b |= 8;
+  }
+  *((u8 *)s + 0x77) = b;
+  NuMtxSetRotationY((numtx_s *)s, (u16)s->s68);
+  NuMtxRotateZ((numtx_s *)s, s->ang6c);
+  NuMtxRotateX((numtx_s *)s, s->ang6a);
+  NuMtxTranslate((numtx_s *)s, &s->position);
+  FUN_0063e260(&s->position, (char *)s + 0xc0,
+               WorldInfo_CurrentlyActive()->rtl_set);
+  Signal_ResetAnim((SignalAnimView *)s);
+}
 
 struct Unk4f0970Sig {
   char pad0[0x77];
@@ -255,7 +345,7 @@ void FUN_004f0970(PickupHolder_s *w, i32 unused, char *data) {
     return;
   }
   for (i = 0; i < w->count; i++, s += 0x3d8) {
-    FUN_004f0700();
+    FUN_004f0700((SIGNAL *)s);
     if (data != NULL && i < 32) {
       i32 idx = i / 32;
       u32 mask = 1 << (i & 0x1f);
@@ -317,7 +407,7 @@ struct SignalAnimView {
   i16 char_index;
 };
 
-// STUB: LEGOBATMAN 0x004f0690
+// FUNCTION: LEGOBATMAN 0x004f0690
 static void Signal_ResetAnim(SignalAnimView *signal) {
   SignalCharSys *sys = apicharsys;
   i16 *ids = sys->model_ids;
@@ -337,6 +427,99 @@ static void Signal_ResetAnim(SignalAnimView *signal) {
 extern f32 g_unk00851344;
 f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
+extern "C" f32 FRAMETIME;
+extern char *g_unk00ab3960[8];
+extern "C" void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+extern "C" f32 NuVecDot(nuvec_s *a, nuvec_s *b);
+extern "C" i32 qrand(void);
+nuvec_s *NuSpecialGetDrawPos(nuhspecial_s *sp);
+f32 SeekLinearF(f32 current, f32 target, f32 step);
+void UpdateMiniAnimPacket(CHARACTERMODEL_s *model,
+                          MINIANIMPACKET_s *mini_packet, f32 frame_step,
+                          f32 movement_speed, f32 blend_step);
+
+// FUNCTION: LEGOBATMAN 0x004f0db0
+void FUN_004f0db0(WORLDINFO_s *world) {
+  SIGNAL *s = world->signals;
+  i32 i = 0;
+  if (world->signal_count > 0) {
+    do {
+      f32 target;
+      s->f78 = (f32)qrand() * 1.5259021893143654e-05 * 0.10000000149011612 +
+               0.800000011920929;
+      if (NuSpecialExistsFn((nuhspecial_s *)s->special5c) != 0) {
+        nuvec_s *dp = NuSpecialGetDrawPos((nuhspecial_s *)s->special5c);
+        if (dp != 0) {
+          s->position = *dp;
+          s->v30 = *dp;
+        }
+      }
+      if (!s->visible || !s->active) {
+        s->f7c = 0.0f;
+        s->b77_2 = 0;
+      } else {
+        if (s->b77_2) {
+          i32 j = 0;
+          do {
+            char *p = g_unk00ab3960[j];
+            if (p != 0 && (*(u32 *)(p + 0x1fc) & 1) != 0 &&
+                (*(u32 *)(p + 0x1fc) & 0x1000) != 0) {
+              char *q = s->item8c;
+              if (*(u16 *)(p + 0x15b0) == *(u16 *)(q + 0x48) ||
+                  *(u16 *)(p + 0x15b0) == *(u16 *)(q + 0x4a)) {
+                if (NuVecDistSqr((nuvec_s *)(p + 0x80), &s->v90, 0) <=
+                    0.49000006914138794) {
+                  nuvec_s off;
+                  f32 along, dist, r, lat;
+                  NuVecSub(&off, (nuvec_s *)(p + 0x80), &s->position);
+                  along = NuVecDot(&off, &s->v80);
+                  dist = NuVecMag(&off);
+                  r = *(f32 *)(p + 0x1dc) + 0.30000001192092896;
+                  lat = dist * dist - along * along;
+                  if (lat < r * r) {
+                    break;
+                  }
+                }
+              }
+            }
+            j++;
+          } while (j < 8);
+          if (j == 8) {
+            s->b77_2 = 0;
+          }
+          target = 0.0f;
+        } else {
+          target = s->f3d0;
+        }
+        FUN_004f0c80((Unk4f0c80Sig *)s);
+        s->f7c = SeekLinearF(s->f7c, target, FRAMETIME * 3.0);
+        if (s->cnt > 0) {
+          s->cnt = s->cnt - 1;
+        }
+        FUN_0063e260(&s->position, (char *)s + 0xc0, world->rtl_set);
+        if (s->sae != -1) {
+          if (s->b74 == 'b') {
+            i16 m = apicharsys->model_ids[g_unk009363bc];
+            if (m != -1) {
+              UpdateMiniAnimPacket((CHARACTERMODEL_s *)&apicharsys->models[m],
+                                   (MINIANIMPACKET_s *)((char *)s + 0x3ac),
+                                   FRAMETIME * 30.0, 1.0f, FRAMETIME);
+            }
+          } else if (s->b74 == 'r') {
+            i16 m = apicharsys->model_ids[g_unk009363c0];
+            if (m != -1) {
+              UpdateMiniAnimPacket((CHARACTERMODEL_s *)&apicharsys->models[m],
+                                   (MINIANIMPACKET_s *)((char *)s + 0x3ac),
+                                   FRAMETIME * 30.0, 1.0f, FRAMETIME);
+            }
+          }
+        }
+      }
+      i++;
+      s++;
+    } while (i < world->signal_count);
+  }
+}
 // STUB: LEGOBATMAN 0x004f11a0
 char *FUN_004f11a0(char *w, nuvec_s *pos, char *p, f32 *out, i32 flag) {
   char *best = NULL;

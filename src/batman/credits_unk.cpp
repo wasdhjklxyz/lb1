@@ -1,6 +1,7 @@
 // batman/, file unknown: credits / titles scene (0x004a6c60..0x004aacb0).
 
 #include "../gameapi/gameapi_types.h"
+#include "../nu2api/nu3d/nucamera.h"
 #include "../nu2api/nu3d/nuspecial.h"
 #include "../nu2api/nucore/numem.h"
 #include "../nu2api/nucore/nustring.h"
@@ -128,6 +129,52 @@ void Credits_Init_Game(WORLDINFO_s *world) {
   g_unk_00aca840 = g_unk_00aca844 = 0.0f;
 }
 
+// GLOBAL: LEGOBATMAN 0x0085ad44
+extern i32 g_unk0085ad44;
+void Unk_00402725(void);
+
+// FUNCTION: LEGOBATMAN 0x004a6dc0
+static void Titles_GetName(char *name, char *name2) {
+  switch (Text_Language) {
+  case 5:
+    NuStrCpy(name, "titles_french");
+    if (name2 != 0)
+      NuStrCpy(name2, "titles2_french");
+    break;
+  case 4:
+    NuStrCpy(name, "titles_german");
+    if (name2 != 0)
+      NuStrCpy(name2, "titles2_german");
+    break;
+  case 7:
+    NuStrCpy(name, "titles_italian");
+    if (name2 != 0)
+      NuStrCpy(name2, "titles2_italian");
+    break;
+  case 6:
+    NuStrCpy(name, "titles_spanish");
+    if (name2 != 0)
+      NuStrCpy(name2, "titles2_spanish");
+    break;
+  case 10:
+    NuStrCpy(name, "titles_danish");
+    if (name2 != 0)
+      NuStrCpy(name2, "titles2_danish");
+    break;
+  default:
+    if (Text_Language == 3) {
+      NuStrCpy(name, "titles_us");
+      if (name2 != 0)
+        NuStrCpy(name2, "titles2_us");
+    } else {
+      NuStrCpy(name, "titles_uk");
+      if (name2 != 0)
+        NuStrCpy(name2, "titles2_uk");
+    }
+    break;
+  }
+}
+
 struct SCENESPECIALPROGRESS {
   u32 a;
   u32 b;
@@ -180,6 +227,47 @@ static void Credits_TitlePath_004a6f40(char *dst) {
   NuStrCat(dst, buf);
 }
 
+extern i32 g_unk00ab0950;
+extern i16 g_unk009363b0;
+extern i16 g_unk009363b2;
+extern f32 g_unk009cadec;
+extern char g_unk00ab365e;
+extern char g_unk00ab3672;
+extern i32 g_unk009cacc4;
+extern i32 g_unk009cae54;
+void SetPlayerIDs(i32 id0, i32 id1);
+void Door_Reset(void);
+void BackDrop_ResetColours(void);
+
+// FUNCTION: LEGOBATMAN 0x004a7030
+void Titles_Init(WORLDINFO_s *world) {
+  char names[2][0x40];
+  i32 i;
+
+  if (g_unk0085ad44 == 0)
+    Unk_00402725();
+  Titles_GetName(names[0], names[1]);
+  NuStrCpy(names[0], "titles1");
+  for (i = 0; i < 2; i++) {
+    if (NuSpecialFind(world->scn140, &g_unk009ca300[i], names[i], 1) == 0)
+      NuSpecialFind(world->scn148, &g_unk009ca300[i], names[i], 1);
+  }
+  g_unk009ca25c = g_unk009ca260 = 1.0f;
+  if (g_unk00ab0950 != 0)
+    g_unk00ab0950 = 1;
+  else
+    SetPlayerIDs(g_unk009363b0, g_unk009363b2);
+  Door_Reset();
+  g_unk009cadec = 1.0f;
+  if (g_unk00ab0950 == 0) {
+    g_unk00ab3672 = 0;
+    g_unk00ab365e = 0;
+    g_unk009cacc4 = 0;
+    g_unk009cae54 = 0;
+  }
+  BackDrop_ResetColours();
+}
+
 // FUNCTION: LEGOBATMAN 0x004a7190
 void Titles_Update(WORLDINFO_s *world) {
   if (NuSpecialExistsFn(&g_unk009ca300[0]) != 0) {
@@ -191,6 +279,61 @@ void Titles_Update(WORLDINFO_s *world) {
   g_unk_00aca844 = (GetMenuID() == 0 && g_unk00a96020 >= 4.0f) ? 1.0f : 0.0f;
   g_unk_00aca840 =
       SeekLinearF(g_unk_00aca840, g_unk_00aca844, FRAMETIME + FRAMETIME);
+}
+
+extern NUCAMERA *g_unk00a96128;
+struct TitleFade {
+  f32 x, y, z, t0, t1;
+};
+extern TitleFade g_unk0093fa28[2];
+i32 DrawPanel3DObject(f32 x, f32 y, f32 z, f32 scale_x, f32 scale_y,
+                      f32 scale_z, u16 rotate_x, u16 rotate_y, u16 rotate_z,
+                      void *special, i32 rotate_order, f32 alpha);
+void FUN_006f1e80(NUCAMERA *cam);
+// GLOBAL: LEGOBATMAN 0x0093fa38
+extern f32 g_unk0093fa38;
+
+// STUB: LEGOBATMAN 0x004a72d0
+void Titles_Draw(void) {
+  NUMTX saved;
+  f32 savedFov;
+  f32 alpha = g_unk009ca260 * g_unk009cadec *
+              (1.0f - NuSinApprox(0x4000 - (i32)(g_unk009ca25c * -16384.0)));
+
+  if (alpha <= 0.0f)
+    return;
+  savedFov = g_unk00a96128->fov;
+  saved = g_unk00a96128->mtx;
+  g_unk00a96128->mtx = numtx_identity;
+  g_unk00a96128->fov = 0.75f;
+  FUN_006f1e80(g_unk00a96128);
+  TitleFade *e = g_unk0093fa28;
+  nuhspecial_s *sp = g_unk009ca300;
+  do {
+    if (NuSpecialExistsFn(sp) != 0) {
+      f32 px = 0.0f, py = 0.5f, pz = 1.0f, a = 1.0f;
+      if (g_unk00a96020 < e->t1) {
+        f32 f = 1.0f;
+        if (e->t0 <= g_unk00a96020) {
+          f = 0.0f;
+          if (g_unk00a96020 < e->t1)
+            f = 1.0f - NuSinApprox((i32)((g_unk00a96020 - e->t0) /
+                                         (g_unk0093fa38 - e->t0) * 16384.0));
+        }
+        px = e->x * f + 0.0;
+        py = e->y * f + 0.5;
+        pz = e->z * f + 1.0f;
+        a = 1.0f - f;
+      }
+      DrawPanel3DObject(px, py, pz, 0.6f, 0.6f, 0.6f, 0, 0, 0, sp, 0,
+                        a * alpha);
+    }
+    e++;
+    sp++;
+  } while (e < &g_unk0093fa28[2]);
+  g_unk00a96128->mtx = saved;
+  g_unk00a96128->fov = savedFov;
+  FUN_006f1e80(g_unk00a96128);
 }
 
 struct UnkBitWorld {
@@ -1922,4 +2065,89 @@ void CreditsObjRelease(CreditsObj_s *obj) {
     Unk00401c35(obj, obj->p134, 0);
   }
   FUN_005edce0(obj);
+}
+
+struct TIMER;
+extern i32 g_unk009c5a08;
+extern i32 g_unk009c5a0c;
+extern f32 g_unk00960bc4;
+extern i32 g_unk00ad1178;
+#define WRLD ((char *)g_unk00960894)
+extern CHEAT_s g_unk00937240;
+extern i32 g_unk00960674;
+extern i32 g_unk00960678;
+struct Unk14 {
+  u8 b;
+  u8 p1;
+  u16 p2;
+  u32 p4, p8, pc, p10;
+};
+extern Unk14 g_unk00ab3660[8];
+extern char *g_unk00ab3960[8];
+extern TIMER g_unk00a96040;
+extern TIMER g_unk00a95fd0;
+extern f32 g_unk009cb090;
+extern i32 g_unk00ab0840, g_unk00ab0844, g_unk00ab0878, g_unk00ab087c,
+    g_unk00ab0870;
+extern i32 g_unk00acaff8;
+extern f32 g_unk00ac9fe8;
+extern i32 g_unk00ac9fec, g_unk009c6234, g_unk009c6238, g_unk00aca8c8;
+i32 Cheat_IsOn(CHEAT_s *cheat);
+void SC_ClearAreaElems(i32 area);
+void ResetTimer(TIMER *timer, f32 reset_time);
+void NewAreaMusicChanges(void);
+void ClearTakeOverObjectSys(void);
+void Door_Reset(void);
+
+// STUB: LEGOBATMAN 0x004abda0
+void FUN_004abda0(void) {
+  g_unk009c5a08 = 0;
+  g_unk009c5a0c = 0;
+  if (g_unk009c5a04 != 0 && WRLD != 0 && *(char **)(WRLD + 0x130) != 0 &&
+      *(char *)(*(char **)(WRLD + 0x130) + 0x8e) >= 0) {
+    if (*(char *)(*(char **)(WRLD + 0x130) + 0x8e) > 2) {
+      g_unk009c5a0c = 1;
+      goto chk;
+    }
+    g_unk009c5a08 = 1;
+    g_unk00960bc4 = 1.14f;
+  } else {
+  chk:
+    g_unk00960bc4 = g_unk00ad1178 != 0 ? 1.14f : 0.75f;
+  }
+  FUN_004abac0(g_unk009629c4, 0);
+  if (WRLD != 0 && *(char **)(WRLD + 0x134) != 0 &&
+      (*(u8 *)(*(char **)(WRLD + 0x134) + 0x2800) & 1) == 0) {
+    memcpy(*(char **)(WRLD + 0x134), WRLD + 0x164, 0x2800);
+    *(u32 *)(*(char **)(WRLD + 0x134) + 0x2800) |= 1;
+  }
+  SC_ClearAreaElems(g_unk009629c4);
+  FUN_004a7ad0();
+  {
+    Unk14 *p = g_unk00ab3660;
+    char **q = g_unk00ab3960;
+    do {
+      p->b = Cheat_IsOn(&g_unk00937240) != 0 ? g_unk00960678 : g_unk00960674;
+      if (*q != 0)
+        (*q)[0x15c7] = (*q)[0x15c6];
+      p++;
+      q++;
+    } while ((i32)p < (i32)&g_unk00ab3660[8]);
+  }
+  ResetTimer(&g_unk00a96040, 0.0f);
+  memcpy(g_unk009c59e0, g_unk009c59cc, 0x7e18);
+  NewAreaMusicChanges();
+  g_unk009cb090 = 0.0f;
+  ClearTakeOverObjectSys();
+  g_unk00ab0878 = g_unk00ab0840;
+  g_unk00ab087c = g_unk00ab0844;
+  g_unk00ab0870 = 0;
+  ResetTimer(&g_unk00a95fd0, 0.0f);
+  g_unk00acaff8 = 0;
+  Door_Reset();
+  g_unk00ac9fe8 = 0.0f;
+  g_unk00ac9fec = 0;
+  g_unk009c6234 = 0;
+  g_unk009c6238 = 0;
+  g_unk00aca8c8 = 1;
 }
