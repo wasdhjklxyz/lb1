@@ -60,9 +60,23 @@ static BDPIECE_s *g_unk00ad1c00;
 struct nugscn_s;
 i32 NuSpecialFind(nugscn_s *scene, nuhspecial_s *dest, char *name, i32 flags);
 
+struct BDSYS_s {
+  u8 pad0[0xa00];
+  BACKDROP_s backdrops[1]; // 0xa00, stride 0x4ec
+  u8 pad_end[0x3168 - 0xa00 - 0x4ec];
+  i32 count; // 0x3168
+};
+
+union variptr_u;
+
 struct BDWORLD_s {
-  u8 pad0[0x140];
+  u8 pad0[0x104];
+  u8 buf104[4];
+  u8 bufEnd108[4];
+  u8 pad10c[0x140 - 0x10c];
   nugscn_s *current_gscn; // 0x140
+  u8 pad144[0x52f4 - 0x144];
+  BDSYS_s *backdrop_sys; // 0x52f4
 };
 
 // GLOBAL: LEGOBATMAN 0x00ad1c04
@@ -197,6 +211,86 @@ i32 Backdrop_platformList(NUFPAR *parser) {
     }
   }
   return n == 0;
+}
+
+NUFPAR *NuFParCreateMem(char *name, char *buffer, i32 bufferSize);
+i32 NuFParPushCom(NUFPAR *parser, void *commands);
+i32 NuFParGetLine(NUFPAR *parser);
+i32 NuFParInterpretWord(NUFPAR *parser);
+void NuFParPopCom(NUFPAR *parser);
+void NuFParDestroy(NUFPAR *parser);
+void *GameBufferAlloc(variptr_u *buf, variptr_u *buf_end, i32 size);
+// GLOBAL: LEGOBATMAN 0x009673a8
+extern char g_unk009673a8[];
+// GLOBAL: LEGOBATMAN 0x00967410
+extern char g_unk00967410[];
+
+// STUB: LEGOBATMAN 0x00658260
+void BackdropSys_Configure(BDWORLD_s *world, char *config) {
+  world->backdrop_sys = 0;
+  if (world->current_gscn == 0) {
+    return;
+  }
+  NUFPAR *parser = NuFParCreateMem("backdrop", config, 0xffff);
+  if (parser == 0) {
+    return;
+  }
+  world->backdrop_sys = (BDSYS_s *)GameBufferAlloc(
+      (variptr_u *)world->buf104, (variptr_u *)world->bufEnd108, 0x3170);
+  if (world->backdrop_sys == 0) {
+    return;
+  }
+  g_unk00ad1c04 = world;
+  g_unk00ad1c00 = 0;
+  g_unk00ad1bfc = 0;
+  NuFParPushCom(parser, g_unk009673a8);
+  i32 inside = 0;
+  while (NuFParGetLine(parser)) {
+    if (NuFParGetWord(parser)) {
+      if (inside) {
+        if (NuStrICmp(parser->word_buf, "backdrop_end") == 0) {
+          inside = 0;
+        } else {
+          NuFParInterpretWord(parser);
+        }
+      } else if (NuStrICmp(parser->word_buf, "backdrop_start") == 0 &&
+                 Backdrop_platformList(parser)) {
+        g_unk00ad1bfc =
+            &world->backdrop_sys->backdrops[world->backdrop_sys->count];
+        inside = 1;
+        world->backdrop_sys->count++;
+        g_unk00ad1bfc->pieces[0].special.scene = 0;
+        g_unk00ad1bfc->velx = -1.0f;
+      }
+    }
+  }
+  NuFParDestroy(parser);
+  parser = NuFParCreateMem("backdrop", config, 0xffff);
+  if (parser == 0) {
+    return;
+  }
+  NuFParPushCom(parser, g_unk00967410);
+  inside = 0;
+  i32 offset = 0;
+  while (NuFParGetLine(parser)) {
+    if (NuFParGetWord(parser)) {
+      if (inside) {
+        if (NuStrICmp(parser->word_buf, "backdrop_end") == 0) {
+          inside = 0;
+        } else {
+          NuFParInterpretWord(parser);
+        }
+      } else if (NuStrICmp(parser->word_buf, "backdrop_start") == 0) {
+        inside = 1;
+        g_unk00ad1bfc =
+            (BACKDROP_s *)((u8 *)world->backdrop_sys + 0xa00 + offset);
+        offset += 0x4ec;
+      }
+    }
+  }
+  NuFParPopCom(parser);
+  NuFParDestroy(parser);
+  g_unk00ad1c04 = 0;
 }
 
 struct NULISTLNK;

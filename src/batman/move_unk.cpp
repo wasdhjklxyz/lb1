@@ -1295,6 +1295,111 @@ i32 ForcePushed_SetTargetMom(MoveObj *object, f32 *seek_rate) {
   return 0;
 }
 
+struct CABLE_s;
+struct Unk418870Slot;
+GameObject_s *FUN_00418550(GameObject_s *obj, nuvec_s *pos, f32 radius);
+Unk418870Slot *Unk_00418870(char *obj, i32 pos, f32 radius);
+CABLE_s *CreateCable(GameObject_s *source, GameObject_s *target, i32 sfx,
+                     u8 flags);
+CABLE_s *CreateCable2(GameObject_s *source, GameObject_s *target, i32 sfx,
+                      u8 flags);
+// GLOBAL: LEGOBATMAN 0x00936040
+extern f32 g_unk00936040;
+// GLOBAL: LEGOBATMAN 0x00936e34
+extern i32 g_unk00936e34;
+// GLOBAL: LEGOBATMAN 0x009ca8c0
+extern void *g_unk009ca8c0;
+// GLOBAL: LEGOBATMAN 0x00936458
+extern i16 g_unk00936458;
+// GLOBAL: LEGOBATMAN 0x00936448
+extern i16 g_unk00936448;
+// GLOBAL: LEGOBATMAN 0x00936444
+extern i16 g_unk00936444;
+// GLOBAL: LEGOBATMAN 0x00936470
+extern i16 g_unk00936470;
+// GLOBAL: LEGOBATMAN 0x009364cc
+extern i16 g_unk009364cc;
+// GLOBAL: LEGOBATMAN 0x00936504
+extern i16 g_unk00936504;
+// GLOBAL: LEGOBATMAN 0x00960ebc
+extern i32 g_unk00960ebc;
+// GLOBAL: LEGOBATMAN 0x00960ec0
+extern i32 g_unk00960ec0;
+// GLOBAL: LEGOBATMAN 0x00960ec4
+extern i32 g_unk00960ec4;
+// GLOBAL: LEGOBATMAN 0x00960ec8
+extern i32 g_unk00960ec8;
+// GLOBAL: LEGOBATMAN 0x009c61d4
+extern u32 g_unk009c61d4;
+
+// STUB: LEGOBATMAN 0x004cc1e0
+void FUN_004cc1e0(GameObject_s *object, i32 flag) {
+  GameObject_s *a;
+  GameObject_s *b;
+  CABLE_s *cable;
+  i16 type;
+  if ((object->b9db != -1 && object->b9db != 'K') || object->cable157c != 0 ||
+      (object->b24c != -1 && (object->b1fc & 0x80) == 0)) {
+    ForceGlowCode((MoveObj *)object, 0xc6);
+    return;
+  }
+  nuvec_s *pos = &object->v80;
+  a = FUN_00418550(object, pos, g_unk00936040 * 0.9f);
+  b = (GameObject_s *)Unk_00418870((char *)object, (i32)pos,
+                                   g_unk00936040 * 0.9f);
+  if (a == 0 && b == 0) {
+    ForceGlowCode((MoveObj *)object, 0xc6);
+    return;
+  }
+  object->flags1310 |= 0x40;
+  if (flag == 0 || (WORLD->current_level == g_unk009ca8c0 &&
+                    object->type15b0 == g_unk00936458)) {
+    if (a != 0) {
+      if ((a->p54->p24->flags144 & 8) != 0) {
+        g_unk009c61d4 = g_unk009c61d4 & ~4u | 8;
+      } else {
+        g_unk009c61d4 = g_unk009c61d4 & ~8u | 4;
+      }
+      *(u8 *)((char *)object + 0xb83) = 6;
+      *(GameObject_s **)((char *)object + 0xb68) = a;
+    }
+    if (b != 0) {
+      *(GameObject_s **)((char *)object + 0xb68) = b;
+      *(u8 *)((char *)object + 0xb83) = 7;
+    }
+    ForceGlowCode((MoveObj *)object, 0xc6);
+    return;
+  }
+  if (g_unk00936e34 == 0) {
+    object->cable157c = CreateCable(object, a, 1, 0);
+  } else if (b != 0) {
+    object->cable157c = CreateCable2(object, b, 1, 4);
+  } else if (a != 0) {
+    object->cable157c = CreateCable(object, a, 1, 4);
+  }
+  type = object->type15b0;
+  if (type == g_unk00936448 || type == g_unk00936444) {
+    if ((a->p54->p24->flags144 & 8) != 0) {
+      FUN_005d52f0(g_unk00960ebc);
+    } else {
+      FUN_005d52f0(g_unk00960ec0);
+    }
+    ForceGlowCode((MoveObj *)object, 0xc6);
+    return;
+  }
+  if (type == g_unk00936470) {
+    FUN_005d52f0(g_unk00960ec8);
+    ForceGlowCode((MoveObj *)object, 0xc6);
+    return;
+  }
+  if (type == g_unk009364cc || type == g_unk00936504) {
+    FUN_005d52f0(g_unk00960ec4);
+    ForceGlowCode((MoveObj *)object, 0xc6);
+    return;
+  }
+  ForceGlowCode((MoveObj *)object, 0xc6);
+}
+
 // GLOBAL: LEGOBATMAN 0x00941774
 extern i16 Unk00941774;
 // GLOBAL: LEGOBATMAN 0x009612e4
@@ -2290,6 +2395,98 @@ static void BeastStartFallCode(MoveObj *object) {
   if (object->ground_flags != 0) {
     object->flags_e24 &= ~0x2000;
   }
+}
+
+float NuRandFloat(void);
+i32 FUN_005cfd10(char *obj);
+// GLOBAL: LEGOBATMAN 0x00851018
+extern f64 g_unk00851018;
+// GLOBAL: LEGOBATMAN 0x00851088
+extern f64 g_unk00851088;
+// GLOBAL: LEGOBATMAN 0x00942e94
+extern f32 g_unk00942e94;
+// GLOBAL: LEGOBATMAN 0x00936400
+extern i16 g_unk00936400;
+// GLOBAL: LEGOBATMAN 0x009c5fd4
+extern f32 g_unk009c5fd4;
+// GLOBAL: LEGOBATMAN 0x009c5fd8
+extern f32 g_unk009c5fd8;
+// GLOBAL: LEGOBATMAN 0x009c5fdc
+extern f32 g_unk009c5fdc;
+// GLOBAL: LEGOBATMAN 0x009c6000
+extern i32 g_unk009c6000;
+// GLOBAL: LEGOBATMAN 0x00a95fe0
+extern f32 g_unk00a95fe0;
+
+// STUB: LEGOBATMAN 0x004ccc30
+// Original takes the object in esi (register convention, caller 0x4dabe0 is in
+// another TU); written here with a plain parameter.
+void FUN_004ccc30(char *o) {
+  bool a = false;
+  bool b = false;
+  u32 flags;
+  f32 dx, dy, dz;
+  if (*(i32 *)(*(char **)(*(char **)(o + 0x50) + 0xc) + 0x684) != 0 &&
+      *(char *)(o + 0x24c) == -1 &&
+      ((flags = *(u32 *)(o + 0x1f8)) & 0x10000) == 0) {
+    if (*(i16 *)(o + 0x15b0) == g_unk00936400 ||
+        *(char *)(*(char **)(*(char **)(o + 0x54) + 0x24) + 0x22b) == '\n') {
+      a = true;
+    }
+    char *area = *(char **)((char *)WORLD + 0x130);
+    if (area == 0 || (*(u32 *)(area + 0x7c) & 0x8000) == 0) {
+      if ((flags & 1) != 0) {
+        a = false;
+        goto after;
+      }
+    } else if ((flags & 5) == 0) {
+      a = false;
+      goto after;
+    }
+    if (a && g_unk009c6000 != 0 &&
+        *(char *)(*(char **)((char *)WORLD + 0x2ad8) + *(i16 *)(o + 0x15b6)) !=
+            0) {
+      dx = g_unk009c5fd4 - *(f32 *)(o + 0x80);
+      if (dx < *(f32 *)(o + 0x234)) {
+        dz = g_unk009c5fdc - *(f32 *)(o + 0x88);
+        if (dz < *(f32 *)(o + 0x234)) {
+          dy = g_unk009c5fd8 - *(f32 *)(o + 0x84);
+          if (dy < *(f32 *)(o + 0x238) && *(f32 *)(o + 0x23c) < dy &&
+              dz * dz + dx * dx < *(f32 *)(o + 0x234) * *(f32 *)(o + 0x234)) {
+            b = true;
+          }
+        }
+      }
+    }
+  }
+after:
+  if (*(char *)(o + 0x9db) != 'y') {
+    if (a && FUN_005cfd10(o) != 0) {
+      i32 idx = *(char *)(o + 0x9db) * 0x10;
+      if ((*(u32 *)((char *)CInfo + idx + 8) & 0x8000) == 0 &&
+          (*(u32 *)((char *)CInfo + idx + 0xc) & 0x400) == 0 && b) {
+        *(i16 *)(o + 0x9d0) = 0x1a1;
+        *(char *)(o + 0x9db) = 0x79;
+        f32 r = (f32)(((f64)NuRandFloat() * g_unk00851018 + g_unk00851088) *
+                      g_unk00942e94);
+        *(f32 *)(o + 0x998) = r;
+        *(f32 *)(o + 0x98c) = r;
+      }
+    }
+    return;
+  }
+  if (a) {
+    if (b) {
+      *(i32 *)(o + 0x98c) = *(i32 *)(o + 0x998);
+      return;
+    }
+    f32 t = *(f32 *)(o + 0x98c) - g_unk00a95fe0;
+    *(f32 *)(o + 0x98c) = t;
+    if (0.0f <= t) {
+      return;
+    }
+  }
+  *(char *)(o + 0x9db) = -1;
 }
 
 void MoveBeastStartFallKeep(MoveObj *object) { BeastStartFallCode(object); }

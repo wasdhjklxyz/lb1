@@ -1019,6 +1019,112 @@ u32 NuTexUnk006e6880(u32 *offset, i32 unused, i32 tex_id, i32 w, i32 h,
   return ret;
 }
 
+struct Unk6e6920Info {
+  i32 w; // 0x00
+  i32 h; // 0x04
+  char pad8[0x38 - 8];
+  i32 fmt; // 0x38
+};
+struct Unk6e6920Tex {
+  char pad0[0xc];
+  u32 w; // 0x0c
+  u32 h; // 0x10
+  char pad14[0x1c - 0x14];
+  u32 mips; // 0x1c
+  char pad20[0x80 - 0x20];
+  char data[1]; // 0x80
+};
+void BeginUnk009d58f4Section(void);
+void EndUnk009d58f4Section(void);
+u8 PcGetFlag009d58f8(void);
+void Unk_006e40d0(void);
+int bgProcIsBgThread(void);
+extern i32 g_unk0094c074;
+extern "C" void PCDeviceCreateTextureFromMemoryEx(
+    const void *data, u32 size, u32 width, u32 height, u32 levels, u32 usage,
+    i32 format, i32 pool, u32 filter, u32 mip_filter, u32 colour_key,
+    void *information, void *palette, void **resource);
+
+// STUB: LEGOBATMAN 0x006e6920
+void FUN_006e6920(Unk6e6920Info *info, Unk6e6920Tex *tex, u32 size,
+                  IDirect3DTexture9 **out) {
+  i32 format = 0;
+  *out = 0;
+  i32 type = info->fmt;
+  if ((type != 1 && type != 2 && type != 6) || info->w <= 16 || info->h <= 16) {
+    BeginUnk009d58f4Section();
+    PCDeviceCreateTextureFromMemoryEx(tex, size, -3, -3, -1, 0, 0, 1, -1, -1, 0,
+                                      0, 0, (void **)out);
+    EndUnk009d58f4Section();
+    return;
+  }
+  u32 skip = g_unk0094c074 == 0;
+  u32 levels = tex->mips;
+  const char *src = tex->data;
+  if (levels == 0) {
+    levels = 1;
+  }
+  if (type > 0 && type < 3) {
+    format = 0x31545844;
+  } else if (type == 6) {
+    format = 0x35545844;
+  } else {
+    Unk_006e40d0();
+  }
+  if (levels <= skip) {
+    skip = 0;
+  }
+  BeginUnk009d58f4Section();
+  u32 w = tex->w >> skip;
+  if (w == 0) {
+    w = 1;
+  }
+  u32 h = tex->h >> skip;
+  if (h == 0) {
+    h = 1;
+  }
+  PCDeviceCreateTexture(h, w, levels - skip, 0, format, 1, (void **)out);
+  EndUnk009d58f4Section();
+  if (bgProcIsBgThread() != 0 && PcGetFlag009d58f8() != 0) {
+    Sleep(10);
+  }
+  u32 hh = tex->h;
+  u32 ww = tex->w;
+  i32 level = -(i32)skip;
+  for (u32 i = 0; i != levels; i++, level++) {
+    u32 bh = hh >> 2;
+    if (bh == 0) {
+      bh = 1;
+    }
+    u32 bw = ww >> 2;
+    if (bw == 0) {
+      bw = 1;
+    }
+    u32 row = ((format != 0x31545844) * 8 + 8) * bh;
+    if (i < skip) {
+      src += row * bw;
+    } else {
+      D3DLOCKED_RECT lr;
+      BeginUnk009d58f4Section();
+      HRESULT hr = (*out)->LockRect(level, &lr, 0, 0);
+      EndUnk009d58f4Section();
+      char *dst = (char *)lr.pBits;
+      if (hr >= 0) {
+        for (u32 n = bw; n != 0; n--) {
+          memcpy(dst, src, row);
+          src += row;
+          dst += lr.Pitch;
+        }
+        BeginUnk009d58f4Section();
+        (*out)->UnlockRect(level);
+        EndUnk009d58f4Section();
+      }
+    }
+    hh >>= 1;
+    ww >>= 1;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x006e6ba0
 void NuTexUnk006e6ba0() {
   g_nutex_029dcbd4 = 1;

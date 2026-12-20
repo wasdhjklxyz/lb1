@@ -35,6 +35,7 @@ struct CHEAT_s;
 i32 Cheat_IsOn(CHEAT_s *cheat);
 extern CHEAT_s g_unk009370a0;
 struct nuvec_s;
+struct WORLDINFO_s;
 struct GameObject_s;
 i32 ObjHitObj_Flags(GameObject_s *object);
 u8 *FUN_00402496(void *a, i32 b, f32 c);
@@ -89,6 +90,84 @@ void FUN_004e2810(u8 *desc, u8 *target, u8 *owner) {
           r[0x33] = c;
       }
     }
+  }
+}
+
+struct Unk5f2880Set;
+WORLDINFO_s *WorldInfo_CurrentlyActive(void);
+f32 NuFmin(f32 a, f32 b);
+i32 FUN_0073c990(f32 v);
+void Unk_005f2880(Unk5f2880Set *set, f32 *pos, f32 r, u32 color);
+u32 FUN_005f2a60(int idx);
+void FUN_00636f40(f32 *pos, f32 r);
+// GLOBAL: LEGOBATMAN 0x00851120
+extern f32 g_unk00851120;
+// GLOBAL: LEGOBATMAN 0x00851018
+extern f64 g_unk00851018;
+// GLOBAL: LEGOBATMAN 0x00851418
+extern f64 g_unk00851418;
+// GLOBAL: LEGOBATMAN 0x00851590
+extern f64 g_unk00851590;
+// GLOBAL: LEGOBATMAN 0x00ab364c
+extern char *g_unk00ab364c;
+
+// STUB: LEGOBATMAN 0x004e3060
+void FUN_004e3060(char *actor, char *state, char *src, char *desc, f32 amount,
+                  char *limit, u32 index) {
+  char *world = (char *)WorldInfo_CurrentlyActive();
+  if (desc == NULL) {
+    return;
+  }
+  if (src != NULL && *(i16 *)(desc + 0xee) != -1 &&
+      (amount > 0.0f || *(f32 *)(desc + 0x40) == 0.0f)) {
+    GameAudio_PlaySfxById(*(i16 *)(desc + 0xee), (nuvec_s *)(src + 0x30), 0, 0);
+  }
+  u64 fl = *(u64 *)(desc + 0x30);
+  if ((fl & 0x2000000) != 0) {
+    g_Unk_009ccafc_bytes[1]++;
+    return;
+  }
+  if ((fl & 0x80) == 0) {
+    return;
+  }
+  if (limit != NULL && 0.0f < *(f32 *)(limit + 0x100)) {
+    amount = NuFmin(*(f32 *)(limit + 0x100), amount);
+  }
+  f32 scale;
+  if (g_unk00851120 <= amount) {
+    scale = 1.0f;
+  } else {
+    scale =
+        NuSinApprox(FUN_0073c990((f32)(amount * g_unk00851018 * g_unk00851418 +
+                                       g_unk00851590)) +
+                    0x4000);
+  }
+  if (actor != NULL && state != NULL) {
+    u8 sf = *(u8 *)(state + 0x27);
+    if ((sf & 4) == 0 && *(char *)(state + 0x26) != 0) {
+      i32 slot = *(char *)(*(char **)(*(char **)(actor + 0x54) + 0x24) + 0x208);
+      if (slot != -1 &&
+          *(i32 *)(*(char **)(actor + 0x50) + 0x14 + slot * 4) != 0) {
+        Unk_005f2880(*(Unk5f2880Set **)(world + 0x53a0),
+                     (f32 *)(actor + slot * 0x40 + 0xbc8), scale,
+                     FUN_005f2a60(((actor - g_unk00ab364c) / 0x1648) % 4));
+        return;
+      }
+      Unk_005f2880(*(Unk5f2880Set **)(world + 0x53a0), (f32 *)(actor + 0x80),
+                   scale, FUN_005f2a60(((actor - g_unk00ab364c) / 0x1648) % 4));
+      return;
+    }
+    *(u8 *)(state + 0x27) = sf & 0xfb;
+    return;
+  }
+  if (src != NULL) {
+    FUN_00636f40((f32 *)(src + 0x30), 1.0f);
+    if (state != NULL && (*(u8 *)(state + 0x27) & 4) != 0) {
+      *(u8 *)(state + 0x27) = *(u8 *)(state + 0x27) & 0xfb;
+      return;
+    }
+    Unk_005f2880(*(Unk5f2880Set **)(world + 0x53a0), (f32 *)(src + 0x30), scale,
+                 FUN_005f2a60((i32)index % 4));
   }
 }
 

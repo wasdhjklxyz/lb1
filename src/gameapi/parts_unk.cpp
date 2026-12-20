@@ -1741,7 +1741,71 @@ void edppStartSingleEffect(i32 index) {
 void DebFreeInstantly(i32 *);
 
 i32 LookupDebrisEffectPageIgnore(char *name, i32 page, i32 ignore);
-void FUN_00581730(i32 a);
+void DebFree(i32 *);
+extern i32 g_unk00a29564;
+
+struct Unk581730Eff {
+  char pad0[0x34];
+  f32 f34;
+  f32 f38;
+};
+
+// STUB: LEGOBATMAN 0x00581730
+void FUN_00581730(i32 count) {
+  i32 i;
+  i32 end;
+  if (count < 1) {
+    i = 0;
+    end = 0x200;
+  } else {
+    i = g_unk00a29564;
+    end = i + count;
+    if (end >= 0x200) {
+      end = 0x200;
+      g_unk00a29564 = 0;
+    } else {
+      g_unk00a29564 = end;
+    }
+  }
+  if (i < end) {
+    EDPP_PARTICLE *p = &edpp_ptls[i];
+    f32 &dist = *(f32 *)&count;
+    do {
+      i32 *h = &p->instance_id;
+      dist = 0.0f;
+      if (*h != -1 && g_unk00a0fa1c[p->page] != 0 && p->effect_index != -1 &&
+          ((i32 *)debtab)[p->effect_index] != 0) {
+        Unk581730Eff *e = 0;
+        if (g_unk009e8954[p->page] != 0) {
+          if (Unk_a28c9c_camera != 0) {
+            dist = NuVecDist(&p->position, Unk_a28c9c_camera, 0);
+          }
+          e = ((Unk581730Eff **)debtab)[p->effect_index];
+        }
+        if (*h == 99999) {
+          if (g_unk009e8954[p->page] == 0 ||
+              (e->f34 <= dist && (e->f38 <= 0.0f || dist <= e->f38))) {
+            *h = -1;
+            edppStartSingleEffect(i);
+            if (*h == -1) {
+              *h = 99999;
+            }
+          }
+        } else if (g_unk009e8954[p->page] != 0) {
+          if (dist < e->f34) {
+            DebFree(h);
+            *h = 99999;
+          } else if (0.0f < e->f38 && e->f38 < dist) {
+            DebFree(h);
+            *h = 99999;
+          }
+        }
+      }
+      i++;
+      p++;
+    } while (i < end);
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x005818d0
 void FUN_005818d0(i32 page) {

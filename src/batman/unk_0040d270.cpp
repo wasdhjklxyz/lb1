@@ -190,7 +190,7 @@ static i32 FUN_0040e510(Unk40e510 *o, i32 idx, Vec3_40e510 *out) {
   return 0;
 }
 
-// STUB: LEGOBATMAN 0x0040e670
+// FUNCTION: LEGOBATMAN 0x0040e670
 static void FUN_0040e670(char *obj) {
   char *p = *(char **)(obj + 0x1148);
   *(f32 *)(p + 0xe0) = *(f32 *)(obj + 0x10f0);
@@ -628,6 +628,89 @@ i32 Batarang_UpdateHint(void *hint) {
         }
       }
     }
+  }
+  return 0;
+}
+
+#include "../nu2api/numath/nuvec.h"
+void KeepPointOnScreen(NUVEC *position, NUVEC *velocity);
+
+struct Unk40f840Obj {
+  char pad0[0x50];
+  char *f50;
+  char *f54;
+  char pad58[0x98c - 0x58];
+  f32 f98c;
+  char pad990[0x9d0 - 0x990];
+  i16 f9d0;
+  char pad9d2[0x9d7 - 0x9d2];
+  u8 f9d7;
+  char pad9d8;
+  u8 f9d9;
+  char pad9da;
+  char f9db;
+  char pad9dc[0x9e4 - 0x9dc];
+  u32 f9e4;
+  char pad9e8[0x1148 - 0x9e8];
+  char *f1148;
+  char pad114c[0x15b0 - 0x114c];
+  i16 f15b0;
+};
+
+extern WORLDINFO_s *WORLD; // GLOBAL: LEGOBATMAN 0x00960894
+
+// STUB: LEGOBATMAN 0x0040f840
+i32 Unk_0040f840(Unk40f840Obj *obj) {
+  char *p;
+  char t;
+  i8 u;
+  if ((*(u32 *)(*(char **)(obj->f54 + 0x24) + 0x13c) & 0x20000000) == 0) {
+    return 0;
+  }
+  SelectModeValues(obj->f15b0, (i16 *)(obj->f1148 + 0x184),
+                   (i16 *)(obj->f1148 + 0x186));
+  if (((char *)WORLD->lev_objs)[*(i16 *)(obj->f1148 + 0x184) * 16 + 0xe] != 0) {
+    t = obj->f9db;
+    if (t == 'F' || t == 'k' || t == 'l') {
+      goto A;
+    }
+    if (t == 'D') {
+      goto N;
+    }
+    if (t == 'n' || t == 'o') {
+    A:
+      if (t != 'D' && t != 'n' && t != 'o') {
+        obj->f9db = 'k';
+        goto done;
+      }
+    N:
+      obj->f9db = 'n';
+    } else {
+      obj->f9db = 'M';
+    }
+  done:
+    u = obj->f9db;
+    if (u != 'n' && u != 'o') {
+      obj->f9d0 = 0x90;
+    }
+    if (u == 'k' && *(i32 *)(*(char **)(obj->f50 + 0xc) + 0x570) != 0) {
+      obj->f9d0 = 0x15c;
+    }
+    if (u == 'n' && *(i32 *)(*(char **)(obj->f50 + 0xc) + 0x584) != 0) {
+      obj->f9d0 = 0x161;
+    }
+    obj->f98c = 0.0f;
+    obj->f9e4 = (obj->f9e4 & 0xfffffdff) | 0x20000;
+    obj->f9d9 = 0;
+    obj->f9d7 = 0;
+    *(Unk40f840Obj **)(obj->f1148 + 0x164) = obj;
+    *(u8 *)(obj->f1148 + 0x188) = 0;
+    FUN_0040e670((char *)obj);
+    *(i32 *)(obj->f1148 + 0x178) = 0;
+    memset(obj->f1148 + 0xec, 0, 0x60);
+    KeepPointOnScreen((NUVEC *)(obj->f1148 + 0xe0),
+                      (NUVEC *)(obj->f1148 + 0x14c));
+    return 1;
   }
   return 0;
 }

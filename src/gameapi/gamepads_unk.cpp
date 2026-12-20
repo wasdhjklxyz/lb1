@@ -564,6 +564,91 @@ void LevChatterSfx(char *name, nuvec_s *position) {
   }
 }
 
+struct Unk59f6d0Char {
+  u8 pad0[0x14c];
+  u8 f14c;
+  u8 pad14d[0x1a8 - 0x14d];
+  i16 f1a8;
+  u8 pad1aa[0x1c2 - 0x1aa];
+  i16 f1c2;
+};
+
+struct Unk59f6d0Obj {
+  u8 pad0[0x54];
+  struct {
+    u8 pad0[0x24];
+    Unk59f6d0Char *chr;
+  } *f54;
+  u8 pad58[0x80 - 0x58];
+  nuvec_s pos80;
+  u8 pad8c[0x1fc - 0x8c];
+  u8 f1fc;
+  u8 pad1fd[0x24d - 0x1fd];
+  u8 f24d;
+  u8 pad24e[0x259 - 0x24e];
+  u8 f259;
+  u8 pad25a[0x9db - 0x25a];
+  i8 f9db;
+  u8 pad9dc[0x1228 - 0x9dc];
+  f32 f1228;
+};
+
+extern f32 g_unk008510a4;
+extern f32 g_unk00851120;
+extern f32 g_unk0095ed9c;
+extern i32 g_unk00960588;
+extern i32 g_unk00aca580;
+extern f32 GameTimeElapsed;
+f32 SeekLinearF(f32 current, f32 target, f32 step);
+void PlaySfxByIdAndSetVolumeAndPitch(i32 sfx_id, nuvec_s *position, f32 volume,
+                                     f32 pitch);
+
+// FUNCTION: LEGOBATMAN 0x0059f6d0
+void FUN_0059f6d0(Unk59f6d0Obj *obj, i32 flag, i32 amount) {
+  if ((*(u32 *)((u8 *)WORLD->current_level + 0x64) & 0x4e0) == 0) {
+    Unk59f6d0Char *chr = obj->f54->chr;
+    i32 sfx = chr->f1a8;
+    if (sfx != -1) {
+      f32 target = (f32)amount;
+      f32 lo;
+      f32 rate;
+      if ((chr->f14c & 0x20) != 0) {
+        lo = 0.0f;
+        rate = g_unk00851120;
+      } else {
+        lo = g_unk008510a4;
+        rate = 1.0f;
+      }
+      if (g_unk00aca580 != 0 && obj->f24d == 0) {
+        target = 1.0f;
+      } else if (target > 1.0f) {
+        target = 1.0f;
+      }
+      f32 cur = SeekLinearF(obj->f1228, target, FRAMETIME * rate);
+      obj->f1228 = cur;
+      f32 volume = (1.0f - lo) * cur + lo;
+      f64 k = (f64)0.6f;
+      if ((obj->f1fc & 0x80) == 0) {
+        volume = volume * k;
+      }
+      f32 base = cur * (f64)0.4f + k;
+      f32 fv = ((f64)obj->f259 / 63.0 * (f64)0.05f - (f64)0.025f) + base;
+      f32 pitch =
+          ((f32)qrand() * 1.5259021893143654e-05 * (f64)0.03f + (f64)0.985f) *
+          fv;
+      if ((g_unk00960588 != -1 && obj->f9db == g_unk00960588) ||
+          (g_unk00aca580 != 0 && obj->f24d == 0)) {
+        pitch = g_unk0095ed9c * pitch;
+      }
+      PlaySfxByIdAndSetVolumeAndPitch(sfx, &obj->pos80, volume, pitch);
+    }
+    sfx = obj->f54->chr->f1c2;
+    if (sfx != -1 && flag == 0 && GameTimeElapsed != 0.0f) {
+      PlaySfxById(sfx, &obj->pos80);
+    }
+  }
+}
+
 struct PlayJumpObj {
   u8 pad0[0x54 - 0];
   struct {
@@ -1517,6 +1602,138 @@ TECHNO *Technos_FindControllingTechno(GameObject_s *object) {
     }
   }
   return 0;
+}
+
+struct GIZOBSTACLE_s;
+void GizObstacle_SetTechnoControlled(GIZOBSTACLE_s *obstacle, f32 control);
+void FUN_005a65a0(char *techno);
+void FUN_005d52f0(i32 id);
+void GameCam_Blend(GAMECAMERA_s *camera, f32 duration, f32 current, i32 a);
+// GLOBAL: LEGOBATMAN 0x0095f72c
+extern u32 g_unk0095f72c;
+// GLOBAL: LEGOBATMAN 0x0095f730
+extern u32 g_unk0095f730;
+// GLOBAL: LEGOBATMAN 0x0095ff24
+extern u8 g_unk0095ff24;
+// GLOBAL: LEGOBATMAN 0x00960e00
+extern i32 g_unk00960e00;
+// GLOBAL: LEGOBATMAN 0x00a97dbc
+extern f32 g_unk00a97dbc[];
+// GLOBAL: LEGOBATMAN 0x008513f0
+extern f64 g_unk008513f0;
+// GLOBAL: LEGOBATMAN 0x0085158c
+extern f32 g_unk0085158c;
+
+// STUB: LEGOBATMAN 0x005a6750
+// Per-frame update of a techno's analogue control value (t+0x74) from the
+// controlling object's pad.
+void FUN_005a6750(char *t, char *o) {
+  f32 v = -1.0f;
+  i32 linked = 0;
+  bool hold = false;
+  *(f32 *)(t + 0x74) = 0.0f;
+  if (o != 0) {
+    if ((o[0x1fc] & 0x80) == 0 && o[0x1420] == 2) {
+      *(f32 *)(t + 0x74) = 1.0f;
+    } else {
+      i32 **gizmo = *(i32 ***)(t + 0xb8);
+      if (gizmo != 0 && t[0x83] == 3 && ((u8 *)gizmo)[6] == g_unk0095ff24) {
+        linked = *(i32 *)(*(char **)(*(char **)gizmo + 0x34) + 0x18);
+        if ((t[0x84] & 1) == 0 && *(char *)(*(char **)gizmo + 0xc4) == 4) {
+          hold = true;
+        }
+      }
+      char *pad = *(char **)(o + 0x112c);
+      switch (t[0x82]) {
+      case 0: {
+        u32 m = *(u32 *)(pad + 4) & (g_unk0095f72c | g_unk0095f730);
+        if (m == g_unk0095f730) {
+          *(f32 *)(t + 0x74) = 1.0f;
+        } else if (m != g_unk0095f72c) {
+          if (hold && linked != 0) {
+            t[0x8b] |= 0x20;
+            *(f32 *)(t + 0x74) = v;
+          }
+        } else {
+          *(f32 *)(t + 0x74) = -1.0f;
+          if ((t[0x84] & 1) == 0) {
+            FUN_005d52f0(g_unk00960e00);
+          }
+        }
+        break;
+      }
+      case 1:
+        *(f32 *)(t + 0x74) = (pad[0x5a] & 8) == 0 ? 0.0f : 1.0f;
+        break;
+      case 2:
+        if ((*(u8 *)(*(char **)(t + 0x78) + 0x12) & 0x10) != 0) {
+          u32 m = *(u32 *)(pad + 4) & (g_unk0095f72c | g_unk0095f730);
+          if (m == g_unk0095f730) {
+            *(f32 *)(t + 0x74) = 1.0f;
+          } else if (m == g_unk0095f72c) {
+            *(f32 *)(t + 0x74) = -1.0f;
+            if ((t[0x84] & 1) == 0) {
+              FUN_005d52f0(g_unk00960e00);
+            }
+          }
+        }
+        if (*(f32 *)(t + 0x74) == 0.0f) {
+          f32 a = *(f32 *)(pad + 0x3c);
+          *(f32 *)(t + 0x74) = a;
+          if (a == 0.0f && hold && linked != 0) {
+            t[0x8b] |= 0x20;
+            *(f32 *)(t + 0x74) = -1.0f;
+          }
+          if ((*(u32 *)(o + 0x9e4) & 0x200000) != 0) {
+            *(f32 *)(t + 0x74) = -*(f32 *)(t + 0x74);
+          }
+        }
+        break;
+      case 3:
+        *(f32 *)(t + 0x74) = *(f32 *)(pad + 0x30);
+        break;
+      case 4:
+        *(f32 *)(t + 0x74) = *(f32 *)(pad + 0x2c);
+        break;
+      }
+    }
+  }
+  if ((t[0x84] & 1) != 0 && *(f32 *)(t + 0x74) < 0.0f) {
+    *(f32 *)(t + 0x74) = 0.0f;
+  }
+  if (*(char **)(t + 0xb8) == 0) {
+    FUN_005a65a0(t);
+  }
+  if (t[0x83] == 3 && (*(u8 *)(*(char **)(t + 0xb8) + 6)) == g_unk0095ff24) {
+    char *g = **(char ***)(t + 0xb8);
+    f32 value;
+    if (t[0x82] == 2 && o != 0 && (o[0x24c] == 0 || o[0x24c] == 1)) {
+      f32 step;
+      char *pad = *(char **)(o + 0x112c);
+      if (((*(u8 *)(*(char **)(t + 0x78) + 0x12) & 0x10) == 0 ||
+           (*(u32 *)(pad + 4) & (g_unk0095f72c | g_unk0095f730)) == 0) &&
+          *(f32 *)(pad + 0x3c) == 0.0f) {
+        step = FRAMETIME + FRAMETIME;
+      } else {
+        step = FRAMETIME * g_unk008513f0;
+      }
+      g_unk00a97dbc[o[0x24c]] =
+          SeekLinearF(g_unk00a97dbc[o[0x24c]], *(f32 *)(t + 0x74), step);
+      value = g_unk00a97dbc[o[0x24c]];
+    } else {
+      value = *(f32 *)(t + 0x74);
+    }
+    GizObstacle_SetTechnoControlled((GIZOBSTACLE_s *)g, value);
+    if (g[0xc4] != 4 && o != 0 && *(i32 *)(*(char **)(g + 0x34) + 0x18) == 2) {
+      o[0x9db] = -1;
+      if (0.0f < *(f32 *)(t + 0x6c)) {
+        GameCam_Blend(GameCam, g_unk0085158c, 0.0f, 1);
+      }
+      if ((t[0x84] & 8) != 0) {
+        t[0x8b] &= 0xfe;
+      }
+    }
+  }
 }
 
 // Keeps the header-static copies above alive until their real callers are
