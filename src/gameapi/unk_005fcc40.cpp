@@ -532,23 +532,18 @@ struct ZipDrawView {
   u16 rotx[2];
   u16 rotz[2];
 };
-struct ZipDrawWorld {
-  char pad0[0x2b04];
-  char *specials;
-};
 void NuMtxRotateZ(numtx_s *m, i32 a);
 void NuMtxRotateX(numtx_s *m, i32 a);
 i32 NuSpecialDrawAtAlpha(void *handle, numtx_s *matrix, f32 alpha);
 
 // STUB: LEGOBATMAN 0x005fedc0
 static void ZipUp_DrawPart(ZipDrawView *z, i32 idx, i32 slot, u16 angle,
-                           ZipDrawWorld *world, f32 alpha) {
+                           WORLDINFO_s *world, f32 alpha) {
   numtx_s mtx;
   nuvec_s v;
   if (slot == -1)
     return;
-  slot <<= 4;
-  if (world->specials[slot + 0xe] == 0)
+  if (world->lev_objs[slot].active == 0)
     return;
   i32 b = idx != 0;
   NuMtxSetRotationY(&mtx, angle);
@@ -558,7 +553,7 @@ static void ZipUp_DrawPart(ZipDrawView *z, i32 idx, i32 slot, u16 angle,
   v.y = z->y[b];
   v.z = z->pos[idx].z;
   NuMtxTranslate(&mtx, &v);
-  NuSpecialDrawAtAlpha(world->specials + slot, &mtx, alpha);
+  NuSpecialDrawAtAlpha(&world->lev_objs[slot].special, &mtx, alpha);
 }
 
 // FUNCTION: LEGOBATMAN 0x005ff4c0

@@ -4,6 +4,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "worldinfo_unk.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 // FUNCTION: LEGOBATMAN 0x004fc0e0
@@ -206,11 +207,7 @@ static nuvec_s *Unk_004fc480(u8 type, f32 *radius, char *obj) {
   return 0;
 }
 
-struct Unk004fdf00World {
-  char pad0[0x2b04];
-  char *p;
-};
-extern Unk004fdf00World *WORLD;
+extern WORLDINFO_s *WORLD;
 struct Unk004fdf00Mtx {
   f32 m[16];
 };
@@ -281,10 +278,10 @@ void Unk_004fd8e0(Unk004fd8e0Owner *owner, Unk004fd8e0Obj *o) {
 int Unk_004fdf00(Unk004fdf00Mtx *mtx) {
   int r = FUN_005f7d00(mtx);
   if (r != 0) {
-    if (WORLD->p[0x6ee] != 0) {
+    if (WORLD->lev_objs[0x6e].active != 0) {
       Unk004fdf00Mtx tmp = *mtx;
       NuMtxPreScaleU(&tmp, 4.0f);
-      NuSpecialDrawAt(WORLD->p + 0x6e0, &tmp);
+      NuSpecialDrawAt(&WORLD->lev_objs[0x6e].special, &tmp);
     }
   }
   return r;

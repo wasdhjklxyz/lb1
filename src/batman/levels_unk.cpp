@@ -1,5 +1,6 @@
 // batman/, per-level files unknown: small level Init/Reset functions.
 
+#include "../gameapi/area_unk.h"
 #include "../nu2api/nu3d/nu3d_types.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
@@ -2091,31 +2092,21 @@ extern char ConfigBuffer[];
 extern "C" i32 NuFileLoadBuffer(char *name, void *buffer, i32 size);
 i32 Text_StripComments(char *in, char *out, i32 flag);
 
-struct Unk60ecd0Sp {
-  char pad0[0xc];
-  u16 inst;
-  char pade[2];
-};
-struct Unk60ecd0Scene {
-  char pad0[0x2964];
-  int f2964;
-  char pad2968[0x2b04 - 0x2968];
-  Unk60ecd0Sp *specials;
-};
 extern "C" int NuSpecialExistsFn(void *sp);
 extern "C" i32 NuSpecialGetInstanceix(void *handle);
 extern "C" i32 FindPlatInst(i32 instance);
 
 // FUNCTION: LEGOBATMAN 0x0060ecd0
-void FUN_0060ecd0(Unk60ecd0Scene *scene) {
+void FUN_0060ecd0(WORLDINFO_s *scene) {
   i32 i;
   if (ObjTabList != 0) {
     for (i = 0; i < LEVELOBJECTCOUNT; i++) {
-      scene->specials[i].inst = 0xffff;
-      if (scene->f2964 != 0 && NuSpecialExistsFn(&scene->specials[i]) != 0 &&
+      scene->lev_objs[i].platform_id = (i16)0xffff;
+      if (scene->terrain != 0 &&
+          NuSpecialExistsFn(&scene->lev_objs[i].special) != 0 &&
           ObjTabList[i].kind == 1) {
-        scene->specials[i].inst =
-            FindPlatInst(NuSpecialGetInstanceix(&scene->specials[i]));
+        scene->lev_objs[i].platform_id =
+            FindPlatInst(NuSpecialGetInstanceix(&scene->lev_objs[i].special));
       }
     }
   }
@@ -2634,7 +2625,6 @@ void Level_SetCurrent(i32 idx) {
     g_unk00ab39e0 = 1;
 }
 
-struct AREADATA;
 extern i32 g_unk00a97d5c;
 extern i32 FreePlay;
 LEVELDATA *Area_FindStatusLevel(AREADATA *area, i32 *indexDest);
@@ -2658,14 +2648,6 @@ extern u8 g_unk00aca880[];
 extern f32 g_unk_00aca840;
 extern f32 FRAMETIME;
 
-struct Unk60f100Sub {
-  char pad0[0x7c];
-  u8 flags;
-};
-struct Unk60f100World {
-  char pad0[0x130];
-  Unk60f100Sub *sub;
-};
 struct Unk60f100Mission {
   char pad0[0x12];
   i8 v;
@@ -2673,7 +2655,7 @@ struct Unk60f100Mission {
 extern void (*g_unk00ac6f40)(void);
 extern i32 g_unk00ab39e4;
 extern i32 g_unk00ab39d0;
-extern Unk60f100World *WORLD;
+extern WORLDINFO_s *WORLD;
 extern i32 g_unk009cae34;
 extern i32 g_unk00963274;
 extern i32 g_unk00aca900;
@@ -2702,7 +2684,7 @@ void FUN_0060f100(LEVELDATA *cur, i32 b, i32 c) {
   g_unk00963274 = b;
   g_unk00aca900 = c;
   g_unk00aca8a0 = 0;
-  if (WORLD->sub == NULL || !(WORLD->sub->flags & 0x40)) {
+  if (WORLD->area == NULL || !(WORLD->area->flags & 0x40)) {
     if (SuperStory != 0) {
       g_unk0096389c = SuperStoryEpisode;
     } else {

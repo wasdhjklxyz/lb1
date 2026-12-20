@@ -13,6 +13,7 @@ struct GIZAIMESSAGE_s;
 struct AISYS_s;
 struct AILOCATOR_s;
 struct GAMECAMERA_s;
+struct GIZTORPMACHINESYS_s;
 
 // 0x2c-byte entries of the list at WORLDINFO_s+0x5220.
 struct Unk_WorldInfo5220Entry { // GIZMOPICKUP_s
@@ -179,19 +180,19 @@ struct WORLDINFO_s {
   u8 pad5234[0x5250 - 0x5234];
   struct numtx_s *gizmo_blowup_mtx_buffer; // 0x5250
   u8 pad5254[0x5258 - 0x5254];
-  i32 gizmo_blowup_extra_types;        // 0x5258
-  f32 f525c;                           // 0x525c
-  struct MINICUT_s *minicuts;          // 0x5260
-  struct MINICUTPART_s *minicut_parts; // 0x5264
-  i32 minicut_count;                   // 0x5268
-  struct GIZTIMER_s *giz_timers;       // 0x526c
-  i32 giz_timer_count;                 // 0x5270
-  u8 pad5274[0x5278 - 0x5274];
-  struct GIZRANDOMSYS_s *giz_randoms;          // 0x5278
-  struct GIZSPECIALSYS_s *giz_special_sys;     // 0x527c
-  struct GAMEANTINODESYS_s *game_antinode_sys; // 0x5280
-  struct EDGIZSHADOW_s *shadow_editor;         // 0x5284
-  struct GIZBOMBGENSYS_s *giz_bombgen_sys;     // 0x5288
+  i32 gizmo_blowup_extra_types;                     // 0x5258
+  f32 f525c;                                        // 0x525c
+  struct MINICUT_s *minicuts;                       // 0x5260
+  struct MINICUTPART_s *minicut_parts;              // 0x5264
+  i32 minicut_count;                                // 0x5268
+  struct GIZTIMER_s *giz_timers;                    // 0x526c
+  i32 giz_timer_count;                              // 0x5270
+  struct GIZTORPMACHINESYS_s *giz_torp_machine_sys; // 0x5274, saga name
+  struct GIZRANDOMSYS_s *giz_randoms;               // 0x5278
+  struct GIZSPECIALSYS_s *giz_special_sys;          // 0x527c
+  struct GAMEANTINODESYS_s *game_antinode_sys;      // 0x5280
+  struct EDGIZSHADOW_s *shadow_editor;              // 0x5284
+  struct GIZBOMBGENSYS_s *giz_bombgen_sys;          // 0x5288
   u8 pad528c[0x52f8 - 0x528c];
   struct PLUGSYS_s *plug_sys;     // 0x52f8
   struct PUZZLESYS_s *puzzle_sys; // 0x52fc

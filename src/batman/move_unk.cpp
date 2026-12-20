@@ -7,6 +7,8 @@
 #include "../gameapi/gameobject_unk.h"
 #include "../nu2api/numath/nutrig.h"
 #include "batman_types.h"
+#include "leveldata_unk.h"
+#include "worldinfo_unk.h"
 
 // GLOBAL: LEGOBATMAN 0x009cb09c
 static GameObject_s *ForceBackObj = NULL;
@@ -256,39 +258,13 @@ struct MoveObjectSys {
   char pad0[8];
   u64 line_of_sight[1]; // 0x08
 };
-struct MoveLevelData {
-  char pad0[0xd0];
-  f32 reflection_y; // 0xd0
-};
-struct Unk4cb620World {
-  char pad0[0x12c];
-  MoveLevelData *current_level; // 0x12c
-  char pad130[0x138 - 0x130];
-  void *game_debris_sys; // 0x138
-  char pad13c[0x29d0 - 0x13c];
-  MoveObjectSys *object_sys; // 0x29d0
-};
-extern Unk4cb620World *WORLD;
+extern WORLDINFO_s *WORLD;
 extern f32 FRAMETIME;
 extern u16 g_unk00936490;
 #include "../nu2api/numath/numtx_inline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
 
 typedef numtx_s MoveMtx;
-// 16-byte entry of WORLD->level_objects (0x2b04): handle at 0, active at 0xe.
-struct MoveLevelObject {
-  char special[0xe];
-  u8 active; // 0xe
-  char pad0f;
-};
-struct MoveWorldInfo {
-  char pad0[0x2b04];
-  MoveLevelObject *level_objects; // 0x2b04
-  char pad2b08[0x2b0c - 0x2b08];
-  void *gizmo_sys; // 0x2b0c
-  char pad2b10[0x47bc - 0x2b10];
-  void *giz_force_sys; // 0x47bc
-};
 struct MoveGameCam {
   char pad0[0xb8];
   MoveMtx render_mtx; // 0xb8
@@ -306,7 +282,6 @@ extern f32 GameTimeElapsed;
 extern MoveGameCam *GameCam;
 // GLOBAL: LEGOBATMAN 0x00a96128
 extern MoveNuCam *pNuCam;
-struct WORLDINFO_s;
 WORLDINFO_s *WorldInfo_CurrentlyActive(void);
 void ResetShadowMapRendering(void);
 void EnableShadowMapRendering(i32 enable);
@@ -603,7 +578,7 @@ struct MoveObj {
 // FUNCTION: LEGOBATMAN 0x004ca100
 // from saga-pc legogame/move.cpp DrawForceGlowSprite
 void DrawForceGlowSprite(nuvec_s *position, f32 radius, i32 model, f32 alpha) {
-  MoveWorldInfo *world;
+  WORLDINFO_s *world;
   nuvec_s direction;
   nuvec_s draw_position;
   nuvec_s scale;
@@ -611,9 +586,8 @@ void DrawForceGlowSprite(nuvec_s *position, f32 radius, i32 model, f32 alpha) {
   f32 distance;
   f32 offset;
   i32 angle;
-  world = (MoveWorldInfo *)WorldInfo_CurrentlyActive();
-  if (Unk009cb0ec != 0 || model == -1 ||
-      world->level_objects[model].active == 0) {
+  world = (WORLDINFO_s *)WorldInfo_CurrentlyActive();
+  if (Unk009cb0ec != 0 || model == -1 || world->lev_objs[model].active == 0) {
     return;
   }
   ResetShadowMapRendering();
@@ -643,20 +617,16 @@ void DrawForceGlowSprite(nuvec_s *position, f32 radius, i32 model, f32 alpha) {
   NuMtxRotateZInline(&matrix.m00, -angle);
   NuMtxMulR(&matrix, &matrix, &GameCam->render_mtx);
   NuMtxTranslate(&matrix, &draw_position);
-  NuSpecialDrawAtAlpha(
-      (nuhspecial_s *)&((MoveWorldInfo *)WORLD)->level_objects[model], &matrix,
-      alpha);
+  NuSpecialDrawAtAlpha(&WORLD->lev_objs[model].special, &matrix, alpha);
   model++;
-  if (((MoveWorldInfo *)WORLD)->level_objects[model].active != 0) {
+  if (WORLD->lev_objs[model].active != 0) {
     NuMtxSetScale(&matrix, &scale);
     angle = (u16)(i32)((f64)NuFmod(GameTimeElapsed, 16.777f) /
                        16.777000427246094 * 65536.0);
     NuMtxRotateZInline(&matrix.m00, angle);
     NuMtxMulR(&matrix, &matrix, &GameCam->render_mtx);
     NuMtxTranslate(&matrix, &draw_position);
-    NuSpecialDrawAtAlpha(
-        (nuhspecial_s *)&((MoveWorldInfo *)WORLD)->level_objects[model],
-        &matrix, alpha);
+    NuSpecialDrawAtAlpha(&WORLD->lev_objs[model].special, &matrix, alpha);
   }
   EnableShadowMapRendering(0);
 }
@@ -973,7 +943,7 @@ static void ForceThrowCode(MoveObj *object, i32 pressed) {
     return;
   }
   if ((object->flags_1fc & 0x80) != 0) {
-    FUN_00489c60(((MoveWorldInfo *)WORLD)->giz_force_sys, object);
+    FUN_00489c60(WORLD->giz_force_sys, object);
   }
   if (object->gizforce_target == NULL ||
       (object->gizforce_target->config_flags & 0x80) == 0) {
@@ -1388,7 +1358,7 @@ static void CommunicateCode(MoveObj *object, i32 pressed) {
               DeactivatePlayer((GameObject_s *)target, Unk009612e4,
                                (GameObject_s *)object)) {
             PlaySfx("R2Zap", &target->collision_position);
-            AddGameDebris((APIDEBRISSYS_s *)WORLD->game_debris_sys, Unk00941774,
+            AddGameDebris((APIDEBRISSYS_s *)WORLD->p138, Unk00941774,
                           &target->collision_position);
             GameCam_HitJudder();
             target->action_movement_state = 2;
@@ -1475,8 +1445,8 @@ static void DrawLightningBolts(MoveObj *object, MoveObj *target,
       if (object->reflection_active != 0 && object->reflection_enabled == 2) {
         reflected_origin = origins[index];
         reflected_target = target_position;
-        if ((f64)WORLD->current_level->reflection_y != 2000000.0) {
-          plane = WORLD->current_level->reflection_y;
+        if ((f64)WORLD->current_level->reflect_y != 2000000.0) {
+          plane = WORLD->current_level->reflect_y;
         } else {
           plane = object->reflection_height;
         }
@@ -1649,7 +1619,8 @@ void FindForcePushTarget(MoveObj *object, i32 activate, i32 target_filter) {
         }
         if ((candidate->flags_1f8 & 5) != 0 &&
             (((u64)1 << candidate->object_id) &
-             WORLD->object_sys->line_of_sight[object->object_id]) == 0) {
+             ((MoveObjectSys *)WORLD->api_object_sys)
+                 ->line_of_sight[object->object_id]) == 0) {
           continue;
         }
       } else if (target_filter == 2 && candidate->player_index == -1) {
@@ -1843,8 +1814,7 @@ void BobaRocket_Move(MovePart *part, f32 elapsed) {
     delta.x = -part->velocity.x;
     delta.y = -part->velocity.y;
     delta.z = -part->velocity.z;
-    AddGameDebrisMom((APIDEBRISSYS_s *)WORLD->game_debris_sys, 5, &next, count,
-                     &delta);
+    AddGameDebrisMom((APIDEBRISSYS_s *)WORLD->p138, 5, &next, count, &delta);
   }
 }
 
@@ -1940,7 +1910,7 @@ GameObject_s *TargetGameObject(GameObject_s *object, nuvec_s *position,
                                i32 directional, i32 require_drawn, i32 bolt_id,
                                f32 min_range_squared, GameObject_s *only,
                                i32 any_side);
-i32 FUN_0048a980(void *gizmo_sys, Unk4cb620World *world, MoveObj *object,
+i32 FUN_0048a980(void *gizmo_sys, WORLDINFO_s *world, MoveObj *object,
                  nuvec_s *origin, nuvec_s *direction, f32 range,
                  f32 range_squared, i32 target_mode, i32 zero, i32 bolt_id);
 void *FUN_005ddcd0(MoveObj *object, nuvec_s *origin, nuvec_s *direction,
@@ -2074,9 +2044,9 @@ static void FireCode(MoveObj *object, i32 pressed, i32 held, f32 fire_delay,
           NuVecAdd(&object->attack_target_position, &origin, &position);
         }
       } else if ((bolt->flags & 0x1000000000ull) == 0) {
-        if (FUN_0048a980(((MoveWorldInfo *)WORLD)->gizmo_sys, WORLD, object,
-                         &origin, &direction, range, range_squared, target_mode,
-                         0, bolt_id) == 0) {
+        if (FUN_0048a980(WORLD->gizmoSys2b0c, WORLD, object, &origin,
+                         &direction, range, range_squared, target_mode, 0,
+                         bolt_id) == 0) {
           blowup = FUN_005ddcd0(object, &origin, &direction, range,
                                 range_squared, target_mode, 0, bolt_id, 0);
           if (blowup != NULL) {

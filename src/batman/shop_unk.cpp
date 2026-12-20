@@ -6,6 +6,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "worldinfo_unk.h"
 #include <stddef.h>
 
 extern "C" void FUN_00691d10(i32 a, void *s);
@@ -176,11 +177,6 @@ void FUN_004e5d80(ShopObj *o) {
 }
 int NuSpecialFind(void *scene, void *out, char *name, int flag);
 void NuSpecialSetVisibility(void *special, int vis);
-struct ShopWorld140 {
-  char pad0[0x140];
-  void *scn140;
-};
-extern ShopWorld140 *g_unk00960894;
 
 // STUB: LEGOBATMAN 0x004e6800
 void FUN_004e6800(char *obj) {
@@ -540,7 +536,6 @@ void FUN_004eb810(char *s) {
     g_unk009ccbe4 = 0.0f;
 }
 
-extern "C" void *WorldInfo_CurrentlyActive(void);
 extern "C" i32 CheatUnlocked(i32 cheat);
 extern "C" void NuMtxSetRotationY(void *m, i32 a);
 extern "C" void NuMtxTranslate(void *m, void *v);
@@ -583,7 +578,7 @@ void FUN_004ec4d0(void) {
             continue;
           }
         }
-        sp[0] = *(char **)(w + 0x2b04) + 0xb40;
+        sp[0] = &((WORLDINFO_s *)w)->lev_objs[0xb4].special;
         a = *(u16 *)(*(char **)(p + 0xc78) + k * 2);
       }
       NuMtxSetRotationY(&mtx, a);

@@ -1,5 +1,6 @@
 // batman/, file unknown: power-up pickups (0x0048d650).
 
+#include "../gameapi/area_unk.h"
 #include "../gameapi/gameapi_types.h"
 #include "../gameapi/gameobject_unk.h"
 #include "../gameapi/sfx_unk.h"
@@ -9,6 +10,7 @@
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "batman_types.h"
+#include "worldinfo_unk.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 // FUNCTION: LEGOBATMAN 0x0048b650
@@ -43,8 +45,7 @@ void FUN_0048b7b0(char *world, nuvec_s *pos) {
 
 void ConstantRumble(void *obj, f32 a, f32 b);
 
-struct Unk0048d800World;
-extern Unk0048d800World *WORLD;
+extern WORLDINFO_s *WORLD;
 struct Unk48b910Msg {
   char *text;
   void *position;
@@ -83,7 +84,7 @@ static void FUN_0048b910(i32 flag) {
   msg.w1c = 0x20;
   msg.delay = 0.3f;
   *(i16 *)((char *)&msg + 0x26) = 0x23;
-  msg.p2c = (void *)(*(char **)((char *)WORLD + 0x2b04) + 0x230);
+  msg.p2c = (void *)&WORLD->lev_objs[0x23].special;
   AddGameMsg(&msg);
 }
 
@@ -122,21 +123,10 @@ i32 NuSpecialDrawAt(void *sp, Unk0048d210Mtx *mtx);
 
 void FUN_0048be60(i32 id, void *p);
 
-struct Unk0048d800World;
-extern Unk0048d800World *WORLD;
+extern WORLDINFO_s *WORLD;
 struct Unk48be60Tbl {
   char pad0[8];
   i32 *ids;
-};
-struct Unk48be60Plr {
-  char pad0[0x7c];
-  u32 flags;
-};
-struct Unk48be60World {
-  char pad0[0x130];
-  Unk48be60Plr *player;
-  char pad134[4];
-  Unk48be60Tbl *tbl;
 };
 extern f32 g_unk0093e344;
 extern "C" void AddVariableShotDebrisEffect(i32 effect, f32 time, i32 count,
@@ -144,11 +134,10 @@ extern "C" void AddVariableShotDebrisEffect(i32 effect, f32 time, i32 count,
 
 // STUB: LEGOBATMAN 0x0048be60
 static void Unk48be60(i32 id) {
-  Unk48be60World *W = (Unk48be60World *)WORLD;
-  i32 effect = W->tbl->ids[id * 5];
+  i32 effect = ((Unk48be60Tbl *)WORLD->p138)->ids[id * 5];
   if (effect != -1) {
     f32 rate;
-    if (W->player != 0 && (W->player->flags & 0x104) == 4) {
+    if (WORLD->area != 0 && (WORLD->area->flags & 0x104) == 4) {
       rate = g_unk0093e344 * 0.5;
     } else {
       rate = g_unk0093e344;
@@ -179,7 +168,6 @@ extern i32 g_unkaca420;
 extern u8 *g_unk009c59cc;
 void FUN_0048c8e0(void *);
 
-struct WORLDINFO_s;
 struct CoinMsg {
   char *text;
   void *position;
@@ -219,16 +207,6 @@ struct CoinObjView {
   i8 player_index;
   char pad24d[0xb88 - 0x24d];
   CoinMultPacket *packet;
-};
-struct CoinWorldArea {
-  char pad0[0x7c];
-  u32 flags;
-};
-struct CoinWorldView {
-  char pad0[0x130];
-  CoinWorldArea *area;
-  char pad134[0x2b04 - 0x134];
-  char *level_objects;
 };
 struct CHEAT_s;
 extern CoinPlayerView *g_unkab3960[2];
@@ -288,8 +266,7 @@ void GizmoPickup_CollectCoin(WORLDINFO_s *world, nuvec_s *position,
   case 2:
   case 3:
     if (object != 0) {
-      if (((CoinWorldView *)world)->area != 0 &&
-          (((CoinWorldView *)world)->area->flags & 0x104) == 4) {
+      if (world->area != 0 && (world->area->flags & 0x104) == 4) {
         NewBuzzFrames(**(void ***)((char *)object + 0x112c), 1, 0);
       } else {
         NewBuzz(**(void ***)((char *)object + 0x112c), 0.1f, 0);
@@ -317,13 +294,12 @@ void GizmoPickup_CollectCoin(WORLDINFO_s *world, nuvec_s *position,
   }
   target.z = 1.0f;
   model_id = g_unk0093e358[type_index].first_model_id + model_variant;
-  if (model_id == -1 ||
-      ((CoinWorldView *)world)->level_objects[model_id * 16 + 0xe] == 0) {
+  if (model_id == -1 || world->lev_objs[model_id].active == 0) {
     return;
   }
   message = *(CoinMsg *)&AddGameMsg_Default;
   message.icon = (i16)model_id;
-  message.special = ((CoinWorldView *)world)->level_objects + message.icon * 16;
+  message.special = &world->lev_objs[message.icon].special;
   message.player_index = (i8)player_index;
   message.score = g_unk0093e358[type_index].score;
   multiplier = 0;
@@ -409,8 +385,7 @@ void FUN_0048c970(nuvec_s *pos) {
     v.z = 1.0f;
     msg = AddGameMsg_Default;
     *(i16 *)((char *)&msg + 0x26) = 0xb4;
-    *(char **)((char *)&msg + 0x28) =
-        *(char **)((char *)WORLD + 0x2b04) + 0xb40;
+    *(void **)((char *)&msg + 0x28) = &WORLD->lev_objs[0xb4].special;
     msg.scale = AreaPickupScale;
     msg.target_scale = g_unk00943818;
     *(f32 *)((char *)&msg + 0x1c) = 1.0f;
@@ -489,29 +464,24 @@ struct Unk48d2c0Add {
   f32 fd0;
   u32 padd4;
 };
-struct Unk48d2c0World {
-  char pad0[0x2b04];
-  char *f2b04;
-};
 extern Unk48d2c0Add Default_ADDPART;
 extern f32 g_unk0093e53c;
 extern f32 g_unk0093e55c;
 extern f32 g_unk00850fac;
 extern f32 AreaPickupGravity;
-void *WorldInfo_CurrentlyActive(void);
 void *AddPart(Unk48d2c0Add *part);
 
 // FUNCTION: LEGOBATMAN 0x0048d2c0
 void FUN_0048d2c0(void *a, void *b, f32 c, f32 d) {
   Unk48d2c0Add p;
-  Unk48d2c0World *w = (Unk48d2c0World *)WorldInfo_CurrentlyActive();
+  WORLDINFO_s *w = WorldInfo_CurrentlyActive();
   p = Default_ADDPART;
   p.f14 = g_unk0093e53c * 4.0;
   p.f18 = 4.0 * g_unk0093e55c;
   p.matrix = a;
   p.velocity = b;
   p.f28 = 0x6c;
-  p.special = w->f2b04 + 0x6c0;
+  p.special = &w->lev_objs[0x6c].special;
   p.gravity = AreaPickupGravity;
   if (p.gravity == 0.0f) {
     p.fade_time = g_unk00850fac;
@@ -561,7 +531,7 @@ extern f32 g_unk0093e4a8;
 // FUNCTION: LEGOBATMAN 0x0048d480
 void FUN_0048d480(void *a, void *b, void *c, f32 d, f32 e) {
   Unk48d2c0Add p;
-  Unk48d2c0World *w = (Unk48d2c0World *)WorldInfo_CurrentlyActive();
+  WORLDINFO_s *w = WorldInfo_CurrentlyActive();
   if (a == 0) {
     return;
   }
@@ -572,7 +542,7 @@ void FUN_0048d480(void *a, void *b, void *c, f32 d, f32 e) {
   p.matrix = b;
   p.velocity = c;
   p.f28 = 0xaa;
-  p.special = w->f2b04 + 0xaa0;
+  p.special = &w->lev_objs[0xaa].special;
   p.f98 = e;
   p.f40 = (void *)FUN_005f8a00;
   if (VehicleArea == 0) {
@@ -647,22 +617,11 @@ extern u8 g_unk0048dd90Tab[];
 struct Unk0048d800Mtx {
   f32 m[16];
 };
-struct Unk0048d800Sub {
-  char pad0[0xb30];
-  char special[0xe];
-  u8 drawflag;
-};
-struct Unk0048d800World {
-  char pad0[0x2b04];
-  Unk0048d800Sub *sub;
-};
-extern Unk0048d800World *WORLD;
 i32 FUN_005f7d00(Unk0048d800Mtx *m);
 i32 NuSpecialDrawAt(void *sp, Unk0048d800Mtx *mtx);
 
 void NuMtxSetRotationY(void *m, i32 a);
 void NuMtxTranslate(void *m, nuvec_s *v);
-void *WorldInfo_CurrentlyActive(void);
 extern f32 g_unk00a96020;
 
 struct Unk0048d720Obj {
@@ -686,9 +645,9 @@ void FUN_0048d720(Unk0048d720Obj *o) {
 i32 FUN_0048d800(Unk0048d800Mtx *m) {
   i32 r = FUN_005f7d00(m);
   if (r != 0) {
-    if (WORLD->sub->drawflag != 0) {
+    if (WORLD->lev_objs[0xb3].active != 0) {
       Unk0048d800Mtx tmp = *m;
-      NuSpecialDrawAt(WORLD->sub->special, &tmp);
+      NuSpecialDrawAt(&WORLD->lev_objs[0xb3].special, &tmp);
     }
   }
   return r;
@@ -707,7 +666,7 @@ extern f32 g_unk0093e598;
 // FUNCTION: LEGOBATMAN 0x0048d870
 void FUN_0048d870(void *a, void *b, f32 c, f32 d) {
   Unk48d2c0Add p;
-  Unk48d2c0World *w = (Unk48d2c0World *)WorldInfo_CurrentlyActive();
+  WORLDINFO_s *w = WorldInfo_CurrentlyActive();
   p = Default_ADDPART;
   p.f14 = g_unk0093e578 * c;
   p.f18 = g_unk0093e598 * c;
@@ -715,7 +674,7 @@ void FUN_0048d870(void *a, void *b, f32 c, f32 d) {
   p.matrix = a;
   p.velocity = b;
   p.f28 = 0xb2;
-  p.special = w->f2b04 + 0xb20;
+  p.special = &w->lev_objs[0xb2].special;
   p.f98 = d;
   p.f40 = (void *)0x5f8a00;
   if (VehicleArea == 0) {

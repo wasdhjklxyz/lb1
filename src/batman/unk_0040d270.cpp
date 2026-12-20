@@ -9,6 +9,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "batman_types.h"
+#include "worldinfo_unk.h"
 
 // FUNCTION: LEGOBATMAN 0x0040d270
 static f32 NuFabs(f32 f);
@@ -329,15 +330,11 @@ struct Unk40eb00Mid {
   char pad0[8];
   Unk40eb00Eff *p8;
 };
-struct Unk40eb00World {
-  char pad0[0x138];
-  Unk40eb00Mid *p138;
-};
 struct Unk40eb00Plr {
   char pad0[0x15b0];
   u16 chr;
 };
-extern Unk40eb00World *WORLD;
+extern WORLDINFO_s *WORLD;
 extern u16 g_unk009363bc;
 extern u16 g_unk009364e8;
 void _AddVariableShotDebrisEffect(i32 a, i32 b, i32 c, i32 d, i32 e);
@@ -346,9 +343,11 @@ void _AddVariableShotDebrisEffect(i32 a, i32 b, i32 c, i32 d, i32 e);
 static void FUN_0040eb00(Unk40eb00Plr *plr, i32 arg) {
   u16 c = plr->chr;
   if (c == g_unk009363bc || c == g_unk009364e8) {
-    _AddVariableShotDebrisEffect(WORLD->p138->p8->e384, arg, 3, 0, 0);
+    _AddVariableShotDebrisEffect(((Unk40eb00Mid *)WORLD->p138)->p8->e384, arg,
+                                 3, 0, 0);
   } else {
-    _AddVariableShotDebrisEffect(WORLD->p138->p8->e370, arg, 3, 0, 0);
+    _AddVariableShotDebrisEffect(((Unk40eb00Mid *)WORLD->p138)->p8->e370, arg,
+                                 3, 0, 0);
   }
 }
 
@@ -417,15 +416,6 @@ struct Unk40f070Rec {
   char pad8[1];
   u8 active;
 };
-struct Unk40f070Sp {
-  char pad0[0xe];
-  u8 on;
-  char padf[1];
-};
-struct Unk40f070World {
-  char pad0[0x2b04];
-  Unk40f070Sp *specials;
-};
 
 // STUB: LEGOBATMAN 0x0040f070
 void FUN_0040f070(void) {
@@ -442,14 +432,14 @@ void FUN_0040f070(void) {
       NuMtxPreRotateY(mtx, r->pry);
       NuMtxTranslate(mtx, (char *)r - 0xb4);
       if (r->s1 != -1) {
-        Unk40f070Sp *sp = &((Unk40f070World *)WORLD)->specials[r->s1];
-        if (sp->on) {
+        LEVEL_OBJECT_RUNTIME_s *sp = &WORLD->lev_objs[r->s1];
+        if (sp->active) {
           NuSpecialDrawAt(sp, mtx);
         }
       }
       if (r->s2 != -1) {
-        Unk40f070Sp *sp = &((Unk40f070World *)WORLD)->specials[r->s2];
-        if (sp->on) {
+        LEVEL_OBJECT_RUNTIME_s *sp = &WORLD->lev_objs[r->s2];
+        if (sp->active) {
           NuSpecialDrawAtAlpha(sp, mtx, alpha);
         }
       }
@@ -528,12 +518,6 @@ struct Unk40f6a0Obj {
   u8 pad9ac[0x1144 - 0x9ac];
   i32 f1144;
 };
-struct Unk40f6a0World {
-  u8 pad0[0x12c];
-  i32 f12c;
-  u8 pad130[0x2bf8 - 0x130];
-  struct Unk40f6a0Sys *f2bf8;
-};
 struct Unk40f6a0Sys {
   u8 pad0[0x244];
   char *f244;
@@ -541,10 +525,8 @@ struct Unk40f6a0Sys {
 extern Unk40f6a0Obj *Player[8];
 extern Unk40f6a0Obj *player;
 extern Unk40f6a0Obj *player2;
-#define W40F ((Unk40f6a0World *)WORLD)
 extern i32 g_unk009ca7bc;
 extern i32 g_unk009ca7c0;
-extern "C" void *WorldInfo_CurrentlyActive(void);
 extern "C" char *AISysFindArea(Unk40f6a0Sys *sys, const char *name);
 extern "C" f32 NuVecDistSqr(Unk40f6a0V *a, Unk40f6a0V *b, Unk40f6a0V *d);
 
@@ -624,9 +606,11 @@ i32 Batarang_UpdateHint(void *hint) {
     i32 fl;
     if (p != 0 && (fl = p->f1fc, (fl & 0x80)) && (fl & 0x1000) &&
         p->f257 == 0 && p->f1144 != 0) {
-      if (W40F->f12c == g_unk009ca7bc || W40F->f12c == g_unk009ca7c0) {
-        char *area = AISysFindArea(W40F->f2bf8, "SniperArea");
-        i32 idx = (area - W40F->f2bf8->f244) >> 6;
+      if ((i32)WORLD->current_level == g_unk009ca7bc ||
+          (i32)WORLD->current_level == g_unk009ca7c0) {
+        char *area =
+            AISysFindArea(((Unk40f6a0Sys *)WORLD->aiSys2bf8), "SniperArea");
+        i32 idx = (area - ((Unk40f6a0Sys *)WORLD->aiSys2bf8)->f244) >> 6;
         if (area != 0) {
           if (player != 0 && ((1ULL << idx) & player->f278) != 0) {
             return 1;

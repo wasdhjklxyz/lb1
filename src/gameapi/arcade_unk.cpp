@@ -3,6 +3,7 @@
 #include "../nu2api/nucore/common.h"
 #include <stddef.h>
 
+#include "../batman/worldinfo_unk.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
@@ -176,15 +177,6 @@ struct ArcMsg {
   char pad2c[0x23];
   u8 slot_flags;
 };
-struct ArcObj {
-  char pad0[0xe];
-  u8 active;
-  char pad1;
-};
-struct ArcWorld {
-  char pad0[0x2b04];
-  ArcObj *level_objects;
-};
 struct ArcCData {
   char pad0[0x16];
   i16 icon_model;
@@ -200,7 +192,7 @@ extern ArcPlayer *Player[2];
 extern ArcMsg AddGameMsg_Default;
 extern ArcCData *CDataList;
 extern ArcGCData *GCDataList;
-extern ArcWorld *WORLD;
+extern WORLDINFO_s *WORLD;
 extern i32 g_unk00ad1168[2];
 extern i32 g_unk00ad1170[2];
 extern i32 g_unk0093f4dc[];
@@ -299,14 +291,14 @@ void Arcade_AwardPoint(i32 player_index, i32 reset_score, i32 unused) {
   message.scale = 0.333f;
   message.target_scale = 0.555f;
   message.position = &position;
-  message.special = &WORLD->level_objects[icon];
+  message.special = &WORLD->lev_objs[icon].special;
   message.flags = 0x14120;
   message.duration = 2.5f;
   AddGameMsg(&message);
   {
     i32 marker = player_index == 0 ? g_unk009631b0 : g_unk009631ac;
-    if (WORLD->level_objects[marker].active != 0) {
-      message.special = &WORLD->level_objects[marker];
+    if (WORLD->lev_objs[marker].active != 0) {
+      message.special = &WORLD->lev_objs[marker].special;
       AddGameMsg(&message);
     }
   }
