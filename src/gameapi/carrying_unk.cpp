@@ -189,6 +189,100 @@ void *AddPulseGameMsg(void *position, f32 intensity) {
   return AddGameMsg(&msg);
 }
 
+struct Unk645660Item {
+  char pad0[0xb0];
+  char *type; // special lives at +0x30
+};
+struct Unk645660Obj {
+  char pad0[0x80];
+  nuvec_s pos; // 0x80
+  char pad8c[0x1fc - 0x8c];
+  u32 flags1fc;
+  char pad200[0x9bc - 0x200];
+  Unk645660Item *item; // 0x9bc
+  char pad9c0[0x9ca - 0x9c0];
+  u16 angle; // 0x9ca
+  char pad9cc[0x9d9 - 0x9cc];
+  u8 b9d9;
+  char pad9da;
+  char b9db;
+};
+
+// GLOBAL: LEGOBATMAN 0x00ad10c0
+extern u32 g_unk00ad10c0;
+// GLOBAL: LEGOBATMAN 0x008514cc
+extern f32 g_unk008514cc;
+// GLOBAL: LEGOBATMAN 0x00851084
+extern f32 g_unk00851084;
+// GLOBAL: LEGOBATMAN 0x009623b4
+extern u32 g_unk009623b4;
+
+void FUN_00643e20(char *obj, f32 *out, f32 *add);
+extern "C" void NuSpecialGetBounds(void *special, nuvec_s *min, nuvec_s *max);
+void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
+void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+f32 NuVecMag(nuvec_s *v);
+i32 NewRayCastScaleYMask(nuvec_s *position, nuvec_s *movement, f32 radius,
+                         f32 scale_y, i32 scan_flags, u32 terrain_mask);
+void FUN_005c1d80(nuvec_s *pos, f32 a, i32 b, i32 c, i32 d, i32 e, i32 f, f32 g,
+                  i32 h);
+
+// FUNCTION: LEGOBATMAN 0x00645660
+void FUN_00645660(Unk645660Obj *obj) {
+  Unk645660Item *item = obj->item;
+  nuvec_s out, add, diff, mx, mn, pt;
+  if (LEGOCONTEXT_SUPERCARRY == -1)
+    return;
+  if (obj->b9db != LEGOCONTEXT_SUPERCARRY)
+    return;
+  if (item == 0)
+    return;
+  if (obj->b9d9 == 0)
+    return;
+  nuvec_s *pos = &obj->pos;
+  FUN_00643e20((char *)obj, &out.x, &add.x);
+  NuSpecialGetBounds(item->type + 0x30, &mn, &mx);
+  pt.y = mn.y;
+  if (obj->angle != 0 && obj->angle != 0x8000) {
+    f32 t;
+    NuVecRotateY(&mn, &mn, 0x4000);
+    NuVecRotateY(&mx, &mx, 0x4000);
+    t = mn.z;
+    mn.z = mx.z;
+    mx.z = t;
+  }
+  g_unk00ad10c0 = g_unk00ad10c0 + 1;
+  switch (g_unk00ad10c0 % 3) {
+  case 0:
+    pt.x = mn.x;
+    pt.z = (mx.z - mn.x) * (f64)0.65f + mn.z;
+    break;
+  case 1:
+    pt.x = mx.x;
+    pt.z = (mx.z - mn.x) * (f64)0.65f + mn.z;
+    break;
+  case 2:
+    pt.x = (mx.x - mn.x) * 0.5 + mn.x;
+    pt.z = mx.z * (f64)1.2f;
+    break;
+  }
+  NuVecRotateY(&pt, &pt, -obj->angle);
+  NuVecMtxTransform(&pt, &pt, (numtx_s *)item);
+  NuVecAdd(&pt, &pt, &add);
+  FUN_005c1d80(&add, g_unk008514cc, 0, 0, 0, (i32)&obj, 1, g_unk00851084, 5);
+  if (obj->flags1fc & 0x80) {
+    NuVecSub(&diff, &pt, pos);
+    NuVecMag(&diff);
+    if (NewRayCastScaleYMask(&obj->pos, &diff, 0.0f, 1.0f, 0,
+                             g_unk009623b4 | 0x1f) != 0) {
+      NuVecAdd(&diff, pos, &diff);
+      FUN_005c1d80(&diff, g_unk00851084, 0, 0, (i32)obj, 0, 0, g_unk00851084,
+                   1);
+    }
+  }
+}
+
 // from saga legoapi/gizmo/base/gizmo_sys.cpp
 // STUB: LEGOBATMAN 0x00647150
 // logic and layout right; orig pushes esi only after the gscn test (cmp

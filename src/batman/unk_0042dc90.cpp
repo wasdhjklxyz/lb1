@@ -173,6 +173,98 @@ void FUN_0042def0() {
   }
 }
 
+struct Unk42e280Pad {
+  u8 pad[0x60];
+};
+struct Unk42e280Slot {
+  u8 b0;
+  u8 pad[19];
+};
+struct Unk42e280Obj {
+  char pad0[0x54];
+  void *f54;
+  char pad1[0x80 - 0x58];
+  nuvec_s pos80;
+  char pad2[0x257 - 0x8c];
+  u8 f257;
+  char pad3[0x9db - 0x258];
+  u8 f9db;
+  char pad4[0x112c - 0x9dc];
+  Unk42e280Pad *f112c;
+  char pad5[0x1278 - 0x1130];
+  f32 f1278;
+  char pad6[0x1304 - 0x127c];
+  i16 f1304;
+  i16 f1306;
+  i16 f1308;
+  char pad7[0x15c6 - 0x130a];
+  u8 f15c6;
+  u8 f15c7;
+};
+extern Unk42e280Obj *g_unk00ab3960[8];
+extern Unk42e280Slot g_unk00ab3660[8];
+extern u8 g_unk00aca818[2];
+extern Unk42e280Pad g_unk00a96388[];
+extern i32 g_unk00ab0938;
+extern f32 g_unk008510a4;
+extern void *g_unk0095f624;
+extern "C" void NuPadSetStatus(i32 slot, i32 state);
+extern "C" void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags,
+                                  i32 volume);
+extern "C" void ReleaseTakeOver(void *obj, i32 a);
+extern "C" void FUN_004bf8c0(void *obj);
+extern "C" void FUN_0041db30(void *obj, void *p);
+extern "C" void SetPlayerControl(void *obj, i32 on);
+extern "C" void FUN_0041e4f0(void *obj);
+extern "C" void FUN_0042de00(void);
+extern "C" void GameCam_Blend(void *camera, f32 duration, f32 curve, i32 mode);
+extern "C" void FUN_005bdb90(i32 play_sound);
+extern "C" i32 Unk_00499190(void);
+
+// FUNCTION: LEGOBATMAN 0x0042e280
+void FUN_0042e280(i32 player, i32 resume, i32 quiet) {
+  Unk42e280Obj *o = g_unk00ab3960[player];
+  if (o != 0) {
+    if (quiet == 0) {
+      NuPadSetStatus(o->f112c - g_unk00a96388, 0);
+      GameAudio_PlaySfx(0x30, &o->pos80, 0, 0);
+    }
+    ReleaseTakeOver(o, 1);
+    i32 a = o->f1306;
+    i32 b = o->f1304;
+    i32 c = o->f1308;
+    FUN_004bf8c0(o);
+    if (VehicleArea != 0 && g_unk00ab0938 != 0) {
+      FUN_0041db30(o, o->f54);
+      o->f1306 = a;
+      o->f1304 = b;
+      o->f1308 = c;
+    }
+    SetPlayerControl(o, 0);
+    FUN_0041e4f0(o);
+    if (VehicleArea != 0 && g_unk00ab0938 != 0) {
+      FUN_0042de00();
+    }
+    if (o->f257 == 0 && o->f9db != 0x2b) {
+      g_unk00ab3660[player].b0 = o->f15c7;
+    } else {
+      g_unk00ab3660[player].b0 = o->f15c6;
+    }
+    o->f1278 = 0.0f;
+    if (VehicleArea != 0 && g_unk00ab0938 != 0) {
+      GameCam_Blend(g_unk0095f624, g_unk008510a4, 0.0f, 1);
+    } else {
+      GameCam_Blend(g_unk0095f624, 1.0f, 0.0f, 1);
+    }
+    if (resume != 0) {
+      FUN_005bdb90(1);
+    }
+    if (Unk_00499190() != 0) {
+      g_unk00aca818[player] = 0;
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x0042e480
 f32 FUN_0042e480(Unk42e480 *o) {
   if (o->kind == 0x23) {

@@ -125,6 +125,75 @@ void *GizmoBufferAlloc(variptr_u *buf, variptr_u *buf_end, i32 size);
 void AddGizmo(GIZMOSYS_s *gizmo_sys, i32 type_id, void *a, void *object);
 extern "C" void PlatOnOff(i32 id, i32 on);
 
+struct Unk5d87d0Vec {
+  i32 x;
+  i32 y;
+  i32 z;
+};
+struct PLAYERITEMTYPE_s {
+  char pad0[0x100];
+  Unk5d87d0Vec v100;
+};
+PLAYERITEMTYPE_s *PlayerItemType_FindFromIx(i32 ix);
+
+struct Unk5d87d0Type {
+  char pad0[0x30];
+  Unk5d87d0Vec v30;
+  char pad3c[0xdc - 0x3c];
+  char name[0x20];
+  char pad_fc[0x102 - 0xfc];
+  i16 sfx0;
+  i16 sfx1;
+  i8 b106;
+  char pad107[0x10c - 0x107];
+};
+
+// FUNCTION: LEGOBATMAN 0x005d87d0
+void FUN_005d87d0(WORLDINFO_s *world) {
+  if (world != 0 && world->gizmo_blowup_types != 0) {
+    Unk5d87d0Type *types = (Unk5d87d0Type *)world->gizmo_blowup_types +
+                           world->current_level->max_gizmoblowuptypes;
+    Unk5d87d0Type *t;
+    PLAYERITEMTYPE_s *item;
+    i32 n;
+    i32 j;
+    memset(types, 0, 0x4300);
+    t = (Unk5d87d0Type *)world->gizmo_blowup_types;
+    for (n = 0; n < world->current_level->max_gizmoblowuptypes + 0x40; n++) {
+      t->b106 = -1;
+      t->sfx0 = -1;
+      t->sfx1 = -1;
+      t++;
+    }
+    world->gizmo_blowup_extra_types = 0;
+    n = 0;
+    item = PlayerItemType_FindFromIx(0);
+    if (item != 0) {
+      t = types;
+      do {
+        if (n >= 0x40)
+          break;
+        for (j = 0; j < world->gizmo_blowup_extra_types; j++) {
+          if (NuStrICmp(types[j].name, (const char *)item) == 0) {
+            types[j].b106 = n;
+            types[j].v30 = item->v100;
+            goto next;
+          }
+        }
+        t->b106 = n;
+        t->v30 = item->v100;
+        NuStrNCpy(t->name, (const char *)item, 0x20);
+        t++;
+        world->gizmo_blowup_extra_types++;
+      next:
+        n++;
+        item = PlayerItemType_FindFromIx(n);
+      } while (item != 0);
+    }
+    *(Unk5d87d0Type **)((char *)world + 0x5254) = types;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x005d8990
 i32 InitGizmoBlowupTypes(WORLDINFO_s *world) {
   world->gizmo_blowup_types = NULL;
@@ -1418,6 +1487,79 @@ GIZMOBLOWUP_s *GizmoBlowUp_FindByName(WORLDINFO_s *world, char *name) {
     }
   }
   return 0;
+}
+
+extern f32 g_unk00851344;
+f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+f32 NuVecDot(nuvec_s *a, nuvec_s *b);
+
+struct Unk5dda90View {
+  char pad0[0x5234];
+  i32 list_count;
+  GIZMOBLOWUP_s **list;
+};
+
+// STUB: LEGOBATMAN 0x005dda90
+GIZMOBLOWUP_s *FUN_005dda90(f32 *pos, f32 *dir, f32 radius, i32 angle, i32 xz,
+                            u32 require, u32 exclude) {
+  nuvec_s dirv;
+  nuvec_s diff;
+  GIZMOBLOWUP_s *found;
+  GIZMOBLOWUP_s *blowup;
+  f32 best;
+  f32 min_x, min_z, max_x, max_z;
+  i32 count;
+  i32 i;
+  f32 r2;
+  WORLDINFO_s *world = WorldInfo_CurrentlyActive();
+  i = 0;
+  if (world == NULL || world->gizmo_blowups == NULL || dir == NULL)
+    return NULL;
+  dirv = *(nuvec_s *)dir;
+  if (xz != 0) {
+    dirv.y = 0.0f;
+    NuVecNorm(&dirv, &dirv);
+  }
+  count = ((Unk5dda90View *)world)->list_count;
+  if (count < 1)
+    count = world->gizmo_blowup_count;
+  blowup = world->gizmo_blowups;
+  found = NULL;
+  r2 = radius * radius;
+  min_x = pos[0] - radius;
+  min_z = pos[2] - radius;
+  max_x = pos[0] + radius;
+  max_z = radius + pos[2];
+  best = g_unk00851344;
+  for (; i < count; i++, blowup++) {
+    u32 flags;
+    if (((Unk5dda90View *)world)->list_count != 0)
+      blowup = ((Unk5dda90View *)world)->list[i];
+    if ((require & blowup->draw_flags) != 0 &&
+        (exclude & blowup->draw_flags) == 0 &&
+        ((flags = blowup->flags) & 1) == 0 && (flags & 0x8800000) != 0 &&
+        (flags & 0x4000) != 0 && min_x <= blowup->f58.x &&
+        blowup->f58.x <= max_x && min_z <= blowup->f58.z &&
+        blowup->f58.z <= max_z) {
+      f32 d;
+      if (xz == 0)
+        d = NuVecDistSqr(&blowup->f58, (nuvec_s *)pos, &diff);
+      else
+        d = NuVecXZDistSqr(&blowup->f58, (nuvec_s *)pos, &diff);
+      if (d < best && d < r2) {
+        if (xz != 0)
+          diff.y = 0.0f;
+        if (angle != 0) {
+          NuVecNorm(&diff, &diff);
+          if (NuVecDot(&diff, &dirv) < NuSinApprox(angle + 0x4000))
+            continue;
+        }
+        best = d;
+        found = blowup;
+      }
+    }
+  }
+  return found;
 }
 
 f32 SeekLinearF(f32 current, f32 target, f32 step);

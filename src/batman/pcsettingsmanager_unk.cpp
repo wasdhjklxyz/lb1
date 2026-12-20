@@ -507,3 +507,216 @@ void PcCfgView::FUN_00524d80(void *a, int b, u8 c) {
   p404 = a;
   FUN_00524140();
 }
+
+#include "../nu2api/nucore/nustring.h"
+#include "../nu2api/nufile/nufpar.h"
+
+NUFPAR *NuFParCreate(char *filename);
+i32 NuFParPushCom(NUFPAR *parser, void *commands);
+i32 NuFParGetLine(NUFPAR *parser);
+i32 NuFParGetWord(NUFPAR *parser);
+i32 NuFParInterpretWord(NUFPAR *parser);
+void NuFParDestroy(NUFPAR *parser);
+void NuFileGetAppDirectory(char *dest);
+extern "C" __declspec(dllimport) long __stdcall
+RegOpenKeyExA(void *key, const char *sub, unsigned long opt, unsigned long sam,
+              void **out);
+extern "C" __declspec(dllimport) long __stdcall
+RegQueryValueExA(void *key, const char *name, unsigned long *reserved,
+                 unsigned long *type, unsigned char *data, unsigned long *size);
+extern "C" __declspec(dllimport) long __stdcall RegCloseKey(void *key);
+
+// GLOBAL: LEGOBATMAN 0x0094ba60
+extern char g_pcConfigKeywords[];
+
+struct PcCfgLoadView {
+  char pad0[4];
+  char path[0x400];
+  const char *p404;
+  u8 f408;
+  char pad409[0x47b - 0x409];
+  u8 f47b;
+  u8 f47c;
+  char pad47d;
+  u8 f47e;
+  void FUN_00524140();
+  void FUN_00524330();
+  void FUN_00524b70();
+  void FUN_00524df0();
+};
+
+// FUNCTION: LEGOBATMAN 0x00524df0
+void PcCfgLoadView::FUN_00524df0() {
+  char buf[0x104];
+  void *key;
+  unsigned long size;
+  u32 value;
+  NUFPAR *fp;
+  if (f408 != 0)
+    return;
+  fp = NuFParCreate(path);
+  if (fp == 0) {
+    NuFileGetAppDirectory(buf);
+    strcat(buf, "pcconfig.txt");
+    fp = NuFParCreate(buf);
+    if (fp == 0) {
+      FUN_00524140();
+      FUN_00524330();
+      return;
+    }
+  }
+  NuFParPushCom(fp, g_pcConfigKeywords);
+  NuFParGetLine(fp);
+  while (*fp->line_buf != 0) {
+    NuFParGetWord(fp);
+    NuFParInterpretWord(fp);
+    NuFParGetLine(fp);
+  }
+  NuFParDestroy(fp);
+  if (f47c != f47b)
+    f47b = f47c;
+  if (p404 != 0 && f47e != 0) {
+    NuStrCpy(buf, "SOFTWARE\\");
+    NuStrCat(buf, p404);
+    if (RegOpenKeyExA((void *)0x80000001, buf, 0, 1, &key) == 0) {
+      size = 4;
+      if (RegQueryValueExA(key, "Hires", 0, 0, (unsigned char *)&value,
+                           &size) == 0) {
+        f47b = value == 1;
+        f47c = value == 1;
+      }
+      RegCloseKey(key);
+    }
+  }
+  FUN_00524b70();
+}
+
+struct CD3DCore {
+  i32 DetermineNominalAspectRatio(unsigned int width,
+                                  unsigned int height) const;
+};
+// GLOBAL: LEGOBATMAN 0x009d08d0
+extern CD3DCore g_d3dCoreGrab;
+
+struct PcCfgDefaultsView {
+  char pad0[0x404];
+  const char *p404;
+  char pad408[0x40c - 0x408];
+  i32 f40c;
+  i32 f410;
+  i32 f414;
+  i32 f418;
+  i32 f41c;
+  i32 f420;
+  i32 f424;
+  u8 f428;
+  char pad429[3];
+  i32 f42c;
+  i32 f430;
+  i32 f434;
+  u8 f438;
+  u8 f439;
+  char pad43a[2];
+  i32 f43c;
+  i32 f440;
+  i32 f444;
+  i32 f448;
+  u8 f44c;
+  char pad44d[3];
+  i32 f450;
+  u8 f454;
+  u8 f455;
+  char pad456;
+  u8 f457;
+  char pad458[2];
+  u8 f45a;
+  char pad45b;
+  i32 f45c;
+  i32 f460;
+  u8 f464;
+  char pad465[3];
+  i32 f468;
+  i32 f46c;
+  char pad470[2];
+  u8 f472;
+  char pad473;
+  u8 f474;
+  char pad475;
+  u8 f476;
+  char pad477;
+  u8 f478;
+  char pad479;
+  u8 f47a;
+  u8 f47b;
+  u8 f47c;
+  char pad47d;
+  u8 f47e;
+  char pad47f;
+  i32 f480;
+  void FUN_00524140();
+};
+
+// STUB: LEGOBATMAN 0x00524140
+void PcCfgDefaultsView::FUN_00524140() {
+  char buf[0x100];
+  void *key;
+  unsigned long size;
+  i32 value;
+  i32 w = g_unk009d0ed8;
+  i32 h;
+  i32 w2;
+  i32 h2;
+  f40c = w;
+  h = g_unk009d0edc;
+  w2 = w;
+  h2 = h;
+  f410 = h;
+  f414 = w2;
+  f418 = h2;
+  f41c = 0;
+  f420 = 0;
+  f424 = g_unk009d0ee0;
+  f428 = 0;
+  f42c = 0;
+  f430 =
+      g_d3dCoreGrab.DetermineNominalAspectRatio(g_unk009d0ed8, g_unk009d0edc);
+  f440 = 10;
+  f448 = 10;
+  f450 = 10;
+  f434 = 1;
+  f438 = 0;
+  f439 = 0;
+  f43c = 1;
+  f444 = 8;
+  f44c = 1;
+  f454 = 0;
+  f455 = 0;
+  f457 = 1;
+  f45a = 1;
+  f45c = 2;
+  f460 = 2;
+  f464 = 1;
+  f468 = 2;
+  f46c = 2;
+  f472 = 1;
+  f474 = 1;
+  f476 = 0;
+  f478 = 0;
+  f47a = 1;
+  f47b = 1;
+  f47c = 1;
+  if (p404 != 0 && f47e != 0) {
+    NuStrCpy(buf, "SOFTWARE\\");
+    NuStrCat(buf, p404);
+    if (RegOpenKeyExA((void *)0x80000001, buf, 0, 1, &key) == 0) {
+      size = 4;
+      if (RegQueryValueExA(key, "Hires", 0, 0, (unsigned char *)&value,
+                           &size) == 0) {
+        f47b = value == 1;
+        f47c = value == 1;
+      }
+      RegCloseKey(key);
+    }
+  }
+  f480 = 0;
+}

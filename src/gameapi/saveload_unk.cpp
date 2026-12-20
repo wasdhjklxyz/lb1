@@ -1765,6 +1765,85 @@ static i32 slideleft = 0;
 
 static i32 lastslot = 0;
 
+#include "../nu2api/numath/nutrig_unk.h"
+
+struct MenuInfoView {
+  u32 pad0[2];
+  void (*draw_fn)(MENU *menu);
+  u32 pad0c[2];
+  i16 memory_x;
+  i16 memory_y;
+  u8 pad18;
+  i8 confirm_prompt;
+  i8 cancel_prompt;
+  u8 pad1b;
+};
+
+extern char MenuHeader[];
+// GLOBAL: LEGOBATMAN 0x0099e4e0
+extern MenuInfoView MenuInfo[];
+// GLOBAL: LEGOBATMAN 0x00ad69d0
+extern MENU GameMenu[];
+// GLOBAL: LEGOBATMAN 0x0099e384
+extern i32 GameMenuLevel;
+// GLOBAL: LEGOBATMAN 0x00ad72e8
+extern i32 MenuValidated;
+// GLOBAL: LEGOBATMAN 0x00ad7318
+extern void (*predrawfn)(MENU *menu);
+// GLOBAL: LEGOBATMAN 0x0099e3b0
+extern void (*headerdrawfn)(void);
+// GLOBAL: LEGOBATMAN 0x0099e3a0
+extern i32 g_enableButtonPrompts;
+// GLOBAL: LEGOBATMAN 0x0099e3a4
+extern f32 g_menuPromptAlphaMin;
+
+// STUB: LEGOBATMAN 0x006c4c90
+void DrawMenu(i32 paused) {
+  MENU *menu;
+  f32 centre;
+  if (memcard_autosavestarted != 0 || memcard_autosavepostdelay > 0.0f ||
+      memcard_autosavepredelay > 0.0f) {
+    if (g_saveUnk00ad741c != 0) {
+      ((void (*)(void))g_saveUnk00ad741c)();
+    }
+    return;
+  }
+  if (GameMenuLevel < 0)
+    return;
+  menu = &GameMenu[GameMenuLevel];
+  if (menu->menu == -1)
+    return;
+  menu->item_scale = 1.0f;
+  menu->draw_offset = 0.0f;
+  menu->draw_item = menu->first_row;
+  MenuValidated = 1;
+  menu->paused = paused;
+  MenuHeader[0] = 0;
+  centre = (f32)((f64)(menu->last_row - menu->first_row) * g_unk0099e3cc * 0.5);
+  menu->centre_offset = centre;
+  menu->draw_x = 0.0f;
+  menu->draw_y = -centre;
+  menu->draw_z = 1.0f;
+  if (predrawfn != 0) {
+    predrawfn(menu);
+  }
+  if (MenuInfo[menu->menu].draw_fn != 0) {
+    MenuInfo[menu->menu].draw_fn(menu);
+  }
+  if (headerdrawfn != 0) {
+    headerdrawfn();
+  }
+  if (MenuAlpha >= g_menuPromptAlphaMin && g_enableButtonPrompts != 0) {
+    u8 alpha =
+        (u8)(i32)(NuSinApprox((i32)((MenuAlpha - g_menuPromptAlphaMin) /
+                                    (1.0f - g_menuPromptAlphaMin) * 16384.0)) *
+                  128.0);
+    DrawMenuButtonPrompts(MenuInfo[menu->menu].confirm_prompt,
+                          MenuInfo[menu->menu].cancel_prompt, 1, MENUNORMALR,
+                          MENUNORMALG, MENUNORMALB, alpha);
+  }
+}
+
 // from saga gameapi/gamemenuall.cpp
 // STUB: LEGOBATMAN 0x006c4e70
 void APIMenuDrawMemCardSlots(MENU *menu, f32 y) {

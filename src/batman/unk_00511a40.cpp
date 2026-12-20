@@ -3,6 +3,7 @@
 
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include <math.h>
 
 // FUNCTION: LEGOBATMAN 0x00511a40
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
@@ -50,4 +51,92 @@ void Unk00511aa0::Init(Unk00511aa0Arena *arena, i32 n, u32 value) {
     fvals[i] = c;
     vals[i] = value;
   }
+}
+
+extern const f64 g_unk00851130;
+extern const f64 g_unk00851088;
+extern const f32 g_unk00859ad4;
+extern const f32 g_unk00945a0c;
+extern const f32 g_unk00945a08;
+f32 SeekValF(f32 current, f32 target, f32 step);
+
+struct Unk00511b40 {
+  u32 *vals;
+  i32 count;
+  f32 f8;
+  f32 fc;
+  f32 *fvals;
+  f32 f14;
+  f32 f18;
+  f32 f1c;
+  i32 f20;
+  i32 state;
+  void Update(f32 dt);
+};
+
+// STUB: LEGOBATMAN 0x00511b40
+void Unk00511b40::Update(f32 dt) {
+  i32 i = 0;
+  f32 d;
+  f32 t;
+  if (count > 0) {
+    do {
+      f32 target = g_unk00945924;
+      if (i == f20)
+        target = g_unk00859ad4;
+      fvals[i] = SeekValF(fvals[i], target, dt * g_unk00945a0c);
+      i++;
+    } while (i < count);
+  }
+  bool cond;
+  i32 s = state;
+  switch (s) {
+  case 1:
+    t = f1c - dt * 5.0;
+    f1c = t;
+    if (t < g_unk00851130)
+      t = 0.0f;
+    f1c = t;
+    if (t == 0.0f && 0.999 <= f8)
+      state = 0;
+    fc = 1.0f;
+    break;
+  case 3:
+    f1c = 0.0f;
+    fc = 1.0f;
+    if (s != 3)
+      break;
+    cond = f8 < 0.999;
+    goto tail;
+  case 2:
+    t = 5.0 * dt + f1c;
+    f1c = t;
+    if (g_unk00851088 < t)
+      t = 1.0f;
+    f1c = t;
+    if (t == 1.0f && f8 <= 0.001f)
+      state = 0;
+    fc = 0.0f;
+    break;
+  case 4:
+    fc = 0.0f;
+    if (s != 4)
+      break;
+    cond = 0.001f < f8;
+  tail:
+    if (!cond)
+      state = 0;
+    break;
+  }
+  f8 = SeekValF(f8, fc, dt * 1000.0);
+  d = (f32)(1.0 / (f32)count * (f32)f20);
+  f14 = d;
+  t = d - f18;
+  if (fabs(t) <= fabs(t - 1.0)) {
+    if (fabs(t + 1.0) < fabs(t))
+      f18 = f18 - 1.0;
+  } else {
+    f18 = f18 + 1.0;
+  }
+  f18 = SeekValF(f18, d, g_unk00945a08 * dt);
 }

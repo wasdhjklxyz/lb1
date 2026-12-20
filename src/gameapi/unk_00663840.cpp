@@ -30,6 +30,87 @@ extern Unk663db0Entry lbl_00ad2198[4];
 // FUNCTION: LEGOBATMAN 0x00663910
 void FUN_00663910(void) { memset(lbl_00ad2198, 0, 0xe0); }
 
+#include "../nu2api/numath/nufloat.h"
+
+struct Unk663ad0Msg {
+  char *text;     // 0x00
+  void *position; // 0x04
+  u32 pad8;
+  f32 scale; // 0x0c
+  u32 pad10;
+  u8 r, g, b; // 0x14
+  u8 alpha;   // 0x17
+  u32 flags;  // 0x18
+  u32 pad1c[12];
+  u16 w4c;
+  u8 b4e;
+  u8 b4f;
+};
+struct Unk663ad0Vec {
+  f32 x, y, z;
+};
+struct Unk663ad0Obj {
+  char pad0[0x5c];
+  Unk663ad0Vec pos;
+  char pad68[0xa8 - 0x68];
+  f32 fa8;
+  char padac[0x17c - 0xac];
+  f32 f17c;
+  char pad180[0x188 - 0x180];
+  f32 f188;
+  char pad18c[0x1dc - 0x18c];
+  f32 f1dc;
+  char pad1e0[0x259 - 0x1e0];
+  u8 b259;
+  char pad25a[0x1524 - 0x25a];
+  f32 f1524;
+};
+
+// GLOBAL: LEGOBATMAN 0x00960c98
+extern Unk663ad0Msg AddGameMsg_Default;
+// GLOBAL: LEGOBATMAN 0x00a95800
+extern char *g_unk00a95800;
+// GLOBAL: LEGOBATMAN 0x00a96020
+extern f32 GameTimeElapsed;
+// GLOBAL: LEGOBATMAN 0x00a96028
+extern f32 g_unk00a96028;
+int NuStrCpy(char *dst, const char *src);
+void *AddGameMsg(Unk663ad0Msg *message);
+
+// STUB: LEGOBATMAN 0x00663ad0
+void FUN_00663ad0(Unk663ad0Obj *obj, f32 scale, f32 intensity) {
+  Unk663ad0Vec v;
+  f32 s;
+  f32 m;
+  u32 ang;
+  u32 a;
+  Unk663ad0Msg msg;
+  u32 buf[32];
+  v = obj->pos;
+  u8 b = obj->b259;
+  v.y = (obj->f188 - obj->f17c) + obj->f1524 * obj->fa8 + obj->pos.y;
+  s = obj->f1dc * 0.05;
+  b = b & 7;
+  a = (u16)(b << 13);
+  ang = (u16)(i32)(NuFmod(GameTimeElapsed, 1.5f) / 1.5 * 65536.0);
+  v.x = NuSinApprox(ang + a) * s + v.x;
+  ang = (u16)(i32)(NuFmod(GameTimeElapsed, 1.174f) / 1.174f * 65536.0);
+  v.y = s * 0.75 * NuSinApprox(ang + a) + v.y;
+  ang = (u16)(i32)(NuFmod(GameTimeElapsed, 1.259f) / 1.259f * 65536.0);
+  v.z = NuSinApprox(ang + a) * s + v.z;
+  NuStrCpy((char *)buf, g_unk00a95800);
+  msg = AddGameMsg_Default;
+  msg.scale = scale;
+  msg.text = (char *)buf;
+  msg.position = &v;
+  m = NuFmod(g_unk00a96028, 0.5f);
+  ang = (u16)(i32)((m + m) * 65536.0);
+  msg.flags = 0x1083;
+  msg.b4f = 4;
+  msg.alpha = (u8)(i32)((NuSinApprox(ang) * 24.0 + 104.0) * intensity);
+  AddGameMsg(&msg);
+}
+
 // FUNCTION: LEGOBATMAN 0x00663db0
 Unk663db0Entry *FUN_00663db0(void *key) {
   i32 i;
