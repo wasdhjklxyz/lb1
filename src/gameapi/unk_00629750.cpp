@@ -274,6 +274,126 @@ void SecurityDoor_SetVisibility(GIZMO *gizmo, i32 visible) {
   }
 }
 
+// GLOBAL: LEGOBATMAN 0x008510bc
+extern f32 g_unk008510bc;
+// GLOBAL: LEGOBATMAN 0x009ca98c
+extern f32 g_unk009ca98c;
+// GLOBAL: LEGOBATMAN 0x00851338
+extern f64 g_unk00851338;
+// GLOBAL: LEGOBATMAN 0x00851370
+extern f64 g_unk00851370;
+// GLOBAL: LEGOBATMAN 0x009f7a44
+extern f32 g_unk009f7a44[];
+// GLOBAL: LEGOBATMAN 0x00a94740
+extern char *g_unk00a94740;
+// GLOBAL: LEGOBATMAN 0x00acd774
+extern char *g_unk00acd774;
+// GLOBAL: LEGOBATMAN 0x00961ae4
+extern i16 g_unk00961ae4;
+// GLOBAL: LEGOBATMAN 0x00961ae8
+extern i16 g_unk00961ae8;
+// GLOBAL: LEGOBATMAN 0x00961aec
+extern i16 g_unk00961aec;
+// GLOBAL: LEGOBATMAN 0x00961af0
+extern i16 g_unk00961af0;
+// GLOBAL: LEGOBATMAN 0x00961af4
+extern i16 g_unk00961af4;
+// GLOBAL: LEGOBATMAN 0x00961b04
+extern i16 g_unk00961b04;
+// GLOBAL: LEGOBATMAN 0x00961b08
+extern i16 g_unk00961b08;
+void NuVecRotateY(void *v, void *v0, i32 a);
+void NuVecAdd(void *out, void *a, void *b);
+extern "C" void NewTerrPlatformsOff(void);
+f32 GameShadow(void *object, void *position, f32 probe_height, i32 a);
+void FindAnglesZX(void *normal, u16 *x_rotation, u16 *z_rotation);
+void FUN_00629950(char *o, char *world, f32 a, f32 b);
+void PlatInstRotate(i32 index, i32 rotate);
+void ResetMiniAnimPacket(void *packet, i32 animation);
+
+// STUB: LEGOBATMAN 0x00629fa0
+void FUN_00629fa0(char *o) {
+  i32 i;
+  i32 off;
+  i16 *pi;
+  i32 n;
+  f32 shadow;
+  *(f32 *)(o + 0x178) = 0.0f;
+  *(f32 *)(o + 0x174) = 0.0f;
+  *(f32 *)(o + 0x17c) = g_unk008510bc;
+  NuVecRotateY(o + 0x174, o + 0x174, *(u16 *)(o + 0x16a));
+  NuVecAdd(o + 0x174, o + 0x174, o + 0x150);
+  NewTerrPlatformsOff();
+  i = 0;
+  shadow = GameShadow(0, o + 0x174, g_unk009ca98c, -1);
+  *(f32 *)(o + 0x178) = shadow;
+  if (shadow != g_unk00851338) {
+    *(f32 *)(o + 0x178) = shadow + g_unk00851370;
+    FindAnglesZX(g_unk009f7a44, (u16 *)(o + 0x18c), (u16 *)(o + 0x18e));
+  }
+  *(f32 *)(o + 0x1c0) = 1.0f;
+  *(f32 *)(o + 0x1bc) = 0.0f;
+  *(i16 *)(o + 0x16e) = 0;
+  *(u16 *)(o + 0x16c) = (*(u16 *)(o + 0x16c) & 0xffb3) | 3;
+  *(f32 *)(o + 0x190) = 1.0f;
+  FUN_00629950(o, (char *)g_unk00960894, 1.0f, 1.0f);
+  pi = (i16 *)(o + 0x160);
+  n = 5;
+  do {
+    PlatInstRotate(*pi, 1);
+    pi++;
+    n--;
+  } while (n != 0);
+  *(u16 *)(o + 0x16c) &= 0xc3ff;
+  *(i16 *)(o + 0x1b8) = -1;
+  if (*(i32 *)(g_unk00a94740 + 0x10) > 0) {
+    off = 0;
+    do {
+      i16 s = *(i16 *)(off + *(char **)(g_unk00a94740 + 0x18));
+      if (*(i8 *)(*(char **)(*(char **)(g_unk00a94740 + 0x20) + 0x24 +
+                             s * 0x48) +
+                  0x234) == *(i8 *)(o + 0x1ba)) {
+        *(i16 *)(o + 0x1b8) = s;
+        if (g_unk00961b04 != -1 &&
+            *(i32 *)(*(char **)(*(char **)(g_unk00a94740 + 0x18) + 0xc + off) +
+                     g_unk00961b04 * 4) != 0) {
+          *(u16 *)(o + 0x16c) |= 0x400;
+        }
+        if (g_unk00961b08 != -1 &&
+            *(i32 *)(*(char **)(*(char **)(g_unk00a94740 + 0x18) + 0xc + off) +
+                     g_unk00961b08 * 4) != 0) {
+          *(u16 *)(o + 0x16c) |= 0x2000;
+        }
+        if (g_unk00961ae8 != -1 &&
+            *(i32 *)(*(char **)(*(char **)(g_unk00a94740 + 0x18) + 0xc + off) +
+                     g_unk00961ae8 * 4) != 0) {
+          *(u16 *)(o + 0x16c) |= 0x1000;
+        }
+        {
+          char *t;
+          if (g_unk00961aec != -1 &&
+              *(i32 *)((t = *(char **)(*(char **)(g_unk00a94740 + 0x18) + 0xc +
+                                       off)) +
+                       g_unk00961aec * 4) != 0 &&
+              g_unk00961af0 != -1 && *(i32 *)(t + g_unk00961af0 * 4) != 0 &&
+              g_unk00961af4 != -1 && *(i32 *)(t + g_unk00961af4 * 4) != 0) {
+            *(u16 *)(o + 0x16c) |= 0x800;
+            break;
+          }
+        }
+      }
+      i++;
+      off += 0x6c;
+    } while (i < *(i32 *)(g_unk00a94740 + 0x10));
+  }
+  ResetMiniAnimPacket(
+      o + 0x194,
+      ((*(u8 *)(*(i8 *)(o + 0x1ba) * 0x8c + 0x44 + g_unk00acd774) & 1) &&
+       (*(u16 *)(o + 0x16c) & 0x400))
+          ? g_unk00961b04
+          : g_unk00961ae4);
+}
+
 void SecurityDoors_Reset(void *world, void *sys, void *progress);
 
 // FUNCTION: LEGOBATMAN 0x0062a5c0
@@ -546,7 +666,7 @@ next:
   return 1;
 }
 
-// STUB: LEGOBATMAN 0x0062b680
+// FUNCTION: LEGOBATMAN 0x0062b680
 static i32 FUN_0062b680(SecDoorView_0062b680 *door, SecPlayer_0062b680 *pl) {
   signed char t = door->type;
   if (SecurityDoorTypes[t].pad4[0] != 0) {
@@ -559,6 +679,81 @@ static i32 FUN_0062b680(SecDoorView_0062b680 *door, SecPlayer_0062b680 *pl) {
     }
   }
   return 1;
+}
+
+// GLOBAL: LEGOBATMAN 0x0096059c
+extern i32 g_unk0096059c;
+// GLOBAL: LEGOBATMAN 0x009618a4
+extern i16 ClimbDefault;
+// GLOBAL: LEGOBATMAN 0x00961ae8
+extern i16 DAT_00961ae8;
+// GLOBAL: LEGOBATMAN 0x00851af4
+extern const f32 g_unk00851af4;
+extern "C" f32 _AnimDuration(i32 a, i32 b, f32 c, f32 d, i32 e);
+void GameAudio_PlaySfx(i32 sfx, void *position, i32 flags, i32 volume);
+void NewRumbleAllPlayers(f32 a, f32 b, i32 c, i32 d);
+// Not compiled yet: really ecx = door, edi = out1, stack = (player, out2).
+i32 Unk_0062b540(void *door, void *player, i16 *out2, i16 *out1);
+
+// Player in esi (custom convention), door on the stack.
+// STUB: LEGOBATMAN 0x0062b6e0
+void FUN_0062b6e0(char *pl, char *door) {
+  i16 anim;
+  i16 alt;
+  f32 dur;
+  if (*(i16 *)(door + 0x16e) != 2) {
+    return;
+  }
+  if (FUN_0062b680((SecDoorView_0062b680 *)door, (SecPlayer_0062b680 *)pl)) {
+    *(i16 *)(door + 0x16e) = 3;
+    *(i32 *)(door + 0x15c) = 0;
+    if (Unk_0062b540(door, pl, &anim, &alt) == 0) {
+      return;
+    }
+    *(f32 *)(pl + 0x98c) = 0.0f;
+    *(u32 *)(pl + 0x9e4) &= 0xffffffbf;
+    *(u8 *)(pl + 0x9db) = (u8)g_unk0096059c;
+    *(i16 *)(pl + 0x9d0) = anim;
+    *(char **)(pl + 0x9bc) = door;
+    *(u8 *)(pl + 0x9df) = 0;
+    *(char **)(door + 0x15c) = pl;
+    dur = _AnimDuration(*(i16 *)(pl + 0x15b0), *(i16 *)(pl + 0x9d0), 0.0f, 0.0f,
+                        1);
+    *(f32 *)(pl + 0x998) = dur;
+    if (dur <= 0.0f) {
+      *(f32 *)(pl + 0x998) = 1.0f;
+    }
+    *(i16 *)(door + 0x1b6) = alt;
+    *(char **)(door + 0x15c) = pl;
+    *(i16 *)(pl + 0x5a) = *(i16 *)(door + 0x16a) + (i16)0x8000;
+    *(u16 *)(door + 0x16c) ^=
+        (((*(u32 *)(pl + 0x1fc) >> 7) << 9) ^ *(u16 *)(door + 0x16c)) & 0x200;
+    return;
+  }
+  if (*(u16 *)(door + 0x16c) & 0x1000) {
+    *(i16 *)(door + 0x16e) = 4;
+    *(i16 *)(door + 0x1b6) = DAT_00961ae8;
+    if (ClimbDefault != -1 &&
+        (*(i32 **)(*(char **)(pl + 0x50) + 0xc))[ClimbDefault] != 0) {
+      *(u8 *)(pl + 0x9db) = (u8)g_unk0096059c;
+      *(char **)(pl + 0x9bc) = door;
+      *(f32 *)(pl + 0x98c) = 0.0f;
+      *(u32 *)(pl + 0x9e4) &= 0xffffffbf;
+      *(i16 *)(pl + 0x9d0) = ClimbDefault;
+      *(u8 *)(pl + 0x9df) = 0;
+      *(char **)(door + 0x15c) = pl;
+      dur = _AnimDuration(*(i16 *)(pl + 0x15b0), *(i16 *)(pl + 0x9d0), 0.0f,
+                          0.0f, 1);
+      *(f32 *)(pl + 0x998) = dur;
+      if (dur <= 0.0f) {
+        *(f32 *)(pl + 0x998) = 1.0f;
+      }
+      *(i16 *)(pl + 0x5a) = *(i16 *)(door + 0x16a) + (i16)0x8000;
+      *(char **)(door + 0x15c) = pl;
+    }
+  }
+  GameAudio_PlaySfx(0x45, 0, 0, 0);
+  NewRumbleAllPlayers(0.0f, g_unk00851af4, 0, 1);
 }
 
 struct Unk62b910Obj {
@@ -586,6 +781,95 @@ i32 FUN_0062b910(Unk62acf0World *world, Unk62b910Obj *obj) {
     }
   }
   return 0;
+}
+
+// GLOBAL: LEGOBATMAN 0x00960500
+extern i32 g_unk00960500;
+// GLOBAL: LEGOBATMAN 0x0095f730
+extern u32 g_unk0095f730;
+// GLOBAL: LEGOBATMAN 0x00a95fe0
+extern f32 FRAMETIME;
+// GLOBAL: LEGOBATMAN 0x008513c0
+extern const f64 g_unk008513c0;
+// GLOBAL: LEGOBATMAN 0x008513a0
+extern const f64 g_unk008513a0;
+f32 *AnimPlaying(void *packet, i32 animation, i32 target, i32 source);
+f32 AnimListFrame(void *model, i32 animation, i32 frame);
+i32 FUN_005cfd10(char *obj);
+
+// STUB: LEGOBATMAN 0x0062b9a0
+void FUN_0062b9a0(Unk62acf0World *world, char *o) {
+  i32 id2 = -1;
+  f32 *playing = 0;
+  if (g_unk0096059c == -1) {
+    return;
+  }
+  if (*(i8 *)(o + 0x9db) == g_unk0096059c) {
+    char *cur;
+    if (*(char **)(o + 0x9bc) != 0) {
+      *(u16 *)(*(char **)(o + 0x9bc) + 0x16c) |= 0x80;
+      cur = *(char **)(o + 0x9bc);
+      if (FUN_0062b680((SecDoorView_0062b680 *)cur, (SecPlayer_0062b680 *)o)) {
+        *(u16 *)(cur + 0x16c) |= 0x100;
+      }
+    }
+    if ((*(i32 **)(*(char **)(o + 0x50) + 0xc))[*(i16 *)(o + 0x9d0)] == 0 ||
+        (playing = AnimPlaying(o + 8, *(i16 *)(o + 0x9d0), 1, 0)) != 0) {
+      f32 t = FRAMETIME;
+      t = *(f32 *)(o + 0x98c) + t;
+      *(f32 *)(o + 0x98c) = t;
+      if (*(f32 *)(o + 0x998) <= t) {
+        *(u8 *)(o + 0x9db) = 0xff;
+        return;
+      }
+      if (playing != 0) {
+        AnimListFrame(*(char **)(o + 0x50), *(i16 *)(o + 0x9d0), 0);
+      }
+    }
+  } else if (*(i8 *)(o + 0x24c) != -1) {
+    i32 carry = 0;
+    i32 id1 = -1;
+    f32 d;
+    f32 rad;
+    char *res;
+    if (FUN_005cfd10(o) != 0) {
+      id2 = g_unk00964b04;
+      carry = 1;
+    } else if (g_unk00964b04 != -1 &&
+               SuperCarry_CarryingType(o, g_unk00ac739c) != 0 &&
+               (g_unk00960500 == -1 || *(u8 *)(o + 0x9d9) != g_unk00960500)) {
+      id1 = g_unk00964b04;
+      carry = 1;
+    }
+    rad = *(f32 *)(o + 0x1dc) + g_unk008513c0;
+    res = (char *)FUN_0062acf0(world, (nuvec_s *)(o + 0x19c), (i32)o, &d, id1,
+                               id2);
+    if (res == 0) {
+      return;
+    }
+    rad = rad * rad;
+    if (rad <= d) {
+      return;
+    }
+    *(u16 *)(res + 0x16c) |= 0x80;
+    {
+      u32 fl = *(u16 *)(res + 0x16c);
+      if (FUN_0062b680((SecDoorView_0062b680 *)res, (SecPlayer_0062b680 *)o)) {
+        *(u16 *)(res + 0x16c) = (u16)(fl | 0x100);
+      }
+    }
+    if (carry == 0) {
+      return;
+    }
+    rad = *(f32 *)(o + 0x1dc) + g_unk008513a0;
+    rad = rad * rad;
+    if (rad <= d) {
+      return;
+    }
+    if (*(u32 *)(*(char **)(o + 0x112c) + 8) & g_unk0095f730) {
+      FUN_0062b6e0(o, res);
+    }
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x0062bbc0
