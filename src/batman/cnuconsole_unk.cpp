@@ -222,6 +222,81 @@ void CNuConsole::ResetFontUnk0052e580() {
 
 void *Unk006dd970(char *name, i32 mode);
 
+struct PC_NATIVE_DEBUG_POSITION {
+  f32 x;
+  f32 y;
+  f32 z;
+  f32 w;
+};
+
+static void DebugPoint(PC_NATIVE_DEBUG_VERTEX *vertex, f32 x, f32 y) {
+  PC_NATIVE_DEBUG_POSITION position;
+  position.x = x;
+  position.y = y;
+  position.z = 0.5f;
+  position.w = 1.0f;
+  *(PC_NATIVE_DEBUG_POSITION *)&vertex->x = position;
+}
+
+#define DEBUG_RECT(vertex, left, top, right, bottom)                           \
+  DebugPoint(&(vertex)[0], left, top);                                         \
+  DebugPoint(&(vertex)[1], right, top);                                        \
+  DebugPoint(&(vertex)[2], right, bottom);                                     \
+  DebugPoint(&(vertex)[3], left, top);                                         \
+  DebugPoint(&(vertex)[4], right, bottom);                                     \
+  DebugPoint(&(vertex)[5], left, bottom)
+
+// STUB: LEGOBATMAN 0x0052e8e0
+void CNuConsole::Unk0052e8e0() {
+  PC_NATIVE_DEBUG_STATE *self = (PC_NATIVE_DEBUG_STATE *)this;
+  PC_NATIVE_DEBUG_VERTEX *vertex = self->vertices;
+  DEBUG_RECT(&vertex[0], self->left + 1, self->top + 1, self->right,
+             self->bottom);
+  DEBUG_RECT(&vertex[6], self->left, self->top, self->right - 1,
+             self->bottom - 1);
+  DEBUG_RECT(&vertex[12], self->left + 1, self->top + 1, self->right - 1,
+             self->bottom - 1);
+  for (i32 i = 0; i < 6; i++) {
+    self->vertices[i].colour = self->current_header->low_colour;
+  }
+  for (i32 i = 6; i < 12; i++) {
+    self->vertices[i].colour = self->current_header->high_colour;
+  }
+  for (i32 i = 12; i < 18; i++) {
+    self->vertices[i].colour = self->current_header->face_colour;
+  }
+  DEBUG_RECT(&vertex[18], self->left + 5, self->top + 15, (self->right - 5) - 1,
+             (self->bottom - 40) - 1);
+  DEBUG_RECT(&vertex[24], (self->left + 5) + 1, (self->top + 15) + 1,
+             self->right - 5, self->bottom - 40);
+  DEBUG_RECT(&vertex[30], (self->left + 5) + 1, (self->top + 15) + 1,
+             (self->right - 5) - 1, (self->bottom - 40) - 1);
+  for (i32 i = 18; i < 24; i++) {
+    self->vertices[i].colour = self->current_header->low_colour;
+  }
+  for (i32 i = 24; i < 30; i++) {
+    self->vertices[i].colour = self->current_header->high_colour;
+  }
+  for (i32 i = 30; i < 36; i++) {
+    self->vertices[i].colour = self->current_header->inner_colour;
+  }
+  DEBUG_RECT(&vertex[36], (self->left + 5) + 1, (self->bottom - 35) + 1,
+             self->right - 5, self->bottom - 5);
+  DEBUG_RECT(&vertex[42], self->left + 5, self->bottom - 35,
+             (self->right - 5) - 1, (self->bottom - 5) - 1);
+  DEBUG_RECT(&vertex[48], (self->left + 5) + 1, (self->bottom - 35) + 1,
+             (self->right - 5) - 1, (self->bottom - 5) - 1);
+  for (i32 i = 36; i < 42; i++) {
+    self->vertices[i].colour = self->current_header->high_colour;
+  }
+  for (i32 i = 42; i < 48; i++) {
+    self->vertices[i].colour = self->current_header->low_colour;
+  }
+  for (i32 i = 48; i < 54; i++) {
+    self->vertices[i].colour = self->current_header->inner_colour;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x0052fcd0
 PC_NATIVE_DEBUG_STATE::PC_NATIVE_DEBUG_STATE() {
   enabled = 1;

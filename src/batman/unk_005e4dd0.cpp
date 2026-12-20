@@ -6,6 +6,7 @@
 #include "../gameapi/gameapi_types.h"
 #include "../gameapi/gizmo_unk.h"
 #include "../nu2api/nucore/nustring.h"
+#include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nurand.h"
 #include "leveldata_unk.h"
 #include "worldinfo_unk.h"
@@ -375,19 +376,194 @@ ADDGIZMOTYPE *Tubes_RegisterGizmo(i32 type_id) {
   return &addtype;
 }
 
-struct Unk5e6150Obj {
-  char pad0[0x150c];
-  nuvec_s *target;
-  nuvec_s pos;
+struct HeadMtx {
+  f32 m[16];
+};
+struct HeadAnimCfg {
+  u32 pad0;
+  u32 flags; // 0x04
+  u32 pad8[7];
+  u8 event[4]; // 0x24
+};
+struct HeadModel {
+  u32 pad0[2];
+  HeadAnimCfg **configs; // 0x08
+  void **anims;          // 0x0c
+};
+struct HeadGameChar {
+  u32 pad0[0x39];
+  f32 head_yaw_limit;   // 0xe4
+  f32 head_pitch_limit; // 0xe8
+  f32 head_turn_rate;   // 0xec
+  f32 lean_max;         // 0xf0
+  f32 lean_min;         // 0xf4
+  u32 padf8[20];
+  u32 flags148; // 0x148
+  u32 pad14c[50];
+  i8 head_locator; // 0x214
+  i8 pad215[8];
+  i8 head_joint;    // 0x21d
+  i8 cloak_joint;   // 0x21e
+  i8 cloak_joint_2; // 0x21f
+};
+struct HeadCharData {
+  u32 pad0;
+  u32 model_flags; // 0x04
+  u32 pad8[7];
+  HeadGameChar *gc; // 0x24
+};
+struct HeadJoint {
+  f32 rx, ry, rz;
+  u32 pad0c[6];
+  i16 rot_max[3]; // 0x24
+  i16 rot_min[3]; // 0x2a
+  u8 joint;       // 0x30
+  u8 flags;       // 0x31
+  u16 pad32;
+};
+struct HeadApiCharSys {
+  u32 pad0[2];
+  i32 model_id_capacity; // 0x08
+};
+struct HeadObj {
+  u32 pad0[2];
+  f32 time_a; // 0x08
+  f32 time_b; // 0x0c
+  u32 pad10[10];
+  u8 pflags;     // 0x38
+  u8 blending;   // 0x39
+  i16 blend_src; // 0x3a
+  i16 blend_tgt; // 0x3c
+  i16 anim;      // 0x3e
+  u32 pad40[4];
+  HeadModel *model;    // 0x50
+  HeadCharData *cdata; // 0x54
+  u32 pad58[0x260];
+  u8 pad9d8[3];
+  i8 context; // 0x9db
+  u32 pad9dc[0x6f];
+  HeadMtx loc[32]; // 0xb98
+  u32 pad1398[30];
+  u32 flags1410; // 0x1410
+  u32 pad1414[23];
+  HeadJoint ovr[3]; // 0x1470
+  nuvec_s *target;  // 0x150c
+  nuvec_s pos;      // 0x1510
   f32 f151c;
   f32 f1520;
-  char pad1524[0x1591 - 0x1524];
-  i8 prio;
+  u32 pad1524[27];
+  i8 pad1590;
+  i8 prio; // 0x1591
+  u8 pad1592[0x15c5 - 0x1592];
+  u8 count; // 0x15c5
 };
+
+// GLOBAL: LEGOBATMAN 0x00a94740
+extern HeadApiCharSys *g_headApiCharSys;
+void PlayFootStepSfx(HeadObj *object);
+
+// FUNCTION: LEGOBATMAN 0x005e5eb0
+void AddFootSteps(HeadObj *object) {
+  HeadAnimCfg *config;
+  i32 valid_interval;
+  i32 crossed;
+  f32 frame;
+  f32 previous;
+  f32 current;
+  i32 index;
+  if (object->blending != 0) {
+    return;
+  }
+  index = object->anim;
+  if (index == -1 || object->model->anims[index] == NULL) {
+    return;
+  }
+  config = object->model->configs[index];
+  if ((config->flags & 0x100) == 0) {
+    return;
+  }
+  previous = object->time_b;
+  current = object->time_a;
+  if (current == previous) {
+    return;
+  }
+  crossed = 0;
+  valid_interval = 0;
+  if ((object->pflags & 2) != 0) {
+    if (previous > current) {
+      valid_interval = 1;
+    }
+  } else if (previous < current) {
+    valid_interval = 1;
+  }
+  if ((config->flags & 0x800) != 0) {
+    frame = (f32)config->event[0];
+    if (frame >= 1.0f && valid_interval) {
+      if (frame <= current) {
+        if (previous > current) {
+          crossed = 1;
+        } else if (frame > previous) {
+          crossed = 1;
+        }
+      } else if (previous > current) {
+        if (frame > previous) {
+          crossed = 1;
+        }
+      }
+    }
+  }
+  if ((config->flags & 0x800) != 0) {
+    frame = (f32)config->event[1];
+    if (frame >= 1.0f && valid_interval) {
+      if (frame <= current) {
+        if (previous > current) {
+          crossed = 1;
+        } else if (frame > previous) {
+          crossed = 1;
+        }
+      } else if (previous > current) {
+        if (frame > previous) {
+          crossed = 1;
+        }
+      }
+    }
+  }
+  frame = (f32)config->event[2];
+  if (frame >= 1.0f && valid_interval) {
+    if (frame <= current) {
+      if (previous > current) {
+        crossed = 1;
+      } else if (frame > previous) {
+        crossed = 1;
+      }
+    } else if (previous > current) {
+      if (frame > previous) {
+        crossed = 1;
+      }
+    }
+  }
+  frame = (f32)config->event[3];
+  if (frame >= 1.0f && valid_interval) {
+    if (frame <= current) {
+      if (previous > current) {
+        crossed = 1;
+      } else if (frame > previous) {
+        crossed = 1;
+      }
+    } else if (previous > current) {
+      if (frame > previous) {
+        crossed = 1;
+      }
+    }
+  }
+  if (crossed) {
+    PlayFootStepSfx(object);
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x005e6150
 extern double g_unk008514b0;
-void FUN_005e6150(Unk5e6150Obj *o, nuvec_s *target, i8 prio, f32 a4, f32 a5,
+void FUN_005e6150(HeadObj *o, nuvec_s *target, i8 prio, f32 a4, f32 a5,
                   f32 a6) {
   if (target != 0) {
     if (o->target == 0 || (target != o->target && prio >= o->prio)) {
@@ -419,7 +595,7 @@ struct Unk5e6220B {
 };
 
 // FUNCTION: LEGOBATMAN 0x005e6220
-void FUN_005e6220(Unk5e6150Obj *a, Unk5e6220B *b) {
+void FUN_005e6220(HeadObj *a, Unk5e6220B *b) {
   if (a != 0 && b != 0 && b->p54 != 0) {
     i32 idx = (i8)b->p54->p24[0x214];
     if (idx != -1)
@@ -430,38 +606,458 @@ void FUN_005e6220(Unk5e6150Obj *a, Unk5e6220B *b) {
   }
 }
 
-struct Unk5e71b0Info {
-  char pad0[8];
-  u64 flags;
-};
-extern Unk5e71b0Info *CInfo;
-struct Unk5e71b0Inner {
-  char pad0[4];
-  u32 f4;
-  char pad8[0x1c];
-  char *f24;
-};
-struct Unk5e71b0Obj {
-  char pad0[0x54];
-  Unk5e71b0Inner *f54;
-  char pad58[0x983];
-  i8 b9db;
-};
-void FUN_005e6750(Unk5e71b0Obj *);
-void FUN_005e6280(Unk5e71b0Obj *);
-void FUN_005e6c80(Unk5e71b0Obj *);
+// GLOBAL: LEGOBATMAN 0x00a95fe0
+extern f32 FRAMETIME;
+// GLOBAL: LEGOBATMAN 0x00961b34
+static f32 HeadMovementThreshold = 0.0017453294f;
+f32 NuAtan2(f32 x, f32 y);
+void NuVecInvMtxRotateTranslate(nuvec_s *out, nuvec_s *v, HeadMtx *m);
 
-// STUB: LEGOBATMAN 0x005e71b0
-void FUN_005e71b0(Unk5e71b0Obj *o) {
-  if ((CInfo[o->b9db].flags & 0x200000) == 0) {
-    Unk5e71b0Inner *p = o->f54;
-    if (*(u32 *)(p->f24 + 0x148) & 0x400)
-      FUN_005e6750(o);
-    else if (p->f4 & 0x20000)
-      FUN_005e6280(o);
-    else
-      FUN_005e6c80(o);
+// FUNCTION: LEGOBATMAN 0x005e6280
+static void HeadMovementLegacy(HeadObj *object) {
+  f32 first;
+  f32 second;
+  f32 blend;
+  f32 angle;
+  i32 allowed;
+  i16 animation;
+  nuvec_s direction;
+
+  allowed = 1;
+  if (object->count >= 3 || object->cdata->gc->head_joint == -1) {
+    return;
   }
+  first = 0.0f;
+  second = 0.0f;
+  if (object->blending) {
+    animation = object->blend_tgt;
+    if (animation >= 0 && animation < g_headApiCharSys->model_id_capacity &&
+        object->model->anims[animation] != NULL &&
+        (object->model->configs[animation]->flags & 0x40) != 0) {
+      allowed = 0;
+    } else {
+      animation = object->blend_src;
+      if (animation >= 0 && animation < g_headApiCharSys->model_id_capacity &&
+          object->model->anims[animation] != NULL &&
+          (object->model->configs[animation]->flags & 0x40) != 0) {
+        allowed = 0;
+      }
+    }
+  } else {
+    animation = object->anim;
+    if (animation >= 0 && animation < g_headApiCharSys->model_id_capacity &&
+        object->model->anims[animation] != NULL &&
+        (object->model->configs[animation]->flags & 0x40) != 0) {
+      allowed = 0;
+    }
+  }
+  if (object->target != NULL && object->f151c >= object->f1520 &&
+      object->cdata->gc->head_locator != -1 && allowed) {
+    NuVecInvMtxRotateTranslate(&direction, &object->pos,
+                               &object->loc[object->cdata->gc->head_locator]);
+    if (direction.z < 0.0f) {
+      f32 yaw = NuAtan2(-direction.x, -direction.z);
+      first = object->ovr[object->count].rx - yaw;
+      if (first >= object->cdata->gc->head_yaw_limit) {
+        first = object->cdata->gc->head_yaw_limit;
+      } else if (first <= -object->cdata->gc->head_yaw_limit) {
+        first = -object->cdata->gc->head_yaw_limit;
+      }
+      angle = NuAtan2(-direction.y, -direction.z);
+      second = object->ovr[object->count].ry - angle;
+      if (second >= object->cdata->gc->head_pitch_limit) {
+        second = object->cdata->gc->head_pitch_limit;
+      } else if (second <= -object->cdata->gc->head_pitch_limit) {
+        second = -object->cdata->gc->head_pitch_limit;
+      }
+    }
+  }
+  object->ovr[object->count].joint = object->cdata->gc->head_joint;
+  object->ovr[object->count].flags = 0;
+  blend = object->cdata->gc->head_turn_rate * FRAMETIME;
+  if (blend > 1.0f) {
+    blend = 1.0f;
+  }
+  object->ovr[object->count].rx =
+      first * blend + object->ovr[object->count].rx * (1.0f - blend);
+  object->ovr[object->count].rot_max[0] =
+      (i32)(object->cdata->gc->head_yaw_limit * 10430.3779296875);
+  object->ovr[object->count].rot_min[0] =
+      (i32)(object->cdata->gc->head_yaw_limit * -10430.3779296875);
+  object->ovr[object->count].ry =
+      second * blend + object->ovr[object->count].ry * (1.0f - blend);
+  object->ovr[object->count].rot_max[1] =
+      (i32)(object->cdata->gc->head_pitch_limit * 10430.3779296875);
+  object->ovr[object->count].rot_min[1] =
+      (i32)(object->cdata->gc->head_pitch_limit * -10430.3779296875);
+  object->ovr[object->count].rz = 0.0f;
+  if (object->ovr[object->count].rx > HeadMovementThreshold ||
+      object->ovr[object->count].rx < -HeadMovementThreshold ||
+      object->ovr[object->count].ry > HeadMovementThreshold ||
+      object->ovr[object->count].ry < -HeadMovementThreshold) {
+    object->ovr[object->count].flags = 1;
+    if (allowed) {
+      if (object->ovr[object->count].rx != 0.0f) {
+        object->ovr[object->count].flags |= 8;
+      }
+      if (object->ovr[object->count].ry != 0.0f) {
+        object->ovr[object->count].flags |= 0x10;
+      }
+    }
+  }
+  if (object->target != NULL) {
+    object->f151c -= FRAMETIME;
+    if (object->f151c < 0.0f) {
+      object->f151c = 0.0f;
+      object->f1520 = 0.0f;
+      object->target = NULL;
+      object->prio = 0;
+    }
+  }
+  object->count = object->count + 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x005e6750
+static void HeadMovementAlternate(HeadObj *object) {
+  f32 first;
+  f32 second;
+  f32 blend;
+  f32 angle;
+  i32 allowed;
+  i16 animation;
+  nuvec_s direction;
+
+  allowed = 1;
+  if (object->count < 3 && object->cdata->gc->head_joint != -1) {
+    object->flags1410 &= ~0x100000u;
+    first = 0.0f;
+    second = 0.0f;
+    if (object->blending) {
+      animation = object->blend_tgt;
+      if (animation >= 0 && animation < g_headApiCharSys->model_id_capacity &&
+          object->model->anims[animation] != NULL &&
+          (object->model->configs[animation]->flags & 0x40) != 0) {
+        allowed = 0;
+      } else {
+        animation = object->blend_src;
+        if (animation >= 0 && animation < g_headApiCharSys->model_id_capacity &&
+            object->model->anims[animation] != NULL &&
+            (object->model->configs[animation]->flags & 0x40) != 0) {
+          allowed = 0;
+        }
+      }
+    } else {
+      animation = object->anim;
+      if (animation >= 0 && animation < g_headApiCharSys->model_id_capacity &&
+          object->model->anims[animation] != NULL &&
+          (object->model->configs[animation]->flags & 0x40) != 0) {
+        allowed = 0;
+      }
+    }
+    if (object->target != NULL && object->f151c >= object->f1520 &&
+        object->cdata->gc->head_locator != -1 && allowed) {
+      object->flags1410 |= 0x100000u;
+      NuVecInvMtxRotateTranslate(&direction, &object->pos,
+                                 &object->loc[object->cdata->gc->head_locator]);
+      if (direction.z < 0.0f) {
+        f32 pitch = NuAtan2(-direction.y, NuFsqrt(direction.x * direction.x +
+                                                  direction.z * direction.z));
+        first = pitch - object->ovr[object->count].ry;
+        if (first >= object->cdata->gc->head_pitch_limit) {
+          first = object->cdata->gc->head_pitch_limit;
+        } else if (first <= -object->cdata->gc->head_pitch_limit) {
+          first = -object->cdata->gc->head_pitch_limit;
+        }
+        angle = -NuAtan2(-direction.x, -direction.z);
+        second = angle - object->ovr[object->count].rz;
+        if (second >= object->cdata->gc->head_yaw_limit) {
+          second = object->cdata->gc->head_yaw_limit;
+        } else if (second <= -object->cdata->gc->head_yaw_limit) {
+          second = -object->cdata->gc->head_yaw_limit;
+        } else {
+          object->flags1410 &= ~0x100000u;
+        }
+      }
+    }
+    object->ovr[object->count].joint = object->cdata->gc->head_joint;
+    object->ovr[object->count].flags = 0;
+    blend = object->cdata->gc->head_turn_rate * FRAMETIME;
+    if (blend > 1.0f) {
+      blend = 1.0f;
+    }
+    object->ovr[object->count].rx = 0.0f;
+    object->ovr[object->count].ry =
+        first * blend + object->ovr[object->count].ry * (1.0f - blend);
+    object->ovr[object->count].rot_max[1] =
+        (i32)(object->cdata->gc->head_pitch_limit * 10430.3779296875);
+    object->ovr[object->count].rot_min[1] =
+        (i32)(object->cdata->gc->head_pitch_limit * -10430.3779296875);
+    object->ovr[object->count].rz =
+        second * blend + object->ovr[object->count].rz * (1.0f - blend);
+    object->ovr[object->count].rot_max[2] =
+        (i32)(object->cdata->gc->head_yaw_limit * 10430.3779296875);
+    object->ovr[object->count].rot_min[2] =
+        (i32)(object->cdata->gc->head_yaw_limit * -10430.3779296875);
+    if (object->ovr[object->count].ry > HeadMovementThreshold ||
+        object->ovr[object->count].ry < -HeadMovementThreshold ||
+        object->ovr[object->count].rz > HeadMovementThreshold ||
+        object->ovr[object->count].rz < -HeadMovementThreshold) {
+      object->ovr[object->count].flags = 1;
+      if (allowed) {
+        if (object->ovr[object->count].ry != 0.0f) {
+          object->ovr[object->count].flags |= 0x10;
+        }
+        if (object->ovr[object->count].rz != 0.0f) {
+          object->ovr[object->count].flags |= 0x20;
+        }
+      }
+    }
+    if (object->target != NULL) {
+      object->f151c -= FRAMETIME;
+      if (object->f151c < 0.0f) {
+        object->f151c = 0.0f;
+        object->f1520 = 0.0f;
+        object->target = NULL;
+        object->prio = 0;
+      }
+    }
+    object->count = object->count + 1;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x005e6c80
+static void HeadMovementOrdinary(HeadObj *object) {
+  f32 first;
+  f32 second;
+  f32 blend;
+  f32 angle;
+  i32 allowed;
+  i16 animation;
+  nuvec_s direction;
+
+  allowed = 1;
+  if (object->count < 3 && object->cdata->gc->head_joint != -1) {
+    object->flags1410 &= ~0x100000u;
+    first = 0.0f;
+    second = 0.0f;
+    if (object->blending) {
+      animation = object->blend_tgt;
+      if (animation >= 0 && animation < g_headApiCharSys->model_id_capacity &&
+          object->model->anims[animation] != NULL &&
+          (object->model->configs[animation]->flags & 0x40) != 0) {
+        allowed = 0;
+      } else {
+        animation = object->blend_src;
+        if (animation >= 0 && animation < g_headApiCharSys->model_id_capacity &&
+            object->model->anims[animation] != NULL &&
+            (object->model->configs[animation]->flags & 0x40) != 0) {
+          allowed = 0;
+        }
+      }
+    } else {
+      animation = object->anim;
+      if (animation >= 0 && animation < g_headApiCharSys->model_id_capacity &&
+          object->model->anims[animation] != NULL &&
+          (object->model->configs[animation]->flags & 0x40) != 0) {
+        allowed = 0;
+      }
+    }
+    if (object->target != NULL && object->f151c >= object->f1520 &&
+        object->cdata->gc->head_locator != -1 && allowed) {
+      object->flags1410 |= 0x100000u;
+      NuVecInvMtxRotateTranslate(&direction, &object->pos,
+                                 &object->loc[object->cdata->gc->head_locator]);
+      if (direction.z < 0.0f) {
+        f32 pitch = NuAtan2(-direction.y, NuFsqrt(direction.x * direction.x +
+                                                  direction.z * direction.z));
+        first = object->ovr[object->count].ry - pitch;
+        if (first >= object->cdata->gc->head_pitch_limit) {
+          first = object->cdata->gc->head_pitch_limit;
+        } else if (first <= -object->cdata->gc->head_pitch_limit) {
+          first = -object->cdata->gc->head_pitch_limit;
+        }
+        angle = -NuAtan2(-direction.x, -direction.z);
+        second = object->ovr[object->count].rz - angle;
+        if (second >= object->cdata->gc->head_yaw_limit) {
+          second = object->cdata->gc->head_yaw_limit;
+        } else if (second <= -object->cdata->gc->head_yaw_limit) {
+          second = -object->cdata->gc->head_yaw_limit;
+        } else {
+          object->flags1410 &= ~0x100000u;
+        }
+      }
+    }
+    object->ovr[object->count].joint = object->cdata->gc->head_joint;
+    object->ovr[object->count].flags = 0;
+    blend = object->cdata->gc->head_turn_rate * FRAMETIME;
+    if (blend > 1.0f) {
+      blend = 1.0f;
+    }
+    object->ovr[object->count].rx = 0.0f;
+    object->ovr[object->count].ry =
+        first * blend + object->ovr[object->count].ry * (1.0f - blend);
+    object->ovr[object->count].rot_max[1] =
+        (i32)(object->cdata->gc->head_pitch_limit * 10430.3779296875);
+    object->ovr[object->count].rot_min[1] =
+        (i32)(object->cdata->gc->head_pitch_limit * -10430.3779296875);
+    object->ovr[object->count].rz =
+        second * blend + object->ovr[object->count].rz * (1.0f - blend);
+    object->ovr[object->count].rot_max[2] =
+        (i32)(object->cdata->gc->head_yaw_limit * 10430.3779296875);
+    object->ovr[object->count].rot_min[2] =
+        (i32)(object->cdata->gc->head_yaw_limit * -10430.3779296875);
+    if (object->ovr[object->count].ry > HeadMovementThreshold ||
+        object->ovr[object->count].ry < -HeadMovementThreshold ||
+        object->ovr[object->count].rz > HeadMovementThreshold ||
+        object->ovr[object->count].rz < -HeadMovementThreshold) {
+      object->ovr[object->count].flags = 1;
+      if (allowed) {
+        if (object->ovr[object->count].ry != 0.0f) {
+          object->ovr[object->count].flags |= 0x10;
+        }
+        if (object->ovr[object->count].rz != 0.0f) {
+          object->ovr[object->count].flags |= 0x20;
+        }
+      }
+    }
+    if (object->target != NULL) {
+      object->f151c -= FRAMETIME;
+      if (object->f151c < 0.0f) {
+        object->f151c = 0.0f;
+        object->f1520 = 0.0f;
+        object->target = NULL;
+        object->prio = 0;
+      }
+    }
+    object->count = object->count + 1;
+  }
+}
+
+struct HeadCharInfo {
+  u32 pad0[2];
+  u64 flags; // 0x08
+};
+// GLOBAL: LEGOBATMAN 0x0094176c
+extern HeadCharInfo *CInfo;
+
+// FUNCTION: LEGOBATMAN 0x005e71b0
+void HeadMovement(HeadObj *object) {
+  if ((CInfo[object->context].flags & 0x200000) != 0) {
+    return;
+  }
+  if ((object->cdata->gc->flags148 & 0x400) != 0) {
+    HeadMovementAlternate(object);
+  } else if ((object->cdata->model_flags & 0x20000) != 0) {
+    HeadMovementLegacy(object);
+  } else {
+    HeadMovementOrdinary(object);
+  }
+}
+
+// GLOBAL: LEGOBATMAN 0x009618d0
+extern i16 LEGOACT_FALL;
+// GLOBAL: LEGOBATMAN 0x00961be0
+static f32 CloakMovementRecoverRate = 2.0f;
+// GLOBAL: LEGOBATMAN 0x00961be4
+static f32 CloakMovementFallRate = 2.0f;
+// GLOBAL: LEGOBATMAN 0x00961be8
+static f32 HairMovementRecoverRate = 2.0f;
+// GLOBAL: LEGOBATMAN 0x00961bec
+static f32 HairMovementFallRate = 2.0f;
+// GLOBAL: LEGOBATMAN 0x00961bf0
+static f32 HairMovementFallAngle = -1.8325958f;
+// GLOBAL: LEGOBATMAN 0x00ac7588
+static f32 HairMovementRestAngle = 0.0f;
+
+// FUNCTION: LEGOBATMAN 0x005e7210
+void CloakMovement(HeadObj *object) {
+  f32 phase;
+
+  if (object->count >= 3 || object->cdata->gc->cloak_joint == -1) {
+    return;
+  }
+  phase =
+      NuFsqrt((object->ovr[object->count].rz - object->cdata->gc->lean_min) /
+              (object->cdata->gc->lean_max - object->cdata->gc->lean_min));
+  if (LEGOACT_FALL != -1 &&
+      ((object->blending && object->blend_tgt == LEGOACT_FALL) ||
+       (!object->blending && object->anim == LEGOACT_FALL))) {
+    phase += FRAMETIME * CloakMovementFallRate;
+    if (phase > 1.0f) {
+      phase = 1.0f;
+    }
+  } else {
+    phase -= CloakMovementRecoverRate * FRAMETIME;
+    if (phase < 0.0f) {
+      phase = 0.0f;
+    }
+  }
+  phase *= phase;
+  object->ovr[object->count].joint = object->cdata->gc->cloak_joint;
+  phase = (1.0f - phase) * object->cdata->gc->lean_min +
+          phase * object->cdata->gc->lean_max;
+  object->ovr[object->count].rz = phase;
+  if (object->ovr[object->count].rz != 0.0f) {
+    object->ovr[object->count].flags = 0x21;
+    if (object->cdata->gc->lean_min > object->cdata->gc->lean_max) {
+      object->ovr[object->count].rot_max[2] =
+          (i32)((f64)object->cdata->gc->lean_min * 10430.3779296875);
+      object->ovr[object->count].rot_min[2] =
+          (i32)((f64)object->cdata->gc->lean_max * 10430.3779296875);
+    } else {
+      object->ovr[object->count].rot_max[2] =
+          (i32)((f64)object->cdata->gc->lean_max * 10430.3779296875);
+      object->ovr[object->count].rot_min[2] =
+          (i32)((f64)object->cdata->gc->lean_min * 10430.3779296875);
+    }
+  } else {
+    object->ovr[object->count].flags = 0;
+  }
+  object->count++;
+}
+
+// FUNCTION: LEGOBATMAN 0x005e7430
+void HairMovement(HeadObj *object) {
+  f32 phase;
+
+  if (object->count >= 3 || object->cdata->gc->cloak_joint_2 == -1) {
+    return;
+  }
+  phase = NuFsqrt((object->ovr[object->count].rz - HairMovementRestAngle) /
+                  (HairMovementFallAngle - HairMovementRestAngle));
+  if (LEGOACT_FALL != -1 &&
+      ((object->blending && object->blend_tgt == LEGOACT_FALL) ||
+       (!object->blending && object->anim == LEGOACT_FALL))) {
+    phase += FRAMETIME * HairMovementFallRate;
+    if (phase > 1.0f) {
+      phase = 1.0f;
+    }
+  } else {
+    phase -= HairMovementRecoverRate * FRAMETIME;
+    if (phase < 0.0f) {
+      phase = 0.0f;
+    }
+  }
+  phase *= phase;
+  phase =
+      (1.0f - phase) * HairMovementRestAngle + phase * HairMovementFallAngle;
+  object->ovr[object->count].joint = object->cdata->gc->cloak_joint_2;
+  object->ovr[object->count].rz = phase;
+  if (object->ovr[object->count].rz != 0.0f) {
+    object->ovr[object->count].flags = 0x21;
+    if (HairMovementRestAngle > HairMovementFallAngle) {
+      object->ovr[object->count].rot_max[2] =
+          (i32)((f64)HairMovementRestAngle * 10430.3779296875);
+      object->ovr[object->count].rot_min[2] =
+          (i32)((f64)HairMovementFallAngle * 10430.3779296875);
+    } else {
+      object->ovr[object->count].rot_max[2] =
+          (i32)((f64)HairMovementFallAngle * 10430.3779296875);
+      object->ovr[object->count].rot_min[2] =
+          (i32)((f64)HairMovementRestAngle * 10430.3779296875);
+    }
+  }
+  object->count++;
 }
 
 // FUNCTION: LEGOBATMAN 0x005e7600

@@ -6,11 +6,87 @@
 
 #include <string.h>
 
+#include "../../nu2api/nu3d/nuhspecial.h"
+#include "../../nu2api/nucore/nustring.h"
+#include "../../nu2api/numath/nuvec.h"
+
 #include "../../nu2api/numath/nufloat.h"
 #include "edtools_types.h"
 #include <stddef.h>
 
 // TCS layout, from saga-pc editor/edlevelall.cpp
+
+struct EdClass;
+struct numtx_s;
+
+// LB1 view of the editor object-class interface (saga EdClassInterface).
+class EdClassInterface {
+public:
+  virtual ~EdClassInterface();
+  virtual void ClearLevel(i32);
+  virtual void Flush() = 0;
+  virtual i32 GetNumObjects() = 0;
+  virtual void *GetNextObject(void *object, i32 (*filter)(void *));
+  virtual void *GetNextObject(void *object) = 0;
+  EdClass *object_class; // 0x4
+};
+
+struct EdObjectNotifier {
+  virtual void NotifyCreateObject(void *object, EdClass *object_class,
+                                  void *source, i32 index, i32 context,
+                                  i32 flags) = 0;
+  virtual void NotifyDestroyObject(void *object, EdClass *object_class,
+                                   i32 index, i32 flags) = 0;
+  virtual void NotifyDefunctObject(void *object, EdClass *object_class,
+                                   i32 flags) = 0;
+  virtual void NotifyReviveObject(void *object, EdClass *object_class,
+                                  i32 flags) = 0;
+};
+
+struct EdRegistryNameMapping {
+  char *source;
+  char *destination;
+};
+
+// LB1 view of the editor registry: tables of (pointer, count); only offsets
+// used by the ported functions are evidenced.
+struct EdRegistry {
+  i32 initialised; // 0x0
+  u32 unknown_04[4];
+  u8 *table_14;                    // 0x14, 0x20-byte entries, inline name
+  u8 *table_18;                    // 0x18, 0x10-byte entries, name first
+  u8 *table_1c;                    // 0x1c, 0x28-byte entries, name first
+  EdRegistryNameMapping *mappings; // 0x20
+  EdObjectNotifier **notifiers;    // 0x24
+  u32 unknown_28;
+  i32 table_14_capacity; // 0x2c
+  i32 table_14_count;    // 0x30
+  i32 table_18_cap;      // 0x34
+  i32 table_18_count;    // 0x38
+  i32 table_1c_cap;      // 0x3c
+  i32 table_1c_count;    // 0x40
+  i32 mapping_cap;       // 0x44
+  i32 mapping_count;     // 0x48
+  i32 notifier_cap;      // 0x4c
+  i32 notifier_count;    // 0x50
+
+  void Initialise(VARIPTR &buffer, VARIPTR &unused, i32 table_1c_capacity,
+                  i32 table_18_capacity, i32 mapping_capacity,
+                  i32 notifier_capacity, i32 table_14_capacity);
+  char *MapName(char *name);
+  i32 FindTable14Index(char *name);
+  u8 *FindTable14Entry(char *name);
+  i32 FindTable18Index(char *name);
+  u8 *FindTable18Entry(char *name);
+  i32 FindTable1cIndex(char *name);
+  u8 *FindTable1cEntry(char *name);
+  void NotifyCreateObject(void *object, EdClass *object_class, void *source,
+                          i32 index, i32 context, i32 flags);
+  void NotifyDestroyObject(void *object, EdClass *object_class, i32 index,
+                           i32 flags);
+  void NotifyDefunctObject(void *object, EdClass *object_class, i32 flags);
+  void NotifyReviveObject(void *object, EdClass *object_class, i32 flags);
+};
 
 // TCS layout, from saga-pc editor/edlevelall.h
 
@@ -18,6 +94,15 @@
 // FUNCTION: LEGOBATMAN 0x00799360
 void SerialiseString(EdStream &stream, void *data, i32 count) {
   stream.SerialiseString(static_cast<char *>(data), count);
+}
+
+// FUNCTION: LEGOBATMAN 0x00799470
+void *EdClassInterface::GetNextObject(void *current, i32 (*filter)(void *)) {
+  void *next = GetNextObject(current);
+  while (next != NULL && filter(next) == 0) {
+    next = GetNextObject(next);
+  }
+  return next;
 }
 
 // FUNCTION: LEGOBATMAN 0x007994c0
@@ -56,12 +141,425 @@ public:
   i32 snap_terrain;  // 0x8
 };
 
+// FUNCTION: LEGOBATMAN 0x00799620
+void EdRegistry::Initialise(VARIPTR &buffer, VARIPTR &, i32 table_1c_capacity,
+                            i32 table_18_capacity, i32 mapping_capacity,
+                            i32 notifier_capacity, i32 table_14_capacity) {
+  if (table_14_capacity < 1)
+    table_14_capacity = 1;
+  this->table_14_capacity = table_14_capacity;
+  table_18_cap = table_18_capacity;
+  table_1c_cap = table_1c_capacity;
+  mapping_cap = mapping_capacity;
+  notifier_cap = notifier_capacity;
+  table_14_count = 1;
+  table_18_count = 0;
+  table_1c_count = 0;
+  mapping_count = 0;
+  notifier_count = 0;
+  table_14 = (u8 *)((buffer.addr + 15) & ~15);
+  buffer.addr = (buffer.addr + 15) & ~15;
+  buffer.addr += this->table_14_capacity * 0x20;
+  memset(table_14, 0, this->table_14_capacity * 0x20);
+  table_18 = (u8 *)((buffer.addr + 15) & ~15);
+  buffer.addr = (buffer.addr + 15) & ~15;
+  buffer.addr += table_18_cap * 0x10;
+  memset(table_18, 0, table_18_cap * 0x10);
+  table_1c = (u8 *)((buffer.addr + 15) & ~15);
+  buffer.addr = (buffer.addr + 15) & ~15;
+  buffer.addr += table_1c_cap * 0x28;
+  memset(table_1c, 0, table_1c_cap * 0x28);
+  mappings = (EdRegistryNameMapping *)((buffer.addr + 15) & ~15);
+  buffer.addr = (buffer.addr + 15) & ~15;
+  buffer.addr += mapping_cap * 8;
+  memset(mappings, 0, mapping_cap * 8);
+  notifiers = (EdObjectNotifier **)((buffer.addr + 15) & ~15);
+  buffer.addr = (buffer.addr + 15) & ~15;
+  buffer.addr += notifier_cap * 4;
+  memset(notifiers, 0, notifier_cap * 4);
+  initialised = 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x007998e0
+char *EdRegistry::MapName(char *name) {
+  for (i32 index = 0; index < mapping_count; index++) {
+    if (NuStrICmp(mappings[index].source, name) == 0) {
+      return mappings[index].destination;
+    }
+  }
+  return name;
+}
+
+// FUNCTION: LEGOBATMAN 0x00799930
+i32 EdRegistry::FindTable14Index(char *name) {
+  for (i32 index = 0; index < table_14_count; index++) {
+    if (NuStrICmp((char *)(table_14 + index * 0x20), name) == 0) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+// FUNCTION: LEGOBATMAN 0x00799980
+u8 *EdRegistry::FindTable14Entry(char *name) {
+  for (i32 index = 0; index < table_14_count; index++) {
+    if (NuStrICmp((char *)(table_14 + index * 0x20), name) == 0) {
+      return table_14 + index * 0x20;
+    }
+  }
+  return NULL;
+}
+
+// FUNCTION: LEGOBATMAN 0x007999f0
+i32 EdRegistry::FindTable18Index(char *name) {
+  for (i32 index = 0; index < table_18_count; index++) {
+    if (NuStrICmp(*(char **)(table_18 + index * 0x10), name) == 0) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+// FUNCTION: LEGOBATMAN 0x00799a40
+u8 *EdRegistry::FindTable18Entry(char *name) {
+  for (i32 index = 0; index < table_18_count; index++) {
+    if (NuStrICmp(*(char **)(table_18 + index * 0x10), name) == 0) {
+      return table_18 + index * 0x10;
+    }
+  }
+  return NULL;
+}
+
+// FUNCTION: LEGOBATMAN 0x00799ab0
+i32 EdRegistry::FindTable1cIndex(char *name) {
+  for (i32 index = 0; index < table_1c_count; index++) {
+    if (NuStrICmp(*(char **)(table_1c + index * 0x28), name) == 0) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+// FUNCTION: LEGOBATMAN 0x00799b20
+u8 *EdRegistry::FindTable1cEntry(char *name) {
+  for (i32 index = 0; index < table_1c_count; index++) {
+    if (NuStrICmp(*(char **)(table_1c + index * 0x28), name) == 0) {
+      return table_1c + index * 0x28;
+    }
+  }
+  return NULL;
+}
+
+// FUNCTION: LEGOBATMAN 0x00799c90
+void EdRegistry::NotifyCreateObject(void *object, EdClass *object_class,
+                                    void *source, i32 index, i32 context,
+                                    i32 flags) {
+  for (i32 i = 0; i < notifier_count; i++) {
+    notifiers[i]->NotifyCreateObject(object, object_class, source, index,
+                                     context, flags);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00799ce0
+void EdRegistry::NotifyDestroyObject(void *object, EdClass *object_class,
+                                     i32 index, i32 flags) {
+  for (i32 i = 0; i < notifier_count; i++) {
+    notifiers[i]->NotifyDestroyObject(object, object_class, index, flags);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00799d20
+void EdRegistry::NotifyDefunctObject(void *object, EdClass *object_class,
+                                     i32 flags) {
+  for (i32 i = 0; i < notifier_count; i++) {
+    notifiers[i]->NotifyDefunctObject(object, object_class, flags);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00799d60
+void EdRegistry::NotifyReviveObject(void *object, EdClass *object_class,
+                                    i32 flags) {
+  for (i32 i = 0; i < notifier_count; i++) {
+    notifiers[i]->NotifyReviveObject(object, object_class, flags);
+  }
+}
+
+// saga: EdRef::GetAttributeData; EdRef.h has no declaration for it yet.
+struct EdRefAttribute : EdRef {
+  i32 GetAttributeData(void *object, i32 attribute, i32 requested_type,
+                       void *data, i32 data_size);
+};
+
+void NuMemCpy(void *destination, const void *source, u32 count);
+
+// saga: EdType_VuMtx
+// GLOBAL: LEGOBATMAN 0x02a12604
+extern i32 g_unk02a12604;
+
+struct EdMatrixValue {
+  f32 m[16];
+};
+
+// FUNCTION: LEGOBATMAN 0x007994f0
+i32 EdRefAttribute::GetAttributeData(void *object, i32 attribute,
+                                     i32 requested_type, void *data,
+                                     i32 data_size) {
+  if (attributes & attribute) {
+    if ((attribute & 8) && type_id == g_unk02a12604) {
+      __declspec(align(16)) EdMatrixValue matrix;
+      GetMemberData(object, g_unk02a12604, &matrix, 0);
+      NuMemCpy(data, &matrix.m[12], 0x10);
+      return 1;
+    }
+    GetMemberData(object, requested_type, data, data_size);
+    return 1;
+  }
+  return 0;
+}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x00799de0
 EditorSettings::EditorSettings() {
   cursor_radius = 1.0f;
   snap_terrain = 1;
+}
+
+// saga: SpecialObject (only the special handle at 0x18 is evidenced).
+struct SpecialObject {
+  u32 unknown_00[6];
+  nuhspecial_s special; // 0x18
+  f32 GetRadius() const;
+  void Render(numtx_s *matrix) const;
+};
+
+i32 NuSpecialExistsFn(nuhspecial_s *sp);
+void NuSpecialGetRadius(nuhspecial_s *sp, NUVEC *centre, f32 *radius);
+i32 NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *matrix);
+numtx_s *NuSpecialGetDrawMtx(nuhspecial_s *sp);
+
+// FUNCTION: LEGOBATMAN 0x00799ec0
+f32 SpecialObject::GetRadius() const {
+  f32 radius = 1.0f;
+  f32 centre[3];
+  nuhspecial_s *sp = const_cast<nuhspecial_s *>(&special);
+  if (NuSpecialExistsFn(sp)) {
+    NuSpecialGetRadius(sp, (NUVEC *)centre, &radius);
+  }
+  return radius;
+}
+
+// FUNCTION: LEGOBATMAN 0x0079a010
+void SpecialObject::Render(numtx_s *matrix) const {
+  if (matrix != NULL) {
+    NuSpecialDrawAt((nuhspecial_s *)&special, matrix);
+  } else {
+    NuSpecialDrawAt((nuhspecial_s *)&special,
+                    NuSpecialGetDrawMtx((nuhspecial_s *)&special));
+  }
+}
+
+struct EdVec4 {
+  f32 x, y, z, w;
+};
+
+static inline void EdCopyVec4(EdVec4 &dst, const EdVec4 &src) {
+  dst.x = src.x;
+  dst.y = src.y;
+  dst.z = src.z;
+  dst.w = src.w;
+}
+
+// saga rtl.cpp: VuMtx::SetTranslation, translation row at 0xb0 of the owner.
+struct EdMtxOwnerA {
+  u32 unknown_00[44];
+  EdVec4 translation; // 0xb0
+  void SetTranslation(const EdVec4 &position);
+};
+
+struct EdMtxOwnerB {
+  u32 unknown_00[44];
+  EdVec4 translation; // 0xb0
+  void SetTranslation(const EdVec4 &position);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079a110
+void EdMtxOwnerA::SetTranslation(const EdVec4 &position) {
+  EdCopyVec4(translation, position);
+  translation.w = 1.0f;
+}
+
+// FUNCTION: LEGOBATMAN 0x0079a1b0
+void EdMtxOwnerB::SetTranslation(const EdVec4 &position) {
+  EdCopyVec4(translation, position);
+  translation.w = 1.0f;
+}
+
+// TCS layout, from saga-pc nu2api/nucore/nuvuvectype.h
+struct VuVec { // size 0x10
+
+  union { // size 0xc
+
+    struct { // size 0xc
+      f32 x; // 0x0
+      f32 y; // 0x4
+      f32 z; // 0x8
+    };
+
+    NUVEC xyz;
+  }; // 0x0
+
+  f32 w; // 0xc
+#ifdef __cplusplus
+  f32 Length();
+  void SetOrigin();
+  void SetUnitX();
+  void SetUnitY();
+  void SetUnitZ();
+  f32 &Component(i32 index);
+  VuVec DividedBy(f32 value) const;
+  f32 Dot(const VuVec &other) const;
+#endif
+};
+
+static inline void VuVecCopy(VuVec &destination, const VuVec &source) {
+  destination.x = source.x;
+  destination.y = source.y;
+  destination.z = source.z;
+  destination.w = source.w;
+}
+
+static inline VuVec operator+(const VuVec &a, const VuVec &b) {
+  VuVec sum;
+  sum.x = a.x + b.x;
+  sum.y = a.y + b.y;
+  sum.z = a.z + b.z;
+  return sum;
+}
+
+static inline VuVec operator-(const VuVec &a, const VuVec &b) {
+  VuVec difference;
+  difference.x = a.x - b.x;
+  difference.y = a.y - b.y;
+  difference.z = a.z - b.z;
+  return difference;
+}
+
+static inline VuVec operator*(const VuVec &a, f32 scale) {
+  VuVec product;
+  product.x = a.x * scale;
+  product.y = a.y * scale;
+  product.z = a.z * scale;
+  return product;
+}
+
+// GLOBAL: LEGOBATMAN 0x009a922c
+extern f32 BezierLineTolerance;
+// GLOBAL: LEGOBATMAN 0x009a9230
+extern i32 BezierLineMaxDepth;
+// GLOBAL: LEGOBATMAN 0x02a12608
+extern i32 bezierline_depth;
+
+f32 BezierLineLength(VuVec &start, VuVec &first_control, VuVec &end,
+                     VuVec &second_control);
+
+// from saga-pc editor/edlevelall.cpp
+// STUB: LEGOBATMAN 0x0079a260
+f32 BezierLineLength(VuVec &start, VuVec &first_control, VuVec &end,
+                     VuVec &second_control) {
+  __declspec(align(16)) VuVec points[6];
+  VuVecCopy(points[0], (first_control + second_control) * 0.5);
+  VuVecCopy(points[1], (start + first_control) * 0.5);
+  VuVecCopy(points[2], (end + second_control) * 0.5);
+  VuVecCopy(points[3], (points[1] + points[0]) * 0.5);
+  VuVecCopy(points[4], (points[0] + points[2]) * 0.5);
+  VuVecCopy(points[5], (points[3] + points[4]) * 0.5);
+  VuVec error = (start + end) * 0.5 - points[5];
+  f32 distance =
+      NuFsqrt(error.x * error.x + error.y * error.y + error.z * error.z);
+  if (!(distance < BezierLineTolerance) &&
+      bezierline_depth < BezierLineMaxDepth) {
+    bezierline_depth++;
+    distance = BezierLineLength(start, points[1], points[5], points[3]) +
+               BezierLineLength(points[5], points[4], end, points[2]);
+    bezierline_depth--;
+    return distance;
+  }
+  VuVec chord = start - end;
+  return NuFsqrt(chord.x * chord.x + chord.y * chord.y + chord.z * chord.z);
+}
+
+// from saga-pc editor/edlevelall.cpp
+// STUB: LEGOBATMAN 0x0079a620
+f32 BezierLineLength(VuVec &start, VuVec &first_control, VuVec &end,
+                     VuVec &second_control, f32 t) {
+  f32 complement = 1.0f - t;
+  __declspec(align(16)) VuVec points[6];
+  VuVecCopy(points[0], first_control * t + second_control * complement);
+  VuVecCopy(points[1], start * t + first_control * complement);
+  VuVecCopy(points[2], second_control * t + end * complement);
+  VuVecCopy(points[3], points[1] * t + points[0] * complement);
+  VuVecCopy(points[4], points[0] * t + points[2] * complement);
+  VuVecCopy(points[5], points[3] * t + points[4] * complement);
+  return BezierLineLength(start, points[1], points[5], points[3]);
+}
+
+// from saga-pc editor/edlevelall.cpp
+// STUB: LEGOBATMAN 0x0079a9b0
+i32 BezierLinePos(VuVec &result, VuVec &start, VuVec &first_control, VuVec &end,
+                  VuVec &second_control, f32 distance) {
+  f32 t = 0.5f;
+  f32 step = 0.25f;
+  __declspec(align(16)) VuVec points[6];
+  for (i32 count = 0; count < 256; count++) {
+    f32 complement = 1.0f - t;
+    VuVecCopy(points[0], first_control * t + second_control * complement);
+    VuVecCopy(points[1], start * t + first_control * complement);
+    VuVecCopy(points[2], second_control * t + end * complement);
+    VuVecCopy(points[3], points[1] * t + points[0] * complement);
+    VuVecCopy(points[4], points[0] * t + points[2] * complement);
+    VuVecCopy(points[5], points[3] * t + points[4] * complement);
+    points[5].w = 1.0f;
+    f32 length = BezierLineLength(start, points[1], points[5], points[3]);
+    f32 difference = distance - length;
+    if (difference < 0.0f) {
+      difference = -difference;
+    }
+    if (!(difference > BezierLineTolerance)) {
+      break;
+    }
+    if (distance < length) {
+      t += step;
+    } else {
+      t -= step;
+    }
+    step *= 0.5;
+  }
+  result.x = points[5].x;
+  result.y = points[5].y;
+  result.z = points[5].z;
+  result.w = points[5].w;
+  return 1;
+}
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x0079af10
+void BezierLineEval(VuVec &result, VuVec &start, VuVec &first_control,
+                    VuVec &end, VuVec &second_control, f32 along) {
+  f32 squared = along * along;
+  f32 complement = 1.0f - along;
+  f32 complement_squared = complement * complement;
+  f32 start_weight = complement_squared * complement;
+  f32 first_weight = (along * 3.0) * complement_squared;
+  f32 second_weight = (3.0 * squared) * complement;
+  f32 end_weight = squared * along;
+  __declspec(align(16)) VuVec point =
+      start * start_weight + first_control * first_weight +
+      second_control * second_weight + end * end_weight;
+  result.x = point.x;
+  result.y = point.y;
+  result.z = point.z;
+  result.w = point.w;
 }
 
 // from saga-pc editor/edlevelall.cpp
@@ -91,34 +589,87 @@ i32 EdOutputStream::SerialiseString(char **text) {
   return SerialiseString(*text, 0);
 }
 
-#include "../../nu2api/numath/nuvec.h"
+i32 NuFileRead(i32 file, void *buffer, i32 size);
+i32 NuFileWrite(i32 file, void *data, i32 size);
+extern "C" void EdFileSwapEndianess16(void *value);
+extern "C" void EdFileSwapEndianess32(void *value);
 
-// TCS layout, from saga-pc nu2api/nucore/nuvuvectype.h
-struct VuVec { // size 0x10
-
-  union { // size 0xc
-
-    struct { // size 0xc
-      f32 x; // 0x0
-      f32 y; // 0x4
-      f32 z; // 0x8
-    };
-
-    NUVEC xyz;
-  }; // 0x0
-
-  f32 w; // 0xc
-#ifdef __cplusplus
-  f32 Length();
-  void SetOrigin();
-  void SetUnitX();
-  void SetUnitY();
-  void SetUnitZ();
-  f32 &Component(i32 index);
-  VuVec DividedBy(f32 value) const;
-  f32 Dot(const VuVec &other) const;
-#endif
+// Only the file handle offsets are evidenced.
+class EdFileInputStream : public EdStream {
+public:
+  u32 unknown_20[0x5f];
+  i32 file; // 0x19c
+  virtual i32 SerialiseBuffer(void *data, i32 size, i32 count);
 };
+
+class EdFileOutputStream : public EdStream {
+public:
+  u32 unknown_20[10];
+  i32 file; // 0x48
+  virtual i32 SerialiseBuffer(void *data, i32 size, i32 count);
+};
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x0079b260
+i32 EdFileInputStream::SerialiseBuffer(void *data, i32 size, i32 count) {
+  i32 result;
+  u8 *cursor;
+  i32 i;
+  result = NuFileRead(file, data, size * count);
+  if (swap_endianness && size > 1) {
+    cursor = (u8 *)data;
+    for (i = 0; i < count; i++) {
+      switch (size) {
+      case 2:
+        EdFileSwapEndianess16(cursor);
+        break;
+      case 4:
+        EdFileSwapEndianess32(cursor);
+        break;
+      }
+      cursor += size;
+    }
+  }
+  return result;
+}
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x0079b2e0
+i32 EdFileOutputStream::SerialiseBuffer(void *data, i32 size, i32 count) {
+  i32 result;
+  u8 *cursor;
+  i32 i;
+  if (swap_endianness && size > 1) {
+    cursor = (u8 *)data;
+    for (i = 0; i < count; i++) {
+      switch (size) {
+      case 2:
+        EdFileSwapEndianess16(cursor);
+        break;
+      case 4:
+        EdFileSwapEndianess32(cursor);
+        break;
+      }
+      cursor += size;
+    }
+  }
+  result = NuFileWrite(file, data, size * count);
+  if (swap_endianness && size > 1) {
+    cursor = (u8 *)data;
+    for (i = 0; i < count; i++) {
+      switch (size) {
+      case 2:
+        EdFileSwapEndianess16(cursor);
+        break;
+      case 4:
+        EdFileSwapEndianess32(cursor);
+        break;
+      }
+      cursor += size;
+    }
+  }
+  return result;
+}
 
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x0079b3f0
@@ -234,6 +785,48 @@ i32 LineToPlaneIntersecion(VuVec &origin, VuVec &direction, VuVec &plane,
 
 // TCS layout, from saga-pc editor/edlevelall.h
 
+static inline f32 VuFabs(f32 value) {
+  u32 bits = *(u32 *)&value & 0x7fffffff;
+  return *(f32 *)&bits;
+}
+
+static inline f32 VuVecDot(const VuVec &a, const VuVec &b) {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+static inline f32 VuVecLengthSq(const VuVec &v) {
+  return v.x * v.x + v.y * v.y + v.z * v.z;
+}
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x0079b820
+i32 LineToSphereIntersection(VuVec &origin, VuVec &direction, VuVec &center,
+                             f32 radius, VuVec *far_intersection,
+                             VuVec *near_intersection) {
+  VuVec end = origin + direction;
+  VuVec delta = end - origin;
+  f32 c = VuVecLengthSq(center);
+  f32 a = (delta.z * delta.z) + (delta.x * delta.x + delta.y * delta.y);
+  __declspec(align(16)) VuVec offset = origin - center;
+  f32 b = 2 * VuVecDot(delta, offset);
+  c += VuVecLengthSq(origin);
+  c -= 2.0 * VuVecDot(center, origin);
+  c -= radius * radius;
+  f32 discriminant = b * b - 4.0 * a * c;
+  if (VuFabs(a) < 1.1920929e-7f || discriminant < 0.0f) {
+    return 0;
+  }
+  f32 far_t = (-b + NuFsqrt(discriminant)) / (2.0 * a);
+  f32 near_t = (-b - NuFsqrt(discriminant)) / (2.0 * a);
+  if (far_intersection != NULL) {
+    VuVecCopy(*far_intersection, origin + direction * far_t);
+  }
+  if (near_intersection != NULL) {
+    VuVecCopy(*near_intersection, origin + direction * near_t);
+  }
+  return 1;
+}
+
 // TCS layout, from saga-pc editor/edlevelall.h
 
 // name is a pairing hint (saga-pc-guess): verify
@@ -241,8 +834,201 @@ i32 LineToPlaneIntersecion(VuVec &origin, VuVec &direction, VuVec &plane,
 // FUNCTION: LEGOBATMAN 0x0079c930
 void Placeable::SetParams(const char *value) { params.Set(value); }
 
+struct SplinePointBlock {
+  virtual ~SplinePointBlock();
+  SplinePointBlock *previous; // 0x4
+  SplinePointBlock *next;     // 0x8
+};
+
+// from saga-pc editor/edlevelall.cpp
+struct SplinePointList {
+  SplinePointBlock *last;  // 0x0
+  SplinePointBlock *first; // 0x4
+  i32 count;               // 0x8
+  ~SplinePointList();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c9e0
+SplinePointList::~SplinePointList() {
+  SplinePointBlock *block;
+  while ((block = last) != NULL) {
+    if (block->previous != NULL) {
+      block->previous->next = block->next;
+    } else {
+      first = block->next;
+    }
+    if (block->next != NULL) {
+      block->next->previous = block->previous;
+    } else {
+      last = block->previous;
+    }
+    block->previous = NULL;
+    block->next = NULL;
+    count--;
+    delete block;
+  }
+}
+
+// GLOBAL: LEGOBATMAN 0x02a125bf
+extern u8 g_Placeable_CurrentLedFile;
+
+struct EdPlaceableLink {
+  EdPlaceableLink *next;
+  EdPlaceableLink *previous;
+  EdPlaceableLink() {
+    EdPlaceableLink *link = this;
+    if (link != NULL) {
+      link->next = NULL;
+      link->previous = NULL;
+    }
+  }
+};
+
+// Placeable-shaped base (saga Placeable); LB1's led_file is one byte.
+struct EdPlaceableBase {
+  virtual ~EdPlaceableBase();
+  u16 scene_id;
+  u8 led_file;
+  i32 attributes;
+  EdString name;
+  EdString params;
+  i32 reserved_14;
+  EdPlaceableBase()
+      : scene_id(0), led_file(g_Placeable_CurrentLedFile), attributes(0),
+        reserved_14(0) {}
+};
+
+struct EdPlaceableDerived : EdPlaceableBase, EdPlaceableLink { // link: 0x18
+  u32 unknown_20;
+  u32 unknown_24;
+  u32 unknown_28;
+  u32 unknown_2c;
+  u32 unknown_30;
+  u32 unknown_34;
+  EdPlaceableDerived();
+  virtual ~EdPlaceableDerived();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079caf0
+EdPlaceableDerived::EdPlaceableDerived() {
+  unknown_20 = 0;
+  unknown_24 = 0;
+  unknown_28 = 0;
+  unknown_2c = 0;
+  unknown_30 = 0;
+  unknown_34 = 0;
+}
+
+struct BaseEditor {
+  virtual void unknown_slot0();
+  virtual void unknown_slot1();
+  virtual void unknown_slot2();
+  virtual void unknown_slot3();
+  virtual void unknown_slot4();
+  virtual void unknown_slot5();
+  virtual void unknown_slot6();
+  virtual void unknown_slot7();
+  virtual void Flush();
+  BaseEditor *next; // 0x4
+};
+
+// from saga-pc editor/edlevelall.cpp
+struct LevelEditor {
+  u32 unknown_00[12];
+  i32 reset_pending;   // 0x30
+  u32 scenes[0x540];   // 0x34
+  BaseEditor *editors; // 0x1534
+  void Flush();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079d200
+void LevelEditor::Flush() {
+  for (BaseEditor *editor = editors; editor != NULL; editor = editor->next) {
+    editor->Flush();
+  }
+  reset_pending = 0;
+  memset(scenes, 0, sizeof(scenes));
+}
+
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x0079d240
 void SerialiseChar(EdStream &stream, void *data, i32) {
   stream.SerialiseBuffer(data, 1, 1);
+}
+
+// theRegistry
+// GLOBAL: LEGOBATMAN 0x009a92f0
+extern EdRegistry g_unk009a92f0;
+void Unk007958e0(char *a, ...); // empty in the release build
+
+// saga: EdRef::EdRef; edref_unk.h has no constructor declaration yet.
+struct EdRefConstruct : EdRef {
+  EdRefConstruct(char *type_name, char *member_name, i32 offset,
+                 i32 member_size, i32 member_attributes, EdControl *control,
+                 i32 group);
+};
+
+// STUB: LEGOBATMAN 0x0079d330
+EdRefConstruct::EdRefConstruct(char *type_name, char *member_name, i32 offset,
+                               i32 member_size, i32 member_attributes,
+                               EdControl *member_control, i32 group) {
+  char direct_type[32];
+  i32 length;
+  EdRef **link = &next;
+  if (link != NULL) {
+    link[0] = NULL;
+    link[1] = NULL;
+  }
+  attributes = 0;
+  length = NuStrLen(type_name);
+  if (length > 0 && type_name[length - 1] == '*') {
+    NuStrCpy(direct_type, type_name);
+    attributes |= 0x40000000;
+    direct_type[length - 1] = '\0';
+    type_name = direct_type;
+  }
+  type_id = g_unk009a92f0.FindTable18Index(g_unk009a92f0.MapName(type_name));
+  if (type_id >= 0) {
+    u8 *type = type_id < g_unk009a92f0.table_18_count
+                   ? g_unk009a92f0.table_18 + type_id * 0x10
+                   : NULL;
+    if (*(i32 *)(type + 4) < 0 && member_size <= 0) {
+      Unk007958e0(*(char **)type);
+    }
+  } else {
+    type_id = g_unk009a92f0.FindTable1cIndex(type_name);
+    attributes |= 0x80000000;
+  }
+  name = member_name;
+  member_offset = offset;
+  size = member_size;
+  attributes |= member_attributes;
+  control = member_control;
+  replication_group = group;
+}
+
+// saga: EdRef::Serialise; edref_unk.h has no declaration for it yet.
+struct EdRefSerialise : EdRef {
+  void Serialise(EdStream &stream, i32 *class_mapping);
+};
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x0079d440
+void EdRefSerialise::Serialise(EdStream &stream, i32 *class_mapping) {
+  if (stream.version == 0) {
+    stream.SerialiseBuffer(&type_id, 4, 1);
+    stream.SerialiseString(&name);
+    stream.SerialiseBuffer(&member_offset, 4, 1);
+    stream.SerialiseBuffer(&attributes, 4, 1);
+    return;
+  }
+  if ((attributes & 0x80000000) && class_mapping != NULL) {
+    stream.SerialiseBuffer(&class_mapping[type_id], 4, 1);
+  } else {
+    stream.SerialiseBuffer(&type_id, 4, 1);
+  }
+  stream.SerialiseString(&name);
+  stream.SerialiseBuffer(&member_offset, 4, 1);
+  stream.SerialiseBuffer(&size, 4, 1);
+  stream.SerialiseBuffer(&attributes, 4, 1);
 }

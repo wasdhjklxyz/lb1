@@ -142,6 +142,13 @@ extern i32 NewPrim;
 
 // TCS layout, from saga-pc editor/edlevelall.h
 
+// Header inline (edtools_types.h); its out-of-line copy is kept alive by
+// Unk_AllocateUser at the end of this file.
+// FUNCTION: LEGOBATMAN 0x00795d80
+#if 0
+void *MemoryBuffer::Allocate(u32 size, u32 alignment, i32 clear);
+#endif
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x00795df0
@@ -175,6 +182,207 @@ i32 EdStream::HasFlags(i32 mask) { return (flags & mask) != 0; }
 // FUNCTION: LEGOBATMAN 0x00796230
 char *Placeable::GetParams() { return params.data ? params.data + 1 : NULL; }
 
+i32 NuFileWriteInt(i32 file, i32 value);
+
+class BaseEditor {
+public:
+  static void WriteMetaData(i32 file, i32 type, i32 version, i32 count);
+};
+
+// FUNCTION: LEGOBATMAN 0x007966d0
+void BaseEditor::WriteMetaData(i32 file, i32 type, i32 version, i32 count) {
+  NuFileWriteInt(file, 1);
+  NuFileWriteInt(file, type);
+  NuFileWriteInt(file, version);
+  NuFileWriteInt(file, count);
+}
+
+// LB1 vtable of the per-class object interface (slot = offset / 4); only the
+// slots the editor loops below call are typed.
+struct EdClassIfaceView {
+  virtual void V0() = 0;
+  virtual void V1() = 0;
+  virtual void V2() = 0;
+  virtual void V3() = 0;
+  virtual void V4() = 0;
+  virtual void V5() = 0;
+  virtual void V6() = 0;
+  virtual void V7() = 0;
+  virtual void V8() = 0;
+  virtual void V9() = 0;
+  virtual void V10() = 0;
+  virtual void V11() = 0;
+  virtual void V12() = 0;
+  virtual void V13() = 0;
+  virtual void V14() = 0;
+  virtual void V15() = 0;
+  virtual void V16() = 0;
+  virtual void V17() = 0;
+  virtual void V18() = 0;
+  virtual void V19(i32 a) = 0;
+  virtual void V20(i32 a) = 0;
+  virtual void V21() = 0;
+  virtual void V22(MemoryBuffer *a, MemoryBuffer *b) = 0;
+  virtual void V23(MemoryBuffer *a, MemoryBuffer *b) = 0;
+  virtual void V24() = 0;
+  virtual void V25() = 0;
+};
+
+// theRegistry class table entry (0x28 bytes in LB1).
+struct EdClassView {
+  u32 unk00[9];
+  EdClassIfaceView *object_interface; // 0x24
+};
+
+// GLOBAL: LEGOBATMAN 0x009a930c
+extern EdClassView *g_unk009a930c; // theRegistry.classes
+// GLOBAL: LEGOBATMAN 0x009a9330
+extern i32 g_unk009a9330; // theRegistry.class_count
+
+// saga ClassEditor: broadcasts to every registered class interface.
+struct ClassEditorView {
+  void Unk796760(i32 level);
+  void Unk7967b0(i32 level);
+  void Unk796800();
+  void Unk796840();
+  void Unk796880();
+  void Unk796910(MemoryBuffer *a, MemoryBuffer *b);
+  void Unk796960(MemoryBuffer *a, MemoryBuffer *b);
+  void Unk7969b0();
+  void Unk7969f0();
+};
+
+// FUNCTION: LEGOBATMAN 0x00796760
+void ClassEditorView::Unk796760(i32 level) {
+  i32 i;
+  for (i = 0; i < g_unk009a9330; i++) {
+    if (g_unk009a930c[i].object_interface != NULL) {
+      g_unk009a930c[i].object_interface->V19(level);
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x007967b0
+void ClassEditorView::Unk7967b0(i32 level) {
+  i32 i;
+  for (i = 0; i < g_unk009a9330; i++) {
+    if (g_unk009a930c[i].object_interface != NULL) {
+      g_unk009a930c[i].object_interface->V20(level);
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00796800
+void ClassEditorView::Unk796800() {
+  i32 i;
+  for (i = 0; i < g_unk009a9330; i++) {
+    if (g_unk009a930c[i].object_interface != NULL) {
+      g_unk009a930c[i].object_interface->V1();
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00796840
+void ClassEditorView::Unk796840() {
+  i32 i;
+  for (i = 0; i < g_unk009a9330; i++) {
+    if (g_unk009a930c[i].object_interface != NULL) {
+      g_unk009a930c[i].object_interface->V15();
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00796880
+void ClassEditorView::Unk796880() {
+  i32 i;
+  for (i = 0; i < g_unk009a9330; i++) {
+    if (g_unk009a930c[i].object_interface != NULL) {
+      g_unk009a930c[i].object_interface->V16();
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00796910
+void ClassEditorView::Unk796910(MemoryBuffer *a, MemoryBuffer *b) {
+  i32 i;
+  for (i = 0; i < g_unk009a9330; i++) {
+    EdClassView *c = &g_unk009a930c[i];
+    if (c->object_interface != NULL) {
+      c->object_interface->V22(a, b);
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00796960
+void ClassEditorView::Unk796960(MemoryBuffer *a, MemoryBuffer *b) {
+  i32 i;
+  for (i = 0; i < g_unk009a9330; i++) {
+    EdClassView *c = &g_unk009a930c[i];
+    if (c->object_interface != NULL) {
+      c->object_interface->V23(a, b);
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x007969b0
+void ClassEditorView::Unk7969b0() {
+  i32 i;
+  for (i = 0; i < g_unk009a9330; i++) {
+    EdClassView *c = &g_unk009a930c[i];
+    if (c->object_interface != NULL) {
+      c->object_interface->V24();
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x007969f0
+void ClassEditorView::Unk7969f0() {
+  i32 i;
+  for (i = 0; i < g_unk009a9330; i++) {
+    EdClassView *c = &g_unk009a930c[i];
+    if (c->object_interface != NULL) {
+      c->object_interface->V25();
+    }
+  }
+}
+
+// from saga-pc nu3d/numtl.h (attribs word at 0x40)
+typedef struct numtl_s {
+  u8 pad0[0x40];
+  u32 alpha_mode : 4;
+  u32 filter_mode : 2;
+  u32 mip_mode : 2;
+  u32 u_address : 2;
+  u32 v_address : 2;
+  u32 cull_mode : 2;
+  u32 z_mode : 2;
+  u32 attrib16 : 2;
+  u32 attrib18 : 1;
+  u32 attrib19 : 13;
+} NUMTL;
+
+NUMTL *NuMtlCreate3D(i32 count);
+void NuMtlUpdate(NUMTL *mtl);
+
+// GLOBAL: LEGOBATMAN 0x02a12590
+extern NUMTL *EdDrawMtl[2];
+
+// saga EdDrawBegin's first-use material setup; LB1 splits it off.
+// FUNCTION: LEGOBATMAN 0x00796af0
+void Unk796af0(void) {
+  if (EdDrawMtl[0] == NULL) {
+    EdDrawMtl[0] = NuMtlCreate3D(1);
+    EdDrawMtl[0]->cull_mode = 2;
+    EdDrawMtl[0]->alpha_mode = 1;
+    NuMtlUpdate(EdDrawMtl[0]);
+    EdDrawMtl[1] = NuMtlCreate3D(1);
+    EdDrawMtl[1]->cull_mode = 2;
+    EdDrawMtl[1]->z_mode = 3;
+    EdDrawMtl[1]->alpha_mode = 1;
+    NuMtlUpdate(EdDrawMtl[1]);
+  }
+}
+
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x00796bb0
 void EdDrawEnd(void) {
@@ -185,3 +393,752 @@ void EdDrawEnd(void) {
     NewPrim = EDDRAW_PRIM_NONE;
   }
 }
+
+#include "../../nu2api/nucore/nustring.h"
+#include "../../nu2api/numath/numtx.h"
+#include "../../nu2api/numath/nutrig.h"
+#include "../../nu2api/numath/nuvec4.h"
+
+char *NuStrRChr(char *s, char c);
+
+// saga nuvec.h NUANGVEC
+struct NUANGVEC {
+  i32 x;
+  i32 y;
+  i32 z;
+};
+
+#define EDDRAW_PRIM_PENDING 1
+
+// GLOBAL: LEGOBATMAN 0x02a125c4
+extern i32 NewMtl;
+// GLOBAL: LEGOBATMAN 0x02a125c8
+extern NUMTX *NewMtx;
+
+void Unk006f5cc0(i32 type, i32 format, NUMTL *mtl, NUMTX *mtx);
+void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
+void NuMtxTranslate(NUMTX *m, nuvec_s *v);
+void NuMtxTranslateNeg(NUMTX *m, nuvec_s *v);
+void Unk00691d10(NUMTX *m, NUANGVEC *angles); // saga NuMtxSetRotateXYZVU0
+void Unk00797cb0(NUMTX *matrix, f32 half_height, f32 radius, f32 top_radius,
+                 i32 segments, i32 colour, i32 cap_bottom, i32 cap_top);
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x00797910
+void EdDrawPolyTri(NUVEC *a, NUVEC *b, NUVEC *c, i32 colour) {
+  i32 vertex_colour = colour;
+  if (NewPrim == EDDRAW_PRIM_PENDING) {
+    Unk006f5cc0(0xc, 5, EdDrawMtl[NewMtl], NewMtx);
+    NewPrim = EDDRAW_PRIM_TRIANGLES;
+  }
+  NuPrim2DAddCLR(vertex_colour);
+  NuPrim2DAddXYZInline(a->x, a->y, a->z);
+  NuPrim2DAddCLR(vertex_colour);
+  NuPrim2DAddXYZInline(b->x, b->y, b->z);
+  NuPrim2DAddCLR(vertex_colour);
+  NuPrim2DAddXYZInline(c->x, c->y, c->z);
+}
+
+// saga-pc editor/edlevelall.cpp VuVec helpers
+static inline void VuVecCopy(VuVec &destination, const VuVec &source) {
+  destination.x = source.x;
+  destination.y = source.y;
+  destination.z = source.z;
+  destination.w = source.w;
+}
+
+static inline VuVec operator+(const VuVec &a, const VuVec &b) {
+  VuVec sum;
+  sum.x = a.x + b.x;
+  sum.y = a.y + b.y;
+  sum.z = a.z + b.z;
+  return sum;
+}
+
+static inline VuVec operator-(const VuVec &a, const VuVec &b) {
+  VuVec difference;
+  difference.x = a.x - b.x;
+  difference.y = a.y - b.y;
+  difference.z = a.z - b.z;
+  return difference;
+}
+
+static inline VuVec operator*(const VuVec &a, f32 scale) {
+  VuVec product;
+  product.x = a.x * scale;
+  product.y = a.y * scale;
+  product.z = a.z * scale;
+  return product;
+}
+
+static inline f32 VuVecLengthSq(const VuVec &v) {
+  return v.y * v.y + v.x * v.x + v.z * v.z;
+}
+
+static inline f32 VuVecLength(const VuVec &v) {
+  f32 length_squared = VuVecLengthSq(v);
+  return NuFsqrt(length_squared);
+}
+
+// from saga-pc editor/edlevelall.cpp
+// STUB: LEGOBATMAN 0x00798470
+void EdDrawPolyArrow(NUVEC *from, NUVEC *to, i32 segments, i32 colour,
+                     f32 min_radius, f32 max_radius, f32 radius_scale,
+                     f32 radius_bias) {
+  __declspec(align(16)) NUMTX matrix;
+  VuVec delta;
+  NUVEC4 dir;
+  __declspec(align(16)) NUVEC4 rotated;
+  NUVEC4 offset;
+  NUVEC4 position;
+  NUANGVEC angles;
+  f32 length;
+  f32 inverse;
+  f32 half_length;
+  f32 radius;
+
+  VuVecCopy(delta, *(VuVec *)to - *(VuVec *)from);
+  length = VuVecLength(delta);
+  if (length > 0.0f) {
+    inverse = 1.0f / length;
+    dir.x = delta.x * inverse;
+    dir.y = delta.y * inverse;
+    dir.z = delta.z * inverse;
+    rotated.x = dir.x;
+    rotated.y = dir.y;
+    rotated.z = dir.z;
+    rotated.w = dir.w;
+    half_length = length * (f64)0.4f;
+    radius = half_length * radius_scale + radius_bias;
+    if (rotated.x == 0.0f && rotated.z == 0.0f) {
+      angles.x = -0x4000;
+      angles.y = 0;
+    } else {
+      angles.y = NuAtan2D(rotated.x, rotated.z);
+      NuVecRotateY((nuvec_s *)&rotated, (nuvec_s *)&rotated, -angles.y);
+      angles.x = -NuAtan2D(rotated.y, rotated.z);
+    }
+    angles.z = 0;
+    if (radius < min_radius) {
+      radius = min_radius;
+    }
+    if (radius > max_radius) {
+      radius = max_radius;
+    }
+    offset.x = delta.x * (f64)0.4f;
+    offset.y = delta.y * (f64)0.4f;
+    offset.z = delta.z * (f64)0.4f;
+    dir.x = offset.x + from->x;
+    dir.y = offset.y + from->y;
+    dir.z = from->z + offset.z;
+    position.x = dir.x;
+    position.y = dir.y;
+    position.z = dir.z;
+    position.w = dir.w;
+    Unk00691d10(&matrix, &angles);
+    NuMtxTranslate(&matrix, (nuvec_s *)&position);
+    Unk00797cb0(&matrix, half_length, radius, radius, segments, colour, 1, 0);
+    NuMtxTranslateNeg(&matrix, (nuvec_s *)&position);
+    offset.x = delta.x * (f64)0.1f;
+    offset.y = delta.y * (f64)0.1f;
+    offset.z = delta.z * (f64)0.1f;
+    dir.x = to->x - offset.x;
+    dir.y = to->y - offset.y;
+    dir.z = to->z - offset.z;
+    position.x = dir.x;
+    position.y = dir.y;
+    position.z = dir.z;
+    position.w = dir.w;
+    NuMtxTranslate(&matrix, (nuvec_s *)&position);
+    radius *= (f64)1.6f;
+    half_length *= 0.25f;
+    Unk00797cb0(&matrix, half_length, radius, 0.0f, segments, colour, 1, 0);
+  }
+}
+
+// theClassEditor (0x009a92e0) broadcasts; 0x796910 / 0x796960 are saga's
+// PreLoadInitialisation / PostLoadInitialisation (call sites in the multi-load
+// pair). from saga-pc editor/edlevelall.cpp
+struct LevelEditor {
+  u32 unk00[10];
+  i32 editor_buffer_from_front; // 0x28
+  u32 unk2c;
+  i32 reset_pending; // 0x30 (scene count)
+  struct Scene {
+    char name[0xa0];
+    void *scene; // 0xa0
+    u32 active;
+  } scenes[10]; // 0x34, stride 0xa8
+  u32 unk6c4[0x3a0];
+  char save_filename[0x80];   // 0x1544
+  char editor_filename[0x80]; // 0x15c4
+  u32 unk1644;
+  i32 multi_load_active; // 0x1648
+  u8 current_led_file;   // 0x164c
+  u8 unk164d[3];
+  VARIPTR editor_buffer_cursor; // 0x1650
+  VARIPTR editor_buffer_begin;  // 0x1654
+  VARIPTR editor_buffer_end;    // 0x1658
+
+  void BeginMultiLoad(VARIPTR *buffer, VARIPTR *buffer_end);
+  void EndMultiLoad(VARIPTR *buffer, VARIPTR *buffer_end);
+  void SetSaveFilename(char *name);
+  void *FindScene(char *name);
+};
+
+// GLOBAL: LEGOBATMAN 0x009a9228
+extern char *EdLevelFileExtension;
+// GLOBAL: LEGOBATMAN 0x009a92e0
+extern ClassEditorView theClassEditor;
+
+// FUNCTION: LEGOBATMAN 0x007989b0
+void LevelEditor::BeginMultiLoad(VARIPTR *buffer, VARIPTR *buffer_end) {
+  MemoryBuffer source;
+  MemoryBuffer scratch;
+  source.Set(buffer, buffer_end);
+  if (editor_buffer_from_front == 0) {
+    editor_buffer_end = *buffer_end;
+    editor_buffer_begin.addr = buffer_end->addr - 0x40000;
+  }
+  editor_buffer_cursor = editor_buffer_begin;
+  scratch.Set(&editor_buffer_cursor, &editor_buffer_end);
+  multi_load_active = 1;
+  theClassEditor.Unk796910(&source, &scratch);
+}
+
+// FUNCTION: LEGOBATMAN 0x00798a50
+void LevelEditor::EndMultiLoad(VARIPTR *buffer, VARIPTR *buffer_end) {
+  MemoryBuffer source;
+  MemoryBuffer scratch;
+  source.Set(buffer, buffer_end);
+  if (editor_buffer_from_front == 0) {
+    editor_buffer_end = *buffer_end;
+    editor_buffer_begin.addr = buffer_end->addr - 0x40000;
+  }
+  editor_buffer_cursor = editor_buffer_begin;
+  scratch.Set(&editor_buffer_cursor, &editor_buffer_end);
+  theClassEditor.Unk796960(&source, &scratch);
+  multi_load_active = 0;
+  current_led_file = 0xff;
+}
+
+// FUNCTION: LEGOBATMAN 0x00798b00
+void LevelEditor::SetSaveFilename(char *name) {
+  if (name != NULL) {
+    NuStrCpy(save_filename, name);
+    NuStrCpy(editor_filename, save_filename);
+    char *extension = NuStrRChr(editor_filename, '.');
+    if (extension != NULL) {
+      *extension = 0;
+    }
+    NuStrCat(editor_filename, EdLevelFileExtension);
+  } else {
+    save_filename[0] = 0;
+    editor_filename[0] = 0;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00798bb0
+void *LevelEditor::FindScene(char *name) {
+  for (i32 i = 0; i < reset_pending; i++) {
+    if (NuStrICmp(name, scenes[i].name) == 0) {
+      return scenes[i].scene;
+    }
+  }
+  return NULL;
+}
+
+// from saga-pc editor/edlevelall.cpp
+struct PlaceableInterface {
+  virtual void V0() = 0;
+  virtual void V1() = 0;
+  virtual void V2() = 0;
+  virtual void V3() = 0;
+  virtual void *GetNextObject(void *object) = 0;
+
+  Placeable *Find(char *name);
+  i32 Find(char *name, Placeable **objects, i32 capacity);
+  i32 DebugOutputObjects();
+};
+
+// FUNCTION: LEGOBATMAN 0x00798f00
+Placeable *PlaceableInterface::Find(char *name) {
+  for (Placeable *object = static_cast<Placeable *>(GetNextObject(NULL));
+       object != NULL;
+       object = static_cast<Placeable *>(GetNextObject(object))) {
+    if (NuStrICmp(name, (char *)object->GetName()) == 0) {
+      return object;
+    }
+  }
+  return NULL;
+}
+
+// FUNCTION: LEGOBATMAN 0x00798f50
+i32 PlaceableInterface::Find(char *name, Placeable **objects, i32 capacity) {
+  Placeable *object = static_cast<Placeable *>(GetNextObject(NULL));
+  i32 count = 0;
+  while (object != NULL && count < capacity) {
+    if (NuStrIStr((char *)object->GetName(), name) != NULL) {
+      objects[count++] = object;
+    }
+    object = static_cast<Placeable *>(GetNextObject(object));
+  }
+  return count;
+}
+
+// FUNCTION: LEGOBATMAN 0x00798fc0
+i32 PlaceableInterface::DebugOutputObjects() {
+  void *object = GetNextObject(NULL);
+  i32 count = 0;
+  while (object != NULL) {
+    count++;
+    object = GetNextObject(object);
+  }
+  return count;
+}
+
+// from saga-pc editor/edlevelall.cpp
+struct PlaceableHelper {
+  struct ObjectType {
+    char *name;
+    PlaceableInterface *object_interface;
+  };
+
+  i32 object_type_count;       // 0x00
+  i32 iteration_object_type;   // 0x04
+  ObjectType object_types[16]; // 0x08
+
+  void *GetNextObject(void *object);
+  Placeable *Find(char *name);
+};
+
+// FUNCTION: LEGOBATMAN 0x007990a0
+void *PlaceableHelper::GetNextObject(void *object) {
+  void *next = NULL;
+  if (object == NULL) {
+    iteration_object_type = 0;
+  }
+  if (iteration_object_type < object_type_count) {
+    while (next == NULL && iteration_object_type < object_type_count) {
+      next =
+          object_types[iteration_object_type].object_interface->GetNextObject(
+              object);
+      if (next == NULL) {
+        iteration_object_type++;
+        object = NULL;
+      }
+    }
+  }
+  return next;
+}
+
+// FUNCTION: LEGOBATMAN 0x00799150
+Placeable *PlaceableHelper::Find(char *name) {
+  for (i32 index = 0; index < object_type_count; index++) {
+    Placeable *object = object_types[index].object_interface->Find(name);
+    if (object != NULL) {
+      return object;
+    }
+  }
+  return NULL;
+}
+
+void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
+void NuVecRotateZ(nuvec_s *v, nuvec_s *v0, i32 a);
+// LB1 draw-range test on a point (camera distance against a threshold).
+i32 Unk00796a50(VuVec *point);
+// EdDrawLineSegment
+void Unk00796d40(NUVEC *a, NUVEC *b, i32 colour);
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x00796f20
+void EdDrawLineCircleX(VuVec *centre, f32 radius, i32 colour, i32 segments) {
+  if (Unk00796a50(centre)) {
+    VuVec base;
+    VuVec point;
+    __declspec(align(16)) VuVec previous;
+    i32 i;
+    base.x = 0.0f;
+    base.y = 0.0f;
+    base.z = radius;
+    VuVecCopy(point, base + *centre);
+    for (i = 1; i <= segments; i++) {
+      VuVecCopy(previous, point);
+      NuVecRotateX(&point.xyz, &base.xyz, i * (0x10000 / segments));
+      VuVecCopy(point, point + *centre);
+      Unk00796d40(&previous.xyz, &point.xyz, colour);
+    }
+  }
+}
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x00797050
+void EdDrawLineCircleY(VuVec *centre, f32 radius, i32 colour, i32 segments) {
+  if (Unk00796a50(centre)) {
+    VuVec base;
+    VuVec point;
+    __declspec(align(16)) VuVec previous;
+    i32 i;
+    base.x = 0.0f;
+    base.y = 0.0f;
+    base.z = radius;
+    VuVecCopy(point, base + *centre);
+    for (i = 1; i <= segments; i++) {
+      VuVecCopy(previous, point);
+      NuVecRotateY(&point.xyz, &base.xyz, i * (0x10000 / segments));
+      VuVecCopy(point, point + *centre);
+      Unk00796d40(&previous.xyz, &point.xyz, colour);
+    }
+  }
+}
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x00797180
+void EdDrawLineCircleZ(VuVec *centre, f32 radius, i32 colour, i32 segments) {
+  i32 colour_local = colour;
+  if (Unk00796a50(centre)) {
+    VuVec base;
+    VuVec point;
+    __declspec(align(16)) VuVec previous;
+    i32 i;
+    base.x = 0.0f;
+    base.y = radius;
+    base.z = 0.0f;
+    VuVecCopy(point, base + *centre);
+    for (i = 1; i <= segments; i++) {
+      VuVecCopy(previous, point);
+      NuVecRotateZ(&point.xyz, &base.xyz, i * (0x10000 / segments));
+      VuVecCopy(point, point + *centre);
+      Unk00796d40(&previous.xyz, &point.xyz, colour_local);
+    }
+  }
+}
+
+static inline void VuVecMtxTransform(VuVec &result, VuVec &v, NUMTX *matrix) {
+  NuVecMtxTransform(&result.xyz, &v.xyz, (numtx_s *)matrix);
+}
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x007972b0
+void EdDrawLineArrow(NUMTX *transform, f32 size, i32 colour) {
+  VuVec points[4];
+  __declspec(align(16)) VuVec point;
+  i32 i;
+  if (Unk00796a50((VuVec *)&transform->m30)) {
+    point.x = 0.0f;
+    point.y = 0.0f;
+    point.z = -size;
+    point.w = 0.0f;
+    VuVecCopy(points[0], point);
+    point.x = 0.0f;
+    point.y = 0.0f;
+    point.z = size;
+    point.w = 0.0f;
+    VuVecCopy(points[1], point);
+    point.x = size * 0.5f;
+    point.y = 0.0f;
+    point.z = 0.0f;
+    point.w = 0.0f;
+    VuVecCopy(points[2], point);
+    point.x = -size * 0.5f;
+    point.y = 0.0f;
+    point.z = 0.0f;
+    point.w = 0.0f;
+    VuVecCopy(points[3], point);
+    for (i = 0; i < 4; i++) {
+      VuVecMtxTransform(points[i], points[i], transform);
+    }
+    Unk00796d40(&points[0].xyz, &points[1].xyz, colour);
+    Unk00796d40(&points[1].xyz, &points[2].xyz, colour);
+    Unk00796d40(&points[1].xyz, &points[3].xyz, colour);
+    Unk00796d40(&points[2].xyz, &points[3].xyz, colour);
+  }
+}
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x007973b0
+void EdDrawLineCube(NUMTX *transform, f32 size, i32 colour) {
+  VuVec points[9];
+  __declspec(align(16)) VuVec point;
+  i32 i;
+  if (Unk00796a50((VuVec *)&transform->m30)) {
+    point.x = size;
+    point.y = size;
+    point.z = -size;
+    point.w = 0.0f;
+    VuVecCopy(points[0], point);
+    point.x = size;
+    point.y = size;
+    point.z = size;
+    point.w = 0.0f;
+    VuVecCopy(points[1], point);
+    point.x = -size;
+    point.y = size;
+    point.z = size;
+    point.w = 0.0f;
+    VuVecCopy(points[2], point);
+    point.x = -size;
+    point.y = size;
+    point.z = -size;
+    point.w = 0.0f;
+    VuVecCopy(points[3], point);
+    point.x = size;
+    point.y = -size;
+    point.z = -size;
+    point.w = 0.0f;
+    VuVecCopy(points[4], point);
+    point.x = size;
+    point.y = -size;
+    point.z = size;
+    point.w = 0.0f;
+    VuVecCopy(points[5], point);
+    point.x = -size;
+    point.y = -size;
+    point.z = size;
+    point.w = 0.0f;
+    VuVecCopy(points[6], point);
+    point.x = -size;
+    point.y = -size;
+    point.z = -size;
+    point.w = 0.0f;
+    VuVecCopy(points[7], point);
+    point.x = 0.0f;
+    point.y = 0.0f;
+    point.z = size;
+    point.w = 0.0f;
+    VuVecCopy(points[8], point);
+    for (i = 0; i < 9; i++) {
+      VuVecMtxTransform(points[i], points[i], transform);
+    }
+    Unk00796d40(&points[0].xyz, &points[1].xyz, colour);
+    Unk00796d40(&points[1].xyz, &points[2].xyz, colour);
+    Unk00796d40(&points[2].xyz, &points[3].xyz, colour);
+    Unk00796d40(&points[3].xyz, &points[0].xyz, colour);
+    Unk00796d40(&points[0].xyz, &points[2].xyz, colour);
+    Unk00796d40(&points[1].xyz, &points[3].xyz, colour);
+    Unk00796d40(&points[4].xyz, &points[5].xyz, colour);
+    Unk00796d40(&points[5].xyz, &points[6].xyz, colour);
+    Unk00796d40(&points[6].xyz, &points[7].xyz, colour);
+    Unk00796d40(&points[7].xyz, &points[4].xyz, colour);
+    Unk00796d40(&points[0].xyz, &points[4].xyz, colour);
+    Unk00796d40(&points[1].xyz, &points[5].xyz, colour);
+    Unk00796d40(&points[2].xyz, &points[6].xyz, colour);
+    Unk00796d40(&points[3].xyz, &points[7].xyz, colour);
+    Unk00796d40(&points[5].xyz, &points[8].xyz, colour);
+    Unk00796d40(&points[6].xyz, &points[8].xyz, colour);
+  }
+}
+
+static inline i32 VuAngleDifference(i32 from, i32 to) {
+  i32 difference = (from - to) & 0xffff;
+  if (difference >= 0x8000) {
+    difference -= 0x10000;
+  }
+  return difference;
+}
+
+// from saga-pc editor/edlevelall.cpp
+// STUB: LEGOBATMAN 0x00797a30
+void EdDrawPolySector(NUVEC *center, f32 radius, i32 axis, i32 first_angle,
+                      i32 last_angle, i32 colour, i32 segments) {
+  NUVEC4 first;
+  __declspec(align(16)) NUVEC4 second;
+  i32 step;
+  i32 angle;
+  i32 remaining;
+  if (segments == 0) {
+    segments = 16;
+  }
+  step = 0x10000 / segments;
+  if (first_angle < last_angle) {
+    remaining = VuAngleDifference(last_angle, first_angle);
+    angle = first_angle;
+  } else {
+    remaining = VuAngleDifference(first_angle, last_angle);
+    angle = last_angle;
+  }
+  if (remaining <= 0) {
+    return;
+  }
+  do {
+    i32 delta;
+    i32 next_angle;
+    if (remaining > step) {
+      delta = step;
+      remaining -= step;
+    } else {
+      delta = remaining;
+      remaining = 0;
+    }
+    next_angle = angle + delta;
+    switch (axis) {
+    case 1: {
+      f32 prod = -radius * 0.0f;
+      first.w = 1.0f;
+      first.x = prod;
+      first.y = prod;
+      first.z = -radius;
+      NuVecRotateY((nuvec_s *)&first, (nuvec_s *)&first, -angle);
+      second.w = 1.0f;
+      second.y = prod;
+      second.x = prod;
+      second.z = -radius;
+      NuVecRotateY((nuvec_s *)&second, (nuvec_s *)&second, -next_angle);
+      break;
+    }
+    case 2:
+      first.w = 1.0f;
+      first.x = 0.0f * radius;
+      first.y = radius;
+      first.z = 0.0f * radius;
+      NuVecRotateZ((nuvec_s *)&first, (nuvec_s *)&first, -angle);
+      second.w = 1.0f;
+      second.x = 0.0f * radius;
+      second.y = radius;
+      second.z = 0.0f * radius;
+      NuVecRotateZ((nuvec_s *)&second, (nuvec_s *)&second, -next_angle);
+      break;
+    case 0:
+      first.w = 1.0f;
+      first.x = 0.0f * radius;
+      first.y = 0.0f * radius;
+      first.z = radius;
+      NuVecRotateX((nuvec_s *)&first, (nuvec_s *)&first, -angle);
+      second.w = 1.0f;
+      second.y = 0.0f * radius;
+      second.x = 0.0f * radius;
+      second.z = radius;
+      NuVecRotateX((nuvec_s *)&second, (nuvec_s *)&second, -next_angle);
+      break;
+    }
+    first.x += center->x;
+    first.y += center->y;
+    first.z += center->z;
+    second.x += center->x;
+    second.y += center->y;
+    second.z += center->z;
+    EdDrawPolyTri(center, (nuvec_s *)&first, (nuvec_s *)&second, colour);
+    angle = next_angle;
+  } while (remaining > 0);
+}
+
+// from saga-pc editor/edlevelall.cpp
+// STUB: LEGOBATMAN 0x007987b0
+void EdDrawPolyAxis(NUMTX *transform, f32 size, i32 opacity) {
+  NUVEC *origin = (NUVEC *)&transform->m30;
+  f32 width;
+  {
+    NUVEC4 tip;
+    __declspec(align(16)) NUVEC4 sum;
+    tip.x = transform->m00 * size;
+    tip.y = transform->m01 * size;
+    tip.z = transform->m02 * size;
+    sum.x = origin->x + tip.x;
+    sum.y = origin->y + tip.y;
+    sum.z = tip.z + origin->z;
+    tip.x = sum.x;
+    tip.y = sum.y;
+    tip.z = sum.z;
+    tip.w = sum.w;
+    width = size * (f64)0.02f;
+    EdDrawPolyArrow(origin, (nuvec_s *)&tip, 8, ((opacity & 0xff) | 0xff000000),
+                    width, width, 0.02f, 0.0f);
+  }
+  {
+    NUVEC4 tip;
+    __declspec(align(16)) NUVEC4 sum;
+    tip.x = transform->m10 * size;
+    tip.y = transform->m11 * size;
+    tip.z = transform->m12 * size;
+    sum.x = origin->x + tip.x;
+    sum.y = origin->y + tip.y;
+    sum.z = tip.z + origin->z;
+    tip.x = sum.x;
+    tip.y = sum.y;
+    tip.z = sum.z;
+    tip.w = sum.w;
+    width = size * (f64)0.02f;
+    EdDrawPolyArrow(origin, (nuvec_s *)&tip, 8,
+                    (((opacity & 0xff) << 8) | 0xff000000), width, width, 0.02f,
+                    0.0f);
+  }
+  {
+    NUVEC4 tip;
+    __declspec(align(16)) NUVEC4 sum;
+    tip.x = transform->m20 * size;
+    tip.y = transform->m21 * size;
+    tip.z = transform->m22 * size;
+    sum.x = origin->x + tip.x;
+    sum.y = origin->y + tip.y;
+    sum.z = tip.z + origin->z;
+    tip.x = sum.x;
+    tip.y = sum.y;
+    tip.z = sum.z;
+    tip.w = sum.w;
+    width = size * (f64)0.02f;
+    EdDrawPolyArrow(origin, (nuvec_s *)&tip, 8,
+                    (((opacity & 0xff) << 16) | 0xff000000), width, width,
+                    0.02f, 0.0f);
+  }
+}
+
+// from saga-pc editor/edlevelall.cpp
+// STUB: LEGOBATMAN 0x007981e0
+void EdDrawPolyCylinderEx(VuVec *start, VuVec *end, i32 sides, i32 colour,
+                          i32 cap_colour, f32 radius, f32 limit, f32 offset) {
+  __declspec(align(16)) NUMTX transform;
+  VuVec direction;
+  VuVec center;
+  NUANGVEC angles;
+  f32 length;
+  f32 inverse_length;
+  f32 half_length;
+  f32 first_radius;
+  f32 second_radius;
+  VuVecCopy(direction, *end - *start);
+  length = VuVecLength(direction);
+  if (length > 0.0f) {
+    inverse_length = 1.0f / length;
+    direction.x *= inverse_length;
+    direction.y *= inverse_length;
+    direction.z *= inverse_length;
+    if (direction.x == 0.0f && direction.z == 0.0f) {
+      angles.x = 0x2000;
+      angles.y = 0;
+    } else {
+      angles.y = NuAtan2D(direction.x, direction.z);
+      NuVecRotateY(&direction.xyz, &direction.xyz, -angles.y);
+      angles.x = -NuAtan2D(direction.y, direction.z);
+    }
+    angles.z = 0;
+    VuVecCopy(center, (*end + *start) * 0.5f);
+    Unk00691d10(&transform, &angles);
+    NuMtxTranslate(&transform, &center.xyz);
+    half_length = length * 0.5f;
+    first_radius = radius * half_length;
+    second_radius = first_radius * 0.1f;
+    if (limit > first_radius) {
+      first_radius = limit;
+    }
+    if (first_radius > offset) {
+      first_radius = offset;
+    }
+    if (limit > second_radius) {
+      second_radius = limit;
+    }
+    if (second_radius > offset) {
+      second_radius = offset;
+    }
+    Unk00797cb0(&transform, half_length, first_radius, second_radius, sides,
+                colour, 1, 1);
+  }
+}
+
+#pragma auto_inline(off)
+// Keeps MemoryBuffer::Allocate(u32, u32, i32) (inline in edtools_types.h)
+// alive as an out-of-line copy in this TU.
+void *Unk_AllocateUser(MemoryBuffer *buffer, u32 size, u32 alignment,
+                       i32 clear) {
+  return buffer->Allocate(size, alignment, clear);
+}
+#pragma auto_inline()

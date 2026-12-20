@@ -671,14 +671,12 @@ void NuUnicodeToAscii(char *dst, const unsigned short *src);
 int NuAsciiToUnicode(unsigned short *dst, const char *src);
 int NuStrLenW(const unsigned short *s);
 
-// STUB: LEGOBATMAN 0x006dc5a0
-// Ours inlines NuAsciiToUnicode (the original calls it) and swaps the two
-// buffers.
+// FUNCTION: LEGOBATMAN 0x006dc5a0
 int NuSPrintfW(NUWCHAR *dest, NUWCHAR *format, ...) {
   int length = 0;
   va_list args;
-  char text[256];
   char ascii_format[256];
+  char text[256];
   NuUnicodeToAscii(ascii_format, format);
   va_start(args, format);
   vsprintf(text, ascii_format, args);
@@ -687,8 +685,24 @@ int NuSPrintfW(NUWCHAR *dest, NUWCHAR *format, ...) {
   return NuStrLenW(dest);
 }
 
+#pragma auto_inline(off)
 // FUNCTION: LEGOBATMAN 0x006d8560
 int NuAsciiToUnicode(unsigned short *dst, const char *src) {
+  int n = 0;
+  *dst = 0;
+  if (src) {
+    for (; src[n] != 0; n++)
+      dst[n] = (unsigned char)src[n];
+    dst[n] = 0;
+  }
+  return n;
+}
+#pragma auto_inline(on)
+
+// Inline twin of NuAsciiToUnicode: the original inlines the conversion in
+// NuStringTableSaveCharacterList but calls it out of line elsewhere.
+static __forceinline int NuAsciiToUnicodeInl(unsigned short *dst,
+                                             const char *src) {
   int n = 0;
   *dst = 0;
   if (src) {
@@ -1158,37 +1172,20 @@ int NuFileEOF(int file) {
 }
 extern "C" int NuPSFileWrite(int fh, void *buf, int size);
 
-// STUB: LEGOBATMAN 0x006d9e20
-int NuFileAlignPad(int file, int unused, int mask) {
+int NuFileWrite(int file, void *data, int size);
+
+// FUNCTION: LEGOBATMAN 0x006d9e20
+int NuFileAlign(int file, int mask) {
   char pad = (char)0xfe;
-  int n = 0;
   int count = 0;
   __int64 pos = NuFilePos(file);
   __int64 m = mask;
-  if ((pos & m) != 0) {
-    do {
-      n = 1;
-      pos++;
-      count++;
-      if (file < 0x1000) {
-        if (file >= 0x400) {
-          NuFileUnk0afa0a8 *e = &g_nuFileUnk0afa0a8[file - 0x400];
-          int avail = e->end - e->i8 + n;
-          if (avail < n) {
-            n = avail;
-            if (n == 0)
-              continue;
-          }
-          memcpy((void *)e->i8, &pad, n);
-          e->i8 += n;
-        } else {
-          NuPSFileWrite(file - 1, &pad, n);
-        }
-      }
-    } while ((pos & m) != 0);
-    return count;
+  while ((pos & m) != 0) {
+    pos++;
+    count++;
+    NuFileWrite(file, &pad, 1);
   }
-  return n;
+  return count;
 }
 
 // FUNCTION: LEGOBATMAN 0x006d8f90
@@ -1607,8 +1604,8 @@ int NuStrICmpWC(char *pattern, char *text, char *wildcard) {
     *wildcard = '\0';
   }
   while (*pattern != '\0') {
-    b = NuToUpper((unsigned char)*text);
     a = NuToUpper((unsigned char)*pattern);
+    b = NuToUpper((unsigned char)*text);
     if (a > b)
       return 1;
     if (a < b)
@@ -4123,11 +4120,11 @@ void NuStringTableSaveCharacterList(char *filepath, char *scratch,
     NuFileWrite(file, &bom, 2);
     NuFileWrite(file, characters, NuStrLenW(characters) * 2);
     if (overflow) {
-      NuAsciiToUnicode(characters, " [over 512 unique chars - too many!]");
+      NuAsciiToUnicodeInl(characters, " [over 512 unique chars - too many!]");
       NuFileWrite(file, characters, count * 2);
     } else {
       sprintf(message, " [%d unique chars] ", count);
-      NuAsciiToUnicode(characters, message);
+      NuAsciiToUnicodeInl(characters, message);
       NuFileWrite(file, characters, NuStrLen(message) * 2);
     }
     if (report_missing) {
@@ -4137,7 +4134,7 @@ void NuStringTableSaveCharacterList(char *filepath, char *scratch,
         NuFileWrite(file, missing, missing_count * 2);
         sprintf(message, " [%d missing chars]", missing_count);
       }
-      NuAsciiToUnicode(characters, message);
+      NuAsciiToUnicodeInl(characters, message);
       NuFileWrite(file, characters, NuStrLen(message) * 2);
     }
     NuFileClose(file);
@@ -5841,6 +5838,177 @@ void NuRDPSetMultiCharTokens(char *tokens) {
     rdp_multichar_tokens = tokens;
 }
 
+// Fetch one control bit; the marker bit refills the buffer from the next input
+// byte.
+static unsigned int NuPPGetBit(unsigned int *bits, unsigned char **src) {
+  unsigned int bit;
+  *bits += *bits;
+  bit = (*bits >> 8) & 1;
+  *bits &= 0xff;
+  if (*bits == 0) {
+    *bits = bit + *(*src)++ * 2;
+    bit = (*bits >> 8) & 1;
+  }
+  return bit;
+}
+
+// RNC method 2 decoder (saga NuPPUnpack). Close: loop layout differs (ours
+// 932 B vs 948 B), see brain/fn/006d4c20.md.
+// STUB: LEGOBATMAN 0x006d4c20
+extern "C" void NuPPUnpack(void *source, void *destination) {
+  unsigned char *src;
+  unsigned char *dst;
+  unsigned char *copy;
+  unsigned int first;
+  unsigned int second;
+  unsigned int bits;
+  unsigned int bit;
+  unsigned int length;
+  unsigned int odd;
+  int count;
+  int run;
+  unsigned int distance;
+  unsigned int stack_top;
+  unsigned short stack[66];
+
+  src = (unsigned char *)source + 0x12;
+  stack_top = (unsigned int)&stack[64];
+  *(unsigned int *)stack_top =
+      src[-0xe] << 24 | src[-0xd] << 16 | src[-0xc] << 8 | src[-0xb];
+  stack_top -= 2;
+  *(unsigned short *)stack_top = 0;
+  dst = (unsigned char *)destination;
+  bits = *src++ * 4 + 2;
+  for (;;) {
+    bits += bits;
+    bit = (bits >> 8) & 1;
+    while (bit == 0) {
+      first = *src++;
+      *dst++ = first;
+      bits += bits;
+      bit = (bits >> 8) & 1;
+    }
+    bits &= 0xff;
+    if (bits == 0) {
+      bits = bit + *src++ * 2;
+      if ((bits & 0x100) == 0) {
+        first = *src++;
+        *dst++ = first;
+        continue;
+      }
+    }
+    length = 2;
+    distance = 0;
+    bit = NuPPGetBit(&bits, &src);
+    if (bit == 0) {
+      bit = NuPPGetBit(&bits, &src);
+      length = bit + 4;
+      bit = NuPPGetBit(&bits, &src);
+      if (bit != 0) {
+        length--;
+        bit = NuPPGetBit(&bits, &src);
+        length = length * 2 + bit;
+        count = length - 9;
+        if (count == 0) {
+          for (count += 3; count >= 0; count--) {
+            bit = NuPPGetBit(&bits, &src);
+            distance = distance * 2 + bit;
+          }
+          run = distance + 2;
+          do {
+            second = src[1];
+            first = src[0];
+            dst[0] = first;
+            dst[1] = second;
+            second = src[3];
+            first = src[2];
+            dst[2] = first;
+            dst[3] = second;
+            run--;
+            src += 4;
+            dst += 4;
+          } while (run >= 0);
+          continue;
+        }
+      }
+    } else {
+      bit = NuPPGetBit(&bits, &src);
+      if (bit == 0) {
+        goto copy_match;
+      }
+      length = 3;
+      bit = NuPPGetBit(&bits, &src);
+      if (bit != 0) {
+        length = *src++;
+        if (length == 0) {
+          bit = NuPPGetBit(&bits, &src);
+          if (bit != 0) {
+            continue;
+          }
+          count = *(unsigned short *)stack_top;
+          stack_top += 2;
+          for (; count != 0; count--) {
+            *dst++ = *(unsigned char *)stack_top;
+            stack_top += 2;
+          }
+          return;
+        }
+        length += 8;
+      }
+    }
+    bit = NuPPGetBit(&bits, &src);
+    if (bit != 0) {
+      bit = NuPPGetBit(&bits, &src);
+      distance = bit;
+      bit = NuPPGetBit(&bits, &src);
+      if (bit != 0) {
+        bit = NuPPGetBit(&bits, &src);
+        distance = (distance * 2 + bit) | 4;
+        bit = NuPPGetBit(&bits, &src);
+        if (bit != 0) {
+          goto swap_offset;
+        }
+      } else if (distance != 0) {
+        goto swap_offset;
+      } else {
+        distance = 1;
+      }
+      bit = NuPPGetBit(&bits, &src);
+      distance = distance * 2 + bit;
+    swap_offset:
+      distance = (distance >> 8) | (unsigned char)distance << 8;
+    }
+  copy_match:
+    distance = *src++ | (distance & 0xff00);
+    copy = dst - distance - 1;
+    odd = length & 1;
+    length >>= 1;
+    if (odd != 0) {
+      *dst++ = *copy++;
+    }
+    count = length - 1;
+    if (distance != 0) {
+      do {
+        first = copy[0];
+        second = copy[1];
+        dst[1] = second;
+        dst[0] = first;
+        count--;
+        copy += 2;
+        dst += 2;
+      } while (count >= 0);
+    } else {
+      distance = *copy | (distance & 0xff00);
+      do {
+        dst[0] = distance;
+        count--;
+        dst[1] = distance;
+        dst += 2;
+      } while (count >= 0);
+    }
+  }
+}
+
 // Length of the multi-character token that s starts with, or 0.
 // FUNCTION: LEGOBATMAN 0x006dacf0
 static int GetMultiCharToken(char *s) {
@@ -6046,54 +6214,47 @@ static void get_tok_rdpi(RDPICTXT *ctx) {
   char var_name_buf[256];
   int var_name_pos;
 
-  while (1) {
+  for (;;) {
     if (ctx->buf[ctx->pos] == '\0') {
       ctx->cur_tok = 7;
       return;
     }
-    if (ctx->buf[ctx->pos] == ' ') {
-      ctx->buf[ctx->pos]++;
-      continue;
-    }
-    if (ctx->buf[ctx->pos] == '\t') {
-      ctx->buf[ctx->pos]++;
-      continue;
-    }
-    break;
+    if (ctx->buf[ctx->pos] != ' ' && ctx->buf[ctx->pos] != '\t')
+      break;
+    ctx->buf[ctx->pos]++;
   }
-  char c = ctx->buf[ctx->pos];
-  switch (c) {
+  switch (ctx->buf[ctx->pos]) {
   case ';':
     ctx->cur_tok = 7;
-    break;
+    return;
   case '+':
     ctx->cur_tok = 0;
     ctx->pos++;
-    break;
+    return;
   case '-':
     ctx->cur_tok = 1;
     ctx->pos++;
-    break;
+    return;
   case '*':
     ctx->cur_tok = 2;
     ctx->pos++;
-    break;
+    return;
   case '/':
     ctx->cur_tok = 3;
     ctx->pos++;
-    break;
+    return;
   case '%':
     ctx->cur_tok = 4;
     ctx->pos++;
-    break;
+    return;
   case '(':
     ctx->cur_tok = 5;
     ctx->pos++;
-    break;
+    return;
   case ')':
     ctx->cur_tok = 6;
     ctx->pos++;
-    break;
+    return;
   case '|':
     ctx->cur_tok = 9;
     ctx->pos++;
@@ -6135,7 +6296,7 @@ static void get_tok_rdpi(RDPICTXT *ctx) {
   case '^':
     ctx->cur_tok = 12;
     ctx->pos++;
-    break;
+    return;
   case '!':
     ctx->cur_tok = 15;
     ctx->pos++;
@@ -6147,7 +6308,7 @@ static void get_tok_rdpi(RDPICTXT *ctx) {
   case '~':
     ctx->cur_tok = 11;
     ctx->pos++;
-    break;
+    return;
   case '$':
     ctx->pos++;
     ctx->cur_tok = 8;
@@ -6157,7 +6318,7 @@ static void get_tok_rdpi(RDPICTXT *ctx) {
       ctx->cur_val += hexcodetoint(ctx->buf[ctx->pos]);
       ctx->pos++;
     }
-    break;
+    return;
   case '0':
   case '1':
   case '2':
@@ -6172,12 +6333,12 @@ static void get_tok_rdpi(RDPICTXT *ctx) {
     ctx->cur_val = 0;
     for (;;) {
       if (!isnum(ctx->buf[ctx->pos]))
-        break;
+        return;
       ctx->cur_val *= 10;
       ctx->cur_val += ctx->buf[ctx->pos] - 0x30;
       ctx->pos++;
     }
-    break;
+    return;
   case 'A':
   case 'B':
   case 'C':
@@ -6242,9 +6403,9 @@ static void get_tok_rdpi(RDPICTXT *ctx) {
     ctx->cur_val = 0;
     ctx->cur_tok = 8;
     (*ctx->get_var_fn)(var_name_buf, 0, &ctx->cur_val);
-    break;
+    return;
   default:
-    break;
+    return;
   }
 }
 
