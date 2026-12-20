@@ -22,6 +22,408 @@ void Unk_InlineUser_004117f0(f32 *v, f32 a, i32 i) {
 #define UAT(p, o, T) (*(T *)((char *)(p) + (o)))
 extern u16 DAT_009618fc;
 
+struct GameObject_s;
+struct nuvec_s {
+  f32 x, y, z;
+};
+struct AISYS_s;
+i32 FUN_005e09e0(void *a, void *b, f32 *pos, f32 *dir, f32 *c, i32 *out, i32 d,
+                 i32 e, i32 f);
+void FUN_005e1230(void *o, i32 hit, f32 *pos, i32 v);
+void FUN_006b6c40(AISYS_s *system, void *object, void *packet, i32 checks,
+                  i32 ground);
+struct nuhspecial_s;
+struct TeleportNodeView;
+struct UnkAIResetView;
+struct TechnoView_005adb00;
+struct BugPitCyl;
+struct Unk5e2220Entry;
+struct Unk5e2220Table;
+struct Unk5e22c0;
+struct BugPitPos {
+  f32 x, y, z;
+};
+typedef i32 (*Unk5e2220Cb)(Unk5e2220Entry *, Unk5e22c0 *, i32, u8, u8);
+i32 FUN_00411890(GameObject_s *o);
+i32 FUN_0044c150(GameObject_s *object, TeleportNodeView *node, i32 tightrope,
+                 i32 (*callback)(GameObject_s *));
+i32 FUN_004121f0(void *self, void *p2, void *p3);
+Unk5e2220Entry *FUN_005e2220(Unk5e2220Table *t, Unk5e22c0 *p, i32 id, u8 a,
+                             u8 b, Unk5e2220Cb cb);
+i32 FUN_005e22c0(Unk5e22c0 *p, u8 v);
+i32 BugPitPosInCylinder(BugPitPos *pos, BugPitCyl *cyl);
+i32 StartBigJump(GameObject_s *, nuvec_s *, i32, f32, f32, i32, i32);
+void UnkAISet(UnkAIResetView *o, u32 a, u32 b, u8 c);
+void UnkAIReset(UnkAIResetView *o);
+void GameObjectSetCanUse(GameObject_s *object, void *target, u8 action, u8 b,
+                         f32 time);
+i32 FUN_005adb00(TechnoView_005adb00 *t);
+i32 NuSpecialExistsFn(nuhspecial_s *special);
+f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
+f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+// GLOBAL: LEGOBATMAN 0x00960894
+extern char *WORLD_;
+// GLOBAL: LEGOBATMAN 0x0096048c
+extern i32 g_unk0096048c;
+// GLOBAL: LEGOBATMAN 0x00935980
+extern f32 g_unk00935980;
+// GLOBAL: LEGOBATMAN 0x00935984
+extern f32 g_unk00935984;
+// GLOBAL: LEGOBATMAN 0x00935988
+extern f32 g_unk00935988;
+// GLOBAL: LEGOBATMAN 0x0093598c
+extern i32 g_unk0093598c;
+// GLOBAL: LEGOBATMAN 0x00935990
+extern f32 g_unk00935990;
+// GLOBAL: LEGOBATMAN 0x00851018
+extern const f64 g_unk00851018;
+// GLOBAL: LEGOBATMAN 0x0095f728
+extern u32 g_unk0095f728;
+// GLOBAL: LEGOBATMAN 0x0095f730
+extern u32 g_unk0095f730;
+// GLOBAL: LEGOBATMAN 0x00ab3790
+extern nuvec_s plr_lastpos;
+// GLOBAL: LEGOBATMAN 0x00ab056c
+extern nuvec_s v000;
+
+#define TAIL_411890(tpv)                                                       \
+  {                                                                            \
+    char *t = UAT(o, 0x360, char *);                                           \
+    UAT(t, 0x5c, u32) = (tpv)[0];                                              \
+    UAT(t, 0x60, u32) = (tpv)[1];                                              \
+    UAT(t, 0x64, u32) = (tpv)[2];                                              \
+    t = UAT(o, 0x360, char *);                                                 \
+    UAT(o, 0x98, u32) = UAT(t, 0x5c, u32);                                     \
+    UAT(o, 0x9c, u32) = UAT(t, 0x60, u32);                                     \
+    UAT(o, 0xa0, u32) = UAT(t, 0x64, u32);                                     \
+    UAT(o, 0x80, u32) = UAT(t, 0x5c, u32);                                     \
+    UAT(o, 0x84, u32) = UAT(t, 0x60, u32);                                     \
+    UAT(o, 0x88, u32) = UAT(t, 0x64, u32);                                     \
+    *(u32 *)&plr_lastpos.x = UAT(o, 0x80, u32);                                \
+    *(u32 *)&plr_lastpos.y = UAT(o, 0x84, u32);                                \
+    *(u32 *)&plr_lastpos.z = UAT(o, 0x88, u32);                                \
+    UAT(o, 0x8c, u32) = UAT(o, 0x80, u32);                                     \
+    UAT(o, 0x90, u32) = UAT(o, 0x84, u32);                                     \
+    UAT(o, 0x94, u32) = UAT(o, 0x88, u32);                                     \
+    UAT(o, 0x68, u32) = *(u32 *)&v000.x;                                       \
+    UAT(o, 0x6c, u32) = *(u32 *)&v000.y;                                       \
+    UAT(o, 0x70, u32) = *(u32 *)&v000.z;                                       \
+    if (UAT(o, 0x15d0, i32) != 0) {                                            \
+      if (FUN_005e22c0((Unk5e22c0 *)o, 2) == 0)                                \
+        UAT(o, 0x15d0, i32) = 0;                                               \
+    }                                                                          \
+    if (UAT(o, 0x15d0, i32) == 0)                                              \
+      UAT(o, 0x15d0, void *) =                                                 \
+          FUN_005e2220(UAT(WORLD_, 0x4784, Unk5e2220Table *), (Unk5e22c0 *)o,  \
+                       UAT(o, 0x3ec, i32), UAT(o, 0x3f0, u8), 2, 0);           \
+    if (UAT(o, 0x15d0, i32) != 0)                                              \
+      GameObjectSetCanUse(go,                                                  \
+                          UAT(UAT(o, 0x15d0, char *),                          \
+                              4 + (UAT(o, 0x3f0, u8) == 0) * 4, void *),       \
+                          6, 0, 1.0f);                                         \
+    loc[0] = UAT(o, 0x80, u32);                                                \
+    loc[1] = UAT(o, 0x84, u32);                                                \
+    loc[2] = UAT(o, 0x88, u32);                                                \
+    hit = FUN_005e09e0(o, WORLD_, (f32 *)loc, 0, 0, &out, 0, 0, 0);            \
+    if (hit != 0)                                                              \
+      FUN_005e1230(o, hit, (f32 *)loc, out);                                   \
+    FUN_006b6c40(UAT(WORLD_, 0x2bf8, AISYS_s *), o, o + 0x290, 0xff, 1);       \
+    return 1;                                                                  \
+  }
+
+// STUB: LEGOBATMAN 0x00411890
+i32 FUN_00411890(GameObject_s *go) {
+  char *o = (char *)go;
+  char *e = UAT(o, 0x418, char *);
+  u32 *tp;
+  i32 hit, out;
+  u32 loc[3];
+  if (e != 0) {
+    if (UAT(o, 0x15ca, u8) == 9) {
+      tp = (u32 *)(e + 4);
+      TAIL_411890(tp)
+    }
+  } else {
+    char *s = UAT(o, 4, char *);
+    if (UAT(UAT(s, 0x15c, char *), UAT(s, 0x160, u8) * 4, u32) &
+        UAT(s, 0x1fc, u32) & 0x1000000) {
+      tp = (u32 *)(UAT(UAT(s, 0x15c, char *), (UAT(s, 0x160, u8) == 0) + 0x10,
+                       u8) *
+                       0x5c +
+                   4 + UAT(UAT(s, 0x158, char *), 0x7c, char *));
+      TAIL_411890(tp)
+    }
+  }
+  return 0;
+}
+
+// STUB: LEGOBATMAN 0x00413470
+i32 FUN_00413470(void *self, void *p2, void *p3) {
+  char *go = UAT(p2, 0, char *);
+  if (UAT(go, 0x15d4, f32) <= g_unk00935990) {
+    u8 idx = UAT(self, 0x160, u8);
+    char *tbl = UAT(self, 0x15c, char *);
+    char *base = UAT(UAT(self, 0x158, char *), 0x7c, char *);
+    char *a = base + UAT(tbl, idx + 0x10, u8) * 0x5c;
+    char *b = base + UAT(tbl, (idx == 0) + 0x10, u8) * 0x5c;
+    if (UAT(tbl, idx * 4, u32) & 0x800) {
+      u32 *s = (u32 *)(a + 4);
+      UAT(self, 0x104, u32) = s[0];
+      UAT(self, 0x108, u32) = s[1];
+      UAT(self, 0x1f0, u32) |= 0x800000;
+      UAT(self, 0x10c, u32) = s[2];
+      goto done;
+    }
+    if (FUN_0044c150((GameObject_s *)go, (TeleportNodeView *)b, 0,
+                     FUN_00411890))
+      return 1;
+    if (UAT(go, 0x15d0, i32) != 0) {
+      if (FUN_005e22c0((Unk5e22c0 *)go, 2) == 0)
+        UAT(go, 0x15d0, i32) = 0;
+    }
+    if (UAT(go, 0x15d0, i32) == 0) {
+      UAT(go, 0x15d0, void *) =
+          FUN_005e2220(UAT(WORLD_, 0x4784, Unk5e2220Table *), (Unk5e22c0 *)go,
+                       UAT(go, 0x3ec, i32), UAT(go, 0x3f0, u8), 2, 0);
+    }
+    if (UAT(go, 0x15d0, i32) == 0)
+      return FUN_004121f0(self, p2, p3);
+    {
+      void *other = UAT(UAT(go, 0x15d0, char *),
+                        4 + (UAT(self, 0x160, u8) == 0) * 4, void *);
+      BugPitPos pos;
+      if (UAT(go, 0x9db, i8) == g_unk0096048c &&
+          (other == UAT(go, 0x9bc, void *) || other == 0)) {
+        pos.x = UAT(go, 0x5c, f32);
+        pos.y = UAT(go, 0x950, f32);
+        pos.z = UAT(go, 0x64, f32);
+        if (BugPitPosInCylinder(&pos, (BugPitCyl *)b) != 0)
+          return 0;
+      }
+      pos = *(BugPitPos *)(b + 4);
+      pos.y = pos.y - (UAT(go, 0x194, f32) - UAT(go, 0x60, f32));
+      StartBigJump((GameObject_s *)go, (nuvec_s *)&pos, 0, g_unk00935980, 1.0f,
+                   0, 0);
+      if (UAT(go, 0x9db, i8) == 0x1f) {
+        if (other != 0) {
+          i16 h = UAT(other, 0x44, i16) + (i16)0x8000;
+          UAT(go, 0x5a, i16) = h;
+          UAT(go, 0x58, i16) = h;
+          UAT(go, 0x246, i16) = h;
+        }
+        UnkAISet((UnkAIResetView *)go, (u32)b, 0, 9);
+        f32 d = NuVecDist(g_unk0093598c == 0 ? (nuvec_s *)(go + 0x80)
+                                             : (nuvec_s *)(a + 4),
+                          (nuvec_s *)&pos, 0);
+        if (0.0f < g_unk00935984) {
+          d = NuFdiv(
+              d, g_unk00935984 *
+                     UAT(UAT(UAT(go, 0x54, char *), 0x24, char *), 0xb0, f32));
+          UAT(go, 0x998, f32) = d;
+          if (d < g_unk00935988)
+            UAT(go, 0x998, f32) = g_unk00935988;
+        }
+      }
+    }
+  }
+  UAT(self, 0x104, i32) = UAT(p2, 0x5c, i32);
+  UAT(self, 0x108, i32) = UAT(p2, 0x60, i32);
+  UAT(self, 0x10c, i32) = UAT(p2, 0x64, i32);
+done:
+  UAT(self, 0x110, f32) = 0.0f;
+  UAT(p2, 0x25e, u16) |= 0x2000;
+  return 1;
+}
+
+// STUB: LEGOBATMAN 0x00413cf0
+i32 FUN_00413cf0(void *self, void *unused, void *p3) {
+  char *go = UAT(p3, 0, char *);
+  char *n =
+      UAT(UAT(go, 0x3ec, char *), (UAT(go, 0x3f0, u8) == 0) + 0x10, u8) * 0x5c +
+      UAT(UAT(go, 0x3e8, char *), 0x7c, char *);
+  i8 t = UAT(go, 0x9db, i8);
+  char *tg;
+  char *p;
+  char *c;
+  f32 d1, d2, zero;
+  if (t == 0x46 || t == 0x6b || t == 0x6c) {
+    GameObjectSetCanUse((GameObject_s *)go, UAT(go, 0x9bc, void *), 1, 0x32,
+                        0.0f);
+    if (NuSpecialExistsFn((nuhspecial_s *)(UAT(go, 0x9bc, char *) + 0x17c)) !=
+        0) {
+      p = UAT(go, 0x15d8, char *);
+      c = go + 0x80;
+      if (NuFabs(UAT(p, 8, f32) - UAT(n, 8, f32)) >
+          UAT(p, 0x14, f32) + UAT(n, 0x14, f32)) {
+        d1 = NuVecDistSqr((nuvec_s *)c, (nuvec_s *)(p + 4), 0);
+        d2 = NuVecDistSqr((nuvec_s *)c, (nuvec_s *)(n + 4), 0);
+      } else {
+        d1 = NuVecXZDistSqr((nuvec_s *)c, (nuvec_s *)(p + 4), 0);
+        d2 = NuVecXZDistSqr((nuvec_s *)c, (nuvec_s *)(n + 4), 0);
+      }
+      if (d1 > UAT(UAT(go, 0x15d8, char *), 0x14, f32) + g_unk00851018 &&
+          d2 > UAT(n, 0x14, f32) + g_unk00851018) {
+        UAT(go, 0x15cb, u8) = 1;
+        UAT(UAT(go, 0x112c, char *), 4, u32) |= g_unk0095f730;
+        UAT(go, 0x3a0, f32) = 0.0f;
+        UAT(go, 0x394, u32) = UAT(go, 0x5c, u32);
+        UAT(go, 0x398, u32) = UAT(go, 0x60, u32);
+        UAT(go, 0x39c, u32) = UAT(go, 0x64, u32);
+        return 1;
+      }
+      zero = 0.0f;
+      if (UAT(go, 0x15cb, u8) != 0) {
+        tg = UAT(go, 0x418, char *);
+        UAT(go, 0x394, u32) = UAT(tg, 4, u32);
+        UAT(go, 0x398, u32) = UAT(tg, 8, u32);
+        UAT(go, 0x3a0, f32) = zero;
+        UAT(go, 0x39c, u32) = UAT(tg, 0xc, u32);
+        UAT(UAT(go, 0x112c, char *), 8, u32) |= g_unk0095f728;
+        UnkAISet((UnkAIResetView *)go, UAT(go, 0x418, u32), 0, 0);
+        UAT(go, 0x15cb, u8) = 0;
+        return 1;
+      }
+      if (zero <= UAT(go, 0x15d4, f32)) {
+        UAT(UAT(go, 0x112c, char *), 4, u32) |= g_unk0095f730;
+      follow_self:
+        UAT(go, 0x3a0, f32) = zero;
+        UAT(go, 0x394, u32) = UAT(go, 0x5c, u32);
+        UAT(go, 0x398, u32) = UAT(go, 0x60, u32);
+        UAT(go, 0x39c, u32) = UAT(go, 0x64, u32);
+        return 1;
+      }
+    } else {
+      tg = UAT(go, 0x418, char *);
+      if (UAT(tg, 8, f32) <= UAT(UAT(go, 0x15d8, char *), 8, f32)) {
+        if ((UAT(go, 0x1310, u32) & 0x400) == 0) {
+          UAT(go, 0x3a0, f32) = 0.0f;
+          UAT(go, 0x394, u32) = UAT(go, 0x5c, u32);
+          UAT(go, 0x398, u32) = UAT(go, 0x60, u32);
+          UAT(go, 0x15be, u8) = 2;
+          UAT(go, 0x39c, u32) = UAT(go, 0x64, u32);
+          return 1;
+        }
+      } else {
+        if (FUN_005adb00((TechnoView_005adb00 *)go) == 0) {
+          UAT(go, 0x15be, u8) = 1;
+          goto follow_self;
+        }
+        tg = UAT(go, 0x418, char *);
+      }
+      UAT(go, 0x394, u32) = UAT(tg, 4, u32);
+      UAT(go, 0x398, u32) = UAT(tg, 8, u32);
+      UAT(go, 0x3a0, f32) = 0.0f;
+      UAT(go, 0x39c, u32) = UAT(tg, 0xc, u32);
+      UAT(UAT(go, 0x112c, char *), 8, u32) |= g_unk0095f728;
+      UnkAISet((UnkAIResetView *)go, UAT(go, 0x418, u32), 0, 0);
+      return 1;
+    }
+  }
+  UnkAIReset((UnkAIResetView *)go);
+  return 0;
+}
+
+f32 NuVecXZDist(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
+i32 NuRndrLine3d(void *vertices, i32 a, i32 b);
+// GLOBAL: LEGOBATMAN 0x008513a0
+extern const f64 g_unk008513a0;
+// GLOBAL: LEGOBATMAN 0x00851568
+extern const f64 g_unk00851568;
+
+#define LF(i) (*(f32 *)&L[i])
+
+// STUB: LEGOBATMAN 0x004148f0
+void FUN_004148f0(f32 *pos, f32 size, f32 *tgt, u32 flags, u32 col) {
+  f32 d[3];
+  u32 L[16];
+  f32 sx, y, z, dist;
+  if (flags != 0) {
+    dist = NuVecXZDist((nuvec_s *)tgt, (nuvec_s *)pos, (nuvec_s *)d);
+    if (0.0f < dist) {
+      d[0] = d[0] / dist;
+      d[2] = d[2] / dist;
+    }
+    L[1] = ((u32 *)pos)[1];
+    L[0] = ((u32 *)pos)[0];
+    L[2] = ((u32 *)pos)[2];
+    L[10] = ((u32 *)tgt)[1];
+    L[9] = ((u32 *)tgt)[0];
+    L[11] = ((u32 *)tgt)[2];
+    L[6] = col;
+    L[15] = col;
+    NuRndrLine3d(L, 0, 0);
+    NuVecScale((nuvec_s *)L, (nuvec_s *)d, size * (f32)g_unk00851018);
+    LF(1) = 0.0f;
+    NuVecAdd((nuvec_s *)L, (nuvec_s *)L, (nuvec_s *)pos);
+    L[10] = ((u32 *)pos)[1];
+    LF(9) = pos[0] + size * d[2] * (f32)g_unk00851018;
+    LF(11) = pos[2] - d[0] * size * (f32)g_unk00851018;
+    NuRndrLine3d(L, 0, 0);
+    L[10] = ((u32 *)pos)[1];
+    LF(9) = pos[0] - size * d[2] * (f32)g_unk00851018;
+    LF(11) = size * d[0] * (f32)g_unk00851018 + pos[2];
+    NuRndrLine3d(L, 0, 0);
+    z = LF(2);
+    y = LF(1);
+    if (flags & 2) {
+      sx = LF(0);
+      NuVecScale((nuvec_s *)L, (nuvec_s *)d, size);
+      LF(1) = 0.0f;
+      NuVecAdd((nuvec_s *)L, (nuvec_s *)L, (nuvec_s *)pos);
+      LF(10) = y;
+      LF(9) = sx + size * d[2] * (f32)g_unk00851018;
+      LF(11) = z - d[0] * size * (f32)g_unk00851018;
+      NuRndrLine3d(L, 0, 0);
+      LF(10) = y;
+      LF(9) = sx - size * d[2] * (f32)g_unk00851018;
+      LF(11) = size * d[0] * (f32)g_unk00851018 + z;
+      NuRndrLine3d(L, 0, 0);
+      return;
+    }
+    if (flags & 4) {
+      LF(9) = LF(0) + size * d[2] * (f32)g_unk008513a0;
+      sx = LF(0);
+      LF(10) = LF(1);
+      LF(11) = LF(2) - d[0] * size * (f32)g_unk008513a0;
+      NuRndrLine3d(L, 0, 0);
+      LF(9) = sx - size * d[2] * (f32)g_unk008513a0;
+      LF(11) = size * d[0] * (f32)g_unk008513a0;
+    } else if (flags & 8) {
+      LF(9) = LF(0) + size * d[2] * (f32)g_unk008513a0;
+      sx = LF(0);
+      LF(10) = LF(1);
+      LF(11) = LF(2) - d[0] * size * (f32)g_unk008513a0;
+      NuRndrLine3d(L, 0, 0);
+      LF(9) = sx - size * d[2] * (f32)g_unk008513a0;
+      LF(11) = size * d[0] * (f32)g_unk008513a0;
+    } else if (flags & 0x10) {
+      LF(10) = LF(1);
+      LF(9) = LF(0) + size * d[2] * (f32)g_unk008513a0;
+      sx = LF(0);
+      LF(11) = LF(2) - d[0] * size * (f32)g_unk008513a0;
+      NuRndrLine3d(L, 0, 0);
+      LF(9) = sx - size * d[2] * (f32)g_unk008513a0;
+      LF(11) = size * d[0] * (f32)g_unk008513a0;
+    } else {
+      if ((flags & 0x40) == 0)
+        return;
+      LF(9) = size * d[2] * (f32)g_unk008513a0 + LF(0);
+      sx = LF(0);
+      LF(10) = LF(1);
+      LF(11) = LF(2) - d[0] * size * (f32)g_unk00851568;
+      NuRndrLine3d(L, 0, 0);
+      LF(9) = sx - size * d[2] * (f32)g_unk008513a0;
+      LF(11) = size * d[0] * (f32)g_unk00851568;
+    }
+    LF(11) = LF(11) + z;
+    LF(10) = y;
+    NuRndrLine3d(L, 0, 0);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00414f80
 void BuildObjectStateFlags(void *obj) {
   void *s = UAT(obj, 0x54, void *);
@@ -76,6 +478,91 @@ void BuildObjectStateFlags(void *obj) {
   u16 idx = DAT_009618fc;
   if ((short)idx != -1 && UAT(UAT(d, 0xc, void *), (short)idx * 4, i32) != 0)
     UAT(obj, 0x48c, u32) |= 0x1000000;
+}
+
+i32 RotDiff(u16 current, u16 target);
+void *FUN_005e2180(void *t, void *id, u8 b, i32 c, u8 d);
+// GLOBAL: LEGOBATMAN 0x008515ec
+extern const f32 g_unk008515ec;
+// GLOBAL: LEGOBATMAN 0x00851344
+extern const f32 g_unk00851344;
+
+// STUB: LEGOBATMAN 0x004151c0
+void FUN_004151c0(void *ent) {
+  u8 *grp;
+  i32 gi;
+  if (ent != 0 && UAT(ent, 0x2bf8, void *) != 0 &&
+      (grp = UAT(UAT(ent, 0x2bf8, void *), 0x21c, u8 *)) != 0) {
+    gi = 0;
+    if (*grp != 0) {
+      f32 v[9];
+      i32 out;
+      f64 half = g_unk00851018;
+      v[6] = g_unk008515ec;
+      v[3] = g_unk00851344;
+      do {
+        void *o = UAT(UAT(grp, 4, void *), gi * 4, void *);
+        if (o != 0) {
+          u8 *e = UAT(o, 0x80, u8 *);
+          i32 k = 0;
+          if (UAT(o, 0x12, i16) != 0) {
+            do {
+              u16 j = 0;
+              do {
+                if ((UAT(e, j * 4, u32) & 0x1000000) != 0) {
+                  u8 flag;
+                  char *pb = UAT(o, 0x7c, char *);
+                  char *a = pb + e[0x11] * 0x5c;
+                  char *b = pb + e[0x10] * 0x5c;
+                  v[0] = (UAT(a, 4, f32) + UAT(b, 4, f32)) * half;
+                  v[1] = (UAT(a, 8, f32) + UAT(b, 8, f32)) * half;
+                  v[2] = (UAT(a, 0xc, f32) + UAT(b, 0xc, f32)) * half;
+                  flag = 0;
+                  v[7] = (UAT(a, 0x18, f32) + UAT(b, 0x18, f32)) * half;
+                  v[4] = (UAT(a, 0x20, f32) + UAT(b, 0x20, f32)) * half;
+                  v[5] = v[3];
+                  v[8] = v[6];
+                  if (FUN_005e09e0(0, ent, &v[0], &v[6], &v[3], &out, 0, 0,
+                                   0) != 0 &&
+                      RotDiff(UAT(e, 0x12, u16), out) < 0)
+                    flag = 1;
+                  v[0] = UAT(b, 4, f32);
+                  v[1] = UAT(b, 8, f32);
+                  v[2] = UAT(b, 0xc, f32);
+                  v[7] = UAT(b, 0x18, f32);
+                  v[4] = UAT(b, 0x20, f32);
+                  i32 r1 =
+                      FUN_005e09e0(0, ent, &v[0], &v[6], &v[3], &out, 0, 0, 0);
+                  v[0] = UAT(a, 4, f32);
+                  v[1] = UAT(a, 8, f32);
+                  v[2] = UAT(a, 0xc, f32);
+                  v[7] = UAT(a, 0x18, f32);
+                  v[4] = UAT(a, 0x20, f32);
+                  i32 r2 =
+                      FUN_005e09e0(0, ent, &v[0], &v[6], &v[3], &out, 0, 0, 0);
+                  void *n =
+                      FUN_005e2180(UAT(ent, 0x4784, void *), e, 0xff, r1, 2);
+                  half = g_unk00851018;
+                  if (n != 0) {
+                    UAT(n, 0xe, u8) = flag;
+                    UAT(n, 8, i32) = r2;
+                  }
+                  j = 0xff;
+                }
+                j++;
+                v[6] = g_unk008515ec;
+                v[3] = g_unk00851344;
+              } while (j < 2);
+              k++;
+              e += 0x28;
+            } while (k < UAT(o, 0x12, u16));
+          }
+        }
+        grp = UAT(UAT(ent, 0x2bf8, void *), 0x21c, u8 *);
+        gi++;
+      } while (gi < grp[0]);
+    }
+  }
 }
 
 extern u32 LEGO_AIPATHCNX_VARIANT_FLAG0, LEGO_AIPATHCNX_VARIANT_FLAG1;

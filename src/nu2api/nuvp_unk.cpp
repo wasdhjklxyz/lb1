@@ -2,6 +2,7 @@
 
 #include "nu2api_types.h"
 #include "nucore/common.h"
+#include "numath/nuvec.h"
 #include <stddef.h>
 
 typedef struct PC_SPECIAL_PROJECTION_ADJUST { // size 0x10
@@ -558,6 +559,247 @@ void FUN_0071b8c0(i32 *pos, f32 *uv, i32 count, u32 colour, void *material) {
   FUN_006ef210();
 }
 
+#define SET_COLOUR_INLINE(col)                                                 \
+  if (g_unk029dcc13) {                                                         \
+    *(u32 *)&g_unk029dcd34->vertex_ptr->c =                                    \
+        (((col) & 0xff) << 16) + ((col) & 0xff000000) +                        \
+        (((col) >> 16) & 0xff) + ((col) & 0xff00);                             \
+  } else {                                                                     \
+    *(u32 *)&g_unk029dcd34->vertex_ptr->c =                                    \
+        (((col) & 0xfe) << 15) + ((col) & 0xff000000) +                        \
+        (((col) >> 1) & 0x7f00) + (((col) >> 17) & 0x7f);                      \
+  }
+
+f32 FUN_006fd120(i32 angle);
+
+// STUB: LEGOBATMAN 0x0071bbf0
+void NuRndrSphereMtx(void *matrix, u32 colour, i32 segments, void *material) {
+  f32 step = (f32)(65536.0 / segments);
+  f32 theta = 0.0f;
+  i32 ring;
+  i32 i;
+  i32 half;
+  FUN_006f5cc0(15, 5, material, matrix);
+  half = segments / 2;
+  for (ring = 0; ring < half; ++ring) {
+    i32 t = (i32)theta;
+    f32 sin_theta = FUN_006fd120(t);
+    f32 cos_theta = FUN_006fd120(t + 0x4000);
+    f32 angle = 0.0f;
+    for (i = 0; i <= segments; ++i) {
+      i32 a = (i32)angle;
+      f32 radius = FUN_006fd120(a);
+      SET_COLOUR_INLINE(colour)
+      g_unk029dcd34->vertex_ptr->x = radius * sin_theta;
+      g_unk029dcd34->vertex_ptr->y = FUN_006fd120(a + 0x4000);
+      g_unk029dcd34->vertex_ptr->z = radius * cos_theta;
+      g_unk029dcd34->vertex_ptr++;
+      g_unk029dcd38++;
+      angle += step;
+    }
+    theta += step;
+  }
+  FUN_006ef240();
+  theta = step;
+  for (ring = 1; ring < half; ++ring) {
+    i32 t = (i32)theta;
+    f32 radius = FUN_006fd120(t);
+    f32 y = FUN_006fd120(t + 0x4000);
+    f32 angle = 0.0f;
+    FUN_006f5cc0(15, 5, material, matrix);
+    for (i = 0; i <= segments; ++i) {
+      i32 a;
+      SET_COLOUR_INLINE(colour)
+      a = (i32)angle;
+      g_unk029dcd34->vertex_ptr->x = FUN_006fd120(a) * radius;
+      g_unk029dcd34->vertex_ptr->y = y;
+      g_unk029dcd34->vertex_ptr->z = FUN_006fd120(a + 0x4000) * radius;
+      g_unk029dcd34->vertex_ptr++;
+      g_unk029dcd38++;
+      angle += step;
+    }
+    FUN_006ef240();
+    theta += step;
+  }
+}
+
+struct __declspec(align(16)) BoxCorner {
+  f32 x, y, z, w;
+};
+struct BoxMtx {
+  f32 m[16];
+};
+extern u16 g_unk00897b18[36];
+extern u16 cubeEdgeIndices[24];
+extern void *g_unk029e3c5c;
+void NuVecMtxTransform(BoxCorner *out, BoxCorner *v, BoxMtx *m);
+
+// STUB: LEGOBATMAN 0x0071c380
+void FUN_0071c380(NUVEC *min, NUVEC *max, BoxMtx *matrix, u32 colour) {
+  BoxCorner corners[8];
+  BoxMtx copy;
+  i32 i;
+  corners[0].x = min->x;
+  corners[0].y = min->y;
+  corners[0].z = min->z;
+  corners[0].w = 1.0f;
+  corners[1].x = min->x;
+  corners[1].y = max->y;
+  corners[1].z = min->z;
+  corners[1].w = 1.0f;
+  corners[2].x = max->x;
+  corners[2].y = max->y;
+  corners[2].z = min->z;
+  corners[2].w = 1.0f;
+  corners[3].x = max->x;
+  corners[3].y = min->y;
+  corners[3].z = min->z;
+  corners[3].w = 1.0f;
+  corners[4].x = min->x;
+  corners[4].y = min->y;
+  corners[4].z = max->z;
+  corners[4].w = 1.0f;
+  corners[5].x = min->x;
+  corners[5].y = max->y;
+  corners[5].z = max->z;
+  corners[5].w = 1.0f;
+  corners[6].x = max->x;
+  corners[6].y = max->y;
+  corners[6].z = max->z;
+  corners[6].w = 1.0f;
+  corners[7].x = max->x;
+  corners[7].y = min->y;
+  corners[7].z = max->z;
+  corners[7].w = 1.0f;
+  for (i = 0; i < 8; ++i) {
+    corners[i].w = 1.0f;
+    copy.m[0] = matrix->m[0];
+    copy.m[1] = matrix->m[1];
+    copy.m[2] = matrix->m[2];
+    copy.m[3] = matrix->m[3];
+    copy.m[4] = matrix->m[4];
+    copy.m[5] = matrix->m[5];
+    copy.m[6] = matrix->m[6];
+    copy.m[7] = matrix->m[7];
+    copy.m[8] = matrix->m[8];
+    copy.m[9] = matrix->m[9];
+    copy.m[10] = matrix->m[10];
+    copy.m[11] = matrix->m[11];
+    copy.m[12] = matrix->m[12];
+    copy.m[13] = matrix->m[13];
+    copy.m[14] = matrix->m[14];
+    copy.m[15] = matrix->m[15];
+    NuVecMtxTransform(&corners[i], &corners[i], &copy);
+  }
+  FUN_006f5cc0(12, 5, g_unk029e3c5c, 0);
+  i32 off = 0;
+  do {
+    u16 idx = *(u16 *)((u8 *)g_unk00897b18 + off);
+    SET_COLOUR_INLINE(colour)
+    OCC_POS(&corners[(i16)idx]);
+    off += 2;
+  } while (off != 0x48);
+  FUN_006ef240();
+  FUN_006f5cc0(14, 5, g_unk029e3c5c, 0);
+  off = 0;
+  do {
+    u16 idx = *(u16 *)((u8 *)cubeEdgeIndices + off);
+    if (g_unk029dcc13) {
+      *(u32 *)&g_unk029dcd34->vertex_ptr->c = 0xffffffff;
+    } else {
+      *(u32 *)&g_unk029dcd34->vertex_ptr->c = 0xff7f7f7f;
+    }
+    OCC_POS(&corners[(i16)idx]);
+    off += 2;
+  } while (off != 0x30);
+  FUN_006ef240();
+}
+
+extern u16 g_unk00898250[36];
+extern u16 g_unk00898220[24];
+
+// STUB: LEGOBATMAN 0x0071c6c0
+void FUN_0071c6c0(BoxMtx *matrix, f32 fov, f32 aspect, f32 near_dist,
+                  f32 far_dist, u32 colour) {
+  BoxCorner corners[8];
+  BoxMtx copy;
+  i32 i;
+  i32 off;
+  i32 angle = (i32)(fov * 0.5 * 182.04444444444446);
+  corners[1].y = (f32)((f64)(FUN_006fd120(angle) * near_dist) /
+                       FUN_006fd120(angle + 0x4000));
+  corners[2].x = corners[1].y * aspect;
+  corners[7].y = far_dist / near_dist;
+  corners[0].x = -corners[2].x;
+  corners[0].y = -corners[1].y;
+  corners[0].z = near_dist;
+  corners[0].w = 1.0f;
+  corners[1].w = 1.0f;
+  corners[2].w = 1.0f;
+  corners[3].w = 1.0f;
+  corners[1].z = near_dist;
+  corners[2].z = near_dist;
+  corners[3].z = near_dist;
+  corners[4].x = corners[7].y * corners[0].x;
+  corners[4].y = corners[0].y * corners[7].y;
+  corners[4].z = corners[7].y * near_dist;
+  corners[5].x = corners[0].x * corners[7].y;
+  corners[5].y = corners[7].y * corners[1].y;
+  corners[6].x = corners[7].y * corners[2].x;
+  corners[7].y = corners[7].y * corners[0].y;
+  corners[1].x = corners[0].x;
+  corners[2].y = corners[1].y;
+  corners[3].x = corners[2].x;
+  corners[3].y = corners[0].y;
+  corners[5].z = corners[4].z;
+  corners[6].y = corners[5].y;
+  corners[6].z = corners[4].z;
+  corners[7].x = corners[6].x;
+  corners[7].z = corners[4].z;
+  for (i = 0; i < 8; ++i) {
+    corners[i].w = 1.0f;
+    copy.m[0] = matrix->m[0];
+    copy.m[1] = matrix->m[1];
+    copy.m[2] = matrix->m[2];
+    copy.m[3] = matrix->m[3];
+    copy.m[4] = matrix->m[4];
+    copy.m[5] = matrix->m[5];
+    copy.m[6] = matrix->m[6];
+    copy.m[7] = matrix->m[7];
+    copy.m[8] = matrix->m[8];
+    copy.m[9] = matrix->m[9];
+    copy.m[10] = matrix->m[10];
+    copy.m[11] = matrix->m[11];
+    copy.m[12] = matrix->m[12];
+    copy.m[13] = matrix->m[13];
+    copy.m[14] = matrix->m[14];
+    copy.m[15] = matrix->m[15];
+    NuVecMtxTransform(&corners[i], &corners[i], &copy);
+  }
+  FUN_006f5cc0(12, 5, g_unk029e3c5c, 0);
+  off = 0;
+  do {
+    u16 idx = *(u16 *)((u8 *)g_unk00898250 + off);
+    SET_COLOUR_INLINE(colour)
+    OCC_POS(&corners[(i16)idx]);
+    off += 2;
+  } while (off != 0x48);
+  FUN_006ef240();
+  FUN_006f5cc0(14, 5, g_unk029e3c5c, 0);
+  off = 0;
+  do {
+    u16 idx = *(u16 *)((u8 *)g_unk00898220 + off);
+    if (g_unk029dcc13) {
+      *(u32 *)&g_unk029dcd34->vertex_ptr->c = 0xffffffff;
+    } else {
+      *(u32 *)&g_unk029dcd34->vertex_ptr->c = 0xff7f7f7f;
+    }
+    OCC_POS(&corners[(i16)idx]);
+    off += 2;
+  } while (off != 0x30);
+  FUN_006ef240();
+}
+
 #define AXP(X, Y, Z)                                                           \
   {                                                                            \
     g_unk029dcd34->vertex_ptr->x = (X);                                        \
@@ -745,6 +987,91 @@ i32 NuRndrStrip3d(NURND_VERTEX3D *vertices, NUMTL *material, NUMTX *matrix, i32 
 // FUNCTION: LEGOBATMAN 0x0071d740
 i32 NuRndrStrip3d(void *vertices, i32 count, void *matrix, void *material) {
   return FUN_0071d6a0(vertices, material, matrix, count);
+}
+
+extern "C" f32 NuFsqrt(f32 f);
+f32 FUN_006fd120(i32 angle);
+static f32 NuCosApprox(i32 angle) { return FUN_006fd120(angle + 0x4000); }
+
+// STUB: LEGOBATMAN 0x0071d800
+void NuRndrSphere(NUVEC *centre, f32 radius, i32 colour, f32 vertical_scale) {
+  f64 radius_squared = (f64)radius * radius;
+  i32 band;
+  i32 angle;
+  for (band = 0; band < 8; ++band) {
+    f32 lower_radius =
+        radius * FUN_006fd120((band < 4 ? band : 8 - band) * 4096);
+    f32 upper_radius =
+        radius * FUN_006fd120((band < 3 ? band + 1 : 7 - band) * 4096);
+    f32 lower_y =
+        NuFsqrt((f32)(radius_squared - (f64)lower_radius * lower_radius)) *
+        vertical_scale;
+    f32 upper_y =
+        NuFsqrt((f32)(radius_squared - (f64)upper_radius * upper_radius)) *
+        vertical_scale;
+    if (band > 4) {
+      lower_y = -lower_y;
+    }
+    if (band > 3) {
+      upper_y = -upper_y;
+    }
+    lower_y = lower_y + centre->y;
+    upper_y = upper_y + centre->y;
+    for (angle = 0; angle < 65536;) {
+      f32 s = FUN_006fd120(angle);
+      f32 c = NuCosApprox(angle);
+      NuRndrLine3dDbg(centre->x + lower_radius * c, lower_y,
+                      centre->z + lower_radius * s,
+                      centre->x + upper_radius * c, upper_y,
+                      centre->z + upper_radius * s, colour);
+      angle += 2048;
+      NuRndrLine3dDbg(centre->x + lower_radius * c, lower_y,
+                      centre->z + lower_radius * s,
+                      centre->x + lower_radius * NuCosApprox(angle), lower_y,
+                      centre->z + lower_radius * FUN_006fd120(angle), colour);
+    }
+  }
+}
+
+// STUB: LEGOBATMAN 0x0071da70
+void NuRndrSphereEx(NUVEC *centre, f32 radius, i32 colour, f32 vertical_scale,
+                    i32 angle_step) {
+  f64 radius_squared = (f64)radius * radius;
+  i32 band;
+  i32 angle;
+  for (band = 0; band < 8; ++band) {
+    f32 lower_radius =
+        radius * FUN_006fd120((band < 4 ? band : 8 - band) * 4096);
+    f32 upper_radius =
+        radius * FUN_006fd120((band < 3 ? band + 1 : 7 - band) * 4096);
+    f32 lower_y =
+        NuFsqrt((f32)(radius_squared - (f64)lower_radius * lower_radius)) *
+        vertical_scale;
+    f32 upper_y =
+        NuFsqrt((f32)(radius_squared - (f64)upper_radius * upper_radius)) *
+        vertical_scale;
+    if (band > 4) {
+      lower_y = -lower_y;
+    }
+    if (band > 3) {
+      upper_y = -upper_y;
+    }
+    lower_y += centre->y;
+    upper_y += centre->y;
+    for (angle = 0; angle < 65536;) {
+      f32 s = FUN_006fd120(angle);
+      f32 c = NuCosApprox(angle);
+      NuRndrLine3dDbg(centre->x + lower_radius * c, lower_y,
+                      centre->z + lower_radius * s,
+                      centre->x + upper_radius * c, upper_y,
+                      centre->z + upper_radius * s, colour);
+      angle += angle_step;
+      NuRndrLine3dDbg(centre->x + lower_radius * c, lower_y,
+                      centre->z + lower_radius * s,
+                      centre->x + lower_radius * NuCosApprox(angle), lower_y,
+                      centre->z + lower_radius * FUN_006fd120(angle), colour);
+    }
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x0071ddc0
