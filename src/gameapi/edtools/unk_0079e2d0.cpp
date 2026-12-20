@@ -4,6 +4,7 @@
 #include "../../nu2api/nucore/common.h"
 #include "../../nu2api/nucore/numem.h"
 #include "../../nu2api/nucore/nustring.h"
+#include "../../nu2api/numath/nuinline_unk.h"
 #include "../../nu2api/numath/numtx.h"
 #include "../../nu2api/numath/numtx_inline_unk.h"
 #include "../gameapi_types.h"
@@ -24,6 +25,7 @@ struct EDSPECIALOBJECT_s {
 };
 
 void NuSpecialClear(nuhspecial_s *special) throw();
+void NuSpecialSetAppData(nuhspecial_s *sp, void *data) throw();
 i32 NuSpecialGetCollision(nuhspecial_s *sp);
 i32 NuSpecialGetVisibilityFn(nuhspecial_s *sp);
 void NuSpecialSetCollision(nuhspecial_s *sp, i32 on);
@@ -129,6 +131,7 @@ char Placeable_CurrentLedFile;
 struct EdString { // size 0x4
   char *data;     // 0x0
   EdString() : data(NULL) {}
+  void Assign(char const *text); // 0x798d60
 };
 
 class Placeable { // size 0x18
@@ -145,6 +148,17 @@ public:
         reserved_14(0) {}
   virtual ~Placeable();
   virtual Placeable *Clone(i32) const { return NULL; }
+  virtual void Reset() {}
+  virtual const char *GetName() const {
+    const char *value = name.data ? name.data + 1 : NULL;
+    return value ? value : "No Name";
+  }
+  virtual void SetName(const char *value) {}
+  virtual f32 GetRadius() const { return 1.0f; }
+  virtual void Unk18() {}
+  virtual void SetInitialTransform(const struct VuMtx *) {}
+  virtual void GetCurrentTransform(struct VuMtx *) const {}
+  virtual void SetCurrentTransform(const struct VuMtx *) {}
 };
 
 class SpecialObject : public Placeable { // size 0x24
@@ -156,6 +170,7 @@ public:
 class SceneObject : public SpecialObject { // size 0x2c
 public:
   SceneObject();
+  static void *operator new(size_t size);
   virtual ~SceneObject();
   i32 editor_owned; // 0x24
   i32 hidden;       // 0x28
@@ -190,13 +205,51 @@ public:
 
 struct SceneInstanceList : public CSList<SceneInstance> {};
 
+// The registered editor classes (saga EdClassInterface); only slot 1 is
+// evidenced here.
+class SceneClassInterface {
+public:
+  virtual void Unk00(void *object, i32 scene_id, i32 a, i32 b, i32 c, i32 d);
+  virtual void DefunctObject(void *object, i32 scene_id, i32 a, i32 b);
+};
+
+// GLOBAL: LEGOBATMAN 0x009a9340
+extern i32 g_unk009a9340;
+// GLOBAL: LEGOBATMAN 0x009a9314
+extern SceneClassInterface **g_unk009a9314;
+
 class SceneObjectHelper {
 public:
   virtual ~SceneObjectHelper();
+  virtual void Unk04();
+  virtual void Unk08();
+  virtual void Unk0c();
+  virtual void Unk10();
+  virtual void Unk14();
   virtual void DestroyObject(void *object, i32 flags);
+  virtual void Unk1c();
+  virtual void Unk20();
+  virtual void Unk24();
+  virtual void Unk28();
+  virtual void Unk2c();
+  virtual void Unk30();
+  virtual void Unk34();
+  virtual void Unk38();
+  virtual void Unk3c();
+  virtual void Unk40();
+  virtual void Unk44();
+  virtual void Unk48();
+  virtual void Unk4c();
+  virtual void ResetSlot(i32 index);
+  void ClearScene();
+  void LoadSlot(u32 slot);
+
   u32 unknown_04; // 0x04
   i32 scene_id;   // 0x08
-  u32 unknown_0c[(0x148 - 0xc) / 4];
+  u32 unknown_0c[4];
+  u32 slots_1c[32]; // 0x1c
+  u32 slots_9c[32]; // 0x9c
+  u32 unknown_11c[(0x148 - 0x11c) / 4];
   SceneInstanceList owned; // 0x148
 };
 
@@ -220,6 +273,149 @@ SceneInstance::SceneInstance() {
   visibility = 1;
 }
 
+// FUNCTION: LEGOBATMAN 0x0079e4c0
+void SceneObjectHelper::ClearScene() {
+  for (i32 index = 0; index < 32; index++) {
+    ResetSlot(index);
+    slots_1c[index] = 0;
+    slots_9c[index] = 0;
+  }
+  SceneInstance *next;
+  for (SceneInstance *instance = owned.first; instance != NULL;
+       instance = next) {
+    next = instance->next;
+    if (instance->reserved_14 != 0) {
+      g_unk02a126cd = 1;
+      i32 scene = unknown_04;
+      for (i32 index = 0; index < g_unk009a9340; index++) {
+        g_unk009a9314[index]->DefunctObject(instance, scene, 0, 0);
+      }
+      DestroyObject(instance, 0);
+      g_unk02a126cd = 0;
+    }
+  }
+  owned.Clear();
+}
+
+// GLOBAL: LEGOBATMAN 0x02a125cc
+extern ChainOwnerB *g_unk02a125cc;
+
+void *SceneObject::operator new(size_t size) {
+  return g_unk02a125cc->Alloc(size, 1, (i32) "SceneObject", 0);
+}
+
+struct PortalRefOut;
+struct RiaScene;
+i32 Unk_00719c70(RiaScene *scene);
+void Unk_00719c90(PortalRefOut *out, RiaScene *scene, i32 idx);
+
+struct SceneSlotEntry {
+  RiaScene *scene; // 0x00
+  u32 unknown_04[0x29];
+};
+
+// GLOBAL: LEGOBATMAN 0x02a1277c
+extern SceneSlotEntry g_unk02a1277c[32];
+
+// STUB: LEGOBATMAN 0x0079e570
+void SceneObjectHelper::LoadSlot(u32 slot) {
+  if (slot > 0x1f) {
+    return;
+  }
+  RiaScene *scene = g_unk02a1277c[slot].scene;
+  if (scene == NULL) {
+    return;
+  }
+  i32 count = Unk_00719c70(scene);
+  slots_9c[slot] = count;
+  slots_1c[slot] = (u32)g_unk02a125cc->Alloc(
+      count * 4, 1,
+      (i32) "c:\\tt\\legobatman1_clean\\batman_resub2\\gameapi\\edlevel\\"
+            "edspecial.cpp",
+      0x173);
+  for (i32 index = 0; index < (i32)slots_9c[slot]; index++) {
+    SceneObject *object = new SceneObject;
+    ((SceneObject **)slots_1c[slot])[index] = object;
+    Unk_00719c90((PortalRefOut *)&object->special, scene, index);
+    object->attributes = 0x12400000;
+    object->led_file = (char)slot;
+    NuSpecialSetAppData(&object->special, object);
+    i32 scene_id_copy = unknown_04;
+    for (i32 client = 0; client < g_unk009a9340; client++) {
+      g_unk009a9314[client]->Unk00(object, scene_id_copy, 0, 0, 0, 0);
+    }
+    unknown_11c[0]++;
+  }
+}
+
+struct EdClass;
+
+// theEdRegistry (0x799ce0 is NotifyDestroyObject, see unk_007994c0.cpp).
+struct EdRegistryView {
+  void NotifyDestroyObject(void *object, EdClass *object_class, i32 index,
+                           i32 flags);
+  void NotifyCreateObject(void *object, EdClass *object_class, void *source,
+                          i32 index, i32 context, i32 flags);
+};
+
+// GLOBAL: LEGOBATMAN 0x009a92f0
+extern EdRegistryView g_unk009a92f0;
+
+// STUB: LEGOBATMAN 0x0079e700
+void SceneObjectHelper::ResetSlot(i32 index) {
+  SceneInstance *following;
+  SceneInstance *instance = owned.first;
+  while (instance != NULL) {
+    following = instance->next;
+    if ((char)instance->led_file == index) {
+      g_unk02a126cd = 1;
+      g_unk009a92f0.NotifyDestroyObject(instance, (EdClass *)unknown_04, 0, 0);
+      DestroyObject(instance, 0);
+      g_unk02a126cd = 0;
+    }
+    instance = following;
+  }
+  i32 count = slots_9c[index];
+  for (i32 i = 0; i < count; i++) {
+    SceneObject *object = ((SceneObject **)slots_1c[index])[i];
+    NuSpecialSetAppData(&object->special, 0);
+    SceneObject *listed = ((SceneObject **)slots_1c[index])[i];
+    i32 scene = unknown_04;
+    for (i32 client = 0; client < g_unk009a9340; client++) {
+      g_unk009a9314[client]->DefunctObject(listed, scene, 0, 0);
+    }
+    if (object != NULL) {
+      delete object;
+    }
+    unknown_11c[0]--;
+  }
+  ChainOwnerB *pool = g_unk02a125cc;
+  char *block = (char *)slots_1c[index];
+  if (block != NULL) {
+    i32 bytes = slots_9c[index] * 4 - 1;
+    bytes = bytes & ((bytes < 1) - 1);
+    i32 size = (bytes / 32 + 1) * 32;
+    i32 rounded = size - 1;
+    rounded = rounded & ((rounded < 1) - 1);
+    i32 bucket = rounded / 32;
+    pool->Unlink(block, size);
+    if (bucket < 0x8b) {
+      ChainNodeB **buckets = pool->bucket;
+      *(ChainNodeB **)block = buckets[bucket];
+      buckets[bucket] = (ChainNodeB *)block;
+      pool->count += 1;
+      pool->bucket_count[bucket] += 1;
+    } else {
+      i32 peak = pool->Fn590ca0((ChainNodeB *)block, size);
+      if (pool->peak < peak) {
+        pool->peak = peak;
+      }
+    }
+  }
+  slots_1c[index] = 0;
+  slots_9c[index] = 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x0079eac0
 void SceneObjectHelper::DestroyObject(void *object, i32) {
   SceneInstance *instance = (SceneInstance *)object;
@@ -230,9 +426,6 @@ void SceneObjectHelper::DestroyObject(void *object, i32) {
   owned.Remove(instance);
   delete instance;
 }
-
-// GLOBAL: LEGOBATMAN 0x02a125cc
-extern ChainOwnerB *g_unk02a125cc;
 
 #define EDSPLINE_FILE                                                          \
   ((i32) "c:\\tt\\legobatman1_clean\\batman_resub2\\gameapi\\edlevel\\"        \
@@ -245,6 +438,8 @@ struct SplineKnot : public CSListLink<SplineKnot> { // size 0x50
     return g_unk02a125cc->Alloc(size, 1, (i32) "SplineKnot", 0);
   }
 
+  static void operator delete(void *memory);
+
   SplineKnot() { led_file = Placeable_CurrentLedFile; }
 
   __declspec(align(16)) VuVec position; // 0x10
@@ -253,6 +448,27 @@ struct SplineKnot : public CSListLink<SplineKnot> { // size 0x50
   SplineObject *spline;                 // 0x40
   i16 led_file;                         // 0x44
 };
+
+struct SplineKnotPool {
+  i32 count;
+  u32 unknown_04[4];
+  i32 count2;
+  u32 unknown_18[(0x260 - 0x18) / 4 - 0];
+  void *head; // 0x260
+
+  void Unlink(char *arg, i32 unused);
+  void Delete(void *memory) {
+    Unlink((char *)memory, 0x60);
+    *(void **)memory = head;
+    head = memory;
+    count += 1;
+    count2 += 1;
+  }
+};
+
+inline void SplineKnot::operator delete(void *memory) {
+  ((SplineKnotPool *)g_unk02a125cc)->Delete(memory);
+}
 
 struct SplineKnotList : public CSList<SplineKnot> {
   ~SplineKnotList() throw();
@@ -269,9 +485,32 @@ public:
   VuVec *points;   // 0x14
 };
 
+// An alternative, flat point array: i16 count at +0, 12-byte points at +8.
+struct SplinePointArray {
+  i16 count; // 0x00
+  i16 unknown_02;
+  u32 unknown_04;
+  NUVEC *points; // 0x08
+};
+
 struct SplinePointList : public CSList<SplinePointBlock> {
+  i32 Count() {
+    i32 total = 0;
+    if (array != NULL) {
+      total = array->count;
+    } else {
+      for (SplinePointBlock *block = first; block != NULL;
+           block = block->next) {
+        total += block->point_count;
+      }
+    }
+    return total;
+  }
   void AddPoint(VuVec &point);
   void Clear();
+  i32 GetPoint(i32 index, VuVec &point);
+
+  SplinePointArray *array; // 0x0c
 };
 
 f32 BezierLineLength(VuVec &start, VuVec &first_control, VuVec &end,
@@ -281,12 +520,21 @@ void BezierLinePos(VuVec &result, VuVec &start, VuVec &first_control,
 
 class SplineObject { // size unknown
 public:
-  u32 unknown_00[6];      // 0x00
+  virtual ~SplineObject();
+  virtual void Unk04();
+  virtual void Unk08();
+  virtual void Unk0c();
+  virtual void SetName(void *name);
+  i16 scene_id;           // 0x04
+  char led_file;          // 0x06
+  u32 attributes;         // 0x08
+  u32 unknown_0c[3];      // 0x0c
   SplineObject *next;     // 0x18
   SplineObject *previous; // 0x1c
   SplineKnotList knots;   // 0x20
   SplinePointList points; // 0x2c
-  u32 unknown_38[6];      // 0x38
+  u32 unknown_3c;         // 0x3c
+  VuVec centre;           // 0x40
   f32 step;               // 0x50
   f32 height;             // 0x54
   i32 drop;               // 0x58
@@ -305,6 +553,7 @@ public:
   void GenBezierPoints();
   void GenLinearPoints();
   void ReverseKnots();
+  void GenPointsAndCentre();
 };
 
 // Editor streams (saga edlevelall.h); LB1's EdStream is 0x24 bytes.
@@ -471,23 +720,43 @@ struct ClassObject { // size 0xc
 
 struct SplineObjectList : public CSList<SplineObject> {};
 
-struct SplineHelper { // size 0x18
-  void *vtable;
-  EdClass *object_class;
-  SplineObjectList objects; // 0x08
-  i32 auto_generate_points; // 0x14
+struct SplineHelper { // size 0x20
+  virtual void Unk00();
+  virtual void Unk04();
+  virtual void Unk08();
+  virtual void Unk0c();
+  virtual void Unk10();
+  virtual SplineObject *CreateObject(i32 a, i32 b, i32 c);
+  virtual void DestroyObject(void *object, i32 flags);
+  virtual void Unk1c();
+  virtual void Unk20();
+  virtual void Unk24(void *object, i32 flags);
+
+  EdClass *object_class; // 0x04
+  u32 unknown_08;
+  SplineObjectList objects; // 0x0c
+  i32 auto_generate_points; // 0x18
+  u32 unknown_1c;
 
   void SerialiseObject(EdStream &stream, void *object);
+  void LoadSceneSplines(u32 slot);
+  void ClearLevel(i32 level);
 };
 
 struct KnotHelper { // size 0x14
-  void *vtable;
+  virtual void Unk00();
+  virtual void Unk04();
+  virtual void Unk08();
+  virtual void Unk0c();
+  virtual void Unk10();
+  virtual void Unk14();
   EdClass *object_class;
 
   void *GetNextObject(void *current);
+  virtual void DestroyObject(void *object, i32 flags);
 };
 
-// GLOBAL: LEGOBATMAN 0x009a94b4
+// GLOBAL: LEGOBATMAN 0x009a94b0
 extern SplineHelper theSplineHelper;
 // GLOBAL: LEGOBATMAN 0x009a94d0
 extern KnotHelper theKnotHelper;
@@ -504,6 +773,29 @@ SplinePointBlock::SplinePointBlock(i32 requested_capacity) {
   capacity = requested_capacity;
   points = (VuVec *)g_unk02a125cc->Alloc(requested_capacity * sizeof(VuVec), 1,
                                          EDSPLINE_FILE, 0x10b);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079ed00
+i32 SplinePointList::GetPoint(i32 index, VuVec &point) {
+  if (array != NULL) {
+    if (index >= 0 && index < array->count) {
+      NUVEC *source = &array->points[index];
+      *(NUVEC *)&point = *source;
+      return 1;
+    }
+  } else {
+    for (SplinePointBlock *block = first; block != NULL; block = block->next) {
+      if (index < block->point_count) {
+        VuVec *source = &block->points[index];
+        point.x = source->x;
+        point.y = source->y;
+        point.z = source->z;
+        point.w = source->w;
+        return 1;
+      }
+    }
+  }
+  return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x0079eea0
@@ -684,6 +976,153 @@ void EdRefSpline::SetMemberData(void *object, i32 requested_type, void *data,
   }
 }
 
+static inline void VuVecCopy(VuVec &destination, const VuVec &source) {
+  destination.x = source.x;
+  destination.y = source.y;
+  destination.z = source.z;
+  destination.w = source.w;
+}
+
+struct EdRefKnot : EdRef {
+  void SetMemberData(void *object, i32 type, void *data, i32 size,
+                     i16 *changed);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079f850
+void EdRefKnot::SetMemberData(void *object, i32 requested_type, void *data,
+                              i32 data_size, i16 *) {
+  SplineKnot *knot = (SplineKnot *)object;
+  CheckType(requested_type);
+  switch (member_offset) {
+  case (i32)0x80000001:
+  case (i32)0x80000002:
+  case (i32)0x80000006:
+    return;
+  case (i32)0x80000003: {
+    VuVec *position = (VuVec *)data;
+    __declspec(align(16)) VuVec delta;
+    delta.x = position->x - knot->position.x;
+    delta.y = position->y - knot->position.y;
+    delta.z = position->z - knot->position.z;
+    VuVec &moved = knot->position;
+    moved.x += delta.x;
+    moved.y += delta.y;
+    moved.z += delta.z;
+    knot->position.w = 1.0f;
+    if (theSplineHelper.auto_generate_points && knot->spline != NULL) {
+      knot->spline->points.Clear();
+    }
+    break;
+  }
+  case (i32)0x80000004:
+    VuVecCopy(knot->in_tangent, *(VuVec *)data);
+    if (theSplineHelper.auto_generate_points && knot->spline != NULL) {
+      knot->spline->points.Clear();
+    }
+    break;
+  case (i32)0x80000005:
+    VuVecCopy(knot->out_tangent, *(VuVec *)data);
+    if (theSplineHelper.auto_generate_points && knot->spline != NULL) {
+      knot->spline->points.Clear();
+    }
+    break;
+  default:
+    EdRef::GetMemberData(object, requested_type, data, data_size);
+    return;
+  }
+}
+
+struct SceneSplineEntry { // size 0xc, read as a SplinePointArray
+  i16 point_count;        // 0x00
+  i16 unknown_02;
+  i32 name; // 0x04
+  i32 unknown_08;
+};
+
+struct SceneSplineSource {
+  u32 unknown_00[12];
+  i32 spline_count;          // 0x30
+  SceneSplineEntry *splines; // 0x34
+};
+
+// GLOBAL: LEGOBATMAN 0x009a9318
+extern i32 (*g_unk009a9318)(i32);
+
+// FUNCTION: LEGOBATMAN 0x0079f9b0
+void SplineHelper::LoadSceneSplines(u32 slot) {
+  if (unknown_1c != 0 || slot > 0x1f) {
+    return;
+  }
+  SceneSplineSource *scene = (SceneSplineSource *)g_unk02a1277c[slot].scene;
+  if (scene == NULL) {
+    return;
+  }
+  SceneSplineEntry *entry = scene->splines;
+  for (i32 index = 0; index < scene->spline_count; index++, entry++) {
+    i32 hook_result = 0;
+    if (g_unk009a9318 != NULL && object_class != NULL &&
+        (object_class->flags & 0x100000) != 0) {
+      hook_result = g_unk009a9318(6);
+    }
+    SplineObject *spline = CreateObject(0, 0, 6);
+    if (spline != NULL) {
+      Unk24(spline, hook_result);
+      spline->led_file = (char)slot;
+      spline->SetName((void *)entry->name);
+      spline->points.array = (SplinePointArray *)entry;
+      spline->attributes = 0x32000000;
+      __declspec(align(16)) VuVec first;
+      VuVec last;
+      spline->points.GetPoint(0, first);
+      i32 total = 0;
+      total = spline->points.Count();
+      spline->points.GetPoint(total - 1, last);
+      VuVec delta;
+      delta.x = first.x - last.x;
+      delta.y = first.y - last.y;
+      delta.z = first.z - last.z;
+      f32 length = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+      if (length < 0.1f) {
+        spline->closed = 1;
+      }
+      g_unk009a92f0.NotifyCreateObject(spline, object_class, 0, 0, 0, 4);
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0079fb60
+void SplineHelper::ClearLevel(i32 level) {
+  if (level != -1) {
+    SplineObject *spline = objects.first;
+    while (spline != NULL) {
+      SplineObject *next = spline->next;
+      if (spline->led_file == level) {
+        if (spline->knots.count == 0) {
+          g_unk02a126cd = 1;
+          g_unk009a92f0.NotifyDestroyObject(spline, object_class, 0, 0);
+          DestroyObject(spline, 0);
+          g_unk02a126cd = 0;
+        } else {
+          SplineKnot *knot = spline->knots.first;
+          while (knot != NULL) {
+            SplineKnot *following = knot->next;
+            i32 knot_class = (i32)theKnotHelper.object_class;
+            g_unk02a126cd = 1;
+            for (i32 index = 0; index < g_unk009a9340; index++) {
+              g_unk009a9314[index]->DefunctObject(knot, knot_class, 0, 0);
+            }
+            KnotHelper &helper = theKnotHelper;
+            helper.DestroyObject(knot, 0);
+            g_unk02a126cd = 0;
+            knot = following;
+          }
+        }
+      }
+      spline = next;
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x0079fc50
 void SplineHelper::SerialiseObject(EdStream &stream, void *object) {
   SplineObject *spline = static_cast<SplineObject *>(object);
@@ -718,6 +1157,40 @@ void SplineHelper::SerialiseObject(EdStream &stream, void *object) {
   }
 }
 
+// GLOBAL: LEGOBATMAN 0x02a1260c
+extern i32 g_unk02a1260c;
+
+// FUNCTION: LEGOBATMAN 0x0079fde0
+void SplineHelper::DestroyObject(void *object, i32) {
+  g_unk02a126cd = 1;
+  SplineObject *spline = (SplineObject *)object;
+  for (SplineObject *other = objects.first; other != NULL;
+       other = other->next) {
+    if (other == spline) {
+      if (spline->knots.count == 0) {
+        objects.Remove(spline);
+        delete spline;
+        return;
+      }
+      if (g_unk02a1260c != 0) {
+        SplineKnot *knot = spline->knots.first;
+        while (knot != NULL) {
+          SplineKnot *following = knot->next;
+          i32 knot_class = (i32)theKnotHelper.object_class;
+          g_unk02a126cd = 1;
+          for (i32 index = 0; index < g_unk009a9340; index++) {
+            g_unk009a9314[index]->DefunctObject(knot, knot_class, 0, 0);
+          }
+          KnotHelper &helper = theKnotHelper;
+          helper.DestroyObject(knot, 0);
+          g_unk02a126cd = 0;
+          knot = following;
+        }
+      }
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x0079ffc0
 void *KnotHelper::GetNextObject(void *current) {
   SplineKnot *next = NULL;
@@ -742,6 +1215,23 @@ void *KnotHelper::GetNextObject(void *current) {
     }
   }
   return next;
+}
+
+// STUB: LEGOBATMAN 0x007a0020
+void KnotHelper::DestroyObject(void *object, i32) {
+  SplineKnot *knot = static_cast<SplineKnot *>(object);
+  g_unk02a126cd = 1;
+  SplineObject *spline = knot->spline;
+  spline->knots.Remove(knot);
+  delete knot;
+  if (spline->knots.count == 0) {
+    g_unk02a126cd = 1;
+    g_unk009a92f0.NotifyDestroyObject(spline, theSplineHelper.object_class, 0,
+                                      0);
+    SplineHelper &helper = theSplineHelper;
+    helper.DestroyObject(spline, 0);
+    g_unk02a126cd = 0;
+  }
 }
 
 // STUB: LEGOBATMAN 0x007a00d0
@@ -861,4 +1351,203 @@ i32 ClassObject::GetAttributeData(i32 attribute, i32 requested_type, void *data,
                                               requested_type, data, data_size);
   }
   return 0;
+}
+
+struct EdViewItem : public CSListLink<EdViewItem> { // size 0x20
+  static void *operator new(size_t size) {
+    return g_unk02a125cc->Alloc(size, 1, (i32) "EdViewItem", 0);
+  }
+
+  EdViewItem() : unknown_14(0), unknown_18(0), unknown_1c(0) {}
+
+  EdString name;  // 0x08
+  u32 unknown_0c; // 0x0c
+  u32 unknown_10; // 0x10
+  u32 unknown_14; // 0x14
+  u32 unknown_18; // 0x18
+  u32 unknown_1c; // 0x1c
+};
+
+// EdString with a real destructor (0x798bb0 family); the destructor shows in
+// EdView's constructor as an unwind state.
+struct EdViewString : public EdString {
+  ~EdViewString();
+};
+
+struct EdView : public CSListLink<EdView> { // size 0x54
+  static void *operator new(size_t size) {
+    return g_unk02a125cc->Alloc(size, 1, (i32) "EdView", 0);
+  }
+
+  EdView();
+
+  EdViewString name;               // 0x08
+  EdViewItem *current;             // 0x0c
+  EdStack<EdViewItem *, 16> items; // 0x10
+};
+
+// FUNCTION: LEGOBATMAN 0x007a0da0
+EdView::EdView() {
+  EdViewItem *item = new EdViewItem;
+  item->name.Assign("View");
+  current = item;
+  items.Push(item);
+}
+
+// LB1's Placeable vtable layout (slots 3..9 as the callers below use them).
+struct EdRefPlaceable : EdRef {
+  void GetMemberData(void *object, i32 type, void *data, i32 size);
+  void SetMemberData(void *object, i32 type, void *data, i32 size,
+                     i16 *changed);
+};
+
+// FUNCTION: LEGOBATMAN 0x007a13e0
+void EdRefPlaceable::GetMemberData(void *object, i32 requested_type, void *data,
+                                   i32 data_size) {
+  Placeable *placeable = (Placeable *)object;
+  CheckType(requested_type);
+  switch (member_offset) {
+  case (i32)0x80000004: {
+    const char *object_name = placeable->GetName();
+    if (object_name != NULL) {
+      NuStrNCpy((char *)data, object_name, data_size);
+    } else {
+      NuStrNCpy((char *)data, "", data_size);
+    }
+    break;
+  }
+  case (i32)0x80000006: {
+    const char *params =
+        placeable->params.data ? placeable->params.data + 1 : NULL;
+    if (name != NULL) {
+      NuStrNCpy((char *)data, params, data_size);
+    } else {
+      NuStrNCpy((char *)data, "", data_size);
+    }
+    break;
+  }
+  case (i32)0x80000007:
+    placeable->GetCurrentTransform((VuMtx *)data);
+    break;
+  case (i32)0x80000008:
+    *(f32 *)data = placeable->GetRadius();
+    break;
+  }
+}
+
+// STUB: LEGOBATMAN 0x007a14c0
+void EdRefPlaceable::SetMemberData(void *object, i32 requested_type, void *data,
+                                   i32, i16 *) {
+  Placeable *placeable = (Placeable *)object;
+  CheckType(requested_type);
+  switch (member_offset) {
+  case (i32)0x80000004:
+    if (NuStrLen((char *)data) > 0) {
+      placeable->SetName((char *)data);
+    } else {
+      placeable->SetName(NULL);
+    }
+    break;
+  case (i32)0x80000006:
+    if (NuStrLen((char *)data) > 0) {
+      placeable->params.Assign((char *)data);
+    } else {
+      u8 *text = (u8 *)placeable->params.data;
+      if (text != NULL) {
+        g_unk02a125cc->Release((ChainNodeB *)text, *text, 0);
+        placeable->params.data = NULL;
+      }
+    }
+    break;
+  case (i32)0x80000007: {
+    f32 *m = (f32 *)data;
+    if (NuVecMagSqrInline(&m[0]) == 0.0f || NuVecMagSqrInline(&m[4]) == 0.0f ||
+        NuVecMagSqrInline(&m[8]) == 0.0f) {
+      m[0] = 1.0f;
+      m[3] = 1.0f;
+      m[1] = 0.0f;
+      m[2] = 0.0f;
+      m[4] = 0.0f;
+      m[5] = 1.0f;
+      m[7] = 1.0f;
+      m[6] = 0.0f;
+      m[8] = 0.0f;
+      m[9] = 0.0f;
+      m[10] = 1.0f;
+      m[11] = 1.0f;
+      m[15] = 1.0f;
+    }
+    placeable->SetInitialTransform((VuMtx *)data);
+    placeable->SetCurrentTransform((VuMtx *)data);
+    break;
+  }
+  }
+}
+
+// An editor object that owns a list of views (list at 0x18).
+struct EdViewOwner {
+  u32 unknown_00[6];
+  EdView *first; // 0x18
+  EdView *last;  // 0x1c
+  i32 count;     // 0x20
+
+  EdView *AddView(char const *name);
+};
+
+// FUNCTION: LEGOBATMAN 0x007a2090
+EdView *EdViewOwner::AddView(char const *name) {
+  EdView *view = new EdView;
+  view->name.Assign(name);
+  view->next = NULL;
+  view->previous = last;
+  if (last != NULL) {
+    last->next = view;
+  }
+  last = view;
+  if (first == NULL) {
+    first = view;
+  }
+  count++;
+  return view;
+}
+
+// GLOBAL: LEGOBATMAN 0x009a9234
+extern f32 g_unk009a9234; // saga: SplineMinStep
+
+// STUB: LEGOBATMAN 0x007a28d0
+void SplineObject::GenPointsAndCentre() {
+  if ((attributes & 0x2000000) == 0) {
+    if (step < g_unk009a9234) {
+      GenLinearPoints();
+    } else {
+      GenBezierPoints();
+    }
+  }
+  i32 index = 0;
+  i32 total = 0;
+  if (points.array != NULL) {
+    total = points.array->count;
+  } else {
+    for (SplinePointBlock *block = points.first; block != NULL;
+         block = block->next) {
+      total += block->point_count;
+    }
+  }
+  centre.x = 0.0f;
+  centre.y = 0.0f;
+  centre.z = 0.0f;
+  centre.w = 1.0f;
+  if (total != 0) {
+    __declspec(align(16)) VuVec point;
+    for (index = 0; index < total; index++) {
+      points.GetPoint(index, point);
+      centre.x += point.x;
+      centre.y = point.y + centre.y;
+      centre.z += point.z;
+    }
+    f32 scale = 1.0f / (f32)total;
+    centre.x = scale * centre.x;
+    centre.y = centre.y * scale;
+    centre.z = scale * centre.z;
+  }
 }
