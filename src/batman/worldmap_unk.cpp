@@ -161,8 +161,12 @@ public:
   void RenderBackground(u8 r, u8 g, u8 b, numtl_s *mtl);
 };
 
+struct WMSquareMtl;
+struct VuVec;
+
 class WorldMap : public InteractiveDisplay {
 public:
+  virtual f32 Slot17(); // 17, called by RenderFadeLayer for the quad width
   char *GetPointerSpecialName(WORLDINFO_s *world, int pointer) const;
   void InitializePerm(char *name, variptr_u *buf, variptr_u *end);
   void InitializeLevel(WORLDINFO_s *world);
@@ -179,13 +183,25 @@ public:
   void ToggleInteractive(int on, int instant); // WorldMapBase
   WMLOCATION_s *GetLocation(const void *area);
   void FUN_005c40b0(void *out, WMLOCATION_s *loc);
+  void FUN_005c4b20(VuVec *pos, f32 w, f32 h, u32 *color, WMSquareMtl *mtl,
+                    f32 depth);
   void RenderTrueHeroInfo(f32 dt);
+  void FUN_005c5070(void *c, f32 r, f32 w, i32 segs, WMMTL_s *mtl, u32 colour);
+  void FUN_005c5220(void *v, f32 r, i32 segs, WMMTL_s *mtl, u32 colour);
+  i32 FUN_005c6020(char *text, void *v, f32 s, i32 a, i32 b, i32 c, i32 d,
+                   i32 e, i32 f, i32 g);
+  void RenderSquare(const void *pos, f32 size, u32 *color, WMMTL_s *mtl,
+                    f32 depth);
+  u32 FUN_00401776(u32 a);
+  u32 FUN_004028bf(u32 a);
 
   u8 pad004[0x10 - 4];
   char level_name[0x40]; // 0x010, WorldMapBase
   u8 pad050[0x22c - 0x50];
   f32 depth; // 0x22c, InteractiveDisplay render depth
-  u8 pad230[0x338 - 0x230];
+  u8 pad230[0x2cc - 0x230];
+  WMSquareMtl *mtl2cc; // 0x2cc
+  u8 pad2d0[0x338 - 0x2d0];
   f32 f338; // 0x338
   u8 pad33c[0x344 - 0x33c];
   i32 episode_id; // 0x344, WorldMapBase
@@ -199,8 +215,9 @@ public:
   void *area954;      // 0x954
   nugscn_s *scene958; // 0x958
   u8 pad95c[0x968 - 0x95c];
-  i32 tick968[3]; // 0x968
-  u8 pad974[0x980 - 0x974];
+  i32 tick968[3];  // 0x968
+  WMMTL_s *mtl974; // 0x974
+  u8 pad978[0x980 - 0x978];
   WMBEACON_s *beacons;  // 0x980
   f32 f984;             // 0x984
   f32 f988;             // 0x988
@@ -293,6 +310,25 @@ u32 Color_00518630::Pack(u32 a) {
            ((u32)(i32)(c.g * 255.0) & 0xff))
           << 8) |
          ((u32)(i32)(c.r * 255.0) & 0xff);
+}
+
+struct Color_005186c0 {
+  char pad0[0x89c];
+  f32 r;
+  f32 g;
+  f32 b;
+  u32 Pack(u32 a);
+};
+
+// FUNCTION: LEGOBATMAN 0x005186c0
+u32 Color_005186c0::Pack(u32 a) {
+  struct C3 {
+    f32 r, g, b;
+  } c = *(C3 *)&r;
+  u8 ab = (u8)(i64)(c.b * 255.0);
+  u16 t = (u16)(ab | ((u8)a << 8));
+  return ((((u32)t << 8 | ((u32)(i64)(c.g * 255.0) & 0xff)) << 8) |
+          ((u32)(i64)(c.r * 255.0) & 0xff));
 }
 
 f32 SeekValF(f32 current, f32 target, f32 rate);
@@ -413,6 +449,37 @@ void WMSquare::FUN_0051ad50(const VuVec &pos, i32 alt, f32 alpha) {
   }
   u32 color = (((a << 8) | c) << 8 | g) << 8 | b;
   RenderSquare(p, g_unk00945f28, &color, mtl, depth);
+}
+
+extern VuVec g_unk00945f10;
+
+// STUB: LEGOBATMAN 0x0051af00
+void WorldMap::RenderFadeLayer() {
+  VuVec pos;
+  u32 color;
+  if (!(f9a8 < 0.001f)) {
+    WMSquareMtl *mtl = mtl2cc;
+    u8 bb = 0;
+    volatile u8 d = bb;
+    pos.x = (f32)(g_unk00945f10.x * 0.5);
+    pos.y = (f32)(g_unk00945f10.y * 0.5);
+    pos.z = (f32)(g_unk00945f10.z * 0.5);
+    volatile u8 al = (u8)(f9a8 * g_unk00851438);
+    i32 dyn = DynamicMaterialManager::IsDynamicMaterial((numtl_s *)mtl);
+    u8 g;
+    u8 c;
+    if (mtl != 0 && !dyn) {
+      bb = (u8)(mtl->r * 0.0);
+      g = (u8)(mtl->g * 0.0);
+      c = (u8)(mtl->b * 0.0);
+    } else {
+      c = d;
+      g = c;
+    }
+    color = (((al << 8) | c) << 8 | g) << 8 | bb;
+    f32 depth_ = depth;
+    FUN_005c4b20(&pos, Slot17(), 1.0f, &color, mtl2cc, depth_);
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x0051b2b0
@@ -583,6 +650,99 @@ i32 WorldMap::IsBeaconVisible(int index) const {
   if (loc->open || loc->complete)
     return 1;
   return 0;
+}
+
+extern u8 g_unk00945f61;
+extern u8 g_unk00945f62;
+extern i32 NuIToA(i32 value, char *buffer, i32 radix);
+
+// STUB: LEGOBATMAN 0x00518b70
+void WorldMap::RenderLocations() {
+  for (i32 i = 0; i < location_count; i++) {
+    WMBEACON_s *b = &beacons[i];
+    WMLOCATION_s *loc = b->location;
+    if (loc->area == 0 || i == current_location ||
+        (loc->open == 0 && loc->complete == 0)) {
+      continue;
+    }
+    WMMTL_s *m = mtl974;
+    f32 inv = (f32)(1.0 - b->f4);
+    volatile u8 s20 = (u8)(inv * 16.0);
+    u8 g62 = g_unk00945f62;
+    volatile u8 v14 = g62;
+    volatile u8 v18 = g62;
+    volatile u8 v1c = g62;
+    volatile u8 s24 = (u8)(inv * 95.0);
+    u8 r1, g1, b1;
+    if (m != 0 && !DynamicMaterialManager::IsDynamicMaterial((numtl_s *)m)) {
+      r1 = (u8)(((WMSquareMtl *)m)->r * (i32)v14);
+      g1 = (u8)(((WMSquareMtl *)m)->g * (i32)s24);
+      b1 = (u8)(((WMSquareMtl *)m)->b * (i32)v18);
+    } else {
+      r1 = v14;
+      b1 = r1;
+      g1 = s24;
+    }
+    u32 col1 = (((v1c << 8) | b1) << 8 | g1) << 8 | r1;
+
+    u8 g61 = g_unk00945f61;
+    volatile u8 w18 = g61;
+    volatile u8 w14 = g61;
+    volatile u8 w1c = g61;
+    u8 r2, g2, b2;
+    if (m != 0 && !DynamicMaterialManager::IsDynamicMaterial((numtl_s *)m)) {
+      r2 = (u8)(((WMSquareMtl *)m)->r * (i32)w18);
+      g2 = (u8)(((WMSquareMtl *)m)->g * (i32)s24);
+      b2 = (u8)(((WMSquareMtl *)m)->b * (i32)w14);
+    } else {
+      r2 = w18;
+      b2 = r2;
+      g2 = s24;
+    }
+    u32 col2 = (((s20 << 8) | b2) << 8 | g2) << 8 | r2;
+
+    FUN_005c5070(loc, (f32)(b->f4 * 0.35), 0.005f, 0x40, mtl974, col2);
+    FUN_005c5070(loc, (f32)(b->f4 * 0.35 - 0.005), 0.005f, 0x40, mtl974, col2);
+    f32 d1 = (f32)(depth + 0.05);
+    depth = d1;
+    volatile u8 hi;
+    if (loc9b0 != 0 && loc9b0->area != loc->area) {
+      hi = (u8)(f9b8 * 128.0);
+    } else {
+      hi = 0x80;
+    }
+    u32 haz = hi;
+    u32 c3 = loc->complete != 0 ? FUN_004028bf(haz) : FUN_00401776(haz);
+    RenderSquare(loc, 0.06f, &c3, mtl998, d1);
+    depth = (f32)(depth - 0.05);
+
+    f32 q = b->fc > 0.0f ? b->f8 / b->fc : 0.0f;
+    f32 u = (f32)(1.0 - q);
+    f32 sv = NuSinApprox((i32)((b->fc > 0.0f ? b->f8 / b->fc : 0.0f) * 360.0 *
+                               182.0444444 * 3.0)) < 0.0f
+                 ? 0.0f
+                 : NuSinApprox((i32)((b->fc > 0.0f ? b->f8 / b->fc : 0.0f) *
+                                     360.0 * 182.0444444 * 3.0));
+    f32 v = sv * u;
+    u32 c4;
+    if (loc->complete == 0) {
+      c4 = FUN_00401776((u32)(u8)(i32)(hi * v));
+    } else {
+      c4 = FUN_004028bf((u32)(u8)(i32)(hi * v));
+    }
+    RenderSquare(loc, 0.09f, &c4, mtl99c, depth);
+
+    f32 d2 = depth;
+    depth = (f32)(depth + 0.05);
+    FUN_005c5220(loc, (f32)(b->f4 * 0.35), 0x40, mtl974, col1);
+    char buf[16];
+    NuIToA(((i32)((i8)((u8 *)loc->area)[0x8f])) + 1, buf, 10);
+    depth = f988;
+    f32 s = (f32)(v * 0.012 * u + 0.03);
+    FUN_005c6020(buf, loc, s, 0, 0xff, 0xff, 0xff, hi, 0, 0);
+    depth = (f32)(d2 + 0.05);
+  }
+  depth = (f32)(depth + 0.05);
 }
 
 // FUNCTION: LEGOBATMAN 0x00519370
