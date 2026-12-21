@@ -492,7 +492,7 @@ void Titles_Init(WORLDINFO_s *world) {
     if (NuSpecialFind(world->scn140, &g_unk009ca300[i], names[i], 1) == 0)
       NuSpecialFind(world->scn148, &g_unk009ca300[i], names[i], 1);
   }
-  g_unk009ca25c = g_unk009ca260 = 1.0f;
+  g_unk009ca260 = g_unk009ca25c = 1.0f;
   if (g_unk00ab0950 != 0)
     g_unk00ab0950 = 1;
   else
