@@ -344,6 +344,16 @@ i32 __stdcall Unk_00589530(i32 a) { return 0; }
 // FUNCTION: LEGOBATMAN 0x00589540
 void Unk_00589540(void) {}
 
+// Classes of unknown name with an empty virtual destructor (vtable 0x86805c);
+// only their scalar deleting destructors are in the exe. Constructing one
+// emits its vtable and with it the destructor annotated below.
+struct Unk00589550Obj {
+  virtual ~Unk00589550Obj() {}
+};
+Unk00589550Obj *Unk00589550Make() { return new Unk00589550Obj; }
+
+// SYNTHETIC: LEGOBATMAN 0x00589550 Unk00589550Obj::`scalar deleting destructor'
+
 struct ChainNode {
   ChainNode *next;
 };
@@ -1465,6 +1475,76 @@ void FUN_0058bf70(char *o, i32 flag) {
 #undef I
 }
 
+// GLOBAL: LEGOBATMAN 0x00a3747c
+extern i32 g_unk00a3747c;
+
+// STUB: LEGOBATMAN 0x0058c100
+// Original: edx = lighting data, edi = light, strength and flag on the stack
+// (register convention; callers are in 0x58cc00). Stack-arg version here.
+// Top-N insertion sort of a light into the per-kind slot tables of the data.
+void FUN_0058c100(char *d, RTL_LIGHT *light, f32 v, i32 flag) {
+  i32 i;
+  i32 j;
+#define IDS(o) ((RTL_LIGHT **)(d + (o)))
+#define VALS(o) ((f32 *)(d + (o)))
+  if (light->type == 1) {
+    for (i = 0; i < 3; i++) {
+      if (VALS(0x24)[i] < v) {
+        for (j = 2; j != i; j--) {
+          IDS(0x18)[j] = IDS(0x18)[j - 1];
+          VALS(0x24)[j] = VALS(0x24)[j - 1];
+        }
+        IDS(0x18)[i] = light;
+        VALS(0x24)[i] = v;
+        return;
+      }
+    }
+  } else if (flag == 0) {
+    for (i = 0; i < 3; i++) {
+      if (VALS(0x0c)[i] < v) {
+        for (j = 2; j != i; j--) {
+          IDS(0x00)[j] = IDS(0x00)[j - 1];
+          VALS(0x0c)[j] = VALS(0x0c)[j - 1];
+        }
+        IDS(0x00)[i] = light;
+        VALS(0x0c)[i] = v;
+        return;
+      }
+    }
+  } else if (light->type == 9) {
+    for (i = 0; i < 1; i++) {
+      if (VALS(0x7c)[i] < v) {
+        for (j = 0; j != i; j--) {
+          IDS(0x78)[j] = IDS(0x78)[j - 1];
+          VALS(0x7c)[j] = VALS(0x7c)[j - 1];
+        }
+        IDS(0x78)[i] = light;
+        VALS(0x7c)[i] = v;
+        i32 *n = (i32 *)(d + 0x80);
+        *n = *n + 1 > 1 ? 1 : *n + 1;
+        return;
+      }
+    }
+  } else {
+    for (i = 0; i < 5; i++) {
+      if (VALS(0x60)[i] < v) {
+        for (j = 4; j != i; j--) {
+          IDS(0x4c)[j] = IDS(0x4c)[j - 1];
+          VALS(0x60)[j] = VALS(0x60)[j - 1];
+        }
+        IDS(0x4c)[i] = light;
+        VALS(0x60)[i] = v;
+        i32 *n = (i32 *)(d + 0x74);
+        *n = *n + 1 > 5 ? 5 : *n + 1;
+        return;
+      }
+    }
+  }
+#undef IDS
+#undef VALS
+  g_unk00a3747c = 1;
+}
+
 // from saga-pc gameapi/rtl.cpp
 // from saga-pc gameapi/rtl.cpp
 // FUNCTION: LEGOBATMAN 0x0058c2d0
@@ -2268,8 +2348,13 @@ void edrtlCalculateBurnoutEx(BURN_SET *set, BURN_PARAMETERS *parameters,
 }
 
 struct Unk0058f070 {
-  virtual ~Unk0058f070();
+  virtual ~Unk0058f070() {}
 };
+struct Unk0058f090 {
+  virtual ~Unk0058f090() {}
+};
+Unk0058f070 *Unk0058f070Make() { return new Unk0058f070; }
+Unk0058f090 *Unk0058f090Make() { return new Unk0058f090; }
 
 i32 edrtlBurnoutLoadSet(char *, BURN_SET *);
 
@@ -2287,8 +2372,9 @@ BURN_SET *edrtlBurnoutLoad(char *filename, VARIPTR *buffer, i32 unused_end) {
   return set;
 }
 
-// STUB: LEGOBATMAN 0x0058f070
-Unk0058f070::~Unk0058f070() {}
+// SYNTHETIC: LEGOBATMAN 0x0058f070 Unk0058f070::`scalar deleting destructor'
+
+// SYNTHETIC: LEGOBATMAN 0x0058f090 Unk0058f090::`scalar deleting destructor'
 
 void NuMtxAlignZ(f32 *m, V3I *v);
 // FUNCTION: LEGOBATMAN 0x0058f0b0
