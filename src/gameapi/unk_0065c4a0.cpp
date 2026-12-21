@@ -150,6 +150,27 @@ struct Obj65c720 {
   Obj65c720Aux *p112c;
 };
 
+// GLOBAL: LEGOBATMAN 0x00851038
+extern const f64 g_unk00851038;
+
+// STUB: LEGOBATMAN 0x0065c6a0
+f32 Unk_0065c6a0(char *obj) {
+  f32 s;
+  f32 t;
+  char *a = *(char **)(obj + 0x54);
+  if ((*(u32 *)(a + 4) & 0x2000) == 0 &&
+      (*(u32 *)(*(char **)(a + 0x24) + 0x148) & 0x10000000) == 0)
+    s = g_unk009677fc;
+  else
+    s = g_unk00967800;
+  t = *(f32 *)(obj + 0x220) -
+      (*(f32 *)(obj + 0x188) - *(f32 *)(obj + 0x17c)) * s;
+  t = t - (*(f32 *)(obj + 0x21c) + g_unk00851038);
+  if (t > 1.0f)
+    t = 1.0f;
+  return t;
+}
+
 // STUB: LEGOBATMAN 0x0065c720
 void FUN_0065c720(Obj65c720 *p) {
   if (p->f964 > 0.0f) {

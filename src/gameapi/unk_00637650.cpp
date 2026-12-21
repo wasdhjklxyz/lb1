@@ -123,6 +123,55 @@ extern const f32 g_unk0086e0c8;
 extern char *Player[];
 void NuVecRotateY(NUVEC *v, NUVEC *v0, i32 a);
 
+// GLOBAL: LEGOBATMAN 0x00960544
+extern i32 g_unk00960544;
+
+// STUB: LEGOBATMAN 0x00637710
+// Returns the cached target slot in obj+0x9ef (and clears it), otherwise scans
+// the object table round-robin from obj+0x259 for the next valid target and
+// returns its obj+0x24c; -1 when none qualifies.
+i32 FUN_00637710(char *obj) {
+  i32 n = g_unk00ab3648 - 1;
+  i32 idx = *(u8 *)(obj + 0x259);
+  u8 cached = *(u8 *)(obj + 0x9ef);
+  if (cached != 0xff) {
+    *(u8 *)(obj + 0x9ef) = 0xff;
+    return (i8)cached;
+  }
+  if (n > 0) {
+    do {
+      idx++;
+      if (idx == g_unk00ab3648)
+        idx = 0;
+      n--;
+      char *o = g_unk00ab364c + idx * 0x1648;
+      if (o == 0 || o == obj)
+        continue;
+      u32 flags = *(u32 *)(o + 0x1fc);
+      if (!(flags & 1) || !(flags & 0x1000))
+        continue;
+      if (*(u8 *)(o + 0x257) != 0 || *(u8 *)(o + 0x24c) == 0xff ||
+          *(i8 *)(o + 0x1fc) < 0)
+        continue;
+      if ((g_unk00ace070 & 1) && *(u8 *)(o + 0x254) == 0)
+        continue;
+      if ((*(u8 *)(o + 0x9ed) & 2) || (*(u8 *)(o + 0x1414) & 0x10))
+        continue;
+      if (CInfo[*(i8 *)(o + 0x9db)].f8 & 0x8800ULL)
+        continue;
+      if (g_unk00ace06c > 0.0f) {
+        f64 range = g_unk00ace06c;
+        f32 dist = NuVecDistSqr((NUVEC *)(o + 0x5c), (NUVEC *)(obj + 0x5c), 0);
+        if (range * range < dist)
+          continue;
+      }
+      if (g_unk00960544 == -1 || *(i8 *)(o + 0x9db) == g_unk00960544)
+        return *(i8 *)(o + 0x24c);
+    } while (n > 0);
+  }
+  return -1;
+}
+
 // STUB: LEGOBATMAN 0x00637880
 char *FUN_00637880(char *me) {
   f32 thresh;

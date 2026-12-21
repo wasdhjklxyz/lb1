@@ -451,6 +451,56 @@ ADDGIZMOTYPE *TightRopes_RegisterGizmo(i32 type_id) {
   return &addtype;
 }
 
+void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+f32 NuVecDot(nuvec_s *a, nuvec_s *b);
+// GLOBAL: LEGOBATMAN 0x008510a8
+extern const f64 g_unk008510a8;
+// GLOBAL: LEGOBATMAN 0x008514cc
+extern const f32 g_unk008514cc;
+
+// STUB: LEGOBATMAN 0x0064ad30
+// Keeps the player's position on the rope: moves pos onto the rope line, clamps
+// the distance along it to [lim, length - lim] (a is the walk direction) and
+// reports whether the clamped position is out of range. The original takes pos
+// in esi and the rope in edi (registers the caller sets up).
+i32 FUN_0064ad30(nuvec_s *pos, f32 a, char *obj, TIGHTROPE *rope) {
+  nuvec_s tmp;
+  f32 d;
+  f32 lim;
+
+  NuVecSub(pos, pos, &rope->position);
+  d = NuVecDot(pos, &rope->dir);
+  if (obj != NULL) {
+    if ((*(u32 *)(*(char **)(*(char **)(obj + 0x54) + 0x24) + 0x13c) &
+         0x10080000) == 0x10000000)
+      lim = *(f32 *)(obj + 0x1e0);
+    else
+      lim = *(f32 *)(obj + 0x1dc);
+  } else {
+    lim = g_unk008514cc;
+  }
+  if (a > 0.0f) {
+    if (rope->length - lim < d)
+      d = (f32)((rope->length - lim) + g_unk008510a8);
+  } else if (a < 0.0f) {
+    if (lim > d)
+      d = (f32)(lim - g_unk008510a8);
+  }
+  NuVecScale(pos, &rope->dir, d);
+  NuVecAdd(pos, pos, &rope->position);
+  NuVecSub(&tmp, pos, &rope->position);
+  d = NuVecDot(&tmp, &rope->dir);
+  if (a < 0.0f) {
+    if (lim >= d)
+      return 0;
+    return 1;
+  }
+  if (a <= 0.0f)
+    return 1;
+  return rope->length - lim > d;
+}
+
 struct SfxObj_s {
   u8 pad0[0x80];
   f32 pos[3]; // 0x80
@@ -482,7 +532,6 @@ f32 PushingTowardsAngle(u16 input_angle, u16 direction);
 f32 AnimSpeedZ(CHARACTERMODEL_s *model, i32 animation);
 void Unk005cf920(char *obj);
 void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-i32 FUN_0064ad30(nuvec_s *pos, f32 scale, char *obj);
 // GLOBAL: LEGOBATMAN 0x00961a7c
 extern i16 g_unk00961a7c;
 // GLOBAL: LEGOBATMAN 0x00961a80
@@ -561,7 +610,8 @@ i32 FUN_0064aed0(char *o, i32 flag) {
     NuVecScale(&step, &(*(TIGHTROPE **)(o + 0x9bc))->dir,
                speed * mul * FRAMETIME);
     NuVecAdd((nuvec_s *)pos, (nuvec_s *)pos, &step);
-    ret = FUN_0064ad30((nuvec_s *)(o + 0x80), mul, o);
+    ret =
+        FUN_0064ad30((nuvec_s *)(o + 0x80), mul, o, *(TIGHTROPE **)(o + 0x9bc));
     if (flag == 0) {
       if (!(*(TIGHTROPE **)(o + 0x9bc))->steep && old.x == pos[0] &&
           old.y == *(f32 *)(o + 0x95c) && old.z == *(f32 *)(o + 0x960)) {
