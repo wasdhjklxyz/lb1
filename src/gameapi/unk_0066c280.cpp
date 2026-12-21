@@ -316,7 +316,7 @@ struct Obj0066ce30 {
   u32 f9e4;
 };
 
-// STUB: LEGOBATMAN 0x0066ce30
+// FUNCTION: LEGOBATMAN 0x0066ce30
 static void FUN_0066ce30(Obj0066ce30 *o, i32 *a, i32 *b) {
   if (o->p9bc->fae & 4) {
     if (o->f9e4 & 0x400) {
@@ -517,15 +517,58 @@ void FUN_0066d190(char *o, i32 arg2) {
         }
       }
     }
-    if (O66D(u8, 0x9d9) == 0) {
+    switch (O66D(u8, 0x9d9)) {
+    case 1: {
+      f32 blend = O66D(f32, 0x98c) - FRAMETIME;
+      O66D(f32, 0x98c) = blend;
+      if (blend <= 0.0f) {
+        i32 b, a;
+        char *t;
+        char *pa;
+        char *pb;
+        blend = 1.0f;
+        O66D(u8, 0x9d9) = 0;
+        FUN_0066ce30((Obj0066ce30 *)o, &a, &b);
+        FUN_0066cec0(a);
+        O66D(f32, 0x98c) = O66D(f32, 0x998);
+        t = O66D(char *, 0x9bc);
+        pa = t + a * 12 + 0x40;
+        pb = t + b * 12 + 0x40;
+        O66D(u16, 0x246) = O66D(u16, 0x58) = O66D(u16, 0x5a) = (u16)NuAtan2D(
+            *(f32 *)pb - *(f32 *)pa, *(f32 *)(pb + 8) - *(f32 *)(pa + 8));
+      } else {
+        blend = (f32)(1.0 - (f64)blend * 0.5);
+      }
+      {
+        i32 ia, ib;
+        if (O66D(u32, 0x9e4) & 0x400) {
+          ia = 1;
+          ib = ia + 1;
+        } else {
+          ia = 2;
+          ib = 1;
+        }
+        char *t = O66D(char *, 0x9bc);
+        char *pa = t + ia * 12 + 0x40;
+        char *pb = t + ib * 12 + 0x40;
+        O66D(f32, 0x5c) = (*(f32 *)pb - *(f32 *)pa) * blend + *(f32 *)pa;
+        O66D(f32, 0x60) =
+            (*(f32 *)(pb + 4) - *(f32 *)(pa + 4)) * blend + *(f32 *)(pa + 4);
+        O66D(f32, 0x64) =
+            (*(f32 *)(pb + 8) - *(f32 *)(pa + 8)) * blend + *(f32 *)(pa + 8);
+        *(nuvec_s *)(o + 0x68) = g_unkab056c;
+      }
+      break;
+    }
+    case 0: {
       i32 done = 0;
       f32 blend;
-      i32 a, b;
+      i32 b, a;
       char *t;
       char *pa;
       char *pb;
       nuvec_s tgt;
-      if (O66D(char **, 0x50)[3][O66D(i16, 0x9d0)] == 0 ||
+      if (O66D(i32 ***, 0x50)[3][O66D(i16, 0x9d0)] == 0 ||
           CurrentAnim((ANIMPACKET_s *)(o + 8)) == O66D(i16, 0x9d0)) {
         blend = O66D(f32, 0x98c) - FRAMETIME;
         O66D(f32, 0x98c) = blend;
@@ -574,50 +617,19 @@ void FUN_0066d190(char *o, i32 arg2) {
         GameAudio_PlaySfx(0x9a, (nuvec_s *)(o + 0x80), 0, 0);
         NewBuzzFrames(*O66D(nupad_s **, 0x112c), 1, 0);
       }
-    } else if (O66D(u8, 0x9d9) == 1) {
-      f32 blend = O66D(f32, 0x98c) - FRAMETIME;
-      O66D(f32, 0x98c) = blend;
-      if (0.0f < blend) {
-        blend = (f32)(1.0 - (f64)blend * 0.5);
-      } else {
-        i32 a, b;
-        char *t;
-        char *pa;
-        char *pb;
-        blend = 1.0f;
-        O66D(u8, 0x9d9) = 0;
-        FUN_0066ce30((Obj0066ce30 *)o, &a, &b);
-        FUN_0066cec0(a);
-        O66D(f32, 0x98c) = O66D(f32, 0x998);
-        t = O66D(char *, 0x9bc);
-        pa = t + a * 12 + 0x40;
-        pb = t + b * 12 + 0x40;
-        O66D(u16, 0x246) = O66D(u16, 0x58) = O66D(u16, 0x5a) = (u16)NuAtan2D(
-            *(f32 *)pb - *(f32 *)pa, *(f32 *)(pb + 8) - *(f32 *)(pa + 8));
-      }
-      {
-        i32 ia = (O66D(u32, 0x9e4) & 0x400) ? 1 : 2;
-        i32 ib = (O66D(u32, 0x9e4) & 0x400) ? 2 : 1;
-        char *t = O66D(char *, 0x9bc);
-        char *pa = t + ia * 12 + 0x40;
-        char *pb = t + ib * 12 + 0x40;
-        O66D(f32, 0x5c) = (*(f32 *)pb - *(f32 *)pa) * blend + *(f32 *)pa;
-        O66D(f32, 0x60) =
-            (*(f32 *)(pb + 4) - *(f32 *)(pa + 4)) * blend + *(f32 *)(pa + 4);
-        O66D(f32, 0x64) =
-            (*(f32 *)(pb + 8) - *(f32 *)(pa + 8)) * blend + *(f32 *)(pa + 8);
-        *(nuvec_s *)(o + 0x68) = g_unkab056c;
-      }
+      break;
+    }
     }
   } else {
     char *tgt;
+    Unk0062c540Target *target;
     if (O66D(i8, 0x24d) == 0 || O66D(u8, 0x257) != 0)
       return;
     if (!(O66D(u8, 0x1fc) & 0x80) && O66D(u8, 0x1420) != 3)
       return;
-    if (FUN_005cfd10(o) == 0) {
+    if (!FUN_005cfd10(o)) {
       if (g_unk009604a4 == -1 || O66D(i8, 0x9db) != g_unk009604a4) {
-        if (Unk_objInNetWaitContext004019ba(o, g_unk00960544) == 0)
+        if (!Unk_objInNetWaitContext004019ba(o, g_unk00960544))
           return;
       }
     }
@@ -627,26 +639,28 @@ void FUN_0066d190(char *o, i32 arg2) {
       if (r)
         FUN_0062c880(o, (i32)r, 0x23);
     }
-    if (FUN_0062c540((Unk0062c540Obj *)o) == 0)
+    target = FUN_0062c540((Unk0062c540Obj *)o);
+    if (!target)
       return;
-    tgt = FUN_0066cc20(o, 0.0f, FUN_0062c540((Unk0062c540Obj *)o));
-    if (tgt == 0)
+    tgt = FUN_0066cc20(o, 0.0f, target);
+    if (!tgt)
       return;
-    if (Unk_objInNetWaitContext004019ba(o, g_unk00960544) != 0) {
-      O66D(f32, 0x98c) = O66D(f32, 0x98c) - FRAMETIME;
-      if (!(0.0f < O66D(f32, 0x98c))) {
+    if (Unk_objInNetWaitContext004019ba(o, g_unk00960544)) {
+      f32 rem = O66D(f32, 0x98c) - FRAMETIME;
+      O66D(f32, 0x98c) = rem;
+      if (rem <= 0.0f) {
         O66D(i8, 0x9db) = (i8)0xff;
         O66D(i32, 0x9c4) = 0;
       }
     }
-    if (arg2 == 0 && !(Unk_objInNetWaitContext004019ba(o, g_unk00960544) != 0 &&
-                       O66D(i32, 0x9c4) != 0)) {
+    if (!arg2 && !(Unk_objInNetWaitContext004019ba(o, g_unk00960544) &&
+                   O66D(i32, 0x9c4))) {
       if (O66D(u8, 0x1fc) & 0x80)
         O66D(u32, 0x1310) |= 0x80;
       return;
     }
     {
-      i32 a, b;
+      i32 b, a;
       char *t;
       char *pa;
       char *pb;
