@@ -754,6 +754,69 @@ void PostShadowSelectHandlers(i32 mode);
 void FUN_00692d10(i32 a, void *b);
 extern "C" void PCDeviceSetRenderState(i32 state, u32 value);
 
+// Cursor-bump placement allocators (16-byte aligned), as in the callers.
+inline void *operator new(size_t sz, char **cur) {
+  u32 p = ((u32)*cur + 15) & ~15;
+  *cur = (char *)(p + sz);
+  return (void *)p;
+}
+inline void *operator new[](size_t sz, char **cur) {
+  u32 p = ((u32)*cur + 15) & ~15;
+  *cur = (char *)(p + sz);
+  return (void *)p;
+}
+
+struct Item00737320 {
+  u8 pad0[0x284];
+  i32 f284;
+  i32 f288;
+  u32 pad28c[(0x2ac - 0x28c) / 4];
+  u32 list[8];
+  i32 count; // 0x2cc
+};
+struct Out00737320 {
+  i32 f0;
+  i32 f4;
+  i32 count;
+  u32 *list;
+  u32 mtx[0x20];
+};
+struct Src00737320 {
+  i32 first;
+};
+// The three callees below are statics of another TU taking (item in eax,
+// out on the stack); not expressible from here.
+void FUN_00707da0(Item00737320 *in, Out00737320 *out);
+void FUN_00707e60(Item00737320 *in, Out00737320 *out);
+void FUN_00707f20(Src00737320 *src, Out00737320 *out);
+void FUN_0072b170(Out00737320 *out, Src00737320 *src, Item00737320 *in);
+
+// STUB: LEGOBATMAN 0x00737320
+Out00737320 *FUN_00737320(Src00737320 *src, Item00737320 *item, char **cursor,
+                          i32 arg) {
+  Out00737320 *out = new (cursor) Out00737320;
+  out->f0 = item->f284;
+  out->f4 = item->f288;
+  out->count = item->count;
+  out->list = new (cursor) u32[item->count];
+  for (i32 i = 0; i < item->count; i++) {
+    out->list[i] = item->list[i];
+  }
+  if (src->first == 0) {
+    if (g_unk00adf718 != 0 && g_unk00adf71c != 0) {
+      FUN_00707e60(item, out);
+      FUN_00707f20(src, out);
+    } else {
+      FUN_0072b170(out, src, item);
+      FUN_00707f20(src, out);
+    }
+  } else {
+    FUN_00707da0(item, out);
+    FUN_00707f20(src, out);
+  }
+  return out;
+}
+
 // FUNCTION: LEGOBATMAN 0x00737410
 void FUN_00737410(ShadowSet00737410 *set) {
   ShadowMtx00737410 axis;
