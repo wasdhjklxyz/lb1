@@ -7,6 +7,7 @@
 #include "../../../nu2api/nucore/nustring.h"
 #include "../../../nu2api/nucore/nuthread.h"
 #include "../../../nu2api/numath/nuinline_unk.h"
+#include "../../../nu2api/numath/nuplane.h"
 #include "../../../nu2api/numath/nurand.h"
 #include "../../../nu2api/numath/nutrig.h"
 #include "../../../nu2api/numath/nutrig_unk.h"
@@ -1987,7 +1988,85 @@ struct BugPitSeq {
 };
 void FUN_006b0560(BugPitLerpVec *out, BugPitLerpVec *arr, f32 t, int n, int c);
 
-void FUN_006b02a0(BugPitLerpVec *out, BugPitLerpVec *p, f32 t, int c);
+static inline void BugPitAdd3(BugPitPoly4 &d, const BugPitPoly4 &a,
+                              const BugPitPoly4 &b) {
+  d.x = a.x + b.x;
+  d.y = a.y + b.y;
+  d.z = a.z + b.z;
+}
+
+// Catmull-Rom point between p[1] and p[2] (vectors are 0x10 apart); with c set
+// it is a plain lerp.
+// STUB: LEGOBATMAN 0x006b02a0
+void FUN_006b02a0(BugPitLerpVec *out, BugPitPoly4 *p, f32 t, int c) {
+  __declspec(align(16)) BugPitPoly4 v40;
+  __declspec(align(16)) BugPitPoly4 v30;
+  BugPitPoly4 v20;
+  BugPitPoly4 v10;
+  f32 f;
+  if (c) {
+    BugPitVecLerp(out, (BugPitLerpVec *)&p[1], (BugPitLerpVec *)&p[2], t);
+    return;
+  }
+  BugPitAdd3(v40, p[1], p[1]);
+  v30.x = p[2].x - p[0].x;
+  v30.y = p[2].y - p[0].y;
+  v30.z = p[2].z - p[0].z;
+  v30.x *= t;
+  v30.y *= t;
+  v30.z *= t;
+  v20.x = p[0].x + p[0].x;
+  v20.y = p[0].y + p[0].y;
+  v20.z = p[0].z + p[0].z;
+  v10.x = p[1].x * 5.0;
+  v10.y = p[1].y * 5.0;
+  v10.z = p[1].z * 5.0;
+  v20.x -= v10.x;
+  v20.y -= v10.y;
+  v20.z -= v10.z;
+  v10.x = p[2].x * 4.0;
+  v10.y = p[2].y * 4.0;
+  v10.z = p[2].z * 4.0;
+  v20.x += v10.x;
+  v20.y += v10.y;
+  v20.z += v10.z;
+  v20.x -= p[3].x;
+  v20.y -= p[3].y;
+  v20.z -= p[3].z;
+  f = t * t;
+  v20.x *= f;
+  v20.y *= f;
+  v20.z *= f;
+  v10.x = p[1].x - p[2].x;
+  v10.y = p[1].y - p[2].y;
+  v10.z = p[1].z - p[2].z;
+  v10.x *= 3.0;
+  v10.y *= 3.0;
+  v10.z *= 3.0;
+  v10.x -= p[0].x;
+  v10.y -= p[0].y;
+  v10.z -= p[0].z;
+  v10.x += p[3].x;
+  v10.y += p[3].y;
+  v10.z += p[3].z;
+  f *= t;
+  v10.x *= f;
+  v10.y *= f;
+  v10.z *= f;
+  f = v30.x + v40.x;
+  f += v20.x;
+  f += v10.x;
+  out->x = f * 0.5;
+  f = v30.y + v40.y;
+  f += v20.y;
+  f += v10.y;
+  out->y = f * 0.5;
+  f = v30.z + v40.z;
+  f += v20.z;
+  f += v10.z;
+  out->z = f * 0.5;
+  ((BugPitPoly4 *)out)->w = 1.0f;
+}
 
 // STUB: LEGOBATMAN 0x006b0560
 void FUN_006b0560(BugPitLerpVec *out, BugPitLerpVec *arr, f32 t, int n, int c) {
@@ -2006,7 +2085,7 @@ void FUN_006b0560(BugPitLerpVec *out, BugPitLerpVec *arr, f32 t, int n, int c) {
     BugPitVecLerp(out, (BugPitLerpVec *)((char *)e - 16), e, (f32)k + f);
     return;
   }
-  FUN_006b02a0(out, (BugPitLerpVec *)(p + i * 16 - 16), f, c);
+  FUN_006b02a0(out, (BugPitPoly4 *)(p + i * 16 - 16), f, c);
 }
 
 extern const f64 g_unk008510a8;
@@ -2323,6 +2402,112 @@ void AIBugPitGridBase::CellOf(int index, int *ix, int *iz) {
   int q = index / width;
   *iz = q;
   *ix = index - q * width;
+}
+
+struct __declspec(align(16)) BugPitFrP {
+  f32 x, y, z, w;
+  BugPitFrP &operator=(const BugPitFrP &o) {
+    x = o.x;
+    y = o.y;
+    z = o.z;
+    w = o.w;
+    return *this;
+  }
+};
+
+static inline BugPitFrP operator*(const BugPitFrP &a, f32 s) {
+  BugPitFrP r;
+  r.x = a.x * s;
+  r.y = a.y * s;
+  r.z = a.z * s;
+  return r;
+}
+
+// View frustum: five planes, then the near and far corner points.
+struct BugPitFrustum {
+  f32 planes[5][4];
+  BugPitFrP near_pts[4];
+  BugPitFrP far_pts[4];
+};
+
+struct BugPitCamData {
+  f32 mtx[16];
+  f32 fov;
+  f32 pad44;
+  f32 aspect;
+  f32 pad4c;
+  f32 far_dist;
+};
+
+void NuPlnEqn(nuplane_s *out, nuvec_s *pnt0, nuvec_s *pnt1, nuvec_s *pnt2);
+
+struct BugPitView {
+  void BuildFrustum(BugPitCamData *cam, BugPitFrP *lo, BugPitFrP *hi,
+                    BugPitFrustum *out, f32 angle);
+};
+
+// Builds the view frustum for a camera: corner points at 1.5 and at the clipped
+// far distance, clamped to the two height limits, then the five planes.
+// STUB: LEGOBATMAN 0x006b1e90
+void BugPitView::BuildFrustum(BugPitCamData *cam, BugPitFrP *lo, BugPitFrP *hi,
+                              BugPitFrustum *out, f32 angle) {
+  f32 f = cam->fov * 0.75;
+  i32 a = (i32)(f * -10430.3779296875);
+  i32 b = (i32)(angle * 182.04444885253906);
+  i32 d = b - a;
+  f64 s = NuSinApprox(d) * 1.5;
+  f32 t = s / NuSinApprox(d + 0x4000);
+  f32 x = t / cam->aspect;
+  f32 far_d;
+  if (cam->far_dist > 500.0) {
+    far_d = 500.0f;
+  } else {
+    far_d = cam->far_dist;
+  }
+  far_d = far_d / 1.5;
+  out->near_pts[0].x = -x;
+  out->near_pts[0].y = -t;
+  out->near_pts[0].z = 1.5f;
+  out->near_pts[0].w = 1.0f;
+  out->near_pts[1].x = -x;
+  out->near_pts[1].y = t;
+  out->near_pts[1].z = 1.5f;
+  out->near_pts[1].w = 1.0f;
+  out->near_pts[2].x = x;
+  out->near_pts[2].y = t;
+  out->near_pts[2].z = 1.5f;
+  out->near_pts[2].w = 1.0f;
+  out->near_pts[3].x = x;
+  out->near_pts[3].y = -t;
+  out->near_pts[3].z = 1.5f;
+  out->near_pts[3].w = 1.0f;
+  out->far_pts[0] = out->near_pts[0] * far_d;
+  out->far_pts[1] = out->near_pts[1] * far_d;
+  out->far_pts[2] = out->near_pts[2] * far_d;
+  out->far_pts[3] = out->near_pts[3] * far_d;
+  numtx_s m = *(numtx_s *)cam;
+  BugPitFrP *pts = out->near_pts;
+  for (i32 i = 0; i < 8; i++) {
+    NuVecMtxTransform((nuvec_s *)&pts[i], (nuvec_s *)&pts[i], &m);
+    BugPitFrP *lim;
+    if (i == 1 || i == 2 || i == 5 || i == 6) {
+      lim = hi;
+      pts[i].y = lim->y > pts[i].y ? lim->y : pts[i].y;
+    } else {
+      lim = lo;
+      pts[i].y = lim->y < pts[i].y ? lim->y : pts[i].y;
+    }
+  }
+  NuPlnEqn((nuplane_s *)&out->planes[0], (nuvec_s *)&out->near_pts[0],
+           (nuvec_s *)&out->far_pts[1], (nuvec_s *)&out->near_pts[1]);
+  NuPlnEqn((nuplane_s *)&out->planes[1], (nuvec_s *)&out->near_pts[1],
+           (nuvec_s *)&out->far_pts[2], (nuvec_s *)&out->near_pts[2]);
+  NuPlnEqn((nuplane_s *)&out->planes[2], (nuvec_s *)&out->near_pts[2],
+           (nuvec_s *)&out->far_pts[3], (nuvec_s *)&out->near_pts[3]);
+  NuPlnEqn((nuplane_s *)&out->planes[3], (nuvec_s *)&out->near_pts[3],
+           (nuvec_s *)&out->far_pts[0], (nuvec_s *)&out->near_pts[0]);
+  NuPlnEqn((nuplane_s *)&out->planes[4], (nuvec_s *)&out->near_pts[0],
+           (nuvec_s *)&out->near_pts[1], (nuvec_s *)&out->near_pts[2]);
 }
 
 // FUNCTION: LEGOBATMAN 0x006b21d0
