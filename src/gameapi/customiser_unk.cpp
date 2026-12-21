@@ -1708,6 +1708,193 @@ i32 FUN_00612dd0(void) {
   return 0;
 }
 
+struct Cust006130b0Obj {
+  void GetModes(i32 *a, i32 *b);
+  i32 Check(i32 i);
+  void Fn(f32 dt, i32 i);
+  void Seek(i32 *value, i32 target, i32 rate);
+};
+// GLOBAL: LEGOBATMAN 0x00acad30
+extern Cust006130b0Obj g_obj00acad30;
+// GLOBAL: LEGOBATMAN 0x00acafa0
+extern f32 g_unk00acafa0;
+// GLOBAL: LEGOBATMAN 0x00acaee8
+extern f32 g_unk00acaee8[];
+// GLOBAL: LEGOBATMAN 0x00acad00
+extern f32 g_unk00acad00[];
+// GLOBAL: LEGOBATMAN 0x00acad58
+extern f32 g_unk00acad58;
+// GLOBAL: LEGOBATMAN 0x00acaeb8
+extern f32 g_unk00acaeb8[];
+// GLOBAL: LEGOBATMAN 0x00acae80
+extern f32 g_unk00acae80[][4];
+// GLOBAL: LEGOBATMAN 0x00acacc8
+extern i32 g_arr00acacc8[][10];
+// GLOBAL: LEGOBATMAN 0x00aca960
+extern i32 g_arr00aca960[][10];
+// GLOBAL: LEGOBATMAN 0x00acaca0
+extern i32 g_arr00acaca0[][10];
+// GLOBAL: LEGOBATMAN 0x00acae30
+extern f32 g_unk00acae30_pos[][16];
+// GLOBAL: LEGOBATMAN 0x009618a4
+extern u16 g_unk009618a4;
+// GLOBAL: LEGOBATMAN 0x0096195c
+extern u16 g_unk0096195c;
+// GLOBAL: LEGOBATMAN 0x00963504
+extern i32 g_unk00963504;
+// GLOBAL: LEGOBATMAN 0x009635a0
+extern f32 g_unk009635a0[3];
+// GLOBAL: LEGOBATMAN 0x009635b0
+extern f32 g_unk009635b0[3];
+// GLOBAL: LEGOBATMAN 0x009635c0
+extern f32 g_unk009635c0[3];
+i32 Unk_JumpSlotFromId(i32 id, i32 *next_out);
+extern f32 g_unk00acad68[];
+void FUN_0059ab00(void *model, void *anim, f32 a, f32 b, f32 c, f32 d);
+void FUN_005c1d80(void *pos, f32 a, i32 b, i32 c, i32 d, i32 e, i32 f, f32 g,
+                  i32 h);
+f32 SeekValF(f32 current, f32 target, f32 rate);
+float SeekLinearF(float current, float target, float step);
+i32 GetMenuID();
+extern f32 g_unk00851084;
+
+struct Cust6130b0 {
+  Cat006111a0 *cats[11];
+  u8 *sets[11];
+  i32 counts[11];
+  i16 ids[2];
+};
+
+// STUB: LEGOBATMAN 0x006130b0
+void FUN_006130b0(CustomiserOwnerView *o) {
+  Cust6130b0 *c = (Cust6130b0 *)g_unk00acad34;
+  if ((g_unk00acacf4 & 2) == 0 || c == NULL) {
+    return;
+  }
+  if (CustomiserEntryLoaded(o) == 0) {
+    return;
+  }
+  i32 modes[2];
+  g_obj00acad30.GetModes(&modes[0], &modes[1]);
+  g_unk00acafa0 = FRAMETIME + g_unk00acafa0;
+  for (i32 i = 0; i < 2; i++) {
+    if (Customiser_GetSlotState_00610300(i) == 2) {
+      g_unk00acaee8[i * 24] = g_unk00acaee8[i * 24] + FRAMETIME;
+    }
+    if (g_obj00acad30.Check(i) != 0) {
+      g_obj00acad30.Fn(FRAMETIME, i);
+    }
+    g_obj00acad30.Seek(g_arr00acacc8[i], 0xd556, 0x2aaa);
+    g_obj00acad30.Seek(g_arr00aca960[i], 0x1555, 0x4000);
+    g_obj00acad30.Seek(g_arr00acaca0[i], 0xe000, 0x4000);
+    f32 t0 = g_unk009c59d0[i * 0x3c + 0x3a] != 0 ? (f64)0.168f : 0.0;
+    g_unk00acad00[i * 6] = SeekValF(g_unk00acad00[i * 6], t0, g_unk00851084);
+    f32 t1 = g_unk009c59d0[i * 0x3c + 0x3a] == 0 ? (f64)0.168f : 0.0;
+    g_unk00acad00[i * 6 + 6] =
+        SeekValF(g_unk00acad00[i * 6 + 6], t1, g_unk00851084);
+    g_unk00acad68[i] = g_unk00acad68[i] + FRAMETIME;
+    Unk611640Model *model = (Unk611640Model *)APICharacterLoaded(c->ids[i]);
+    if (model != NULL && model->loaded != 0) {
+      Unk_JumpSlotFromId(
+          *(i16 *)(c->sets[3] + ((u16 *)g_unk009c59d0)[i * 30 + 3] * 0x2c + 8),
+          0);
+      u8 *cnt = (u8 *)c + 0xb88 + i;
+      if (*cnt > 0) {
+        *cnt = *cnt - 1;
+      }
+      u8 *cc = (u8 *)g_unk00acad34;
+      *(u16 *)(cc + i * 0x48 + 0xc0) = *(u16 *)(cc + i * 0x48 + 0xbe);
+      u8 *item = (u8 *)Unk_FindItemType_00610260(i);
+      if (item != NULL) {
+        *(u16 *)((u8 *)g_unk00acad34 + i * 0x48 + 0xc2) = *(u16 *)(item + 0xce);
+      } else if (Customiser_GetSlotState_00610300(i) == 2) {
+        *(u16 *)((u8 *)g_unk00acad34 + i * 0x48 + 0xc2) = g_unk009618a4;
+      } else {
+        *(u16 *)((u8 *)g_unk00acad34 + i * 0x48 + 0xc2) = g_unk0096195c;
+      }
+      f32 seek = SeekValF(g_unk00acaeb8[i], 1.0f, FRAMETIME * 80.0);
+      g_unk00acaeb8[i] = seek;
+      FUN_0059ab00(model, (u8 *)c + i * 0x48 + 0x88, seek * (FRAMETIME * 30.0),
+                   0.0f, FRAMETIME, 0.0f);
+      f32 a = i != 0 ? 0.56f : 0.0f;
+      f32 x = a + g_unk00acafa0;
+      f32 d = i != 0 ? 0.64f : 0.0f;
+      f32 y = g_unk00acafa0 + d;
+      f32 w[4];
+      w[0] = g_unk009635a0[0] * 0.01;
+      w[1] = g_unk009635a0[1] * 0.01;
+      w[2] = g_unk009635a0[2] * 0.01;
+      f32 s = NuSinApprox(
+          (i32)(NuFmod((f32)(y * 360.0 * 0.3), 360.0f) * 182.04444885253906));
+      f32 *out = g_unk00acae80[i];
+      __declspec(align(16)) f32 v[4];
+      v[0] = w[0] * s;
+      v[1] = w[1] * s;
+      v[2] = w[2] * s;
+      out[0] = v[0];
+      out[1] = v[1];
+      out[2] = v[2];
+      out[3] = w[3];
+      f32 w2[3];
+      w2[0] = g_unk009635c0[0] * 0.025;
+      w2[1] = g_unk009635c0[1] * 0.025;
+      w2[2] = g_unk009635c0[2] * 0.025;
+      f32 s2 = NuSinApprox(
+          (i32)(NuFmod((f32)(x * 360.0 * 0.18), 360.0f) * 182.04444885253906));
+      f32 v2[3];
+      v2[0] = w2[0] * s2;
+      v2[1] = w2[1] * s2;
+      v2[2] = w2[2] * s2;
+      out[0] = out[0] + v2[0];
+      out[1] = out[1] + v2[1];
+      out[2] = out[2] + v2[2];
+      f32 w3[3];
+      w3[0] = g_unk009635b0[0] * 0.2;
+      w3[1] = g_unk009635b0[1] * 0.2;
+      w3[2] = g_unk009635b0[2] * 0.2;
+      out[0] = w3[0] + out[0];
+      out[1] = out[1] + w3[1];
+      out[2] = w3[2] + out[2];
+      if (Customiser_GetSlotState_00610300(0) != 2 &&
+          Customiser_GetSlotState_00610300(1) != 2) {
+        for (i32 j = 0; j < 11; j++) {
+          u8 *entry = ((u8 **)o)[0x14a5 + j];
+          if (((i32 *)c)[0x58 / 4 + j] > 0 && c->cats[j] != NULL &&
+              entry != NULL) {
+            Cat006111a0 *cat = c->cats[j];
+            if (cat->uses_special == 0 && cat->material_tag != -1) {
+              u8 *row = Unk_0060ff90(i, 0);
+              u8 *p = entry + ((u16 *)row)[j] * 0x24;
+              if (*(i32 *)(p + 0x14) != 0) {
+                for (i32 k = 0; k < model->list->count; k++) {
+                  Unk611640Mtl *mtl = model->list->arr[k];
+                  if (mtl->f9a == cat->material_tag &&
+                      (i16)mtl->f74 != *(i32 *)(p + 0x14)) {
+                    i32 *slot = &((i32 *)c)[0x118 / 4 + i * 11 + j];
+                    if (*slot == -1) {
+                      *slot = (i16)mtl->f74;
+                    }
+                    model->list->arr[k]->f74 = (u16) * (i32 *)(p + 0x14);
+                    NuMtlUpdate(model->list->arr[k]);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    f32 e = g_unk00acad78 != 0 ? 1.5f : 0.5f;
+    if (Customiser_GetSlotState_00610300(i) != 2) {
+      if (e > 0.0f) {
+        FUN_005c1d80(g_unk00acae30_pos[i], e, 0, 0, 0, 0, 0, 2.5f, 5);
+      }
+    }
+  }
+  f32 want = GetMenuID() == g_unk00963504 && g_unk00acad64 == 0 ? 1.0f : 0.0f;
+  g_unk00acad58 = SeekLinearF(g_unk00acad58, want, FRAMETIME * 1.5);
+}
+
 // STUB: LEGOBATMAN 0x006145d0
 void Customiser_CopyNames_006145d0(void) {
   i32 i = 0;
