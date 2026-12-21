@@ -1928,6 +1928,8 @@ struct InteractiveDisplay {
                   u8 p9, u8 wrap, i32 nodraw);
   void Unk005c5070(f32 *c, f32 r, i32 p4, i32 segs, void *mtl, u32 colour);
   void Unk005c5220(IDVEC2_s *c, f32 r, i32 segs, void *mtl, u32 colour);
+  void Unk005c5660(f32 *pts, i32 count, i32 p3, f32 width, i32 p5, void *mtl,
+                   u32 colour, i32 closed, i32 aspect, f32 *cap_a, f32 *cap_b);
   void *GetFrameMaterial(WORLDINFO_s *world, i32 index) const;
   void Unk005c3f20(const IDVEC_s &v);
   static const char *Unk005c3f50();
@@ -2518,6 +2520,110 @@ void FUN_005c55a0(i32 unused, f32 *dir, f32 *p1, f32 *p2) {
   p1[0] = p1[0] - v[0];
   p1[1] = p1[1] - v[1];
   p1[2] = p1[2] - v[2];
+}
+
+// STUB: LEGOBATMAN 0x005c5660
+void InteractiveDisplay::Unk005c5660(f32 *pts, i32 count, i32 p3, f32 width,
+                                     i32 p5, void *mtl, u32 colour, i32 closed,
+                                     i32 aspect, f32 *cap_a, f32 *cap_b) {
+  i32 started = 0;
+  i32 i = 0;
+  f32 *p = pts;
+  while (i < (closed ? count : count - 1)) {
+    __declspec(align(16)) IDV4 dir;
+    IDV4 a, b, a2, b2, d, v;
+    f32 out[4];
+    i32 cur = i;
+    i32 next = (i + 1) % count;
+    i++;
+    a = *(IDV4 *)(pts + cur * 4);
+    b = *(IDV4 *)(pts + next * 4);
+    if (FUN_005c4c60(&b.x, &a.x) == 1) {
+      continue;
+    }
+    d.x = b.x - a.x;
+    d.y = b.y - a.y;
+    d.z = b.z - a.z;
+    if (0.0f == d.x && 0.0f == d.y && 0.0f == d.z) {
+      continue;
+    }
+    NuVecNorm(&d.x, &d.x);
+    d.w = 1.0f;
+    dir = d;
+    if (aspect) {
+      dir.x = (f64)d.x / GetDisplayAspectRatio();
+      NuVecScaleInline(&v.x, &dir.x, width);
+      NuVecAddInline(&a.x, &v.x, &a.x);
+      NuVecAddInline(&b.x, &v.x, &b.x);
+      dir.x = GetDisplayAspectRatio() * dir.x;
+    }
+    f32 k = dir.x;
+    a2 = a;
+    b2 = b;
+    dir.x = (f64)(dir.y * -1.0) / GetDisplayAspectRatio();
+    dir.y = k;
+    NuVecScaleInline(&v.x, &dir.x, width);
+    NuVecSubInline(&a.x, &a.x, &v.x);
+    NuVecSubInline(&b.x, &b.x, &v.x);
+    NuVecAddInline(&a2.x, &v.x, &a2.x);
+    NuVecAddInline(&b2.x, &v.x, &b2.x);
+    if (cap_a) {
+      FUN_005c55a0((i32)cap_a, &d.x, &a.x, &a2.x);
+    }
+    if (cap_b) {
+      FUN_005c55a0((i32)cap_b, &d.x, &b.x, &b2.x);
+    }
+    if (!started) {
+      FUN_006f5cc0(0xc, 5, mtl, (char *)this + 0x160);
+      started = 1;
+    }
+    f32 z = f22c;
+    NuPrim2DAddCLR(colour);
+    ((IDProj *)this)->Unk005c4310(out, a2.x, a2.y, z);
+    (*g_unk029dcd34)->x = out[0];
+    (*g_unk029dcd34)->y = out[1];
+    (*g_unk029dcd34)->z = out[2];
+    (*g_unk029dcd34)++;
+    g_unk029dcd38++;
+    NuPrim2DAddCLR(colour);
+    ((IDProj *)this)->Unk005c4310(out, a.x, a.y, z);
+    (*g_unk029dcd34)->x = out[0];
+    (*g_unk029dcd34)->y = out[1];
+    (*g_unk029dcd34)->z = out[2];
+    (*g_unk029dcd34)++;
+    g_unk029dcd38++;
+    NuPrim2DAddCLR(colour);
+    ((IDProj *)this)->Unk005c4310(out, b.x, b.y, z);
+    (*g_unk029dcd34)->x = out[0];
+    (*g_unk029dcd34)->y = out[1];
+    (*g_unk029dcd34)->z = out[2];
+    (*g_unk029dcd34)++;
+    g_unk029dcd38++;
+    NuPrim2DAddCLR(colour);
+    ((IDProj *)this)->Unk005c4310(out, a2.x, a2.y, z);
+    (*g_unk029dcd34)->x = out[0];
+    (*g_unk029dcd34)->y = out[1];
+    (*g_unk029dcd34)->z = out[2];
+    (*g_unk029dcd34)++;
+    g_unk029dcd38++;
+    NuPrim2DAddCLR(colour);
+    ((IDProj *)this)->Unk005c4310(out, b.x, b.y, z);
+    (*g_unk029dcd34)->x = out[0];
+    (*g_unk029dcd34)->y = out[1];
+    (*g_unk029dcd34)->z = out[2];
+    (*g_unk029dcd34)++;
+    g_unk029dcd38++;
+    NuPrim2DAddCLR(colour);
+    ((IDProj *)this)->Unk005c4310(out, b2.x, b2.y, z);
+    (*g_unk029dcd34)->x = out[0];
+    (*g_unk029dcd34)->y = out[1];
+    (*g_unk029dcd34)->z = out[2];
+    (*g_unk029dcd34)++;
+    g_unk029dcd38++;
+  }
+  if (started) {
+    NuPrimFlushCount2();
+  }
 }
 
 class DynamicMaterialManager {
