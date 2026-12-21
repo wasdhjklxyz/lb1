@@ -489,7 +489,7 @@ i32 TagHasEntry(TagObj *obj) {
 
 struct nupad_s;
 void NewRumble(nupad_s *pad, f32 strength, i32 frames);
-extern "C" f32 _AnimDuration(i32 a, i32 b, f32 c, f32 d, i32 e);
+f32 AnimDuration(i32 a, i32 b, f32 c, f32 d, i32 e);
 extern void (*g_unk00ace080)(char *);
 // FUNCTION: LEGOBATMAN 0x00638620
 i32 FUN_00638620(char *obj, char *player) {
@@ -501,8 +501,8 @@ i32 FUN_00638620(char *obj, char *player) {
   }
   *(u8 *)(obj + 0x9db) = (u8)g_unk00960530;
   *(i16 *)(obj + 0x9d0) = g_unk009619e8;
-  *(f32 *)(obj + 0x998) = _AnimDuration(*(i16 *)(obj + 0x15b0),
-                                        *(i16 *)(obj + 0x9d0), 0.0f, 0.0f, 1);
+  *(f32 *)(obj + 0x998) = AnimDuration(*(i16 *)(obj + 0x15b0),
+                                       *(i16 *)(obj + 0x9d0), 0.0f, 0.0f, 1);
   *(u32 *)(obj + 0x9e4) &= 0xffffffbf;
   *(f32 *)(obj + 0x98c) = 0.0f;
   if (g_unk00ace080 != 0) {
@@ -555,5 +555,189 @@ void FUN_006386f0(char *obj, i32 flag) {
     }
   } else if (*(u8 *)(obj + 0x9db) == 0xff && flag != 0) {
     FUN_00638620(obj, *(char **)(obj + 0x1158));
+  }
+}
+
+struct Unk638900Msg {
+  char *text;                 // 0x00
+  void *position;             // 0x04
+  void *target;               // 0x08
+  f32 scale;                  // 0x0c
+  f32 target_scale;           // 0x10
+  u8 red, green, blue, alpha; // 0x14
+  u32 flags;                  // 0x18
+  f32 duration;               // 0x1c
+  f32 delay;                  // 0x20
+  u16 id24;                   // 0x24
+  u16 id26;                   // 0x26
+  void *p28;                  // 0x28
+  u32 pad2c[2];               // 0x2c
+  f32 f34;                    // 0x34
+  void *end_fn;               // 0x38
+  u32 pad3c[4];               // 0x3c
+  i8 player;                  // 0x4c
+  u8 b4d;
+  u8 b4e;
+  u8 b4f;
+};
+
+struct Unk638900Ent {
+  f32 x, m, y;
+  f32 pad[13];
+};
+
+struct Unk638900Tab {
+  char pad0[0x14];
+  i32 present[20];
+};
+
+struct Unk638900World {
+  char pad0[0x130];
+  char *area;
+  char pad134[0x2b04 - 0x134];
+  char *items;
+};
+
+// GLOBAL: LEGOBATMAN 0x00960c98
+extern Unk638900Msg AddGameMsg_Default;
+// GLOBAL: LEGOBATMAN 0x009631b0
+extern u32 g_unk009631b0;
+// GLOBAL: LEGOBATMAN 0x009631ac
+extern u32 g_unk009631ac;
+// GLOBAL: LEGOBATMAN 0x00aca574
+extern i32 g_unk00aca574;
+// GLOBAL: LEGOBATMAN 0x009604c0
+extern i32 g_unk009604c0;
+// GLOBAL: LEGOBATMAN 0x009654a0
+extern f32 g_unk009654a0;
+// GLOBAL: LEGOBATMAN 0x00943810
+extern f32 g_unk00943810;
+// GLOBAL: LEGOBATMAN 0x00a95800
+extern char *g_unk00a95800;
+// GLOBAL: LEGOBATMAN 0x00acb81c
+extern char *CDataList;
+Unk638900World *WorldInfo_CurrentlyActive(void);
+void *AddGameMsg(Unk638900Msg *message);
+
+// STUB: LEGOBATMAN 0x00638900
+void FUN_00638900(char *obj, u8 alpha) {
+  Unk638900Msg msg;
+  Unk638900World *world = WorldInfo_CurrentlyActive();
+  f32 pos[3];
+  f32 half;
+  struct {
+    f32 x, y, z;
+  } hi, lo;
+  f32 sumx, maxy, sumz;
+  f32 factor, inv;
+  u32 red, green, blue;
+  u32 id;
+  i32 n;
+  msg = AddGameMsg_Default;
+  if (*(char **)((char *)world + 0x130) != 0) {
+    factor = *(f32 *)(*(char **)((char *)world + 0x130) + 0xb8);
+  } else {
+    factor = 1.0f;
+  }
+  factor = factor + factor;
+  f32 sc;
+  if (*(u8 *)(obj + 0x24c) == 0) {
+    sc = 0.002f;
+    red = 0;
+    green = 0x7f;
+    blue = 0xff;
+    id = g_unk009631b0;
+  } else {
+    sc = 0.0f;
+    red = 0x3f;
+    green = 0xff;
+    blue = 0;
+    id = g_unk009631ac;
+  }
+  char *o = obj;
+  if (*(char **)(obj + 0x1158) != 0 && g_unk009604c0 != -1 &&
+      *(i8 *)(*(char **)(obj + 0x1158) + 0x9db) == g_unk009604c0) {
+    o = *(char **)(obj + 0x1158);
+  }
+  pos[0] = *(f32 *)(o + 0x190);
+  pos[1] = *(f32 *)(o + 0x1528) * *(f32 *)(o + 0xa8) + *(f32 *)(o + 0x60) +
+           factor * 0.5 * (f64)0.05f;
+  pos[2] = *(f32 *)(o + 0x198);
+  if (*(u8 *)(o + 0x1310) & 0x20) {
+    half = *(f32 *)(o + 0x1dc);
+    if (*(f32 *)(o + 0x1e0) > half) {
+      half = *(f32 *)(o + 0x1e0);
+    }
+    f32 pad;
+    if (g_unk00aca574 != 0) {
+      pad = 3.0f;
+    } else {
+      pad = 1.0f;
+    }
+    half = pad + half;
+    lo.x = *(f32 *)(o + 0x80) - half;
+    lo.y = *(f32 *)(o + 0x84) - half;
+    lo.z = *(f32 *)(o + 0x88) - half;
+    hi.x = *(f32 *)(o + 0x80) + half;
+    hi.y = *(f32 *)(o + 0x84) + half;
+    hi.z = *(f32 *)(o + 0x88) + half;
+    sumz = 0.0f;
+    sumx = 0.0f;
+    maxy = *(f32 *)(o + 0x84);
+    n = 0;
+    Unk638900Ent *e = (Unk638900Ent *)(o + 0xbc8);
+    i32 *present = (*(Unk638900Tab **)(o + 0x50))->present;
+    i32 k;
+    for (k = 0; k < 20; k++) {
+      if (present[k] && !(e[k].x < lo.x) && !(e[k].x > hi.x) &&
+          !(e[k].m < lo.y) && !(e[k].m > hi.y) && !(e[k].y < lo.z) &&
+          !(e[k].y > hi.z)) {
+        n++;
+        sumx = e[k].x + sumx;
+        sumz = e[k].y + sumz;
+        if (e[k].m >= maxy) {
+          maxy = e[k].m;
+        }
+      }
+    }
+    if (n > 0) {
+      inv = 1.0f / (f32)n;
+      pos[0] = (inv * sumx + pos[0]) * 0.5;
+      pos[2] = (pos[2] + inv * sumz) * 0.5;
+      pos[1] = (maxy + (f64)0.05f + pos[1]) * 0.5;
+    }
+  }
+  msg = AddGameMsg_Default;
+  msg.f34 = sc;
+  msg.scale = factor;
+  msg.red = red;
+  msg.green = green;
+  msg.blue = blue;
+  msg.alpha = alpha;
+  msg.b4e = 2;
+  msg.text = g_unk00a95800;
+  msg.position = pos;
+  msg.flags = 0x1087;
+  AddGameMsg(&msg);
+  msg.text = 0;
+  msg.flags = 0x11087;
+  pos[1] = g_unk009654a0 * half * 0.5 + pos[1];
+  msg.scale = half * g_unk00943810;
+  id = id;
+  {
+    u16 a = *(u16 *)(CDataList + *(i16 *)(o + 0x15b0) * 0x48 + 0x16);
+    msg.id26 = a;
+    if (a != 0xffff) {
+      msg.p28 = *(char **)((char *)world + 0x2b04) + (i16)a * 16;
+      AddGameMsg(&msg);
+    }
+  }
+  {
+    u16 a = (u16)id;
+    msg.id26 = a;
+    if (a != 0xffff) {
+      msg.p28 = *(char **)((char *)world + 0x2b04) + (i16)a * 16;
+      AddGameMsg(&msg);
+    }
   }
 }
