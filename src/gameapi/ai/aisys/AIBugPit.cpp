@@ -2212,12 +2212,10 @@ struct BugPitPolyline {
 };
 
 // Stand-in for 0x006a10a0 (lives in unk_0069e110.cpp): gives CheckRange its
-// register allocation (the callee preserves everything; the volatile store
-// keeps the call).
-__declspec(noinline) static void Unk_006a10a0(void) {
-  static volatile i32 keep;
-  keep = 0;
-}
+// register allocation (the callee is empty and preserves everything; varargs
+// keep the call).
+static void Unk_006a10a0(...) {}
+void Unk_HookUser_006a10a0(void *p) { Unk_006a10a0(p); }
 
 // GLOBAL: LEGOBATMAN 0x00851070
 extern const f32 g_unk00851070;
