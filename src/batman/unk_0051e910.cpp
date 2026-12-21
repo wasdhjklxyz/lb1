@@ -2202,11 +2202,10 @@ void Fwd521f40View::AssignBinding(i32 action, i32 port, i32 kind, i32 value,
                                   u32 excluded) {
   AssignBindingBinding *bindings =
       auxiliary ? auxiliary_bindings[bank] : devices[port].bindings;
-  i32 simple = (u32)port <= 3;
-  AssignBindingCommand *command = &commands[action];
-  i32 active = command->active;
   i32 positive;
   i32 negative;
+  i32 active = commands[action].active;
+  i32 simple = (u32)port <= 3;
   if (kind == 5 || kind == 6) {
     positive = 5;
     negative = 6;
@@ -2280,7 +2279,7 @@ void Fwd521f40View::AssignBinding(i32 action, i32 port, i32 kind, i32 value,
       bindings[i].value = 0;
     }
   }
-  i32 axis = command->axis;
+  i32 axis = commands[action].axis;
   if (axis < 0) {
     return;
   }

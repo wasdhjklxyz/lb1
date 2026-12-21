@@ -1331,7 +1331,7 @@ i32 FUN_005e76b0(Unk5e76b0Obj *o) {
   return 0;
 }
 
-// STUB: LEGOBATMAN 0x005e7810
+// FUNCTION: LEGOBATMAN 0x005e7810
 i32 FUN_005e7810(Unk5e76b0Obj *o) {
   if (o->sub->list == 0)
     return 0;
@@ -1347,14 +1347,10 @@ i32 FUN_005e7810(Unk5e76b0Obj *o) {
   for (; e->f0 != -1; e++) {
     if (e->anim != cur || !(e->flags & 0x40000000))
       continue;
-    if (e->hi > one) {
-      if (e->hi < e->lo) {
-        if (e->lo <= t || e->hi >= t)
-          return -1;
-      } else if (e->lo <= t && e->lo < e->hi && e->hi >= t) {
+    if (e->hi > one && e->hi < e->lo) {
+      if (e->lo <= t || e->hi >= t)
         return -1;
-      }
-    } else if (e->lo <= t) {
+    } else if (e->lo <= t && (e->hi <= one || (e->hi > e->lo && e->hi >= t))) {
       return -1;
     }
   }
