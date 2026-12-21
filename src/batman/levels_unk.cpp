@@ -3843,6 +3843,186 @@ void ShopComputer::FUN_00516e90(i32 score, f32 x, f32 y, f32 scale, f32 spacing,
   }
 }
 
+// GLOBAL: LEGOBATMAN 0x0085caec
+extern const f32 g_unk0085caec;
+// GLOBAL: LEGOBATMAN 0x0085f694
+extern Unk00515dd0Col g_unk0085f694;
+u32 FUN_004e8a30();
+char *FUN_004e8a50(i32 n);
+i32 FUN_004e8d90(i32 kind, i32 idx);
+i32 FUN_004ed1e0(i32 index, i32 *out);
+
+// STUB: LEGOBATMAN 0x00517290
+void ShopComputer::FUN_00517290() {
+  char *base = (char *)this;
+  u32 menuIdx = FUN_004e8a30();
+  i32 flag40;
+  if (IsInteractiveMode() != 0 &&
+      (g_unk0085caec <= *(f32 *)(base + 0x3a8) ||
+       *(f32 *)(base + 0x394) <= 0.999) &&
+      menuIdx <= 5) {
+    flag40 = 1;
+  } else {
+    flag40 = 0;
+  }
+  char *m = *(char **)(base + 0x4a4);
+  i32 count = *(i32 *)(m + 4);
+  if (g_unk0085caec < *(f32 *)(m + 8) && count != 0) {
+    i32 sel = *(i32 *)(m + 0x20);
+    if (IsInteractiveMode() != 0 && *(char **)(base + 0x4a4) == base + 0x38c) {
+      FUN_00515200((i32)FUN_004e8a50(sel), 0, 1);
+    }
+    m = *(char **)(base + 0x4a4);
+    i32 isMenu2 = (m == base + 0x3dc);
+    i32 isMenu0 = (m == base + 0x38c);
+    f32 off0 =
+        (f32)sel * 0.0722222f - 0.0722222f * (f32)count * *(f32 *)(m + 0x18);
+    i32 i = 0;
+    i32 byteoff = sel * 4 - 0x10;
+    for (;;) {
+      i32 j = sel + i - 4;
+      i32 off2 = byteoff;
+      if (j >= count) {
+        j = sel - count + i - 4;
+        off2 -= count * 4;
+      }
+      if (j < 0) {
+        j += count;
+        off2 += count * 4;
+      }
+      if (*(char **)(base + 0x4a4) == base + 0x38c && flag40 != 0 && j == sel) {
+        goto next;
+      }
+      {
+        void *mat = 0;
+        if (isMenu2 != 0) {
+          i32 tmp = 0;
+          i32 ch = FUN_004ed1e0(j, &tmp);
+          i32 k = i;
+          if (k >= 9) {
+            k = 9;
+          }
+          Unk00515dd0Icon *ic = (Unk00515dd0Icon *)GetCharacterIconMaterial(
+              (WORLDINFO_s *)g_unk00960894, ch, 0);
+          if (ic == 0) {
+            mat = ((void **)menu_data[0].icons)[1];
+          } else {
+            Unk00515dd0Mtl *mt = (Unk00515dd0Mtl *)mtls[k];
+            mat = mt;
+            mt->col =
+                (tmp == 0) ? g_unk0085f694 : *(Unk00515dd0Col *)&g_unk0085f688;
+            mt->f70 = ic->f70;
+            i16 s = (i16)(*(u16 *)((char *)ic + 0x74));
+            mt->s74 = (s != 0) ? s : (i16)ic->fb8;
+            NuMtlUpdate((SCMTL_s *)mt);
+          }
+        }
+        f32 x = (f32)(i - 4) * 0.0722222f + off0;
+        x = x + (f64)0.5;
+        f32 t =
+            (x > 0.5f && j != sel) ? *(f32 *)(m + 0x1c) : -*(f32 *)(m + 0x1c);
+        t = t * 0.3 + x;
+        f32 d = t - 0.5;
+        f32 ad = d;
+        *(u32 *)&ad &= 0x7fffffff;
+        if (!(0.325f < ad)) {
+          ShopTextVec pos(t, 0.5f, 0.0f, 1.0f);
+          f32 e = (d + 0.325) / 0.65;
+          if (e < 0.0) {
+            e = 0.0f;
+          }
+          if (e > 1.0) {
+            e = 1.0f;
+          }
+          f32 sn = NuSinApprox(0x4000 - FUN_0073c990(e * -32768.0));
+          f32 asn = sn;
+          *(u32 *)&asn &= 0x7fffffff;
+          u8 a = (u8)(i32)((1.0f - asn) * 128.0 * *(f32 *)(m + 8));
+          f32 savedDepth = depth;
+          u32 col = Unk_00512cf0(0xff, 0xff, 0xff, a,
+                                 *(Unk00512cf0Mtl **)(base + 0x518), 1);
+          count = 1;
+          i32 r = FUN_004e8d90(FUN_004e8a30(), j);
+          if (isMenu0 == 0) {
+            if (r == -1) {
+              col = Unk_00512cf0(0xff, 0, 0, a,
+                                 *(Unk00512cf0Mtl **)(base + 0x518), 1);
+            } else if (r > 0) {
+              col = Unk_00512cf0(0, 0xff, 0, a,
+                                 *(Unk00512cf0Mtl **)(base + 0x518), 1);
+            }
+          }
+          if (isMenu2 != 0 && *(char **)(base + 0x518) != 0) {
+            RenderSquare(
+                pos,
+                *(f32 *)(*(char **)(*(char **)(base + 0x4a4) + 0x10) + off2) *
+                    0.1f,
+                col, *(numtl_s **)(base + 0x518), depth);
+            depth = depth + 0.05f;
+          }
+          void *mat2;
+          if (*(u32 *)&sn != 0) {
+            if (isMenu2 != 0) {
+              mat2 = mat;
+            } else {
+              mat2 = *(void **)(*(char **)(*(char **)(base + 0x4a4)) + off2);
+            }
+          } else if (isMenu2 != 0) {
+            mat2 = mat;
+          } else {
+            mat2 = *(void **)menu_data[0].icons;
+          }
+          if (mat2 != 0) {
+            u32 col2;
+            if (isMenu2 != 0 && *(u32 *)&sn == 0) {
+              col2 = Unk_00512cf0(0, 0, 0, a, (Unk00512cf0Mtl *)mat2, 1);
+            } else {
+              col2 =
+                  Unk_00512cf0(0xff, 0xff, 0xff, a, (Unk00512cf0Mtl *)mat2, 1);
+            }
+            RenderSquare(
+                pos,
+                *(f32 *)(*(char **)(*(char **)(base + 0x4a4) + 0x10) + off2) *
+                    0.1f,
+                col2, (numtl_s *)mat2, depth);
+          }
+          if (*(u32 *)&sn == 0 && *(char **)(base + 0x4a4) != base + 0x38c &&
+              isMenu2 == 0 && mtl51c != 0) {
+            depth = depth + 0.05f;
+            RenderSquare(
+                pos,
+                *(f32 *)(*(char **)(*(char **)(base + 0x4a4) + 0x10) + off2) *
+                    0.1125f,
+                col, (numtl_s *)mtl51c, depth);
+          }
+          depth = savedDepth;
+        }
+      }
+    next:
+      byteoff += 4;
+      i++;
+      if (i - 4 > 4) {
+        break;
+      }
+    }
+  }
+  char *icn = (char *)((void **)menu_data[0].icons)[menuIdx];
+  if (flag40 != 0 && icn != 0) {
+    ShopTextVec pos(0.5f, f4a8, 0.0f, 1.0f);
+    u8 r = 0xff;
+    u8 g = 0xff;
+    u8 b = 0xff;
+    if (!DynamicMaterialManager::IsDynamicMaterial((numtl_s *)icn)) {
+      r = (u8)(i32)(*(f32 *)(icn + 0x54) * 255.0);
+      g = (u8)(i32)(*(f32 *)(icn + 0x58) * 255.0);
+      b = (u8)(i32)(255.0 * *(f32 *)(icn + 0x5c));
+    }
+    u32 col = ((((u32)b | 0x7f00) << 8 | g) << 8) | r;
+    RenderSquare(pos, *(f32 *)(base + 0x4ac) * 0.1f, col, (numtl_s *)icn,
+                 depth);
+  }
+}
+
 struct Unk517cd0Menu {
   char pad0[8];
   f32 f8;
