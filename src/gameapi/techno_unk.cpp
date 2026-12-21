@@ -377,6 +377,48 @@ Unk5a9b80Ent *FUN_005a9b80(Unk5a9b80Obj *obj, nuvec_s *pos) {
   return found;
 }
 
+f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+// GLOBAL: LEGOBATMAN 0x00a984d0
+extern i32 g_unk00a984d0;
+// GLOBAL: LEGOBATMAN 0x00851018
+extern const f64 g_unk00851018;
+
+// Picks the two grapple anchor points for an object into out[0..5] (two
+// nuvec_s) and returns how many are distinct: 1 or 2. Original takes obj in
+// ecx, out in esi and target in a stack slot.
+// STUB: LEGOBATMAN 0x005aa000
+i32 Unk_005aa000(char *obj, nuvec_s *out, char *target) {
+  i32 a = *(i8 *)(*(char **)(*(char **)(obj + 0x54) + 0x24) + 0x20a);
+  if (a != -1 && *(i32 *)(*(char **)(obj + 0x50) + 0x14 + a * 4) != 0) {
+    *out = *(nuvec_s *)(obj + 0xbc8 + a * 0x40);
+    i32 b = *(i8 *)(*(char **)(*(char **)(obj + 0x54) + 0x24) + 0x20b);
+    if (b != -1 && *(i32 *)(*(char **)(obj + 0x50) + 0x14 + b * 4) != 0) {
+      nuvec_s *out2 = out + 1;
+      *out2 = *(nuvec_s *)(obj + 0xbc8 + b * 0x40);
+      if (g_unk00a984d0 != 0) {
+        out->x = (out2->x + out->x) * g_unk00851018;
+        out->y = (out2->y + out->y) * g_unk00851018;
+        out->z = (out2->z + out->z) * g_unk00851018;
+        return 1;
+      }
+      f64 d1 = NuVecDistSqr(out, (nuvec_s *)(target + 0x30), 0);
+      if (NuVecDistSqr(out2, (nuvec_s *)(target + 0x30), 0) < d1) {
+        nuvec_s t = *out;
+        *out = *out2;
+        *out2 = t;
+      }
+      return 2;
+    }
+    return 1;
+  }
+  if (*(u8 *)(*(char **)(obj + 0x9bc) + 0x1e) & 4) {
+    *out = *(nuvec_s *)(obj + 0x80);
+  } else {
+    *out = *(nuvec_s *)(obj + 0x190);
+  }
+  return 1;
+}
+
 // FUNCTION: LEGOBATMAN 0x005aa1f0
 void InitGrappleMtls(variptr_u *buffer, variptr_u *buffer_end) {
   char name[0x20];
