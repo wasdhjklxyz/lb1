@@ -49,6 +49,39 @@ extern Unk3f g_unk0095fd38;
 char *FUN_0066b920(char *world, i32 value);
 i32 Unk006661b0(char *world, nuhspecial_s *special, char *name);
 
+f32 NuFsqrt(f32 f);
+f32 NuFmin(f32 a, f32 b);
+f32 NuFmax(f32 a, f32 b);
+
+// Arc sine in radians (same polynomial as NuASin in nuinline_unk.h, without the
+// final angle scale).
+// STUB: LEGOBATMAN 0x004f29c0
+f32 FUN_004f29c0(f32 value) {
+  f32 absolute = NuFabs(value);
+  f32 root = NuFsqrt(1.0f - value * value);
+  f32 small = NuFmin(absolute, root);
+  f64 step = (absolute - 0.70710677f) * 3.40282e+38;
+  f32 side = NuFmax(step < 1.0 ? step : 1.0, -1.0f);
+  f32 sign = NuFmin(value * 3.40282e+38, 1.0f);
+  sign = NuFmax(sign, -1.0f);
+  f32 d = side * sign + sign;
+#define POW2(x) ((x) * (x))
+#define POW3(x) ((x) * POW2(x))
+#define POW4(x) (POW2(x) * POW2(x))
+#define POW5(x) (POW2(x) * POW3(x))
+  f32 angle =
+      d * 0.785398f + (-1.0f * (side * sign * small)) +
+      (-0.166667f * (side * sign * small) * POW2(side * sign * small)) +
+      (-0.075f * POW2(side * sign * small) * POW3(side * sign * small)) +
+      (-0.0446429f * POW3(side * sign * small) * POW4(side * sign * small)) +
+      (-0.0303819f * POW4(side * sign * small) * POW5(side * sign * small));
+#undef POW2
+#undef POW3
+#undef POW4
+#undef POW5
+  return angle;
+}
+
 // STUB: LEGOBATMAN 0x004f2bc0
 void FUN_004f2bc0(char *world) {
   for (Unk004f2bc0Slot *slot = g_unk009cce68; slot < g_unk009cce68 + 2;
