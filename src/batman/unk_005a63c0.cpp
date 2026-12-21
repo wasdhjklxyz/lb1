@@ -297,7 +297,11 @@ struct Unk5a73d0Special {
 };
 struct Unk5a73d0SlotA {
   i16 id;
-  char pad2[0x12];
+  i8 axis;
+  u8 scale;
+  u16 angle;
+  u16 pad6;
+  nuvec_s v;
 };
 struct Unk5a73d0SlotB {
   i16 id;
@@ -343,7 +347,9 @@ struct Unk5a73d0Ent {
   i16 s7c;
   i16 s7e;
   i16 s80;
-  char pad82[0x8b - 0x82];
+  char pad82[0x88 - 0x82];
+  i16 s88;
+  char pad8a;
   u8 flags8b;
   char pad8c[0xc0 - 0x8c];
   f32 fc0;
@@ -372,7 +378,42 @@ void NuMtxRotateY(void *m, i32 a);
 void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 i32 NuSpecialDrawAt(Unk5a73d0Special *sp, void *mtx);
 i32 NuSpecialDrawAtAlpha(Unk5a73d0Special *sp, void *mtx, f32 alpha);
-void FUN_005a7310(Unk5a73d0Ent *ent, i32 index, void *mtx);
+void NuMtxSetTranslation(void *m, nuvec_s *v);
+void NuMtxSetRotationX(void *m, i32 a);
+void NuMtxSetRotationY(void *m, i32 a);
+void NuMtxSetRotationZ(void *m, i32 a);
+
+// STUB: LEGOBATMAN 0x005a7310
+// ent in ecx and index in eax: custom convention, reproduces only as a static
+// function with a caller in this file.
+static void FUN_005a7310(Unk5a73d0Ent *ent, i32 index, void *mtx) {
+  i32 off = index * 0x14;
+  char *slot = (char *)ent->type + off;
+  i8 axis = *(i8 *)(slot + 0x1e);
+  if (axis != 0) {
+    i16 turn = *(u8 *)(slot + 0x1f);
+    char *s;
+    if (axis < 0) {
+      turn = -(i16)(turn * ent->s88);
+    } else {
+      turn = turn * ent->s88;
+    }
+    s = (char *)ent->type + off;
+    u16 angle = turn + *(u16 *)(s + 0x20);
+    if (*(i8 *)(s + 0x1e) == 1) {
+      NuMtxSetRotationX(mtx, angle);
+    } else if (axis == 2) {
+      NuMtxSetRotationY(mtx, angle);
+    } else {
+      NuMtxSetRotationZ(mtx, angle);
+    }
+    NuMtxTranslate(mtx, (nuvec_s *)((char *)ent->type + off + 0x24));
+  } else {
+    NuMtxSetTranslation(mtx, (nuvec_s *)(slot + 0x24));
+  }
+  NuMtxRotateY(mtx, (u16)ent->s7c);
+  NuMtxTranslate(mtx, &ent->p50);
+}
 void FloorTarget_Draw(Unk5a73d0World *world, nuvec_s *position, u16 x_rotation,
                       u16 z_rotation, f32 alpha, f32 scale, i32 object0,
                       i32 object1);
