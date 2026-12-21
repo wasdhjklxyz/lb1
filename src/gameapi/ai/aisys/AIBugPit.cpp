@@ -1928,6 +1928,80 @@ struct BugPitLerpVec {
   f32 x, y, z;
 };
 
+// Closest-segment search on a polyline: returns segment index + parameter along
+// the segment, or -10000 when no segment qualifies.
+struct BugPitPolyline {
+  char pad0[0x34];
+  i32 count;
+  char pad38[8];
+  char f40[0x40];
+  f32 *points; // 0x80, stride 16
+  f32 *dirs;   // 0x84, stride 16
+  char pad88[4];
+  f32 *cross_div; // 0x8c
+  f32 *dot_div;   // 0x90
+};
+
+void Unk_006a10a0(void);
+
+// GLOBAL: LEGOBATMAN 0x00851070
+extern const f32 g_unk00851070;
+// GLOBAL: LEGOBATMAN 0x008673a8
+extern const f32 g_unk008673a8;
+
+// STUB: LEGOBATMAN 0x006afa10
+f32 FUN_006afa10(void *o, AIVec *p, i32 a) {
+  BugPitPolyline *pl = (BugPitPolyline *)o;
+  f32 t[100];
+  f32 u[100];
+  f32 zero = 0.0f;
+  f32 one = 1.0f;
+  i32 n = pl->count - 1;
+  if (n > 100) {
+    Unk_006a10a0();
+  }
+  for (i32 i = 0; i < n; i++) {
+    f32 *pt = pl->points + i * 4;
+    f32 *dir = pl->dirs + i * 4;
+    AIVec d;
+    d.x = p->x - pt[0];
+    d.y = p->y - pt[1];
+    d.z = p->z - pt[2];
+    t[i] = (dir[0] * d.x + dir[1] * d.y + dir[2] * d.z) / pl->dot_div[i];
+    f32 c = d.x * dir[2] - d.z * dir[0];
+    u[i] = NuFabs(c) / pl->cross_div[i];
+  }
+  f32 best = g_unk00851070;
+  f32 best_t = zero;
+  i32 idx = -1;
+  for (i32 i = 0; i < n; i++) {
+    if (u[i] < best && t[i] >= zero && t[i] <= one) {
+      best = u[i];
+      idx = i;
+      best_t = t[i];
+    }
+  }
+  for (i32 i = 0; i < n; i++) {
+    if (t[n - 1] > one && t[i] < zero) {
+      f32 *pt = pl->points + i * 4;
+      AIVec d;
+      d.x = p->x - pt[0];
+      d.y = p->y - pt[1];
+      d.z = p->z - pt[2];
+      f32 len = NuFsqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+      if (len < best) {
+        best = len;
+        idx = i;
+        best_t = zero;
+      }
+    }
+  }
+  if (idx != -1) {
+    return (f32)idx + best_t;
+  }
+  return g_unk008673a8;
+}
+
 struct BugPitPoly4 {
   f32 x, y, z, w;
 };
@@ -3438,20 +3512,99 @@ i32 FUN_006b2650(void *a, void *proc, void *packet, void *node, i32 idx);
 void FUN_006b3b20(void *list, void *packet, void *proc);
 
 struct AICONDITION {
-  NULISTLNK link;  // 0x00
-  f32 param_value; // 0x08
-  char pad0c;
+  NULISTLNK link;           // 0x00
+  f32 param_value;          // 0x08
+  i8 comparison;            // 0x0c
   i8 param_index;           // 0x0d
   u16 flags;                // 0x0e
   char *complex_expression; // 0x10
-  char pad14[0x1c - 0x14];
-  void *definition; // 0x1c
+  i32 argument;             // 0x14
+  i32 initialized_argument; // 0x18
+  void *definition;         // 0x1c
   char pad20[4];
-  AISTATE *next_state; // 0x24
+  AISTATE *next_state;              // 0x24
+  AICONDITION *parameter_condition; // 0x28
 };
 
+struct AICONDITIONDEF {
+  char pad0[4];
+  f32 (*eval_fn)(AISYS_s *, AISCRIPTPROCESS_s *, AIPACKET_s *, i32,
+                 i32); // 0x04
+};
+
+// GLOBAL: LEGOBATMAN 0x00ad4538
+extern f32 g_unk00ad4538;
+// GLOBAL: LEGOBATMAN 0x0085eab8
+extern const f32 g_unk0085eab8;
+// STUB: LEGOBATMAN 0x006b2650
 i32 FUN_006b2650(AISYS_s *system, AISCRIPTPROCESS_s *processor,
-                 AIPACKET_s *packet, AICONDITION *condition, i32 stack_index);
+                 AIPACKET_s *packet, AICONDITION *condition, i32 stack_index) {
+  f32 comparison_value;
+  f32 diff;
+  f32 (*eval_fn)(AISYS_s *, AISCRIPTPROCESS_s *, AIPACKET_s *, i32, i32);
+  AICONDITION *pc;
+
+  eval_fn = ((AICONDITIONDEF *)condition->definition)->eval_fn;
+  if (eval_fn != NULL) {
+    g_unk00ad4538 = eval_fn(system, processor, packet, condition->argument,
+                            condition->initialized_argument);
+  }
+  pc = condition->parameter_condition;
+  if (pc != NULL && pc->definition != NULL) {
+    eval_fn = ((AICONDITIONDEF *)pc->definition)->eval_fn;
+    if (eval_fn != NULL) {
+      comparison_value = eval_fn(system, processor, packet, condition->argument,
+                                 condition->initialized_argument);
+    } else {
+      comparison_value = g_unk00ad4538;
+    }
+  } else if ((condition->flags & 8) != 0) {
+    if (processor->param_stack[stack_index].is_first_time_state != 0) {
+      processor->param_stack[stack_index]
+          .complex_params[condition->param_index] =
+          AIParamToFloatEx(packet, processor, condition->complex_expression);
+    }
+    comparison_value = processor->param_stack[stack_index]
+                           .complex_params[condition->param_index];
+  } else if ((condition->flags & 4) != 0) {
+    comparison_value = processor->params[condition->param_index];
+  } else {
+    comparison_value = condition->param_value;
+  }
+  switch (condition->comparison) {
+  case 0:
+    if (!(g_unk0085eab8 < NuFabs(g_unk00ad4538 - comparison_value))) {
+      return 1;
+    }
+    break;
+  case 1:
+    if (g_unk00ad4538 < comparison_value) {
+      return 1;
+    }
+    break;
+  case 2:
+    if (g_unk00ad4538 > comparison_value) {
+      return 1;
+    }
+    break;
+  case 3:
+    if (g_unk00ad4538 <= comparison_value + (f64)0.00001f) {
+      return 1;
+    }
+    break;
+  case 4:
+    if (g_unk00ad4538 >= comparison_value - (f64)0.00001f) {
+      return 1;
+    }
+    break;
+  case 5:
+    if (g_unk0085eab8 < NuFabs(g_unk00ad4538 - comparison_value)) {
+      return 1;
+    }
+    break;
+  }
+  return 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x006b3b20
 static void FUN_006b3b20(NULISTHDR *conditions, AIPACKET_s *packet,
