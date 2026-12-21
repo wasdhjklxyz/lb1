@@ -377,3 +377,60 @@ void DrawRailSparks(List006326a0 *list, i32 index, char *obj) {
     }
   }
 }
+
+// GLOBAL: LEGOBATMAN 0x009651f8
+extern i32 g_unk009651f8;
+// GLOBAL: LEGOBATMAN 0x009651fc
+extern f32 g_unk009651fc;
+// GLOBAL: LEGOBATMAN 0x00965200
+extern f32 g_unk00965200;
+// GLOBAL: LEGOBATMAN 0x009ca98c
+extern f32 g_unk009ca98c;
+// GLOBAL: LEGOBATMAN 0x00acd99c
+extern f32 g_unk00acd99c;
+void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
+f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
+f32 SeekLinearF(f32 current, f32 target, f32 step);
+f32 GameShadow(void *object, nuvec_s *position, f32 probe_height, i32 flags);
+
+// STUB: LEGOBATMAN 0x00633360
+void FUN_00633360(List006326a0 *list, nuvec_s *a, nuvec_s *pos, char **objs,
+                  i32 count) {
+  WorldInfo_CurrentlyActive();
+  if (g_unk009651f8 != 0 && objs != 0) {
+    nuvec_s d;
+    f32 sum = 0.0f;
+    i32 i;
+    i32 n = 0;
+    NuVecDist(pos, a, &d);
+    for (i = 0; i < count; i++) {
+      char *o = objs[i];
+      if (o != 0 && (*(u8 *)(o + 0x1fc) & 0x80)) {
+        i32 idx = FUN_006326e0(list, (Big006326e0 *)o);
+        if (idx != -1) {
+          sum += *(f32 *)(list->entries + idx * 0xa84 + 0xa78);
+          n++;
+        }
+      }
+    }
+    if (n != 0) {
+      sum = sum / n;
+      if (sum >= 15.0) {
+        sum = g_unk009651fc;
+      } else if (sum < 7.0) {
+        sum = g_unk00965200;
+      } else {
+        sum = 1.0f;
+      }
+      g_unk00acd99c = SeekLinearF(g_unk00acd99c, sum, FRAMETIME);
+      NuVecScale(&d, &d, g_unk00acd99c);
+      NuVecAdd(&d, &d, a);
+      f32 y = pos->y;
+      *(u32 *)&pos->x = *(u32 *)&d.x;
+      *(u32 *)&pos->z = *(u32 *)&d.z;
+      pos->y = y;
+      GameShadow(0, pos, g_unk009ca98c, -1);
+    }
+  }
+}
