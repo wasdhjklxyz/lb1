@@ -4077,7 +4077,13 @@ struct CsInstance {
   char pad0[0x58];
   void *scene;
   char pad5c[0x88 - 0x5c];
-  u32 flags_88;
+  union {
+    u32 flags_88;
+    struct {
+      u32 flags_88_low : 13;
+      i32 repeat_count : 5;
+    };
+  };
   char pad8c[0xb0 - 0x8c];
   CsInstance *chained_instance;
 };
@@ -4526,12 +4532,10 @@ void Unk_KeepCutSceneLocatorLookAtUpdate(CUT_LOAD_LOCATOR_INSTANCE *instance,
   CutSceneLocatorLookAtUpdate(locator, instance, frame, parent, owner);
 }
 
-// STUB: LEGOBATMAN 0x006d0330
-#define CS_DIAG(...) ((void (*)(...))Unk_006c8d40)(__VA_ARGS__)
-
+// FUNCTION: LEGOBATMAN 0x006d0330
 void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
   CsInstance *instance;
-
+  CsInstance *chain;
   CsHandle special;
   CsAppCommand *command;
   i32 count;
@@ -4545,7 +4549,7 @@ void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
         instNuGCutSceneStart((INSTNUGCUTSCENE *)instance);
         done = 1;
       }
-      CS_DIAG(node->a.name);
+      FUN_006c8d40(node->a.name);
       break;
     case 1:
       instance = instNuGCutSceneFindActive(node->a.name);
@@ -4554,36 +4558,35 @@ void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
         done = 1;
       }
       if (node->b.value != 0) {
-        CS_DIAG(node->a.name);
+        FUN_006c8d40(node->a.name);
       } else {
-        CS_DIAG(node->a.name);
+        FUN_006c8d40(node->a.name);
       }
       break;
-    case 2: {
+    case 2:
       instance = instNuGCutSceneFindActive(node->a.name);
-      CsInstance *chain = instNuGCutSceneFindActive(node->b.name);
+      chain = instNuGCutSceneFindActive(node->b.name);
       if (instance != NULL && chain != NULL) {
         if (instance->scene == NULL) {
-          ((void (*)(void))Unk_006c8d20)();
+          FUN_006c8d20();
         }
         instance->chained_instance = chain;
         done = 1;
       }
-      CS_DIAG(node->a.name, node->b.name);
+      FUN_006c8d40(node->a.name, node->b.name);
       break;
-    }
     case 3:
       instance = instNuGCutSceneFindActive(node->a.name);
       if (instance != NULL) {
         count = node->b.value;
         if (count > 31) {
-          CS_DIAG(count);
+          FUN_006c8d40(count);
           count = 31;
         }
-        instance->flags_88 ^= ((count << 13) ^ instance->flags_88) & 0x3e000;
+        instance->repeat_count = count;
         done = 1;
       }
-      CS_DIAG(node->a.name, node->b.value);
+      FUN_006c8d40(node->a.name, node->b.value);
       break;
     case 4:
       instance = instNuGCutSceneFindActive(node->a.name);
@@ -4591,7 +4594,7 @@ void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
         Unk_006cf0c0((Unk6cf0c0 *)instance);
         done = 1;
       }
-      CS_DIAG(node->a.name);
+      FUN_006c8d40(node->a.name);
       break;
     case 5:
       if (set != NULL) {
@@ -4600,9 +4603,9 @@ void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
         done = 1;
       }
       if (node->a.bytes[1] != 0) {
-        CS_DIAG((i8)node->a.bytes[0], node->b.name);
+        FUN_006c8d40((char *)((i8)node->a.bytes[0]), node->b.name);
       } else {
-        CS_DIAG((i8)node->a.bytes[0], node->b.name);
+        FUN_006c8d40((char *)((i8)node->a.bytes[0]), node->b.name);
       }
       break;
     case 6:
@@ -4610,7 +4613,7 @@ void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
         ResetUnk006ce710Entry((Unk006ce710 *)set, node->a.name);
         done = 1;
       }
-      CS_DIAG(node->a.name);
+      FUN_006c8d40(node->a.name);
       break;
     case 7:
       if (scene != NULL &&
@@ -4622,14 +4625,14 @@ void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
         }
         done = 1;
       }
-      CS_DIAG(node->b.name);
+      FUN_006c8d40(node->b.name);
       break;
     case 8:
       if (node->a.param < 32 && set->params[node->a.param] == node->b.value) {
-        CS_DIAG(node->a.param, node->b.value);
+        FUN_006c8d40((char *)(node->a.param), node->b.value);
         CutScriptExecute(node->c, scene, set);
       } else {
-        CS_DIAG(node->a.param, node->b.value);
+        FUN_006c8d40((char *)(node->a.param), node->b.value);
         CutScriptExecute(node->d, scene, set);
       }
       break;
@@ -4638,20 +4641,20 @@ void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
         set->params[node->a.param] = (i8)node->b.value;
         done = 1;
       }
-      CS_DIAG(node->a.param, node->b.value);
+      FUN_006c8d40((char *)(node->a.param), node->b.value);
       break;
     case 10:
       if (CutTriggerIsPulled((Unk006ce780 *)set, node->a.name) != 0) {
-        CS_DIAG(node->a.name);
+        FUN_006c8d40(node->a.name);
         CutScriptExecute(node->b.block, scene, set);
       } else {
-        CS_DIAG(node->a.name);
+        FUN_006c8d40(node->a.name);
         CutScriptExecute(node->c, scene, set);
       }
       break;
     case 11:
       CutTriggerEnable((Unk006ce780 *)set, node->a.name);
-      CS_DIAG(node->a.name);
+      FUN_006c8d40(node->a.name);
       continue;
     case 12:
       instance = instNuGCutSceneFindActive(node->a.name);
@@ -4659,7 +4662,7 @@ void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
         instance->flags_88 |= 4;
         done = 1;
       }
-      CS_DIAG(node->a.name);
+      FUN_006c8d40(node->a.name);
       break;
     case 13:
       instance = instNuGCutSceneFindActive(node->a.name);
@@ -4667,11 +4670,11 @@ void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
         instance->flags_88 &= ~4;
         done = 1;
       }
-      CS_DIAG(node->a.name);
+      FUN_006c8d40(node->a.name);
       break;
     case 14:
       command = g_unk00ad75dc;
-      CS_DIAG(command->name);
+      FUN_006c8d40(command->name);
       for (; command != NULL && command->name != NULL; ++command) {
         if (NuStrICmp(node->a.name, command->name) == 0) {
           if (command->fn != NULL) {
@@ -4687,7 +4690,7 @@ void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
       break;
     }
     if (done == 0) {
-      CS_DIAG();
+      FUN_006c8d40();
     }
   }
 }
