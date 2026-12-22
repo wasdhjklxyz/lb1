@@ -3766,12 +3766,12 @@ struct IDV4 {
   f32 x, y, z, w;
 };
 
-// STUB: LEGOBATMAN 0x005c47e0
+// FUNCTION: LEGOBATMAN 0x005c47e0
 void InteractiveDisplay::Unk005c47e0(IDVEC2_s *pos, IDVEC2_s *size, u32 colour,
                                      numtl_s *mtl, f32 depth, i32 flag) const {
-  IDV4 a = *(IDV4 *)pos;
-  IDV4 b = *(IDV4 *)size;
-  IDV4 p0, p2;
+  IDVEC2_s a = *pos;
+  IDVEC2_s b = *size;
+  IDVEC2_s p0, p2;
   IDVEC2_s center, ah, bh;
   f32 m[16];
   p0.x = a.x;
@@ -3782,14 +3782,13 @@ void InteractiveDisplay::Unk005c47e0(IDVEC2_s *pos, IDVEC2_s *size, u32 colour,
   p2.y = a.y;
   p2.z = b.z;
   p2.w = a.w;
-  ah.x = a.x * 0.5;
-  ah.y = a.y * 0.5;
   bh.x = b.x * 0.5;
   bh.y = b.y * 0.5;
+  ah.x = a.x * 0.5;
+  ah.y = a.y * 0.5;
   center.x = ah.x + bh.x;
   center.y = ah.y + bh.y;
-  center.z = 0.0f;
-  center.w = 0.0f;
+  center.z = center.w = 0.0f;
   if (flag) {
     f32 k = GetDisplayAspectRatio();
     Unk_RotateScaledAround(&a.x, &center.x, flag, k);
@@ -4263,7 +4262,7 @@ struct NearestPlayerView {
 // STUB: LEGOBATMAN 0x005c6270
 f32 NearestPlayerView::NearestPlayerDist() {
   f32 a = 0.0f;
-  NUVEC p;
+  __declspec(align(16)) NUVEC p;
   __declspec(align(16)) NUVEC d;
   if (Player[0]) {
     p = Player[0]->position;
@@ -4275,11 +4274,10 @@ f32 NearestPlayerView::NearestPlayerDist() {
     NuVecSubInline(&d.x, &pos.x, &p.x);
     f32 b = NuFsqrt(NuVecDotInline(&d.x, &d.x));
     if (Player[0]) {
-      if (b > a) {
-        return a;
-      }
+      a = a < b ? a : b;
+    } else {
+      a = b;
     }
-    a = b;
   }
   return a;
 }
