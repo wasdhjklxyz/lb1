@@ -1838,69 +1838,68 @@ void FUN_0071af80(i32 x, i32 y, i32 w, i32 h, u32 colour, void *material);
 // STUB: LEGOBATMAN 0x0061ce10
 void FUN_0061ce10(void *p) {
   CutFadeCut *c = (CutFadeCut *)p;
-  f32 alpha;
-  f32 len;
-  f32 start;
-  f32 end;
+  struct {
+    f32 value, start, end;
+  } s;
   if (g_unk00a97cf0 == 0) {
     return;
   }
   if (c->down > 0.0f) {
-    len = c->fps * c->down;
-    start = c->scene->end - len;
-    if (start < c->inst->frame) {
-      alpha = (c->inst->frame - start) / len;
-      if (alpha > 1.0f) {
-        alpha = 1.0f;
+    s.value = c->fps * c->down;
+    s.start = c->scene->end - s.value;
+    if (c->inst->frame > s.start) {
+      s.value = (c->inst->frame - s.start) / s.value;
+      if (s.value > 1.0f) {
+        s.value = 1.0f;
       }
-      if (alpha == 0.0f) {
+      if (s.value == 0.0f) {
         return;
       }
-      FUN_0071af80(0, 0, 0x2800, 0xe00, (u32)(alpha * 128.0) << 24,
+      FUN_0071af80(0, 0, 0x2800, 0xe00, (u32)(s.value * 128.0) << 24,
                    g_unk00a97cf0);
       return;
     }
   }
   if (c->up > 0.0f) {
-    len = c->fps * c->up;
-    end = len + 1.0f;
-    if (c->inst->frame < end) {
-      alpha = 1.0f - (c->inst->frame - 1.0f) / len;
-      if (alpha < 0.0f || alpha == 0.0f) {
+    s.value = c->fps * c->up;
+    s.end = s.value + 1.0f;
+    bool fading = c->inst->frame < s.end;
+    if (fading) {
+      s.value = 1.0f - (c->inst->frame - 1.0f) / s.value;
+      if (s.value < 0.0f || s.value == 0.0f) {
         return;
       }
-      FUN_0071af80(0, 0, 0x2800, 0xe00, (u32)(alpha * 128.0) << 24,
+      FUN_0071af80(0, 0, 0x2800, 0xe00, (u32)(s.value * 128.0) << 24,
                    g_unk00a97cf0);
       return;
     }
   }
   for (i32 i = 0; i < 2; i++) {
     if (c->types[i] == 0) {
-      f32 t0 = c->fades[i][0];
-      f32 t1 = c->fades[i][1];
-      f32 t2 = c->fades[i][2];
-      f32 t3 = c->fades[i][3];
-      if (t0 >= 1.0f && t1 >= 1.0f && t2 >= 1.0f && t3 >= 1.0f && t0 <= t1 &&
-          t1 <= t2 && t2 <= t3) {
-        f32 cur = c->inst->frame;
-        if (cur >= 1.0f && cur >= t0 && cur <= t3) {
-          if (t0 < t1 && cur < t1) {
-            alpha = (cur - t0) / (t1 - t0);
-            if (alpha == 0.0f) {
+      struct {
+        f32 time, r, g, b;
+      } f;
+      if ((f.time = c->fades[i][0]) >= 1.0f && (f.r = c->fades[i][1]) >= 1.0f &&
+          (f.g = c->fades[i][2]) >= 1.0f && (f.b = c->fades[i][3]) >= 1.0f &&
+          f.r >= f.time && f.r <= f.g && f.b >= f.g) {
+        s.value = c->inst->frame;
+        if (s.value >= f.time && s.value <= f.b) {
+          if (f.time < f.r && s.value < f.r) {
+            s.value = (s.value - f.time) / (f.r - f.time);
+            if (s.value == 0.0f) {
               return;
             }
-          } else if (t1 < t2 && cur < t2) {
-            alpha = 1.0f;
+          } else if (f.r < f.g && s.value < f.g) {
+            s.value = 1.0f;
+          } else if (f.b > f.g && f.b > s.value) {
+            s.value = 1.0f - (s.value - f.g) / (f.b - f.g);
+            if (s.value == 0.0f) {
+              return;
+            }
           } else {
-            if (t3 <= t2 || t3 <= cur) {
-              return;
-            }
-            alpha = 1.0f - (cur - t2) / (t3 - t2);
-            if (alpha == 0.0f) {
-              return;
-            }
+            return;
           }
-          FUN_0071af80(0, 0, 0x2800, 0xe00, (u32)(alpha * 128.0) << 24,
+          FUN_0071af80(0, 0, 0x2800, 0xe00, (u32)(s.value * 128.0) << 24,
                        g_unk00a97cf0);
           return;
         }
