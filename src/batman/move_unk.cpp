@@ -1730,7 +1730,7 @@ static inline f32 MoveFabs(f32 value) {
   return out.f;
 }
 
-// STUB: LEGOBATMAN 0x004c7390
+// FUNCTION: LEGOBATMAN 0x004c7390
 // from saga-pc legogame/move.cpp ForcePushCode (object in eax); LB1 starts the
 // push here too (saga does that in FindForcePushTarget)
 static void ForcePushCode(MoveObj *object, i32 pressed, i32 held) {
@@ -1772,7 +1772,6 @@ static void ForcePushCode(MoveObj *object, i32 pressed, i32 held) {
       } else {
         f32 duration;
         i32 throw_target;
-        i32 complete;
         if (target != NULL) {
           NewRumble(target->pad->bound_pad,
                     (f32)(qrand() * (f64)(1.0f / 65535.0f) * 0.4f), 0);
@@ -1826,14 +1825,12 @@ static void ForcePushCode(MoveObj *object, i32 pressed, i32 held) {
             object->context_timer = duration - (f64)0.3f;
           }
         }
-        complete = object->context_timer >= duration;
-        if (complete == 0 && !object->e20.choke && !object->e20.lightning &&
-            !object->e20.take_over && object->context_timer >= (f64)0.2f &&
-            initial_target->contact_count != 0) {
-          complete =
-              MoveFabs(initial_target->contact_normal_y) < NuSinApprox(0x6aaa);
-        }
-        if (complete != 0) {
+        if (object->context_timer >= duration ||
+            (!object->e20.choke && !object->e20.lightning &&
+             !object->e20.take_over && object->context_timer >= (f64)0.2f &&
+             initial_target->contact_count != 0 &&
+             MoveFabs(initial_target->contact_normal_y) <
+                 NuSinApprox(0x6aaa))) {
           if (throw_target != 0) {
             i32 angle;
             f32 speed;
