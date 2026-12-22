@@ -847,12 +847,11 @@ void FUN_00610df0(Obj00610df0 *obj, f32 *matrices) {
           __declspec(align(16)) f32 refl[16];
           __declspec(align(16)) f32 v[4];
           f32 *src;
-          if (matrices == 0) {
-            src = (f32 *)&obj->locators[joint];
+          if (matrices != 0) {
+            memcpy(draw, matrices + joint * 16, 0x40);
           } else {
-            src = matrices + joint * 16;
+            memcpy(draw, &obj->locators[joint], 0x40);
           }
-          memcpy(draw, src, 0x40);
           v[0] = ((Cust00610df0 *)g_unk00acad34)->vx[cat];
           v[1] = ((Cust00610df0 *)g_unk00acad34)->vy[cat];
           v[2] = ((Cust00610df0 *)g_unk00acad34)->vz[cat];
@@ -1581,13 +1580,16 @@ void FUN_00612340() {
     return;
   }
   for (i32 i = 0; i < 2; i++) {
-    i32 side = i;
+    i32 side;
     f32 alpha;
     if ((HubMissionActive0 == 0 || HubMissionActive1 == 0) &&
         g_unk00acadac != 0) {
-      side = (side + 1) % 2;
+      side = (i + 1) % 2;
+    } else {
+      side = i;
     }
-    alpha = *(u8 *)((u32)&HubMissionActive0 + i) != 0 ? 1.0f : g_unk009437e8;
+    // HubMissionActive0/1 lie right after HubFreePlayModel[2].
+    alpha = ((u8 *)&HubFreePlayModel[2])[i] != 0 ? 1.0f : g_unk009437e8;
     FUN_0061f8f0(HubFreePlayModel[i], 0, (i != 0 ? 1 : -1) * g_unk00943814,
                  STATSPOSY, 0.0f, g_unk00943810, g_unk009631b0, alpha, alpha, 1,
                  0);
