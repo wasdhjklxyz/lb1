@@ -9,6 +9,7 @@
 533580  # oaAddResultValue
 537cb0  # after 537b10's jump table
 563210  # TerrFlush, right after the previous function's jump table
+58bf20  # after 58bd60's jump table
 62c810  # after 62c690's jump table
 6947c0  # getter, after 694740's jump table
 6b8d90  # after 6b8c30's jump table
