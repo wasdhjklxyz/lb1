@@ -1299,11 +1299,11 @@ void FUN_00534c90(int a, int b, int c) {
     ((Unk533eb0Mgr *)&g_nuSoundMgr)->FUN_00533eb0(0, 0, 1);
   else
     ((Unk534600Obj *)&g_nuSoundMgr)->FUN_00534600();
-  n = 0;
   g_nuSoundUnk009e6db0 = (Unk009e6db0Record *)rec;
   g_nuSoundUnk009e6dcc = 0;
   if (rec->f0c != -1) {
     Unk534c90Rec *p = rec;
+    n = 0;
     do {
       if (n >= g_nuSoundUnk009e6de4) {
         g_nuSoundUnk009e6dcc = n;
