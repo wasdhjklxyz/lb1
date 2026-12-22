@@ -261,7 +261,8 @@ struct Mtl732d50 {
   u8 pad11[0x2f - 0x10];
 };
 struct Obj732d50 {
-  u32 pad0[2];
+  u32 pad0;
+  i32 id;              // 0x04
   Unk6eaf10 *o;        // 0x08
   char *mtl;           // 0x0c
   DynItem732a40 *head; // 0x10
@@ -314,11 +315,11 @@ extern i32 g_unk029f4530;
 extern void *g_unk029f4534[24];
 
 // from saga-pc nu2api/nu3d_includes.cpp (NuDisplayListAddRenderScene)
-// STUB: LEGOBATMAN 0x00732d50
+// FUNCTION: LEGOBATMAN 0x00732d50
 i32 FUN_00732d50(void) {
-  *(u32 *)g_unk029f3d18 = (*(u32 *)g_unk029f3d18 + 15) & ~15u;
   i32 n = 0;
   void **list = NULL;
+  *(u32 *)g_unk029f3d18 = (*(u32 *)g_unk029f3d18 + 15) & ~15u;
   u32 *cursor = (u32 *)g_unk029f3d18;
   if (g_unk00adf6fc == 0) {
     list = (void **)*cursor;
@@ -365,9 +366,9 @@ i32 FUN_00732d50(void) {
                  (node->scene == NULL || (node->scene->flags & 6) != 0)) {
         i32 visible = 0;
         for (i32 k = 0; k < node->count; ++k) {
-          i32 id = *(i32 *)((char *)node->scene->objs[node->first + k] + 4);
+          Obj732d50 *obj = node->scene->objs[node->first + k];
           u8 *used = node->scene->material_used[(node->scene->flags >> 15) & 1];
-          if (((1 << (id % 8)) & used[id / 8]) != 0) {
+          if (((1 << (obj->id % 8)) & used[obj->id / 8]) != 0) {
             ++visible;
           }
         }
@@ -1671,11 +1672,11 @@ void FUN_007349e0(u32 *buffer, i32 material_count) {
   MtlShaderDescBlob desc3d;
   PrimMtl *material;
   FUN_006fce60(buffer);
-  u32 addr = *buffer;
   g_unk029f189c = material_count;
-  PrimMtl *pool = (PrimMtl *)((addr + 15u) & ~15u);
+  u32 addr = *buffer;
+  g_unk029ee864 = (u8 *)((addr + 15u) & ~15u);
   *buffer = ((addr + 15u) & ~15u) + material_count * sizeof(PrimMtl);
-  g_unk029ee864 = (u8 *)pool;
+  PrimMtl *pool = (PrimMtl *)((addr + 15u) & ~15u);
   memset(pool, 0, material_count * sizeof(PrimMtl));
   g_unk029de420 = FUN_00727b60(1, 1, numtl_renderplane);
   g_unk029e3c5c = FUN_00727b60(1, 1, numtl_renderplane);
