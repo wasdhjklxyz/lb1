@@ -938,16 +938,16 @@ i32 FUN_0070c860(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   curve_types = anim->curve_types;
   scale_min = anim->scale_min;
   fraction = frame - whole;
-  stride = anim->key_stride;
   quarter = whole & 3;
+  stride = anim->key_stride;
   constants = (u16 *)anim->constants - 16;
   keys = anim->keys + whole / 4 * stride;
   count = joint_count;
   if (anim->node_count < count) {
     count = anim->node_count;
   }
-  joint_flags = buffer->joint_flags + first_joint;
   end_flags = node_flags + first_joint;
+  joint_flags = buffer->joint_flags + first_joint;
   for (; node_flags < end_flags; ++node_flags) {
     flags = *node_flags;
     for (group = 0; group < 3; ++group) {
