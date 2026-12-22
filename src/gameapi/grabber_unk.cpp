@@ -354,7 +354,7 @@ struct GRVVictim {
   char pad990[0x998 - 0x990];
   f32 ctx_duration;
   char pad99c[0x9d0 - 0x99c];
-  u16 ctx_anim;
+  i16 ctx_anim;
   char pad9d2[0x9d9 - 0x9d2];
   u8 ctx_phase;
   char pad9da;
@@ -382,7 +382,7 @@ static void Grabber_GrabVictim(GRVVictim *victim) {
   Player_ClearContext((GameObject_s *)victim, 0);
   victim->b9db = g_unk0096054c;
   victim->ctx_anim = g_unk00961a4c;
-  if (victim->vmodel->anims[(i16)victim->ctx_anim] == 0)
+  if (victim->vmodel->anims[victim->ctx_anim] == 0)
     victim->ctx_anim = LEGOACT_FALL;
   NewRumbleAllPlayers(0.0f, 0.1f, 0, 0);
   victim->ctx_timer = 0.0f;
