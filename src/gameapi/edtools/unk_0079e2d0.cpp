@@ -1419,7 +1419,7 @@ void SplineObject::GenLinearPoints() {
   }
 }
 
-// STUB: LEGOBATMAN 0x0079f100
+// FUNCTION: LEGOBATMAN 0x0079f100
 void SplineObject::GenBezierPoints() {
   i32 closing = 0;
   points.Clear();
@@ -1434,10 +1434,15 @@ void SplineObject::GenBezierPoints() {
                                   end->position, end->in_tangent);
     for (; distance < length; distance += step) {
       VuVec point;
+      f64 temp;
+      f32 temp2;
+
       BezierLinePos(point, start->position, start->out_tangent, end->position,
                     end->in_tangent, distance);
       DropPoint(point);
-      point.y += height;
+      temp2 = height;
+      temp = temp2;
+      point.y += temp;
       points.AddPoint(point);
     }
     distance -= length;
