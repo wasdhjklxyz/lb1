@@ -1176,7 +1176,7 @@ extern char *g_unk00945f64[];
 char *GetNamedGameObject(void *aisys, char *name);
 i32 Episode_CountOpenAreas(i32 episode, i32 filter);
 
-// STUB: LEGOBATMAN 0x0051b540
+// FUNCTION: LEGOBATMAN 0x0051b540
 void WorldMap::Update(f32 dt) {
   for (i32 i = 0; i < g_unk00aca560; i++) {
     ((WorldMapBase *)this)
@@ -1188,14 +1188,14 @@ void WorldMap::Update(f32 dt) {
   ((WorldMapBase *)this)->Update(dt);
   RenderTrueHeroInfo(dt);
   for (i32 j = 0; j < location_count; j++) {
+    WMLOCATION_s *loc = beacons[j].location;
     WMBEACON_s *b = &beacons[j];
-    WMLOCATION_s *loc = b->location;
     if (loc->area != 0 && j != current_location &&
         (loc->open != 0 || loc->complete != 0)) {
-      f32 t = (f32)(1.0 - b->f4 * 0.85);
+      f32 t = 1.0f - b->f4 * (1.0 - 0.15f);
       b->f4 = t * FRAMETIME + b->f4;
       b->f8 = b->f8 + FRAMETIME;
-      if (1.0f < b->f4) {
+      if (b->f4 > 1.0f) {
         i32 k = b->i10;
         b->f4 = 0.0f;
         if (k < 2) {
@@ -1210,9 +1210,9 @@ void WorldMap::Update(f32 dt) {
         }
         b->f8 = 0.0f;
       }
-      if (IsInteractiveMode() != 0 && b->f4 == 0.0f) {
+      if (IsInteractiveMode() != 0 && beacons[j].f4 == 0.0f) {
         VuVec pos;
-        FUN_005c40b0(&pos, b->location);
+        FUN_005c40b0(&pos, beacons[j].location);
         GameAudio_PlaySfx(0xc1, &pos, 0, 0);
       }
     }
