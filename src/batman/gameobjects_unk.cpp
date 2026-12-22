@@ -1195,6 +1195,336 @@ void TakeOverGameObject(struct GameObject_s *rider,
   }
 }
 
+typedef struct CHARCONTEXTINFO_s {
+  u8 pad0[8];
+  unsigned __int64 flags; // 0x08
+} CHARCONTEXTINFO;
+// GLOBAL: LEGOBATMAN 0x0094176c
+extern CHARCONTEXTINFO *CInfo;
+
+struct GameData004a4b70 {
+  u8 pad0[0xc8];
+  f32 jump_height; // 0xc8
+  u8 padcc[0x13c - 0xcc];
+  u32 flags13c; // 0x13c
+  u8 pad140[0x148 - 0x140];
+  u32 flags148; // 0x148
+  u32 flags14c; // 0x14c
+};
+struct CharData004a4b70 {
+  u32 f0;
+  u32 flags4; // 0x04
+  u8 pad8[0x24 - 8];
+  GameData004a4b70 *game; // 0x24
+};
+struct Model004a4b70 {
+  u8 pad0[0xc];
+  void **anims; // 0x0c
+};
+struct nupad_s;
+struct Pad004a4b70 {
+  nupad_s *pad; // 0x00
+  u8 pad4[4];
+  u32 buttons; // 0x08
+};
+struct Obj004a4b70 {
+  u8 pad0[0x50];
+  Model004a4b70 *model;   // 0x50
+  CharData004a4b70 *data; // 0x54
+  u16 s58;                // 0x58
+  u16 s5a;                // 0x5a
+  nuvec_s position;       // 0x5c
+  u8 pad68[0x80 - 0x68];
+  nuvec_s v80; // 0x80
+  u8 pad8c[0x17c - 0x8c];
+  f32 min_y; // 0x17c
+  u8 pad180[0x188 - 0x180];
+  f32 max_y; // 0x188
+  u8 pad18c[0x1dc - 0x18c];
+  f32 radius; // 0x1dc
+  f32 height; // 0x1e0
+  u8 pad1e4[0x1fc - 0x1e4];
+  u32 flags1fc; // 0x1fc
+  u8 pad200[0x246 - 0x200];
+  u16 s246; // 0x246
+  u8 pad248[0x24c - 0x248];
+  char b24c; // 0x24c
+  u8 b24d;   // 0x24d
+  u8 pad24e[0x257 - 0x24e];
+  u8 dead257; // 0x257
+  u8 pad258[0x94c - 0x258];
+  nuvec_s start; // 0x94c
+  u8 pad958[0x98c - 0x958];
+  f32 timer98c; // 0x98c
+  u8 pad990[0x998 - 0x990];
+  f32 duration998; // 0x998
+  u8 pad99c[0x9a8 - 0x99c];
+  Obj004a4b70 *entry_target; // 0x9a8
+  u8 pad9ac[0x9ca - 0x9ac];
+  u16 start_angle; // 0x9ca
+  u8 pad9cc[0x9d0 - 0x9cc];
+  i16 anim; // 0x9d0
+  u8 pad9d2[0x9db - 0x9d2];
+  char context; // 0x9db
+  u8 pad9dc[0x9df - 0x9dc];
+  char b9df; // 0x9df
+  u8 pad9e0[0x9ed - 0x9e0];
+  u8 b9ed; // 0x9ed
+  u8 pad9ee[0x112c - 0x9ee];
+  Pad004a4b70 *pad; // 0x112c
+  u8 pad1130[0x1158 - 0x1130];
+  Obj004a4b70 *takeover; // 0x1158
+  u8 pad115c[0x1160 - 0x115c];
+  Obj004a4b70 *part1160; // 0x1160
+  i32 i1164;             // 0x1164
+  u8 pad1168[0x125c - 0x1168];
+  f32 takeover_timer; // 0x125c
+  u8 pad1260[0x127c - 0x1260];
+  f32 f127c; // 0x127c
+  u8 pad1280[0x1310 - 0x1280];
+  u32 flags1310; // 0x1310
+  u8 pad1314[0x1464 - 0x1314];
+  f32 facing_x; // 0x1464
+  u8 pad1468[0x146c - 0x1468];
+  f32 facing_z; // 0x146c
+  u8 pad1470[0x15b0 - 0x1470];
+  u16 type15b0; // 0x15b0
+  u8 pad15b2[0x1648 - 0x15b2];
+};
+struct ActInfo004a4b70 {
+  u32 f0;
+  u32 flags; // 0x04
+};
+struct World004a4b70 {
+  u8 pad0[0x12c];
+  void *current_level; // 0x12c
+  u8 pad130[0x4800 - 0x130];
+  i32 grabber; // 0x4800
+};
+struct Unk631c30Obj;
+struct TagObj;
+struct FLIGHTOBJ;
+struct nupad_s;
+struct GameObject_s;
+void Unk_005d52f0(i32 id);
+void PlaySfx(char *name, nuvec_s *position);
+void PlayLandSfx(GameObject_s *object, i32 type, i32 unk);
+void NewBuzz(nupad_s *pad, float duration, i32);
+i32 RotDiff(u16 current, u16 target);
+i32 FUN_00631c30(Unk631c30Obj *o);
+i32 TagHasEntry(TagObj *obj);
+i32 Unk_0065c4c0(char *obj);
+i32 FUN_005cfd10(char *obj);
+i32 TurnOnCraneDirtyHack();
+i32 CraneDirtyHackCheck(FLIGHTOBJ *obj, FLIGHTOBJ *other);
+i32 Grabber_IsActiveGrabber(GameObject_s *object);
+// GLOBAL: LEGOBATMAN 0x00960dc8
+extern i32 g_unk00960dc8;
+// GLOBAL: LEGOBATMAN 0x00960dcc
+extern i32 g_unk00960dcc;
+// GLOBAL: LEGOBATMAN 0x00960dd0
+extern i32 g_unk00960dd0;
+// GLOBAL: LEGOBATMAN 0x00960dd4
+extern i32 g_unk00960dd4;
+// GLOBAL: LEGOBATMAN 0x00965498
+extern i32 g_unk00965498;
+// GLOBAL: LEGOBATMAN 0x0095f728
+extern u32 g_unk0095f728;
+// GLOBAL: LEGOBATMAN 0x0095f734
+extern u32 g_unk0095f734;
+// GLOBAL: LEGOBATMAN 0x009c5828
+extern i32 MiniCutCam;
+// GLOBAL: LEGOBATMAN 0x00a94780
+extern ActInfo004a4b70 *APIActionInfo;
+// GLOBAL: LEGOBATMAN 0x009ca868
+extern void *g_unk009ca868;
+// GLOBAL: LEGOBATMAN 0x00936490
+extern u16 g_unk00936490;
+extern f32 g_unk00a95fe0;
+extern f32 g_unk00965494;
+extern f32 g_unk008514cc;
+extern WORLDINFO_s *g_unk00960894;
+
+// FUNCTION: LEGOBATMAN 0x004a4b70
+void TakeOverCode(GameObject_s *object_, i32 tag_pressed) {
+  Obj004a4b70 *object = (Obj004a4b70 *)object_;
+  Vec3_004a3fc0 dest;
+
+  if (object->context == 0x3c) {
+    Obj004a4b70 *target = object->entry_target;
+    if (target == NULL) {
+      object->context = -1;
+      return;
+    }
+    f32 timer = g_unk00a95fe0 + object->timer98c;
+    object->timer98c = timer;
+    if (timer >= object->duration998) {
+      object->context = -1;
+      if (object->flags1fc & 0x80) {
+        if (object->data->game->flags148 & 0x8000000) {
+          Unk_005d52f0(g_unk00960dd4);
+        } else if (target->data->flags4 & 0x40000000) {
+          Unk_005d52f0(g_unk00960dd0);
+        } else {
+          Unk_005d52f0(g_unk00960dc8);
+        }
+      }
+      if (((World004a4b70 *)g_unk00960894)->grabber != 0 &&
+          (object->entry_target->data->game->flags148 & 0x8000000)) {
+        PlaySfx("env_crane_in", &object->v80);
+      } else {
+        PlayLandSfx(object_, 0, 0);
+      }
+      NewBuzz(object->pad->pad, g_unk008514cc, 0);
+      FUN_004a48a0((char *)object, (char *)object->entry_target, 1);
+      return;
+    }
+    f32 fraction = timer / object->duration998;
+    Obj_GetSlotPos_004a3fc0((Obj_004a3fc0 *)target, &dest);
+    object->position.x =
+        (dest.x - object->start.x) * fraction + object->start.x;
+    object->position.y =
+        (dest.y - object->start.y) * fraction + object->start.y;
+    object->position.z =
+        (dest.z - object->start.z) * fraction + object->start.z;
+    f32 height = target->height;
+    if ((APIActionInfo[object->anim].flags & 0x400) || object->anim == 0xca) {
+      if (object->data->game->jump_height > height) {
+        height = object->data->game->jump_height;
+      }
+    }
+    object->position.y += NuSinApprox((i32)(fraction * 32768.0f)) * height;
+    object->s58 = object->s5a = object->s246 =
+        (u16)((1.0f -
+               (NuSinApprox(0x4000 - (i32)(fraction * -32768.0f)) + 1.0f) *
+                   0.5f) *
+                  RotDiff(object->start_angle, target->s246) +
+              object->start_angle);
+    return;
+  }
+
+  object->b9ed &= 0xfe;
+  if (object->takeover != NULL) {
+    if (object->context != 0x3b) {
+      return;
+    }
+    TakeOver_SetAction((char *)object, (char *)object->takeover);
+    Obj004a4b70 *target = object->takeover;
+    if (FUN_00631c30((Unk631c30Obj *)target) != 0 ||
+        !((g_unk00965498 != 0 && (target->pad->buttons & g_unk0095f728)) ||
+          (g_unk00965498 == 0 && (target->pad->buttons & g_unk0095f734)))) {
+      FUN_004a4040(0, (Obj_004a4040 *)object);
+      object->takeover_timer = g_unk00965494;
+      return;
+    }
+    if (TagHasEntry((TagObj *)object) == 0 &&
+        TagHasEntry((TagObj *)target) == 0) {
+      ReleaseTakeOver(object_, 1);
+      if (object->flags1fc & 0x80) {
+        Unk_005d52f0(g_unk00960dcc);
+      }
+      return;
+    }
+    if (g_unk00965498 == 0) {
+      object->b9ed |= 4;
+      target->b9ed |= 4;
+    }
+    return;
+  }
+
+  if (object->takeover_timer >= 0.0f) {
+    object->takeover_timer -= g_unk00a95fe0;
+    return;
+  }
+  if (MiniCutCam != 0 || !(object->flags1fc & 0x80) || object->dead257 != 0 ||
+      !(object->takeover_timer <= 0.0f) || object->context == 0x2b) {
+    return;
+  }
+  if (object->model->anims[0x6c] == NULL &&
+      ((object->data->game->flags13c & 0x80000000) ||
+       (object->data->game->flags14c & 0x200000))) {
+    return;
+  }
+  i32 special;
+  if (Unk_0065c4c0((char *)object) != 0 && object->f127c > 0.0f &&
+      FUN_005cfd10((char *)object) != 0) {
+    special = 1;
+  } else {
+    special = object->context == 0x4b;
+  }
+  i32 crane = TurnOnCraneDirtyHack() != 0;
+  if (special == 0 && object->context != -1 &&
+      (object->context != 0 || object->b9df == 3 || object->b9df == 4)) {
+    return;
+  }
+  f32 nearest_distance = 9.0f;
+  Obj004a4b70 *nearest = NULL;
+  if (object->b24d == 0 && special == 0 && crane == 0) {
+    return;
+  }
+  Obj004a4b70 *candidate = (Obj004a4b70 *)g_unk00ab364c;
+  for (i32 i = 0; i < HIGHGAMEOBJECT; i++, candidate++) {
+    if (!(candidate->flags1fc & 1) || !(candidate->flags1fc & 0x1000) ||
+        candidate->dead257 != 0 || candidate->b24c != -1 ||
+        (CInfo[candidate->context].flags & 0x8000) ||
+        candidate->takeover != NULL ||
+        !(candidate->data->game->flags13c & 0x40) ||
+        ((candidate->data->flags4 & 0x40000000) &&
+         candidate->context == 0x3e) ||
+        (candidate->b9ed & 2) ||
+        !Grabber_IsActiveGrabber((GameObject_s *)candidate)) {
+      continue;
+    }
+    if (crane != 0 &&
+        !CraneDirtyHackCheck((FLIGHTOBJ *)object, (FLIGHTOBJ *)candidate)) {
+      continue;
+    }
+    Obj004a4b70 *part = candidate->i1164 == 2 && candidate->part1160 != NULL
+                            ? candidate->part1160
+                            : candidate;
+    if (((World004a4b70 *)g_unk00960894)->current_level == g_unk009ca868 &&
+        candidate->type15b0 == g_unk00936490) {
+      if (object->min_y > part->max_y + 0.5) {
+        continue;
+      }
+      if (object->max_y < part->min_y - 0.5) {
+        continue;
+      }
+    } else {
+      if (object->min_y > part->max_y || object->max_y < part->min_y) {
+        continue;
+      }
+    }
+    f32 range;
+    if (((World004a4b70 *)g_unk00960894)->current_level == g_unk009ca868 &&
+        candidate->type15b0 == g_unk00936490) {
+      range = part->radius * 2.0 + object->radius * 2.0;
+    } else {
+      range = part->radius * 2.0f + object->radius;
+    }
+    dest.x = part->v80.x - object->v80.x;
+    dest.z = part->v80.z - object->v80.z;
+    if (object->facing_x * dest.x + object->facing_z * dest.z > 0.0) {
+      f32 distance = dest.x * dest.x + dest.z * dest.z;
+      range *= range;
+      if (distance < range && distance < nearest_distance) {
+        nearest_distance = distance;
+        nearest = candidate;
+      }
+    }
+  }
+  if (nearest != NULL) {
+    if (tag_pressed == 0) {
+      object->b9ed |= 1;
+      if (object->flags1fc & 0x80) {
+        nearest->flags1310 |= 2;
+      }
+    } else {
+      FUN_004a4970((char *)object, (char *)nearest);
+    }
+  }
+}
+
 struct Tag4a54c0Data {
   u32 f0;
   u32 f4; // 0x04
@@ -1412,11 +1742,6 @@ i32 Tag_UpdateHint(HINT_s *hint) {
   return 0;
 }
 
-typedef struct CHARCONTEXTINFO_s {
-  u8 pad0[8];
-  unsigned __int64 flags; // 0x08
-} CHARCONTEXTINFO;
-extern CHARCONTEXTINFO *CInfo;
 struct Unk663e30Obj;
 struct CollectEntry_s;
 struct Unk006380a0Src;
