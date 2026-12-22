@@ -889,7 +889,7 @@ void SelectOpponent(void *obj, f32 range, f32 extra_radius, i32 mode,
                     i32 gizmo_first, void *ctx, u32 flags);
 void SetWeaponOut(void *object);
 
-// STUB: LEGOBATMAN 0x005d0bf0
+// FUNCTION: LEGOBATMAN 0x005d0bf0
 void FUN_005d0bf0(char *obj, f32 x, f32 y) {
   i32 g = g_unk0096049c;
   if (g == -1) {
@@ -905,10 +905,9 @@ void FUN_005d0bf0(char *obj, f32 x, f32 y) {
   f32 zero = 0.0f;
   *(u8 *)(obj + 0x9db) = (u8)g;
   *(u8 *)(obj + 0x9df) = 3;
-  i16 a = g_unk009619b4;
+  *(i16 *)(obj + 0x9d0) = g_unk009619b4;
   *(f32 *)(obj + 0x98c) = zero;
   *(u32 *)(obj + 0x9e4) &= 0xffffff7f;
-  *(i16 *)(obj + 0x9d0) = a;
   if (*(u8 *)(obj + 0x1fc) & 0x80) {
     *(u32 *)(obj + 0x140c) |= 0x8000;
   }
