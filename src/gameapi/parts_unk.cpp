@@ -1259,163 +1259,219 @@ extern i32 edanim_page_used[8];
 extern i32 edanim_page_on[8];
 extern RiaScene *edanim_page_scene[8];
 
-// parked 0x0057fac0 edanimUpdateObjects (saga body differs from LB1: no
-// video-mode divide, i16 angles) does not compile yet: C2011: 'nuinstanim_s' :
-// 'struct' type redefinition
-#if 0
-// from saga gameapi/gameliball.cpp
+// Flags and lap time of nuinstanim_s, read as one dword here.
+struct EdAnimInstView {
+  u8 pad0[0x4c];
+  f32 ltime; // 0x4c
+  u32 flags; // 0x50
+};
+
+i32 LookupDebrisEffectPageIgnore(char *name, i8 page, i32 ignore);
+float edanimPlayerAnimDistance(i32 parameter_index);
+void edanimParticleDestroy(i32 parameter_index, i32 particle_index);
+void edanimSoundDestroy(i32 parameter_index, i32 sound_index);
+void AddVariableShotDebrisEffectTimed3(i32 effect, NUVEC *position,
+                                       NUVEC *momentum, i32 count, f32 time,
+                                       NUMTX *emitter_orientation,
+                                       NUMTX *particle_orientation);
+nuinstanim_s *NuSpecialGetInstAnim(nuhspecial_s *sp);
+numtx_s *NuSpecialGetDrawMtx(nuhspecial_s *sp);
+numtx_s *NuSpecialGetMtx(nuhspecial_s *sp);
+int NuSpecialGetVisibilityFn(nuhspecial_s *sp);
+void NuMtxInvRSS(numtx_s *inverse, numtx_s *matrix);
+void NuMtxMul(numtx_s *m, numtx_s *m0, numtx_s *m1);
+void NuMtxRotateZ(numtx_s *m, i32 a);
+void NuMtxRotateY(numtx_s *m, i32 a);
+extern numtx_s numtx_identity;
+extern NUVEC nuvec_zero;
+// GLOBAL: LEGOBATMAN 0x009eaeac
+extern i32 edanim_sound_mode;
+// GLOBAL: LEGOBATMAN 0x00a29588
+extern i32 g_unk00a29588;
+
+static f32 EdAnimFabs(f32 value) {
+  f32 result;
+  *(u32 *)&result = *(u32 *)&value & 0x7fffffff;
+  return result;
+}
+
+// from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0057fac0
 void edanimUpdateObjects(f32 elapsed) {
-        NUINSTANIM *animation;
-        nuhspecial_s special;
-        f32 seconds;
-        NUMTX orientation;
-        i32 index;
-        i32 particle_index;
-        i32 sound_index;
-        i32 play;
-        seconds = NuVideoGetMode() == 3 ? elapsed / 50.0f : elapsed / 60.0f;
-        for (index = 0; index < 64; ++index) {
-            if (AnimParams[index].instance_id == -1 || edanim_page_on[AnimParams[index].page] == 0) {
-                continue;
-            }
-            animation = NULL;
-            if (edanim_page_scene[AnimParams[index].page] != NULL) {
-                NuGScnGetSpecial(&special, edanim_page_scene[AnimParams[index].page], AnimParams[index].instance_id);
-                animation = (NUINSTANIM *)NuSpecialGetInstAnim(&special);
-                NuSpecialGetInstanceix(&special);
-            }
-            if (animation != NULL) {
-                switch (AnimParams[index].control_mode) {
-                    case EDANIM_CONTROL_SWITCH:
-                        animation->flags &= ~NUINSTANIM_FLAG_PLAYING;
-                        if (AnimParams[index].control_switch != -1 && debris_object_switches[AnimParams[index].control_switch] != 0) {
-                            animation->flags |= NUINSTANIM_FLAG_PLAYING;
-                        }
-                        break;
-                    case EDANIM_CONTROL_SWITCH_ONE_CYCLE:
-                        animation->flags &= ~NUINSTANIM_FLAG_REPEATING;
-                        if (AnimParams[index].control_switch != -1 && debris_object_switches[AnimParams[index].control_switch] != 0 &&
-                            (animation->flags & NUINSTANIM_FLAG_PLAYING) == 0) {
-                            animation->ltime = 1.0f;
-                            animation->flags = (animation->flags & ~6U) | NUINSTANIM_FLAG_PLAYING;
-                        }
-                        break;
-                    case EDANIM_CONTROL_SWITCH_CONTINUOUS:
-                        animation->flags |= NUINSTANIM_FLAG_REPEATING;
-                        if (AnimParams[index].control_switch != -1 && debris_object_switches[AnimParams[index].control_switch] != 0) {
-                            animation->flags |= NUINSTANIM_FLAG_PLAYING;
-                        }
-                        break;
-                    case EDANIM_CONTROL_PROXIMITY:
-                        if (edanimPlayerAnimDistance(index) < AnimParams[index].control_distance) {
-                            animation->flags |= NUINSTANIM_FLAG_PLAYING;
-                        } else {
-                            animation->flags &= ~NUINSTANIM_FLAG_PLAYING;
-                        }
-                        break;
-                    case EDANIM_CONTROL_PROXIMITY_ONE_CYCLE:
-                        animation->flags &= ~NUINSTANIM_FLAG_REPEATING;
-                        if (edanimPlayerAnimDistance(index) < AnimParams[index].control_distance &&
-                            (animation->flags & NUINSTANIM_FLAG_PLAYING) == 0) {
-                            animation->ltime = 1.0f;
-                            animation->flags = (animation->flags & ~6U) | NUINSTANIM_FLAG_PLAYING;
-                        }
-                        break;
-                    case EDANIM_CONTROL_PROXIMITY_CONTINUOUS:
-                        animation->flags |= NUINSTANIM_FLAG_REPEATING;
-                        if (edanimPlayerAnimDistance(index) < AnimParams[index].control_distance) {
-                            animation->flags |= NUINSTANIM_FLAG_PLAYING;
-                        }
-                        break;
-                    case EDANIM_CONTROL_OVERRIDE_NO_ANIM:
-                        animation->ltime = 1.0f;
-                        animation->flags &= ~NUINSTANIM_FLAG_PLAYING;
-                        break;
-                    case EDANIM_CONTROL_OVERRIDE_PLAY:
-                        animation->flags |= NUINSTANIM_FLAG_PLAYING;
-                        break;
-                    case EDANIM_CONTROL_OVERRIDE_PLAY_CONTINUOUS:
-                        animation->flags |= NUINSTANIM_FLAG_PLAYING | NUINSTANIM_FLAG_REPEATING;
-                        break;
-                }
-                if (index == edanim_nearest_param_id && (edanim_particle_mode != 0 || edanim_sound_mode != 0)) {
-                    animation->ltime = 1.0f;
-                }
-            }
-            if (NuSpecialGetVisibilityFn(&special) != 0) {
-                for (particle_index = 0; particle_index < AnimParams[index].effect_count; ++particle_index) {
-                    if (AnimParams[index].effect_ids[particle_index] != -1 &&
-                        debtab[AnimParams[index].effect_ids[particle_index]] != NULL) {
-                        if (AnimParams[index].effect_flags[particle_index] == 0 ||
-                            (animation != NULL && (animation->flags & NUINSTANIM_FLAG_PLAYING) != 0)) {
-                            NUMTX matrix;
-                            NUVEC position;
-                            NuMtxInvRSS(&matrix, NuSpecialGetMtx(&special));
-                            NuMtxMul(&matrix, &matrix, NuSpecialGetDrawMtx(&special));
-                            position = *(NUVEC *)AnimParams[index].effect_positions[particle_index];
-                            NuVecMtxTransform(&position, &position, &matrix);
-                            orientation = NuMtxSetIdentityTemplate;
-                            NuMtxRotateZ(&orientation, AnimParams[index].effect_angles[particle_index]);
-                            NuMtxRotateY(&orientation, AnimParams[index].effect_angle_ranges[particle_index]);
-                            NuMtxMul(&matrix, &orientation, &matrix);
-                            AddVariableShotDebrisEffectTimed3(AnimParams[index].effect_ids[particle_index], &position,
-                                                              &APIObjectZeroMomentumPC, AnimParams[index].effect_intervals[particle_index],
-                                                              seconds, &matrix, &NuMtxSetIdentityTemplate);
-                        }
-                    } else if (AnimParams[index].effect_names[particle_index][0] != 0) {
-                        AnimParams[index].effect_ids[particle_index] =
-                            LookupDebrisEffectPageIgnore(AnimParams[index].effect_names[particle_index], 0, 0);
-                        if (AnimParams[index].effect_ids[particle_index] == -1) {
-                            edanimParticleDestroy(index, particle_index);
-                            --particle_index;
-                        }
-                    }
-                }
-                for (sound_index = 0; sound_index < AnimParams[index].sound_count; ++sound_index) {
-                    if (AnimParams[index].sound_ids[sound_index] != -1) {
-                        play = -1;
-                        if (AnimParams[index].sound_flags[sound_index] == 1) {
-                            if ((i32)((f64)EdAnimLocalFrameCount + (f64)elapsed) / (i32)AnimParams[index].sound_values[sound_index] >
-                                EdAnimLocalFrameCount / (i32)AnimParams[index].sound_values[sound_index]) {
-                                play = AnimParams[index].sound_ids[sound_index];
-                            }
-                        } else if (animation != NULL) {
-                            if (animation->ltime >= AnimParams[index].sound_values[sound_index] &&
-                                AnimParams[index].sound_values[sound_index] > AnimParams[index].previous_time) {
-                                play = AnimParams[index].sound_ids[sound_index];
-                            }
-                            if ((animation->flags & 0x10) != 0 && animation->ltime <= AnimParams[index].sound_values[sound_index] &&
-                                AnimParams[index].sound_values[sound_index] < EdAnimFabs(AnimParams[index].previous_time)) {
-                                play = AnimParams[index].sound_ids[sound_index];
-                            }
-                        }
-                        if (play != -1) {
-                            NUMTX matrix;
-                            NUVEC position;
-                            NuMtxInvRSS(&matrix, NuSpecialGetMtx(&special));
-                            NuMtxMul(&matrix, &matrix, NuSpecialGetDrawMtx(&special));
-                            /* Uses the completed particle-loop index here. */
-                            position = AnimParams[index].sound_positions[particle_index];
-                            NuVecMtxTransform(&position, &position, &matrix);
-                        }
-                    } else if (AnimParams[index].sound_names[sound_index][0] != 0) {
-                        AnimParams[index].sound_ids[sound_index] = -1;
-                        edanimSoundDestroy(index, sound_index);
-                        --sound_index;
-                    }
-                }
-            }
-            if (animation != NULL) {
-                if ((animation->flags & 0x10) != 0) {
-                    AnimParams[index].previous_time = -animation->ltime;
-                } else {
-                    AnimParams[index].previous_time = animation->ltime;
-                }
-            }
-        }
-        EdAnimLocalFrameCount += (i32)elapsed;
+  EdAnimInstView *animation;
+  nuhspecial_s special;
+  i32 index;
+  i32 particle_index;
+  i32 sound_index;
+  i32 play;
+
+  for (index = 0; index < 64; ++index) {
+    if (AnimParams[index].instance_id == -1 ||
+        edanim_page_on[AnimParams[index].page] == 0) {
+      continue;
     }
-#endif
+    animation = NULL;
+    if (edanim_page_scene[AnimParams[index].page] != NULL) {
+      Unk_00719c90((PortalRefOut *)&special,
+                   edanim_page_scene[AnimParams[index].page],
+                   AnimParams[index].instance_id);
+      animation = (EdAnimInstView *)NuSpecialGetInstAnim(&special);
+      NuSpecialGetInstanceix(&special);
+    }
+    if (animation != NULL) {
+      switch (AnimParams[index].control_mode) {
+      case 1:
+        animation->flags &= ~1;
+        if (AnimParams[index].control_switch != -1 &&
+            debris_object_switches[AnimParams[index].control_switch] != 0) {
+          animation->flags |= 1;
+        }
+        break;
+      case 2:
+        animation->flags &= ~8;
+        if (AnimParams[index].control_switch != -1 &&
+            debris_object_switches[AnimParams[index].control_switch] != 0 &&
+            (animation->flags & 1) == 0) {
+          animation->ltime = 1.0f;
+          animation->flags = (animation->flags & ~6U) | 1;
+        }
+        break;
+      case 3:
+        animation->flags |= 8;
+        if (AnimParams[index].control_switch != -1 &&
+            debris_object_switches[AnimParams[index].control_switch] != 0) {
+          animation->flags |= 1;
+        }
+        break;
+      case 4:
+        if (edanimPlayerAnimDistance(index) <
+            AnimParams[index].control_distance) {
+          animation->flags |= 1;
+        } else {
+          animation->flags &= ~1;
+        }
+        break;
+      case 5:
+        animation->flags &= ~8;
+        if (edanimPlayerAnimDistance(index) <
+                AnimParams[index].control_distance &&
+            (animation->flags & 1) == 0) {
+          animation->ltime = 1.0f;
+          animation->flags = (animation->flags & ~6U) | 1;
+        }
+        break;
+      case 6:
+        animation->flags |= 8;
+        if (edanimPlayerAnimDistance(index) <
+            AnimParams[index].control_distance) {
+          animation->flags |= 1;
+        }
+        break;
+      case 10:
+        animation->ltime = 1.0f;
+        animation->flags &= ~1;
+        break;
+      case 11:
+        animation->flags |= 1;
+        break;
+      case 12:
+        animation->flags |= 9;
+        break;
+      }
+      if (index == edanim_nearest_param_id &&
+          (edanim_particle_mode != 0 || edanim_sound_mode != 0)) {
+        animation->ltime = 1.0f;
+      }
+    }
+    if (NuSpecialGetVisibilityFn(&special) != 0) {
+      for (particle_index = 0; particle_index < AnimParams[index].effect_count;
+           ++particle_index) {
+        if (AnimParams[index].effect_ids[particle_index] != -1 &&
+            debtab[AnimParams[index].effect_ids[particle_index]] != NULL) {
+          if (AnimParams[index].effect_flags[particle_index] == 0 ||
+              (animation != NULL && (animation->flags & 1) != 0)) {
+            NUMTX matrix;
+            NUVEC position;
+            NUMTX orientation;
+            NuMtxInvRSS(&matrix, NuSpecialGetMtx(&special));
+            NuMtxMul(&matrix, &matrix, NuSpecialGetDrawMtx(&special));
+            position =
+                *(NUVEC *)AnimParams[index].effect_positions[particle_index];
+            NuVecMtxTransform(&position, &position, &matrix);
+            orientation = numtx_identity;
+            NuMtxRotateZ(&orientation,
+                         AnimParams[index].effect_angles[particle_index]);
+            NuMtxRotateY(&orientation,
+                         AnimParams[index].effect_angle_ranges[particle_index]);
+            NuMtxMul(&matrix, &orientation, &matrix);
+            AddVariableShotDebrisEffectTimed3(
+                AnimParams[index].effect_ids[particle_index], &position,
+                &nuvec_zero, AnimParams[index].effect_intervals[particle_index],
+                elapsed, &matrix, &numtx_identity);
+          }
+        } else if (AnimParams[index].effect_names[particle_index][0] != 0) {
+          i8 page = g_unk009f78a0[AnimParams[index].page];
+          AnimParams[index].effect_ids[particle_index] =
+              LookupDebrisEffectPageIgnore(
+                  AnimParams[index].effect_names[particle_index], page, 0);
+          if (AnimParams[index].effect_ids[particle_index] == -1) {
+            edanimParticleDestroy(index, particle_index);
+            --particle_index;
+          }
+        }
+      }
+      for (sound_index = 0; sound_index < AnimParams[index].sound_count;
+           ++sound_index) {
+        if (AnimParams[index].sound_ids[sound_index] != -1) {
+          play = -1;
+          if (AnimParams[index].sound_flags[sound_index] == 1) {
+            if ((i32)(g_unk00a29588 + elapsed) /
+                    (i32)AnimParams[index].sound_values[sound_index] >
+                g_unk00a29588 /
+                    (i32)AnimParams[index].sound_values[sound_index]) {
+              play = AnimParams[index].sound_ids[sound_index];
+            }
+          } else if (animation != NULL) {
+            if (animation->ltime >=
+                    AnimParams[index].sound_values[sound_index] &&
+                AnimParams[index].sound_values[sound_index] >
+                    AnimParams[index].previous_time) {
+              play = AnimParams[index].sound_ids[sound_index];
+            }
+            if ((animation->flags & 0x10) != 0 &&
+                animation->ltime <=
+                    AnimParams[index].sound_values[sound_index] &&
+                AnimParams[index].sound_values[sound_index] <
+                    EdAnimFabs(AnimParams[index].previous_time)) {
+              play = AnimParams[index].sound_ids[sound_index];
+            }
+          }
+          if (play != -1) {
+            NUMTX matrix;
+            NUVEC position;
+            NuMtxInvRSS(&matrix, NuSpecialGetMtx(&special));
+            NuMtxMul(&matrix, &matrix, NuSpecialGetDrawMtx(&special));
+            // Uses the completed particle-loop index.
+            position = AnimParams[index].sound_positions[particle_index];
+            NuVecMtxTransform(&position, &position, &matrix);
+          }
+        } else if (AnimParams[index].sound_names[sound_index][0] != 0) {
+          AnimParams[index].sound_ids[sound_index] = -1;
+          edanimSoundDestroy(index, sound_index);
+          --sound_index;
+        }
+      }
+    }
+    if (animation != NULL) {
+      if ((animation->flags & 0x10) != 0) {
+        AnimParams[index].previous_time = -animation->ltime;
+      } else {
+        AnimParams[index].previous_time = animation->ltime;
+      }
+    }
+  }
+  g_unk00a29588 += (i32)elapsed;
+}
 
 // from saga-pc gameapi/gameliball.cpp
 // STUB: LEGOBATMAN 0x00580130
@@ -2174,7 +2230,7 @@ bad_version:
   return -1;
 }
 
-i32 LookupDebrisEffectPageIgnore(char *name, i32 page, i32 ignore);
+i32 LookupDebrisEffectPageIgnore(char *name, i8 page, i32 ignore);
 struct DebKeyView {
   char pad0[0x2d0];
   i32 switch_type;
@@ -2292,7 +2348,7 @@ void edppStartSingleEffect(i32 index) {
 
 void DebFreeInstantly(i32 *);
 
-i32 LookupDebrisEffectPageIgnore(char *name, i32 page, i32 ignore);
+i32 LookupDebrisEffectPageIgnore(char *name, i8 page, i32 ignore);
 void DebFree(i32 *);
 extern i32 g_unk00a29564;
 
