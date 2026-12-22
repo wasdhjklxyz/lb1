@@ -29,6 +29,7 @@ symbol an address is, is tools/reloccheck.py's question, not this tool's.
 """
 import collections
 import difflib
+import functools
 import re
 import sys
 from pathlib import Path
@@ -98,11 +99,22 @@ def describe(target, base):
 
 def instructions(code, addr, relocs=None, names=None):
     """[(offset, mnemonic, operands, display text)]; relocs given = our object, else the original."""
+    return shown(match.insns(code, addr, len(code), relocs=relocs, names=names), addr)
+
+
+@functools.lru_cache(1 << 16)
+def _decode(code, addr):
+    i = next(match.MD.disasm(code, addr))
+    return i.mnemonic, i.op_str
+
+
+def shown(insns, addr):
+    """instructions() of a list from match.insns()."""
     out = []
-    for ins in match.insns(code, addr, len(code), relocs=relocs, names=names):
-        i = next(match.MD.disasm(ins["norm"], ins["addr"]))
-        operands = "ADDR" if i.mnemonic == "call" and ins["masked"] else i.op_str
-        out.append((ins["addr"] - addr, i.mnemonic, operands, ins["text"]))
+    for ins in insns:
+        mnemonic, operands = _decode(ins["norm"], ins["addr"])
+        operands = "ADDR" if mnemonic == "call" and ins["masked"] else operands
+        out.append((ins["addr"] - addr, mnemonic, operands, ins["text"]))
     return out
 
 
@@ -132,14 +144,23 @@ class Original:
             return self.sizes[addr]
         return min(self.ends.get(addr) or [ours], key=lambda n: abs(n - ours))
 
-    def sides(self, addr, code, relocs):
-        """(original instructions, ours, byte-exact as `make match` judges it)."""
+    @functools.lru_cache(64)
+    def target(self, addr, size):
+        """(match.insns() of the original's `size` bytes at addr, instructions() of them without padding)"""
+        raw = self.pe.get_data(addr - self.base, size)
+        return (match.insns(raw, addr, size, names=self.names), instructions(raw.rstrip(PAD), addr, names=self.names))
+
+    def exact(self, addr, code, relocs):
+        """Byte-exact as `make match` judges it?"""
         size = self.size(addr, len(code))
         raw = self.pe.get_data(addr - self.base, max(size, len(code)))
-        exact = (match.mask(code, relocs) == match.mask(raw[:len(code)], relocs)
-                 and not raw[len(code):size].strip(PAD))
-        return (instructions(raw[:size].rstrip(PAD), addr, names=self.names),
-                instructions(code, addr, relocs=relocs), exact)
+        return (match.mask(code, relocs) == match.mask(raw[:len(code)], relocs)
+                and not raw[len(code):size].strip(PAD))
+
+    def sides(self, addr, code, relocs):
+        """(original instructions, ours, byte-exact as `make match` judges it)."""
+        return (self.target(addr, self.size(addr, len(code)))[1], instructions(code, addr, relocs=relocs),
+                self.exact(addr, code, relocs))
 
 
 def main(argv):

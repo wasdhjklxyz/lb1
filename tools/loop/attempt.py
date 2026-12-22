@@ -17,7 +17,10 @@ at the end (tools/match.py) and the manifest entry satisfied
 (tools/manifest.py check). Otherwise the score is tools/fuzzy.py's.
 """
 import io
+import os
 import re
+import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -30,6 +33,8 @@ import match  # noqa: E402
 import whyline  # noqa: E402
 
 TU = match.BUILD / "loop" / "tu"
+WIBO = shutil.which("wibo")
+NUMBERED = re.compile(r"^\$(SG|LN|L|T)\d+")  # names the compiler numbers by position in the file
 FENCE = re.compile(r"```[\w+]*[ \t]*\n(.*?)```", re.S)
 
 
@@ -129,7 +134,38 @@ def cl(src, copy, *args):
     cmd = ["wibo", str(match.VC8 / "Bin/cl.exe")] + match.cflags(src) + [
         f"/IZ:{match.VC8 / 'INCLUDE'}", f"/IZ:{match.DXSDK / 'Include'}", f"/IZ:{match.WINSDK6 / 'Include'}",
         f"/IZ:{src.parent}", *args, f"Z:{copy}"]
-    return subprocess.run(cmd, capture_output=True, text=True)
+    return subprocess.run(cmd, capture_output=True, text=True, env=bare_env(copy.parent))
+
+
+def bare_env(tmp):
+    """All cl needs. wibo reads every directory on PATH when it starts, and the one temporary files
+    go to for each file it opens there: a full PATH or a crowded /tmp costs more than the compile."""
+    return {"PATH": os.path.dirname(WIBO), "TMPDIR": str(tmp)}
+
+
+def read_function(obj, symbol):
+    """(bytes, {offset: name the relocation there refers to}) of a function in an object file."""
+    data = obj.read_bytes()
+    _, sections, _, table, count = struct.unpack_from("<HHIII", data)
+    strings = table + 18 * count
+
+    def name(i):
+        raw = data[table + 18 * i:table + 18 * i + 8]
+        if raw[:4] == b"\0\0\0\0":
+            at = strings + int.from_bytes(raw[4:], "little")
+            raw = data[at:data.index(b"\0", at)]
+        return raw.rstrip(b"\0").decode("latin-1")
+
+    i = 0
+    while i < count:
+        value, section, kind, _, aux = struct.unpack_from("<IhHBB", data, table + 18 * i + 8)
+        if kind == 0x20 and 0 < section <= sections and name(i) == symbol:
+            size, at, rel, _, n = struct.unpack_from("<IIIIH", data, 20 + 40 * (section - 1) + 16)
+            relocs = (struct.unpack_from("<II", data, rel + 10 * k) for k in range(n))
+            return (data[at + value:at + size],
+                    {a - value: NUMBERED.sub(r"$\1", name(s)) for a, s in relocs if a >= value})
+        i += 1 + aux
+    raise LookupError(f"{symbol}: not in the object")
 
 
 class Judge:
@@ -138,10 +174,41 @@ class Judge:
     def __init__(self):
         self.original = diffclass.Original()
         self.sig = set()
+        self.ranked = {}
 
-    def evaluate(self, src, addr, name, code, workdir, text=None):
+    @staticmethod
+    def symbol(src, addr, name, obj):
+        """The linker name of the function in an object evaluate() made."""
+        return whyline.linker_name(obj, match.find(match.functions_in_obj(obj), name, match.SIG.get((src, addr)))[1])
+
+    def rank(self, addr, compiled, relocs):
+        """evaluate()'s result for compiled code, without the report. Many sources compile to the
+        same bytes, so results are kept."""
+        k = (addr, compiled, *relocs)
+        if k not in self.ranked:
+            self.ranked[k] = self._rank(addr, compiled, relocs)[0]
+        return self.ranked[k]
+
+    def _rank(self, addr, compiled, relocs):
+        """(the result, the original's instructions, ours)"""
+        o = self.original
+        original, target = o.target(addr, o.size(addr, len(compiled)))
+        insns = match.insns(compiled, addr, len(compiled), relocs=relocs)
+        ours, exact = diffclass.shown(insns, addr), o.exact(addr, compiled, relocs)
+        entries = o.ends.get(addr)
+        if exact and entries and manifest.check(entries, compiled, relocs):
+            exact = False
+        out = {"exact": exact, "score": 100.0, "class": "exact", "hunks": 0, "spots": 0, "first_diff": ""}
+        if not exact:
+            d = diffclass.describe(target, ours)
+            out.update({"score": min(round(fuzzy.ratio(original, insns), 1), 99.9),
+                        "hunks": d["diff_hunks"], "class": d["diff_class"]})
+        return out, target, ours
+
+    def evaluate(self, src, addr, name, code, workdir, text=None, symbol=None):
         """{"exact", "score", "class", "hunks", "first_diff", "spots"} or {"error"} for `code` as the function at addr.
-        `text` stands in for the file when the function is not in it yet."""
+        `text` stands in for the file when the function is not in it yet. With the function's linker
+        name as `symbol` there is no report: "spots" and "first_diff" stay empty, in half the time."""
         if src not in self.sig:  # fills match.SIG for this file
             match.annotations(src)
             match.annotations(src, stubs=True)
@@ -152,24 +219,19 @@ class Judge:
         copy, obj, listing = workdir / src.name, workdir / "out.obj", workdir / "out.cod"
         copy.write_text(text[:start] + code + text[end:])
         obj.unlink(missing_ok=True)
-        r = cl(src, copy, "/FAsc", f"/FaZ:{listing}", f"/FoZ:{obj}")
+        r = cl(src, copy, *(() if symbol else ("/FAsc", f"/FaZ:{listing}")), f"/FoZ:{obj}")
         if r.returncode or not obj.is_file():
             errors = [l.split(" : ", 1)[-1].strip() for l in (r.stdout + r.stderr).splitlines() if " error " in l]
             return {"error": "compile: " + "; ".join(errors[:3])[:500]}
         try:
+            if symbol:
+                return self.rank(addr, *read_function(obj, symbol))
             (compiled, relocs), key = match.find(match.functions_in_obj(obj), name, match.SIG.get((src, addr)))
         except LookupError as e:
             return {"error": f"not in the object: {e}"[:300]}
-        o = self.original
-        target, ours, exact = o.sides(addr, compiled, relocs)
-        entries = o.ends.get(addr)
-        if exact and entries and manifest.check(entries, compiled, relocs):
-            exact = False
-        out = {"exact": exact, "score": 100.0, "class": "exact", "hunks": 0, "spots": 0, "first_diff": ""}
-        if exact:
+        out, target, ours = self._rank(addr, compiled, relocs)
+        if out["exact"]:
             return out
-        raw = o.pe.get_data(addr - o.base, o.size(addr, len(compiled)))
-        d = diffclass.describe(target, ours)
         entries = whyline.parse_listing(listing.read_text(errors="replace"), whyline.linker_name(obj, key))
         lines = copy.read_text().splitlines()
 
@@ -180,9 +242,7 @@ class Judge:
         buf = io.StringIO()
         found = whyline.report(target, ours, entries, source_line, context=2, out=buf)
         first = buf.getvalue().split("\n== spot 2 ")[0].split("\n", 2)[-1].strip()
-        out.update(score=min(round(fuzzy.score(compiled, relocs, raw, addr, o.names), 1), 99.9),
-                   hunks=d["diff_hunks"], spots=len(found), first_diff=first)
-        out["class"] = d["diff_class"]
+        out.update(spots=len(found), first_diff=first)
         return out
 
 

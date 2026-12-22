@@ -82,6 +82,7 @@ class Source:
         self.tu, self.name = _parse(text, unit)
         self.c = str(unit).endswith(".c")
         self._operators = {}
+        self._steps = {}
         self._children = {}
         self._walks = {}
         self.function = None
@@ -107,7 +108,27 @@ class Source:
                 and end.file is not None and end.file.name == self.name)
 
     def span(self, cursor):
-        return cursor.extent.start.offset, cursor.extent.end.offset
+        """Kept on the cursor: each trip through the bindings makes four objects."""
+        try:
+            return cursor.lb1_span
+        except AttributeError:
+            extent = cursor.extent
+            cursor.lb1_span = extent.start.offset, extent.end.offset
+            return cursor.lb1_span
+
+    def key(self, cursor):
+        try:
+            return cursor.lb1_key
+        except AttributeError:
+            cursor.lb1_key = (cursor.hash, cursor.kind, *self.span(cursor))
+            return cursor.lb1_key
+
+    def steps(self, node):
+        """Does the unary expression contain ++ or --?"""
+        key = self.key(node)
+        if key not in self._steps:
+            self._steps[key] = any(t.spelling in ("++", "--") for t in node.get_tokens())
+        return self._steps[key]
 
     def src(self, cursor):
         a, b = self.span(cursor)
@@ -115,14 +136,14 @@ class Source:
 
     def children(self, cursor):
         """Children inside this file, cached: libclang traversal dominates rewrite time."""
-        key = (cursor.hash, cursor.kind, cursor.extent.start.offset, cursor.extent.end.offset)
+        key = self.key(cursor)
         if key not in self._children:
             self._children[key] = [c for c in cursor.get_children() if self.mine(c)]
         return self._children[key]
 
     def walk(self, cursor=None):
         cursor = cursor or self.body
-        key = (cursor.hash, cursor.kind, cursor.extent.start.offset, cursor.extent.end.offset)
+        key = self.key(cursor)
         if key not in self._walks:
             nodes = []
             for child in self.children(cursor):
@@ -148,7 +169,7 @@ class Source:
 
     def operator(self, cursor):
         """Spelling of a binary operator: first token after the left operand."""
-        span = (cursor.extent.start.offset, cursor.extent.end.offset, cursor.kind)
+        span = (*self.span(cursor), cursor.kind)
         if span not in self._operators:
             self._operators[span] = self._operator(cursor)
         return self._operators[span]
@@ -187,10 +208,8 @@ def pure(source, cursor):
             return False
         if node.kind == K.BINARY_OPERATOR and source.operator(node) == "=":
             return False
-        if node.kind == K.UNARY_OPERATOR:
-            tokens = [t.spelling for t in node.get_tokens()]
-            if "++" in tokens or "--" in tokens:
-                return False
+        if node.kind == K.UNARY_OPERATOR and source.steps(node):
+            return False
     return True
 
 

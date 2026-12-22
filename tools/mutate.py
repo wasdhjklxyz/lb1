@@ -128,7 +128,8 @@ class Function(rewrite.Source):
         self.tu = tu
         self.name = str(path)
         self.c = self.name.endswith(".c")
-        self._operators, self._children, self._walks = {}, {}, {}
+        self._operators, self._children, self._walks, self._steps = {}, {}, {}, {}
+        self._words = None
         self.function = None
         if location is not None:
             # Mutations never move the function's name: find it without walking the headers.
@@ -164,10 +165,6 @@ class Function(rewrite.Source):
         self.names = {n.spelling for n in self.locals} | {p.spelling for p in self.params}
         self.has_goto = any(n.kind in (K.GOTO_STMT, K.LABEL_STMT) for n in self.nodes)
 
-    @staticmethod
-    def key(cursor):
-        return (cursor.hash, cursor.kind.value, cursor.extent.start.offset, cursor.extent.end.offset)
-
     def _link(self, cursor):
         for child in self.children(cursor):
             if self.key(child) != self.key(cursor):
@@ -182,7 +179,9 @@ class Function(rewrite.Source):
 
     def fresh(self, base):
         name, n = base, 2
-        while name in self.names or re.search(rf"\b{name}\b", self.text) and name != base:
+        if self._words is None:
+            self._words = set(re.findall(r"\w+", self.text))
+        while name in self.names or name in self._words and name != base:
             name = f"{base}{n}"
             n += 1
         if name in self.names:
