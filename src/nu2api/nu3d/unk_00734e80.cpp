@@ -2223,9 +2223,10 @@ inline void *operator new(size_t sz, char **cur) {
   return (void *)p;
 }
 inline void *operator new[](size_t sz, char **cur) {
-  u32 p = ((u32)*cur + 15) & ~15;
-  *cur = (char *)(p + sz);
-  return (void *)p;
+  *cur = (char *)(((u32)*cur + 15) & ~15);
+  void *p = *cur;
+  *cur += sz;
+  return p;
 }
 
 struct Item00737320 {
@@ -2328,7 +2329,7 @@ static void FUN_00707f20(Src00737320 *src, Out00737320 *out) {
   *(NUMTX *)((char *)out + 0x50) = result;
 }
 
-// STUB: LEGOBATMAN 0x00737320
+// FUNCTION: LEGOBATMAN 0x00737320
 Out00737320 *FUN_00737320(Src00737320 *src, Item00737320 *item, char **cursor,
                           i32 arg) {
   Out00737320 *out = new (cursor) Out00737320;
@@ -2344,8 +2345,6 @@ Out00737320 *FUN_00737320(Src00737320 *src, Item00737320 *item, char **cursor,
       FUN_00707e60(item, out);
     } else {
       FUN_0072b170(out, src, item);
-      FUN_00707f20(src, out);
-      return out;
     }
   } else {
     FUN_00707da0(item, out);
@@ -3850,21 +3849,148 @@ struct Dst007395c0 {
   char pad12c[0x23c - 0x12c];
 };
 
-void FUN_00707840(Dst007395c0 *d, int arg);
+struct Unk707840Face {
+  Unk707da0Mtx m; // 0x0
+  u8 pad40[0xc0 - 0x40];
+  f32 f0c0;
+  f32 f0c4;
+  u8 pad0c8[0x2d0 - 0xc8];
+};
+struct Unk707840Light {
+  i32 type; // 0x0
+  u8 pad4;
+  u8 f05;
+  u8 pad6[0x60 - 6];
+  Unk707da0Mtx m60;
+  u8 pada0[0xe0 - 0xa0];
+  Unk707da0Mtx me0;
+  u8 pad120[0x160 - 0x120];
+  f32 f160;
+  f32 f164;
+  f32 f168;
+  f32 f16c;
+  f32 f170;
+  f32 f174;
+  u8 pad178[8];
+  Unk707840Face faces[5]; // 0x180
+  u8 padf90[0x1268 - 0xf90];
+  f32 f1268;
+};
+struct Unk707840View {
+  u8 pad0[0x10];
+  Unk707da0Mtx m10;
+  Unk707da0Mtx m50;
+};
+struct Unk707840Entry {
+  Unk707da0Mtx m;
+  f32 a[4];
+  f32 b[4];
+  f32 c[4];
+};
+struct Unk707840Dest {
+  u8 pad0[0x20];
+  f32 f20, f24, f28, f2c;
+  u8 pad30[0x40 - 0x30];
+  f32 f40, f44;
+  u8 pad48[4];
+  f32 f4c;
+  u8 pad50[0x124 - 0x50];
+  i32 count;
+  Unk707840View **views;
+  f32 f12c, f130, f134, f138;
+  f32 f13c;
+  f32 f140, f144;
+  f32 f148;
+  f32 f14c, f150, f154, f158;
+  Unk707840Entry entries[1]; // 0x15c
+};
+static __declspec(noinline) void FUN_00707840(Unk707840Dest *dest,
+                                              Unk707840Light *light, i32 face) {
+  Unk707da0Mtx inv;
+  Unk707da0Mtx tmp;
+  Unk707da0Mtx bias;
+  i32 i;
+  NUVEC *dir;
+  f32 far_plane;
+  Unk707840Face *src;
+  if (light->type == 0) {
+    NuMtxInvH((NUMTX *)&inv, (NUMTX *)&light->me0);
+    dest->f12c = 0.0f;
+    dir = (NUVEC *)&dest->f12c;
+    dest->f130 = 0.0f;
+    dest->f134 = -1.0f;
+    dest->f138 = 0.0f;
+    NuVecMtxRotate(dir, dir, (numtx_s *)&inv);
+    NuVecMtxRotate(dir, dir, (numtx_s *)&light->m60);
+    NuVecNorm(dir, dir);
+  } else {
+    struct V4 {
+      f32 x, y, z, w;
+    };
+    *(V4 *)&dest->f12c = *(V4 *)&dest->f20;
+  }
+  // Both arms are the same in the original: the flag is still tested.
+  if (light->f05) {
+    dest->f13c = light->f160;
+  } else {
+    dest->f13c = light->f160;
+  }
+  dest->f140 = light->f164 > 0.0f ? 1.0f / light->f164 : 0.0f;
+  dest->f144 = 1.0f - light->f168;
+  dest->f148 = light->f16c;
+  far_plane = dest->count == 1 ? 1000.0f : light->f1268;
+  dest->f14c = far_plane;
+  dest->f150 = dest->f40;
+  dest->f154 = 1.0f / (dest->f44 - dest->f40);
+  dest->f158 = dest->f4c;
+  bias.f[0] = 0.5f;
+  bias.f[1] = 0.0f;
+  bias.f[2] = 0.0f;
+  bias.f[3] = 0.0f;
+  bias.f[4] = 0.0f;
+  bias.f[5] = -0.5f;
+  bias.f[6] = 0.0f;
+  bias.f[7] = 0.0f;
+  bias.f[8] = 0.0f;
+  bias.f[9] = 0.0f;
+  bias.f[10] = 0.5f;
+  bias.f[11] = 0.0f;
+  bias.f[12] = 0.5f;
+  bias.f[13] = 0.5f;
+  bias.f[14] = 0.5f;
+  bias.f[15] = 1.0f;
+  for (i = 0; i < dest->count; i++) {
+    Unk707840View *view = dest->views[i];
+    src = light->type == 1 ? &light->faces[face] : &light->faces[i];
+    NuMtxInvH((NUMTX *)&tmp, (NUMTX *)&src->m);
+    NuMtxTranspose((numtx_s *)&dest->entries[i].m, (numtx_s *)&view->m50);
+    NuMtxMulH((NUMTX *)&inv, (NUMTX *)&tmp, (NUMTX *)&view->m10);
+    NuMtxMulH((NUMTX *)&inv, (NUMTX *)&inv, (NUMTX *)&bias);
+    NuMtxInvH((NUMTX *)&inv, (NUMTX *)&inv);
+    dest->entries[i].a[0] = inv.f[2];
+    dest->entries[i].a[1] = inv.f[6];
+    dest->entries[i].a[2] = inv.f[10];
+    dest->entries[i].a[3] = inv.f[14];
+    dest->entries[i].b[0] = inv.f[3];
+    dest->entries[i].b[1] = inv.f[7];
+    dest->entries[i].b[2] = inv.f[11];
+    dest->entries[i].b[3] = inv.f[15];
+    dest->entries[i].c[0] = src->f0c0;
+    dest->entries[i].c[1] = 1.0f - src->f0c4;
+    dest->entries[i].c[2] = light->f170;
+    dest->entries[i].c[3] = 1.0f / (light->f174 - light->f170);
+  }
+}
 
 // STUB: LEGOBATMAN 0x007395c0
-void FUN_007395c0(Src007395c0 *src, char **cursor, int arg, void **arr,
-                  int *out) {
+static void FUN_007395c0(Src007395c0 *src, char **cursor, int arg, void **arr,
+                         int *out) {
   *out = 0;
   if (src->f6 == 0) {
     return;
   }
-  int i = 0;
-  if (src->count == 0) {
-    return;
-  }
-  char *item = src->items;
-  do {
+  for (int i = 0; i != src->count; i++) {
+    char *item = src->items + i * 0x2d0;
     Dst007395c0 *d = (Dst007395c0 *)(((unsigned)*cursor + 0xf) & ~0xf);
     *cursor = (char *)d + 0x23c;
     arr[*out] = d;
@@ -3879,14 +4005,17 @@ void FUN_007395c0(Src007395c0 *src, char **cursor, int arg, void **arr,
     d->f18 = src->f24;
     d->f1c = src->f28;
     d->f124 = 1;
-    int *p = (int *)(((unsigned)*cursor + 0xf) & ~0xf);
-    *cursor = (char *)(p + 1);
-    d->f128 = p;
+    d->f128 = (int *)new (cursor) u32[d->f124];
     *d->f128 = (int)FUN_00737320((Src007396f0 *)src, item, cursor, arg);
-    FUN_00707840(d, arg);
-    item += 0x2d0;
-    i++;
-  } while (i != src->count);
+    FUN_00707840((Unk707840Dest *)d, (Unk707840Light *)src, arg);
+  }
+}
+
+void Unk_InlineUser_007395c0(Src007395c0 *src, char **cursor, int arg,
+                             void **arr, int *out) {
+  FUN_007395c0(src, cursor, arg, arr, out);
+  *out = 0;
+  FUN_007395c0(src, cursor, arg, arr, out);
 }
 
 inline void *operator new[](size_t sz, VARIPTR *cur) {
