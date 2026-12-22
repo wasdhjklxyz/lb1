@@ -628,7 +628,7 @@ done:
   return 1;
 }
 
-// STUB: LEGOBATMAN 0x00413cf0
+// FUNCTION: LEGOBATMAN 0x00413cf0
 i32 FUN_00413cf0(void *self, void *unused, void *p3) {
   char *go = UAT(p3, 0, char *);
   char *n =
@@ -658,22 +658,19 @@ i32 FUN_00413cf0(void *self, void *unused, void *p3) {
           d2 > UAT(n, 0x14, f32) + 0.5) {
         UAT(go, 0x15cb, u8) = 1;
         UAT(UAT(go, 0x112c, char *), 4, u32) |= g_unk0095f730;
+        UAT(go, 0x394, nuvec_s) = UAT(go, 0x5c, nuvec_s);
         UAT(go, 0x3a0, f32) = 0.0f;
-        UAT(go, 0x394, u32) = UAT(go, 0x5c, u32);
-        UAT(go, 0x398, u32) = UAT(go, 0x60, u32);
-        UAT(go, 0x39c, u32) = UAT(go, 0x64, u32);
         return 1;
       }
       if (UAT(go, 0x15cb, u8) == 0) {
-        if (0.0f <= UAT(go, 0x15d4, f32)) {
-          UAT(UAT(go, 0x112c, char *), 4, u32) |= g_unk0095f730;
-        follow_self:
-          UAT(go, 0x3a0, f32) = 0.0f;
-          UAT(go, 0x394, u32) = UAT(go, 0x5c, u32);
-          UAT(go, 0x398, u32) = UAT(go, 0x60, u32);
-          UAT(go, 0x39c, u32) = UAT(go, 0x64, u32);
-          return 1;
+        if (UAT(go, 0x15d4, f32) < 0.0f) {
+          UnkAIReset((UnkAIResetView *)go);
+          return 0;
         }
+        UAT(UAT(go, 0x112c, char *), 4, u32) |= g_unk0095f730;
+        UAT(go, 0x394, nuvec_s) = UAT(go, 0x5c, nuvec_s);
+        UAT(go, 0x3a0, f32) = 0.0f;
+        return 1;
       } else {
         UAT(go, 0x394, nuvec_s) = UAT(UAT(go, 0x418, char *), 4, nuvec_s);
         UAT(go, 0x3a0, f32) = 0.0f;
@@ -684,27 +681,31 @@ i32 FUN_00413cf0(void *self, void *unused, void *p3) {
       }
     } else {
       tg = UAT(go, 0x418, char *);
-      if (UAT(tg, 8, f32) <= UAT(UAT(go, 0x15d8, char *), 8, f32)) {
-        if ((UAT(go, 0x1310, u32) & 0x400) == 0) {
+      if (UAT(tg, 8, f32) > UAT(UAT(go, 0x15d8, char *), 8, f32)) {
+        if (FUN_005adb00((TechnoView_005adb00 *)go) != 0) {
+          UAT(go, 0x394, nuvec_s) = UAT(UAT(go, 0x418, char *), 4, nuvec_s);
           UAT(go, 0x3a0, f32) = 0.0f;
-          UAT(go, 0x394, u32) = UAT(go, 0x5c, u32);
-          UAT(go, 0x398, u32) = UAT(go, 0x60, u32);
-          UAT(go, 0x39c, u32) = UAT(go, 0x64, u32);
-          UAT(go, 0x15be, u8) = 2;
+          UAT(UAT(go, 0x112c, char *), 8, u32) |= g_unk0095f728;
+          UnkAISet((UnkAIResetView *)go, UAT(go, 0x418, u32), 0, 0);
+          return 1;
+        } else {
+          UAT(go, 0x15be, u8) = 1;
+          UAT(go, 0x394, nuvec_s) = UAT(go, 0x5c, nuvec_s);
+          UAT(go, 0x3a0, f32) = 0.0f;
           return 1;
         }
+      } else if ((UAT(go, 0x1310, u32) & 0x400) != 0) {
+        UAT(go, 0x394, nuvec_s) = UAT(UAT(go, 0x418, char *), 4, nuvec_s);
+        UAT(go, 0x3a0, f32) = 0.0f;
+        UAT(UAT(go, 0x112c, char *), 8, u32) |= g_unk0095f728;
+        UnkAISet((UnkAIResetView *)go, UAT(go, 0x418, u32), 0, 0);
+        return 1;
       } else {
-        if (FUN_005adb00((TechnoView_005adb00 *)go) == 0) {
-          UAT(go, 0x15be, u8) = 1;
-          goto follow_self;
-        }
-        tg = UAT(go, 0x418, char *);
+        UAT(go, 0x15be, u8) = 2;
+        UAT(go, 0x394, nuvec_s) = UAT(go, 0x5c, nuvec_s);
+        UAT(go, 0x3a0, f32) = 0.0f;
+        return 1;
       }
-      UAT(go, 0x394, nuvec_s) = UAT(tg, 4, nuvec_s);
-      UAT(go, 0x3a0, f32) = 0.0f;
-      UAT(UAT(go, 0x112c, char *), 8, u32) |= g_unk0095f728;
-      UnkAISet((UnkAIResetView *)go, UAT(go, 0x418, u32), 0, 0);
-      return 1;
     }
   }
   UnkAIReset((UnkAIResetView *)go);
@@ -870,80 +871,59 @@ extern const f32 g_unk008515ec;
 // GLOBAL: LEGOBATMAN 0x00851344
 extern const f32 g_unk00851344;
 
-// STUB: LEGOBATMAN 0x004151c0
+// FUNCTION: LEGOBATMAN 0x004151c0
 void FUN_004151c0(void *ent) {
   u8 *grp;
-  i32 gi;
   if (ent != 0 && UAT(ent, 0x2bf8, void *) != 0 &&
       (grp = UAT(UAT(ent, 0x2bf8, void *), 0x21c, u8 *)) != 0) {
-    gi = 0;
-    if (*grp != 0) {
-      f32 v[9];
-      i32 out;
-      f64 half = 0.5;
-      v[6] = g_unk008515ec;
-      v[3] = g_unk00851344;
-      do {
-        void *o = UAT(UAT(grp, 4, void *), gi * 4, void *);
-        if (o != 0) {
-          u8 *e = UAT(o, 0x80, u8 *);
-          i32 k = 0;
-          if (UAT(o, 0x12, i16) != 0) {
-            do {
-              u16 j = 0;
-              do {
-                if ((UAT(e, j * 4, u32) & 0x1000000) != 0) {
-                  u8 flag;
-                  char *pb = UAT(o, 0x7c, char *);
-                  char *a = pb + e[0x11] * 0x5c;
-                  char *b = pb + e[0x10] * 0x5c;
-                  v[0] = (UAT(a, 4, f32) + UAT(b, 4, f32)) * half;
-                  v[1] = (UAT(a, 8, f32) + UAT(b, 8, f32)) * half;
-                  v[2] = (UAT(a, 0xc, f32) + UAT(b, 0xc, f32)) * half;
-                  flag = 0;
-                  v[7] = (UAT(a, 0x18, f32) + UAT(b, 0x18, f32)) * half;
-                  v[4] = (UAT(a, 0x20, f32) + UAT(b, 0x20, f32)) * half;
-                  v[5] = v[3];
-                  v[8] = v[6];
-                  if (FUN_005e09e0(0, ent, &v[0], &v[6], &v[3], &out, 0, 0,
-                                   0) != 0 &&
-                      RotDiff(UAT(e, 0x12, u16), out) < 0)
-                    flag = 1;
-                  v[0] = UAT(b, 4, f32);
-                  v[1] = UAT(b, 8, f32);
-                  v[2] = UAT(b, 0xc, f32);
-                  v[7] = UAT(b, 0x18, f32);
-                  v[4] = UAT(b, 0x20, f32);
-                  i32 r1 =
-                      FUN_005e09e0(0, ent, &v[0], &v[6], &v[3], &out, 0, 0, 0);
-                  v[0] = UAT(a, 4, f32);
-                  v[1] = UAT(a, 8, f32);
-                  v[2] = UAT(a, 0xc, f32);
-                  v[7] = UAT(a, 0x18, f32);
-                  v[4] = UAT(a, 0x20, f32);
-                  i32 r2 =
-                      FUN_005e09e0(0, ent, &v[0], &v[6], &v[3], &out, 0, 0, 0);
-                  void *n =
-                      FUN_005e2180(UAT(ent, 0x4784, void *), e, 0xff, r1, 2);
-                  half = 0.5;
-                  if (n != 0) {
-                    UAT(n, 0xe, u8) = flag;
-                    UAT(n, 8, i32) = r2;
-                  }
-                  j = 0xff;
-                }
-                j++;
-                v[6] = g_unk008515ec;
-                v[3] = g_unk00851344;
-              } while (j < 2);
-              k++;
-              e += 0x28;
-            } while (k < UAT(o, 0x12, u16));
+    for (i32 gi = 0; gi < UAT(UAT(ent, 0x2bf8, void *), 0x21c, u8 *)[0]; gi++) {
+      void *o = UAT(UAT(UAT(UAT(ent, 0x2bf8, void *), 0x21c, u8 *), 4, void *),
+                    gi * 4, void *);
+      if (o != 0) {
+        u8 *e = UAT(o, 0x80, u8 *);
+        for (i32 k = 0; k < UAT(o, 0x12, u16); k++, e += 0x28) {
+          for (u16 j = 0; j < 2; j++) {
+            if ((UAT(e, j * 4, u32) & 0x1000000) != 0) {
+              j = 0xff;
+              i32 flag = 0;
+              char *b = UAT(o, 0x7c, char *) + e[0x10] * 0x5c;
+              char *a = UAT(o, 0x7c, char *) + e[0x11] * 0x5c;
+              nuvec_s pos;
+              nuvec_s mx;
+              nuvec_s mn;
+              i32 out;
+              pos.x = (UAT(a, 4, f32) + UAT(b, 4, f32)) * 0.5;
+              pos.y = (UAT(a, 8, f32) + UAT(b, 8, f32)) * 0.5;
+              pos.z = (UAT(a, 0xc, f32) + UAT(b, 0xc, f32)) * 0.5;
+              mn.x = -1000000000.0f;
+              mn.y = (UAT(a, 0x18, f32) + UAT(b, 0x18, f32)) * 0.5;
+              mn.z = -1000000000.0f;
+              mx.x = 1000000000.0f;
+              mx.y = (UAT(a, 0x20, f32) + UAT(b, 0x20, f32)) * 0.5;
+              mx.z = 1000000000.0f;
+              if (FUN_005e09e0(0, ent, &pos.x, &mn.x, &mx.x, &out, 0, 0, 0) !=
+                      0 &&
+                  RotDiff(UAT(e, 0x12, u16), out) < 0)
+                flag = 1;
+              pos = UAT(b, 4, nuvec_s);
+              mn.y = UAT(b, 0x18, f32);
+              mx.y = UAT(b, 0x20, f32);
+              i32 r1 =
+                  FUN_005e09e0(0, ent, &pos.x, &mn.x, &mx.x, &out, 0, 0, 0);
+              pos = UAT(a, 4, nuvec_s);
+              mn.y = UAT(a, 0x18, f32);
+              mx.y = UAT(a, 0x20, f32);
+              i32 r2 =
+                  FUN_005e09e0(0, ent, &pos.x, &mn.x, &mx.x, &out, 0, 0, 0);
+              void *n = FUN_005e2180(UAT(ent, 0x4784, void *), e, 0xff, r1, 2);
+              if (n != 0) {
+                UAT(n, 0xe, u8) = flag;
+                UAT(n, 8, i32) = r2;
+              }
+            }
           }
         }
-        grp = UAT(UAT(ent, 0x2bf8, void *), 0x21c, u8 *);
-        gi++;
-      } while (gi < grp[0]);
+      }
     }
   }
 }
