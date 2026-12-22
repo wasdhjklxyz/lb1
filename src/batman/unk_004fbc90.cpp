@@ -195,35 +195,34 @@ struct nuhspecial_s;
 extern "C" nuvec_s *NuSpecialGetDrawPos(nuhspecial_s *sp);
 extern "C" f32 NuSpecialGetOriginRadius(nuhspecial_s *sp);
 
-// STUB: LEGOBATMAN 0x004fc480
-static nuvec_s *Unk_004fc480(char *obj, f32 *radius, u8 type) {
-  if (obj == 0) {
-    return 0;
+// FUNCTION: LEGOBATMAN 0x004fc480
+static nuvec_s *Unk_004fc480(char *obj, u8 type, f32 *radius) {
+  if (obj != NULL) {
+    switch (type) {
+    case 1:
+      if (radius != NULL) {
+        *radius = *(f32 *)(obj + 0xb4);
+      }
+      return (nuvec_s *)(obj + 0x58);
+    case 2:
+      if (radius != NULL) {
+        *radius = NuSpecialGetOriginRadius(
+            (nuhspecial_s *)(*(char **)(obj + 0x1c) + 4));
+      }
+      return NuSpecialGetDrawPos((nuhspecial_s *)(*(char **)(obj + 0x1c) + 4));
+    case 3:
+      if (radius != NULL) {
+        *radius = *(f32 *)(obj + 0x6c);
+      }
+      return (nuvec_s *)(obj + 0x28);
+    case 4:
+      if (radius != NULL) {
+        *radius = *(f32 *)(obj + 0x1dc);
+      }
+      return (nuvec_s *)(obj + 0x80);
+    }
   }
-  switch (type) {
-  case 1:
-    if (radius) {
-      *radius = *(f32 *)(obj + 0xb4);
-    }
-    return (nuvec_s *)(obj + 0x58);
-  case 2:
-    if (radius) {
-      *radius = NuSpecialGetOriginRadius(
-          (nuhspecial_s *)(*(char **)(obj + 0x1c) + 4));
-    }
-    return NuSpecialGetDrawPos((nuhspecial_s *)(*(char **)(obj + 0x1c) + 4));
-  case 3:
-    if (radius) {
-      *radius = *(f32 *)(obj + 0x6c);
-    }
-    return (nuvec_s *)(obj + 0x28);
-  case 4:
-    if (radius) {
-      *radius = *(f32 *)(obj + 0x1dc);
-    }
-    return (nuvec_s *)(obj + 0x80);
-  }
-  return 0;
+  return NULL;
 }
 
 extern WORLDINFO_s *WORLD;
@@ -640,7 +639,9 @@ void AddVariableShotDebrisEffectTimed1(i32 effect, NUVEC *position, i32 count,
 struct TorpBoltOwner {
   char pad0[0x80];
   NUVEC position; // 0x80
-  char pad8c[0x964 - 0x8c];
+  char pad8c[0x24c - 0x8c];
+  i8 player_index; // 0x24c
+  char pad24d[0x964 - 0x24d];
   f32 f964; // 0x964
   char pad968[0x114c - 0x968];
   TORPEDOPACKET *packet; // 0x114c
@@ -779,9 +780,12 @@ void HomeNearestTorpTarget(TorpBolt *bolt, TORPEDOPACKET *packet) {
   }
 }
 
-static __inline u16 TorpedoACos(f32 ratio) { return 0x4000 - NuASin(ratio); }
+// Returns an i16 in the original, as jumping_unk.cpp's Jumping_AcosFromSin.
+static __inline i16 TorpedoACos(f32 ratio) {
+  return 0x4000 - ((i16 (*)(f32))NuASin)(ratio);
+}
 
-// STUB: LEGOBATMAN 0x004fd6b0
+// FUNCTION: LEGOBATMAN 0x004fd6b0
 void Torpedo_Ricochet(TorpBolt *bolt, TORPEDOPACKET *packet) {
   NUVEC axis;
   f32 matrix[16];
@@ -790,11 +794,13 @@ void Torpedo_Ricochet(TorpBolt *bolt, TORPEDOPACKET *packet) {
   f32 ratio;
   f64 velocity_length;
   i32 angle;
+  u8 flags;
 
   if (bolt == NULL || packet == NULL) {
     return;
   }
-  if ((packet->flags & 8) != 0 && packet->ricochet_time == 0.0f) {
+  flags = packet->flags;
+  if ((flags & 8) != 0 && packet->ricochet_time == 0.0f) {
     NuVecCross(&axis, &packet->ricochet_position, &bolt->velocity);
     NuVecNorm(&axis, &axis);
     NuMtxSetIdentity((numtx_s *)matrix);
@@ -802,7 +808,7 @@ void Torpedo_Ricochet(TorpBolt *bolt, TORPEDOPACKET *packet) {
     lengths = (f32)(NuVecMag(&packet->ricochet_position) * velocity_length);
     dot = NuVecDot(&packet->ricochet_position, &bolt->velocity);
     ratio = NuFdiv(dot, lengths);
-    angle = (i16)TorpedoACos(ratio);
+    angle = TorpedoACos(ratio);
     FUN_006858d0((numtx_s *)matrix, 2 * (0x4000 - angle), &axis);
     NuVecMtxRotate(&bolt->velocity, &bolt->velocity, (numtx_s *)matrix);
     NuVecScale(&bolt->velocity, &bolt->velocity, 0.8f);
@@ -812,51 +818,40 @@ void Torpedo_Ricochet(TorpBolt *bolt, TORPEDOPACKET *packet) {
         &bolt->position, 60, FRAMETIME, 0, 0, NULL);
     packet->ricochet_time += FRAMETIME;
     packet->flags |= 0x10;
-  } else if ((packet->flags & 8) != 0 && packet->ricochet_time < (f64)0.2f) {
+  } else if ((flags & 8) != 0 && packet->ricochet_time < (f64)0.2f) {
     packet->ricochet_time += FRAMETIME;
-  } else if ((packet->flags & 8) != 0) {
-    packet->flags &= ~0x18;
+  } else if ((flags & 8) != 0) {
+    packet->flags = flags & ~0x18;
     packet->ricochet_position = v000;
   }
   bolt->lifetime = (f32)(bolt->time + (f64)0.0001f);
 }
 
-struct Unk004fd8e0Obj {
-  char pad0[1];
-  u8 f1;
-  char pad2[2];
-  u8 type;
-  char pad5[0x84 - 5];
-  char *target;
-};
-struct Unk004fd8e0Owner {
-  char pad0[4];
-  char *f4;
-  char pad8[0x88 - 8];
-  f32 pos[3];
-};
 extern "C" void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 extern "C" f32 NuVecMagSqr(nuvec_s *v);
 
-// STUB: LEGOBATMAN 0x004fd8e0
-void Unk_004fd8e0(Unk004fd8e0Owner *owner, Unk004fd8e0Obj *o) {
+// FUNCTION: LEGOBATMAN 0x004fd8e0
+void TorpedoHitTarget(TorpBolt *bolt, TORPEDOPACKET *packet) {
+  nuvec_s *target_position;
+  NUVEC delta;
   f32 radius;
-  f32 diff[3];
-  if (o != NULL) {
-    if (o->target != NULL) {
-      nuvec_s *p = Unk_004fc480(o->target, &radius, o->type);
-      if (p != NULL) {
-        NuVecSub((nuvec_s *)diff, p, (nuvec_s *)owner->pos);
-        f64 r = radius;
-        if (NuVecMagSqr((nuvec_s *)diff) < r * r) {
-          char *t = owner->f4;
-          i32 id = t ? *(i8 *)(t + 0x24c) : -1;
-          FUN_004fc520(o->target, owner->pos, (void *)id, o->type);
-        }
+  i32 player;
+  if (packet == NULL) {
+    return;
+  }
+  if (packet->target != NULL) {
+    target_position =
+        Unk_004fc480((char *)packet->target, packet->target_type, &radius);
+    if (target_position != NULL) {
+      NuVecSub((nuvec_s *)&delta, target_position, (nuvec_s *)&bolt->position);
+      if (NuVecMagSqr((nuvec_s *)&delta) < radius * radius) {
+        player = bolt->owner != NULL ? bolt->owner->player_index : -1;
+        FUN_004fc520(packet->target, &bolt->position, (void *)player,
+                     packet->target_type);
       }
     }
-    o->f1 = 1;
   }
+  packet->flags = 1;
 }
 
 void *FUN_00508720();
@@ -865,7 +860,7 @@ void Bolt_End(struct bolt_s *bolt, i32 run_callback);
 i32 FUN_005eb160(struct bolt_s *bolt, NUVEC *points, NUVEC *minimum,
                  NUVEC *maximum, f32 radius, i32 flags);
 
-// STUB: LEGOBATMAN 0x004fda20
+// FUNCTION: LEGOBATMAN 0x004fda20
 void Torpedo_UpdateBolt(TorpBolt *bolt) {
   TORPEDOPACKET *packet;
   f32 radius;
@@ -881,12 +876,11 @@ void Torpedo_UpdateBolt(TorpBolt *bolt) {
 
   if (packet->target != NULL) {
     nuvec_s *target =
-        Unk_004fc480((char *)packet->target, &radius, packet->target_type);
+        Unk_004fc480((char *)packet->target, packet->target_type, &radius);
     if (target != NULL) {
       NUVEC diff;
       NuVecSub(&diff, target, &bolt->position);
-      f64 r = radius;
-      if (NuVecMagSqr(&diff) < r * r) {
+      if (NuVecMagSqr(&diff) < radius * radius) {
         Bolt_End((struct bolt_s *)bolt, 1);
       }
     }

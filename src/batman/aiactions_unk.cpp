@@ -1791,7 +1791,9 @@ static inline f32 RunSpeedFabs(f32 f) {
 struct Unk0045c150Item {
   char pad0[0x80];
   char name[0x68];
-  u16 flags;
+  u16 unknown_bits : 6;
+  u16 active : 1; // 0xe8:6
+  u16 visible : 1;
   char padea[0x104 - 0xea];
 };
 struct Unk0045c150World {
@@ -1801,38 +1803,63 @@ struct Unk0045c150World {
 };
 extern Unk0045c150World *WORLD;
 
-// STUB: LEGOBATMAN 0x0045c0b0
-char *PickRandomFlagged(char **arr, i32 n) {
-  char *scratch[32];
-  i32 count = 0;
-  i32 i;
-  char *r = 0;
-  if (n > 32) {
-    n = 32;
+// FUNCTION: LEGOBATMAN 0x0045c0b0
+static Unk0045c150Item *LocalGetRandomSpawnZipUp(Unk0045c150Item **zipups,
+                                                 i32 count) {
+  i32 index;
+  i32 selection;
+  Unk0045c150Item *result;
+  i32 eligible[32];
+  i32 eligible_count;
+  eligible_count = 0;
+  result = 0;
+  if (count > 32) {
+    count = 32;
   }
-  for (i = 0; i < n; i++) {
-    if (arr[i] != 0 && (arr[i][0xe8] & 0x40)) {
-      count++;
+  for (index = 0; index < count; ++index) {
+    if (zipups[index] != 0 && zipups[index]->active) {
+      eligible[eligible_count++] = index;
     }
   }
-  if (count != 0) {
-    i32 idx = qrand() % (0xffff / count + 1);
-    r = arr[idx];
-    arr[idx] = 0;
+  if (eligible_count != 0) {
+    selection = qrand() / (65535 / eligible_count + 1);
+    result = zipups[selection];
+    zipups[selection] = 0;
   }
-  return r;
+  return result;
 }
 
-// STUB: LEGOBATMAN 0x0045c150
-Unk0045c150Item *FUN_0045c150(const char *name) {
-  Unk0045c150Item *item = WORLD->items;
-  for (i32 i = 0; i < WORLD->count; i++, item++) {
-    if ((item->flags & 0x40) && (item->flags & 0x80) &&
-        NuStrICmp(name, item->name) == 0) {
-      return item;
+// FUNCTION: LEGOBATMAN 0x0045c150
+static Unk0045c150Item *FindSpawnZipUp(char *name) {
+  i32 index;
+  Unk0045c150Item *zipup = WORLD->items;
+  for (index = 0; index < WORLD->count; ++index, ++zipup) {
+    if (zipup->active && zipup->visible && NuStrICmp(name, zipup->name) == 0) {
+      return zipup;
     }
   }
   return 0;
+}
+
+// Keeps LocalGetRandomSpawnZipUp alive and static until its caller
+// (0x00475e40) is in this file.
+void Unk_InlineUser_0045c0b0(char **names, i32 name_count, i32 spawn_count) {
+  Unk0045c150Item *zipups[32];
+  i32 zipup_count = 0;
+  for (i32 i = 0; i < name_count; i++) {
+    Unk0045c150Item *zipup = FindSpawnZipUp(names[i]);
+    if (zipup != 0) {
+      zipups[zipup_count++] = zipup;
+    }
+  }
+  while (spawn_count != 0) {
+    if (zipup_count != 0) {
+      if (LocalGetRandomSpawnZipUp(zipups, zipup_count) == 0) {
+        break;
+      }
+    }
+    --spawn_count;
+  }
 }
 
 GameObject_s *AddDynamicCreature(i32 type, nuvec_s *pos, i32 angle,
@@ -2420,13 +2447,14 @@ struct AIPathCnxType_s {
 extern AIPathCnxType_s aipathcnxtypes[];
 extern i32 naipathcnxtypes;
 
-// STUB: LEGOBATMAN 0x00461220
-i32 AIPathCnxTypeFromName(const char *name) {
-  i32 i = 0;
-  while (i < naipathcnxtypes) {
-    if (NuStrICmp(aipathcnxtypes[i].name, name) == 0)
-      return aipathcnxtypes[i].type;
-    i++;
+// FUNCTION: LEGOBATMAN 0x00461220
+static i32 AIPathCnxTypeFromName(char *name) {
+  i32 index;
+
+  for (index = 0; index < naipathcnxtypes; ++index) {
+    if (NuStrICmp(aipathcnxtypes[index].name, name) == 0) {
+      return aipathcnxtypes[index].type;
+    }
   }
   return 0;
 }
@@ -9674,7 +9702,6 @@ extern u32 LEGO_AIPATHCNX_JUMP_NOW;
 // GLOBAL: LEGOBATMAN 0x00ab0830
 extern u32 LEGO_AIPATHCNX_DONT_JUMP_NOW;
 
-u32 Unk00461220(char *str); // path connection flag from its name
 u32 *AIPAthFindPathCnx(AISYS_s *sys, SetPathAIPath_s *path, char *from,
                        char *to, i32 *direction);
 
@@ -9704,7 +9731,7 @@ i32 Action_SetPathCnxFlag(AISYS_s *sys, AISCRIPTPROCESS_s *process,
       to = s + 3;
       continue;
     }
-    u32 flag = Unk00461220(args[i]);
+    u32 flag = AIPathCnxTypeFromName(args[i]);
     if (flag != 0) {
       add |= flag;
       if (flag == LEGO_AIPATHCNX_JUMP_NOW)
@@ -9842,7 +9869,7 @@ i32 Action_SetCapability(AISYS_s *sys, AISCRIPTPROCESS_s *process,
       if (s != 0) {
         obj = GetNamedGameObjectInl(sys, s + 10);
       } else {
-        u32 cap = Unk00461220(args[i]);
+        u32 cap = AIPathCnxTypeFromName(args[i]);
         if (cap != 0)
           caps |= cap;
         else if (NuStrICmp(args[i], "FALSE") == 0)
@@ -10057,28 +10084,43 @@ struct nugspline_s *NuSplineFind(nugscn_s *scene, char *name);
 void InitSplinePosition(void *pos, struct nugspline_s *spline, f32 t,
                         i32 looping);
 
-// STUB: LEGOBATMAN 0x0045bd40
-// spline/argc swap ebx and ebp (decl order, locals, pos temp all tried)
+struct Unk0045bd40SplinePos {
+  char pad0[0x20];
+};
+
+// FUNCTION: LEGOBATMAN 0x0045bd40
 i32 Action_SetSpline(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                      AIPACKET_s *packet, char **args, int argc, int flags,
                      f32 time) {
-  struct nugspline_s *spline = 0;
-  i32 looping = 0;
-  if (packet == 0 || packet->pd0 == 0 || packet->pd0->obj == 0)
+  i32 index;
+  GameObject_s *object;
+  struct nugspline_s *spline;
+  i32 looping;
+  char *value;
+  Unk0045bd40SplinePos *position;
+
+  spline = 0;
+  looping = 0;
+  if (packet == 0 || packet->pd0 == 0 || packet->pd0->obj == 0) {
     return 1;
-  GameObject_s *obj = packet->pd0->obj;
-  if (flags == 0)
-    return 1;
-  for (i32 i = 0; i < argc; i++) {
-    char *s = NuStrIStr(args[i], "spline=");
-    if (s != 0)
-      spline = NuSplineFind(g_unk00960894->scn140, s + 7);
-    else if (NuStrICmp(args[i], "looping") == 0)
-      looping = 1;
   }
-  memset(&obj->movement_spline, 0, 0x20);
-  if (spline != 0)
-    InitSplinePosition(&obj->movement_spline, spline, 0.0f, looping);
+  object = packet->pd0->obj;
+  if (flags != 0) {
+    for (index = 0; index < argc; ++index) {
+      value = NuStrIStr(args[index], "spline=");
+      if (value != 0) {
+        spline = NuSplineFind(g_unk00960894->scn140, value + 7);
+      } else if (NuStrICmp(args[index], "looping") == 0) {
+        looping = 1;
+      }
+    }
+
+    position = (Unk0045bd40SplinePos *)&object->movement_spline;
+    memset(position, 0, sizeof(*position));
+    if (spline != 0) {
+      InitSplinePosition(position, spline, 0.0f, looping);
+    }
+  }
   return 1;
 }
 
@@ -11129,7 +11171,7 @@ i32 Action_CycleCharacter(AISYS_s *sys, AISCRIPTPROCESS_s *process,
       value = NuStrIStr(args[i], "ability");
       if (value != NULL) {
         value += NuStrLen("Ability") + 1;
-        u32 ability = Unk00461220(value);
+        u32 ability = AIPathCnxTypeFromName(value);
         if (ability != 0)
           process->action_data_1 = (u8)ability;
         continue;
