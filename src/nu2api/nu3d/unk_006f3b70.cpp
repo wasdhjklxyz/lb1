@@ -1077,6 +1077,7 @@ extern "C" void NuCameraLookAt(NUMTX *camera, NUVEC *target) {
   }
 }
 
+#include "../numath/numtx_inline_unk.h"
 #include "nucamera.h"
 
 extern NUCAMERA global_camera;
@@ -2351,10 +2352,212 @@ struct Unk006f4920Arg {
 extern i32 g_unk029f1b10;
 // GLOBAL: LEGOBATMAN 0x029f3ec8
 extern i32 g_unk029f3ec8;
+
+struct Unk006f3fe0Vec {
+  NUVEC xyz;
+  f32 w;
+};
+typedef __declspec(align(16)) Unk006f3fe0Vec Unk006f3fe0VecA;
+struct Unk006f3fe0Record {
+  Unk006f3fe0Vec rows[3];
+  f32 u, v;
+  NUVEC weights;
+  u8 bones[3];
+  u8 unknown_47;
+};
+struct Unk006f3fe0Morph {
+  u32 count;
+  u32 unknown_04;
+  Unk006f3fe0Vec *vectors;
+};
+struct Unk006f3fe0Source {
+  char pad0[0xc];
+  u32 morph_sets;
+  char pad10[4];
+  Unk006f3fe0Record *records;
+  Unk006f3fe0Morph *morphs;
+};
+struct Unk006f3fe0Out {
+  Unk006f3fe0Vec rows[4];
+};
+struct Unk006f3fe0Job {
+  i32 unknown_00;
+  u32 begin;
+  u32 end;
+  i32 done;
+};
 // GLOBAL: LEGOBATMAN 0x029f3ecc
-extern i32 g_unk029f3ecc;
+extern Unk006f3fe0Out *g_unk029f3ecc;
+// GLOBAL: LEGOBATMAN 0x00969630
+extern f32 g_unk00969630[16];
+void NuVecScale(NUVEC *out, NUVEC *v, f32 s);
+void NuVecAdd(NUVEC *out, NUVEC *a, NUVEC *b);
+void NuVecMtxTransform(NUVEC *out, NUVEC *v, NUMTX *m);
+
+static inline void Unk006f3fe0Add(NUVEC &out, const NUVEC &a, const NUVEC &b) {
+  out.x = a.x + b.x;
+  out.y = a.y + b.y;
+  out.z = a.z + b.z;
+}
+
+static inline void Unk006f3fe0Scale(NUVEC &out, const NUVEC &a, f32 scale) {
+  out.x = a.x * scale;
+  out.y = a.y * scale;
+  out.z = a.z * scale;
+}
+
+static inline void Unk006f3fe0Rotate(const NUMTX *m, NUVEC &out,
+                                     const NUVEC &v) {
+  f32 x = v.x * m->m00 + v.y * m->m10 + v.z * m->m20;
+  f32 y = v.x * m->m01 + v.y * m->m11 + v.z * m->m21;
+  out.z = v.x * m->m02 + v.y * m->m12 + v.z * m->m22;
+  out.x = x;
+  out.y = y;
+}
+
+// STUB: LEGOBATMAN 0x006f3fe0
+i32 __stdcall FUN_006f3fe0(void *a) {
+  Unk006f3fe0Job *job = (Unk006f3fe0Job *)a;
+  __declspec(align(16)) NUMTX identity;
+  i32 morph_count;
+
+  NuMtxCopyInline((f32 *)&identity, g_unk00969630);
+  Unk006f3fe0Source *source = (Unk006f3fe0Source *)g_unk029f1b04;
+  morph_count = 0;
+  if (g_unk029f1b0c != 0 && source->morph_sets > 0) {
+    morph_count = source->morphs->count;
+  }
+  for (u32 i = job->begin; i < job->end; ++i) {
+    Unk006f3fe0Record *input =
+        &((Unk006f3fe0Source *)g_unk029f1b04)->records[i];
+    if (morph_count == 0 && input->bones[0] == 0xff &&
+        input->bones[1] == 0xff && input->bones[2] == 0xff) {
+      g_unk029f3ecc[i].rows[0] = input->rows[0];
+      g_unk029f3ecc[i].rows[1] = input->rows[1];
+      g_unk029f3ecc[i].rows[2] = input->rows[2];
+      g_unk029f3ecc[i].rows[3].xyz.x = input->u;
+      g_unk029f3ecc[i].rows[3].xyz.y = input->v;
+      g_unk029f3ecc[i].rows[3].xyz.z = 0.0f;
+      g_unk029f3ecc[i].rows[3].w = 0.0f;
+      continue;
+    }
+    Unk006f3fe0Vec point = input->rows[0];
+    for (i32 j = 0; j < morph_count; ++j) {
+      NUVEC delta;
+      NuVecScale(&delta,
+                 &((Unk006f3fe0Source *)g_unk029f1b04)
+                      ->morphs->vectors[i * morph_count + j]
+                      .xyz,
+                 (*(f32 **)g_unk029f1b0c)[j + 2]);
+      NuVecAdd(&point.xyz, &point.xyz, &delta);
+    }
+    NUMTX *palette = (NUMTX *)g_unk029f1b08;
+    NUMTX *matrices[3];
+    matrices[0] =
+        input->bones[0] < 0xff ? &palette[input->bones[0]] : &identity;
+    matrices[1] =
+        input->bones[1] < 0xff ? &palette[input->bones[1]] : &identity;
+    matrices[2] =
+        input->bones[2] < 0xff ? &palette[input->bones[2]] : &identity;
+    Unk006f3fe0VecA t0;
+    Unk006f3fe0VecA t1;
+    Unk006f3fe0VecA t2;
+    NuVecMtxTransform(&t0.xyz, &point.xyz, matrices[0]);
+    NuVecMtxTransform(&t1.xyz, &point.xyz, matrices[1]);
+    NuVecMtxTransform(&t2.xyz, &point.xyz, matrices[2]);
+    {
+      Unk006f3fe0VecA p0;
+      Unk006f3fe0VecA p1;
+      Unk006f3fe0VecA p2;
+      Unk006f3fe0VecA partial;
+      Unk006f3fe0VecA sum;
+      {
+        f32 scale = input->weights.z;
+        Unk006f3fe0Scale(p2.xyz, t2.xyz, scale);
+      }
+      {
+        f32 scale = input->weights.y;
+        Unk006f3fe0Scale(p1.xyz, t1.xyz, scale);
+      }
+      {
+        f32 scale = input->weights.x;
+        Unk006f3fe0Scale(p0.xyz, t0.xyz, scale);
+      }
+      Unk006f3fe0Add(partial.xyz, p0.xyz, p1.xyz);
+      Unk006f3fe0Add(sum.xyz, partial.xyz, p2.xyz);
+      g_unk029f3ecc[i].rows[0] = sum;
+    }
+    g_unk029f3ecc[i].rows[3].xyz.x = input->u;
+    g_unk029f3ecc[i].rows[3].xyz.y = input->v;
+    g_unk029f3ecc[i].rows[3].xyz.z = 0.0f;
+    g_unk029f3ecc[i].rows[3].w = 0.0f;
+    if (g_unk029f1b10) {
+      g_unk029f3ecc[i].rows[1].xyz.x = 0.0f;
+      g_unk029f3ecc[i].rows[1].xyz.y = 0.0f;
+      g_unk029f3ecc[i].rows[1].xyz.z = 0.0f;
+      g_unk029f3ecc[i].rows[1].w = 0.0f;
+      g_unk029f3ecc[i].rows[2].xyz.x = 0.0f;
+      g_unk029f3ecc[i].rows[2].xyz.y = 0.0f;
+      g_unk029f3ecc[i].rows[2].xyz.z = 0.0f;
+      g_unk029f3ecc[i].rows[2].w = 0.0f;
+      continue;
+    }
+    Unk006f3fe0Rotate(matrices[0], t0.xyz, input->rows[1].xyz);
+    Unk006f3fe0Rotate(matrices[1], t1.xyz, input->rows[1].xyz);
+    Unk006f3fe0Rotate(matrices[2], t2.xyz, input->rows[1].xyz);
+    {
+      Unk006f3fe0VecA p0;
+      Unk006f3fe0VecA p1;
+      Unk006f3fe0VecA p2;
+      Unk006f3fe0VecA partial;
+      Unk006f3fe0VecA sum;
+      {
+        f32 scale = input->weights.z;
+        Unk006f3fe0Scale(p2.xyz, t2.xyz, scale);
+      }
+      {
+        f32 scale = input->weights.y;
+        Unk006f3fe0Scale(p1.xyz, t1.xyz, scale);
+      }
+      {
+        f32 scale = input->weights.x;
+        Unk006f3fe0Scale(p0.xyz, t0.xyz, scale);
+      }
+      Unk006f3fe0Add(partial.xyz, p0.xyz, p1.xyz);
+      Unk006f3fe0Add(sum.xyz, partial.xyz, p2.xyz);
+      g_unk029f3ecc[i].rows[1] = sum;
+    }
+    Unk006f3fe0Rotate(matrices[0], t0.xyz, input->rows[2].xyz);
+    Unk006f3fe0Rotate(matrices[1], t1.xyz, input->rows[2].xyz);
+    Unk006f3fe0Rotate(matrices[2], t2.xyz, input->rows[2].xyz);
+    {
+      Unk006f3fe0VecA p0;
+      Unk006f3fe0VecA p1;
+      Unk006f3fe0VecA p2;
+      Unk006f3fe0VecA partial;
+      Unk006f3fe0VecA sum;
+      {
+        f32 scale = input->weights.z;
+        Unk006f3fe0Scale(p2.xyz, t2.xyz, scale);
+      }
+      {
+        f32 scale = input->weights.y;
+        Unk006f3fe0Scale(p1.xyz, t1.xyz, scale);
+      }
+      {
+        f32 scale = input->weights.x;
+        Unk006f3fe0Scale(p0.xyz, t0.xyz, scale);
+      }
+      Unk006f3fe0Add(partial.xyz, p0.xyz, p1.xyz);
+      Unk006f3fe0Add(sum.xyz, partial.xyz, p2.xyz);
+      g_unk029f3ecc[i].rows[2] = sum;
+    }
+  }
+  job->done = 1;
+  return 1;
+}
+
 void FUN_006e8fc0(i32 a, i32 b, i32 c, i32(__stdcall *fn)(void *));
-i32 __stdcall FUN_006f3fe0(void *a);
 void __stdcall FUN_006e92e0(Unk006f4920Job *j);
 i32 __stdcall FUN_006e94b0(Unk006f4920Job *j);
 
