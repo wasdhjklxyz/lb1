@@ -1374,6 +1374,92 @@ extern f32 g_unk00850fa4;
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
+// Shifts the sub-shelf one item right and slides the items across
+// (MoveSubItemsRight in saga).
+// FUNCTION: LEGOBATMAN 0x004e94e0
+static i32 FUN_004e94e0(char *shop, char *pos, char *grid, i32 count) {
+  i32 *ids = (i32 *)grid;
+  V3 *positions = (V3 *)pos;
+  f32 t;
+  f32 phase;
+  f32 reverse_phase;
+  if (*(f32 *)(shop + 0x1328) <= 0.0f) {
+    for (i32 i = 0; i < 6; ++i) {
+      ids[i] = ids[i + 1];
+    }
+    ++ids[6];
+    if (ids[6] >= count) {
+      ids[6] = 0;
+    }
+    positions[0] = ((V3 *)(shop + 0x1008))[0];
+    positions[1] = ((V3 *)(shop + 0x1008))[1];
+    positions[2] = ((V3 *)(shop + 0x1008))[2];
+    positions[3] = ((V3 *)(shop + 0x1008))[3];
+    positions[4] = ((V3 *)(shop + 0x1008))[4];
+    positions[5] = ((V3 *)(shop + 0x1008))[5];
+    positions[6] = ((V3 *)(shop + 0x1008))[6];
+    *(f32 *)(shop + 0x1328) = 0.0f;
+    g_unk009ccc04 = g_unk009ccc14;
+    g_unk009ccbd8 = 0;
+    g_unk009ccd0c = g_unk009cccfc;
+    g_unk009ccbd0 = g_unk009ccc14;
+    *(f32 *)(shop + 0x1070) = *(f32 *)(shop + 0x106c);
+    *(f32 *)(shop + 0x1074) = *(f32 *)(shop + 0x1068);
+    *(f32 *)(shop + 0x1078) = *(f32 *)(shop + 0x106c);
+    g_unk009ccbe8 = 0.0f;
+    g_unk009ccbec = g_unk008510bc;
+    g_unk009ccbf0 = g_unk00850fa4;
+    g_unk009ccbf8 = g_unk00850fa4;
+    g_unk009ccbfc = g_unk008510bc;
+    g_unk009ccc00 = 0.0f;
+    return 1;
+  }
+  t = 1.0f - *(f32 *)(shop + 0x1328) / *(f32 *)(shop + 0x132c);
+  phase = t;
+  reverse_phase = 1.0f - t;
+  t = 1.0f - (NuSinApprox(0x4000 - (i32)((f64)t * -32768.0)) + 1.0f) * 0.5f;
+  V3 *shelf = (V3 *)(shop + 0x1008);
+  t = MAX(0.0f, MIN(t, 1.0f));
+  positions[1].x = shelf[1].x + (shelf[0].x - shelf[1].x) * t;
+  positions[1].y = shelf[1].y + (shelf[0].y - shelf[1].y) * t;
+  positions[1].z = shelf[1].z + (shelf[0].z - shelf[1].z) * t;
+  t = MAX(0.0f, MIN(t, 1.0f));
+  positions[2].x = shelf[2].x + (shelf[1].x - shelf[2].x) * t;
+  positions[2].y = shelf[2].y + (shelf[1].y - shelf[2].y) * t;
+  positions[2].z = shelf[2].z + (shelf[1].z - shelf[2].z) * t;
+  t = MAX(0.0f, MIN(t, 1.0f));
+  positions[3].x = shelf[3].x + (shelf[2].x - shelf[3].x) * t;
+  positions[3].y = shelf[3].y + (shelf[2].y - shelf[3].y) * t;
+  positions[3].z = shelf[3].z + (shelf[2].z - shelf[3].z) * t;
+  t = MAX(0.0f, MIN(t, 1.0f));
+  positions[4].x = shelf[4].x + (shelf[3].x - shelf[4].x) * t;
+  positions[4].y = shelf[4].y + (shelf[3].y - shelf[4].y) * t;
+  positions[4].z = shelf[4].z + (shelf[3].z - shelf[4].z) * t;
+  t = MAX(0.0f, MIN(t, 1.0f));
+  positions[5].x = shelf[5].x + (shelf[4].x - shelf[5].x) * t;
+  positions[5].y = shelf[5].y + (shelf[4].y - shelf[5].y) * t;
+  positions[5].z = shelf[5].z + (shelf[4].z - shelf[5].z) * t;
+  t = MAX(0.0f, MIN(t, 1.0f));
+  positions[6].x = shelf[6].x + (shelf[5].x - shelf[6].x) * t;
+  positions[6].y = shelf[6].y + (shelf[5].y - shelf[6].y) * t;
+  positions[6].z = shelf[6].z + (shelf[5].z - shelf[6].z) * t;
+  t = MAX(0.0f, MIN(t, 1.0f));
+  g_unk009ccd0c = g_unk009cccfc + (g_unk009ccc14 - g_unk009cccfc) * t;
+  t = MAX(0.0f, MIN(t, 1.0f));
+  g_unk009ccbd0 = g_unk009ccc14 + (g_unk009cccfc - g_unk009ccc14) * t;
+  t = MAX(0.0f, MIN(t, 1.0f));
+  *(f32 *)(shop + 0x1074) =
+      *(f32 *)(shop + 0x1068) +
+      (*(f32 *)(shop + 0x106c) - *(f32 *)(shop + 0x1068)) * t;
+  t = MAX(0.0f, MIN(t, 1.0f));
+  *(f32 *)(shop + 0x1078) =
+      *(f32 *)(shop + 0x106c) +
+      (*(f32 *)(shop + 0x1068) - *(f32 *)(shop + 0x106c)) * t;
+  g_unk009ccbe8 = reverse_phase;
+  g_unk009ccc00 = phase;
+  return 0;
+}
+
 // Shifts the sub-shelf one item left and slides the items across
 // (MoveSubItemsLeft in saga).
 // FUNCTION: LEGOBATMAN 0x004e9d70
@@ -2126,21 +2212,8 @@ void GameCam_Blend(GAMECAMERA_s *cam, f32 duration, f32 curve, i32 mode);
 extern "C" void GameAudio_PlaySfx(i32 id, void *pos, i32 a, i32 b);
 extern i32 g_unk009ccce8;
 extern i32 g_unk009ccd30;
-// Stand-ins for 0x4e94e0, 0x4ea600 and 0x4eaf10 (live in another file): give
-// the shop menu callback their register convention (shop in esi).
-static __declspec(noinline) i32 FUN_004e94e0(char *shop, char *pos, char *grid,
-                                             i32 count) {
-  if (0.0f < *(f32 *)(shop + 0x1328))
-    return 0;
-  i32 *ring = (i32 *)grid;
-  for (i32 i = 0; i < 6; i++)
-    ring[i] = ring[i + 1];
-  if (++ring[6] >= count)
-    ring[6] = 0;
-  *(Unk4e94e0Row *)pos = *(Unk4e94e0Row *)(shop + 0x1008);
-  *(f32 *)(shop + 0x1328) = 0.0f;
-  return 1;
-}
+// Stand-ins for 0x4ea600 and 0x4eaf10 (live in another file): give the shop
+// menu callback their register convention (shop in esi).
 static __declspec(noinline) i32 FUN_004ea600(char *shop, char *pos, char *grid,
                                              i32 count) {
   if (0.0f < *(f32 *)(shop + 0x1328))

@@ -655,9 +655,8 @@ extern f32 g_unk008510a4;
 i32 CurrentAnim(void *packet);
 
 // STUB: LEGOBATMAN 0x0042ddb0
-// (the original takes the object in eax; only its caller 0x42e500 is outside
-// this file)
-static void FUN_0042ddb0(Unk42ddb0 *o) {
+// (takes the object in eax, as called by 0x42e500)
+static __declspec(noinline) void FUN_0042ddb0(Unk42ddb0 *o) {
   Unk42ddb0Fl *fl = o->f54;
   o->f9db = 0x23;
   i16 t = (i16)(fl->f4 >> 11);
@@ -668,10 +667,6 @@ static void FUN_0042ddb0(Unk42ddb0 *o) {
   t |= 1;
   o->f9d0 = t;
 }
-
-// Keeps FUN_0042ddb0 alive and static until its caller (0x42e500) is in this
-// file.
-void Unk_InlineUser_0042ddb0(Unk42ddb0 *o) { FUN_0042ddb0(o); }
 
 // STUB: LEGOBATMAN 0x0042de00
 static void FUN_0042de00(Unk42ddb0 *o) {
@@ -739,7 +734,7 @@ struct Unk42def0C {
   char pad3[0x140c - 0x131d];
   u32 f140c;
 };
-extern "C" void FUN_004a3e80(void *a, void *b, i32 c);
+extern "C" i32 FUN_004a3e80(void *a, void *b, i32 c);
 
 // FUNCTION: LEGOBATMAN 0x0042def0
 void FUN_0042def0() {
@@ -869,7 +864,7 @@ extern "C" void FUN_005bdb90(i32 play_sound);
 extern "C" i32 Unk_00499190(void);
 
 // FUNCTION: LEGOBATMAN 0x0042e280
-void FUN_0042e280(i32 player, i32 resume, i32 quiet) {
+void FUN_0042e280(i32 player, i32 resume, i32 quiet, i32 unused) {
   Unk42e280Obj *o = g_unk00ab3960[player];
   if (o != 0) {
     if (quiet == 0) {
@@ -921,4 +916,358 @@ f32 FUN_0042e480(Unk42e480 *o) {
     return NuSinApprox(0x4000 - (i32)(o->a / o->b * -16384.0));
   }
   return 1.0f;
+}
+
+struct Unk42e500Obj {
+  char pad0[0x54];
+  Unk42def0Mid *f54;
+  char pad1[0x80 - 0x58];
+  nuvec_s pos80;
+  char pad2[0x1fc - 0x8c];
+  union {
+    u32 flags1fc;
+    u8 b1fc;
+    struct {
+      u32 : 7;
+      u32 active : 1;
+    };
+  };
+  char pad3[0x24d - 0x200];
+  u8 f24d;
+  char pad4[0x254 - 0x24e];
+  u8 f254;
+  char pad5[0x257 - 0x255];
+  u8 f257;
+  char pad6[0x9db - 0x258];
+  u8 context;
+  char pad7[0x9ed - 0x9dc];
+  u8 tag_flags;
+  char pad8[0x10f0 - 0x9ee];
+  f32 screen_x; // 0x10f0
+  f32 screen_y;
+  f32 screen_z;
+  char pad9[0x120c - 0x10fc];
+  f32 f120c;
+  char pad10[0x1234 - 0x1210];
+  f32 f1234;
+  f32 keep_time; // 0x1238
+  char pad11[0x131c - 0x123c];
+  u8 f131c;
+  char pad12[0x13fc - 0x131d];
+  f32 f13fc;
+  f32 f1400;
+  char pad13[0x140c - 0x1404];
+  u32 flags140c;
+  u32 flags1410;
+};
+struct Unk42def0Fl148 {
+  char pad0[0x148];
+  u32 flags148;
+};
+struct TIMER_s {
+  f32 time_elapsed;
+  f32 last_time_elapsed;
+  f32 time_elapsed_mod_seconds;
+  u32 update_count;
+};
+struct menu_s;
+struct Unk486120View;
+struct Obj0040f450;
+class SecurityCamera {
+public:
+  static i32 AllowPlayerDropOut();
+};
+
+// GLOBAL: LEGOBATMAN 0x009cae58
+extern i32 g_unk009cae58;
+// GLOBAL: LEGOBATMAN 0x00ab093c
+extern i32 g_unk00ab093c;
+// GLOBAL: LEGOBATMAN 0x009c600c
+extern f32 drop_back_in_timer;
+// GLOBAL: LEGOBATMAN 0x00936c58
+extern u8 g_unk00936c58[2];
+// GLOBAL: LEGOBATMAN 0x00936c5c
+extern i16 g_unk00936c5c[2];
+// GLOBAL: LEGOBATMAN 0x00936b7c
+extern i8 g_unk00936b7c;
+// GLOBAL: LEGOBATMAN 0x00936b7d
+extern i8 g_unk00936b7d;
+// GLOBAL: LEGOBATMAN 0x009c5828
+extern i32 MiniCutCam;
+// GLOBAL: LEGOBATMAN 0x00aca574
+extern i32 g_unk00aca574;
+// GLOBAL: LEGOBATMAN 0x00acb714
+extern i32 g_unk00acb714;
+// GLOBAL: LEGOBATMAN 0x00acb7b4
+extern i32 g_unk00acb7b4;
+// GLOBAL: LEGOBATMAN 0x00a97d9c
+extern i32 g_unk00a97d9c;
+// GLOBAL: LEGOBATMAN 0x00960314
+extern i32 BonusWinner;
+// GLOBAL: LEGOBATMAN 0x0093af98
+extern f32 g_unk0093af98;
+// GLOBAL: LEGOBATMAN 0x0096069c
+extern f32 TOGGLEHOLDTIME;
+// GLOBAL: LEGOBATMAN 0x00a9600c
+extern TIMER_s g_unk00a9600c;
+
+i32 NuPadGetPort(i32 player);
+void NuPadMapPlayerToPort(int player, int port);
+i32 Unk_00522300(u32 mask, u8 flags, i32 *out1, i32 *out2, i32 check);
+extern "C" i32 PcInput_GetFirstKeyboardPort(void);
+extern "C" i32 PcInput_PortIsKeyboard(i32 port);
+extern "C" i32 PcInput_RemapVirtualKeyboard(i32 port, i32 slot);
+void PcInput_Call520530(i32 a, i32 b);
+void PauseGame(i32 pad_index);
+void PcControlInit(i32 a, i32 b, i32 c, u8 d);
+menu_s *NewMenu(i32 menu_id, i32 menu_y, i32 unused);
+i32 PC_CtrlConfigGetPlayerPort(i32 player);
+i32 GetMenuID();
+void Unk_00535b70(void);
+void ResetTimer(TIMER_s *timer, f32 reset_time);
+void FUN_00486120(Unk486120View *p);
+void FUN_0040f450(Obj0040f450 *o);
+
+#define PLAYERS ((Unk42e500Obj **)Player)
+#define ON_SCREEN(o)                                                           \
+  ((o)->screen_x > -0.8500000238418579 &&                                      \
+   (o)->screen_x < 0.8500000238418579 &&                                       \
+   (o)->screen_y > -0.8500000238418579 && (o)->screen_y < 0.8500000238418579)
+#define OFF_SCREEN(o)                                                          \
+  ((o)->screen_x < -1.0f || (o)->screen_x > 1.0f || (o)->screen_y < -1.0f ||   \
+   (o)->screen_y > 1.0f)
+
+// Drops players in and out (saga PlayersDropInOut).
+// STUB: LEGOBATMAN 0x0042e500
+i32 FUN_0042e500() {
+  Unk42e500Obj *object;
+  i32 force_join = 0;
+  i32 changed = 0;
+  i32 menu;
+  i32 drop_index;
+  i32 index;
+  FUN_0042def0();
+  if (g_unk009cae58 != 0) {
+    return 0;
+  }
+  menu = GetMenuID();
+  if (g_unk00ab093c == 0 && menu == -1 && drop_back_in_timer > 0.0f) {
+    drop_back_in_timer -= FRAMETIME;
+    if (drop_back_in_timer < 0.0f) {
+      drop_back_in_timer = 0.0f;
+      for (index = 0; index < 8; ++index) {
+        object = PLAYERS[index];
+        if (object == 0 || (object->b1fc & 0x80)) {
+          continue;
+        }
+        if (object->flags1410 & 0x2000000) {
+          if (FUN_0042e010((Unk0042Obj *)object) ||
+              PLAYERS[index]->screen_z < 1.0f) {
+            force_join = 1;
+          }
+          break;
+        }
+        if (g_unk00936b74 == 3 && FUN_0042e010((Unk0042Obj *)object)) {
+          force_join = 1;
+          break;
+        }
+      }
+    }
+  }
+  for (index = 0; index < 2; ++index) {
+    i32 input_join;
+    i32 port0;
+    i32 port;
+    u8 join;
+    u32 excluded;
+    object = PLAYERS[index];
+    if (object == 0) {
+      continue;
+    }
+    excluded = 0;
+    input_join = 0;
+    port0 = NuPadGetPort(0);
+    if (port0 >= 0) {
+      g_unk00936c5c[0] = (i16)port0;
+    }
+    port = NuPadGetPort(1);
+    if (port >= 0) {
+      g_unk00936c5c[1] = (i16)port;
+    }
+    if (GetMenuID() == -1) {
+      i32 kind;
+      i32 value;
+      if (object->active == 0 && g_unk00936c58[index]) {
+        --g_unk00936c58[index];
+        if (g_unk00936c5c[index] >= 0) {
+          u32 mask = 1u << g_unk00936c5c[index];
+          port = Unk_00522300(~mask, 0x1a, &kind, &value, 1);
+          if (port >= 0) {
+            g_unk00936c58[index] = 5;
+          }
+        }
+      } else if (object->active == 0) {
+        i32 port1;
+        port0 = NuPadGetPort(0);
+        if (port0 >= 0) {
+          excluded = 1u << port0;
+        }
+        port1 = NuPadGetPort(1);
+        if (port1 >= 0) {
+          excluded |= 1u << port1;
+        }
+        excluded &= ~(1u << PcInput_GetFirstKeyboardPort());
+        port = Unk_00522300(excluded, 0x1a, &kind, &value, 1);
+        if (port >= 0 && port != port0 && port != port1) {
+          g_unk00936c5c[index] = (i16)port;
+          g_unk00936c58[index] = 5;
+          input_join = 1;
+          if (PcInput_PortIsKeyboard(port)) {
+            port = PcInput_RemapVirtualKeyboard(port, index);
+            input_join = index != 0 ? value == 0x3c : value == 0x3b;
+            if (input_join &&
+                !((u8 (*)(i32, i32))PcInput_Call520530)(port, index)) {
+              NuPadMapPlayerToPort(index, port);
+              PauseGame(index);
+              PcControlInit(2, index, index, 0);
+              NewMenu(0x17, 0, -1);
+              input_join = 0;
+              g_unk00936b7d = (i8)index;
+            }
+          }
+        }
+      }
+    }
+    if (index == g_unk00936b7c) {
+      input_join = 1;
+      port = PC_CtrlConfigGetPlayerPort(index);
+      g_unk00936b7c = -1;
+    }
+    if (!((input_join && MiniCutCam == 0) || drop_back_in_timer > 0.0f ||
+          force_join || index == -1)) {
+      continue;
+    }
+    if (input_join) {
+      NuPadMapPlayerToPort(index, port);
+    }
+    if (g_unk00ab093c != 0 || menu != -1 || (object->b1fc & 0x80)) {
+      continue;
+    }
+    join = g_unk00aca574 != 0 && g_unk00ab0938 != 0 && object->context != 0x24;
+    if (!join && g_unk00acb714 == 0 && MiniCutCam != 2 &&
+        !(object->tag_flags & 2) && !(object->flags140c & 0x40000000) &&
+        object->context != 0x24 && object->context != 0x1f) {
+      if (object->f254 != 0 && ON_SCREEN(object)) {
+        if (force_join || object->f24d != 0 ||
+            (object->f131c == 1 && object->f54->p24->f_bc > 0.0f) ||
+            object->context == 0x4b ||
+            (((Unk42def0Fl148 *)object->f54->p24)->flags148 & 0x20000000) ||
+            object->context == 0x5b) {
+          join = 1;
+        }
+      } else if (force_join) {
+        join = 1;
+      }
+    }
+    if (!join) {
+      i32 target_index;
+      for (target_index = 2; target_index < 8; ++target_index) {
+        Unk42e500Obj *target = PLAYERS[target_index];
+        u8 tag;
+        if (target == 0) {
+          continue;
+        }
+        tag =
+            g_unk00aca574 != 0 && g_unk00ab0938 != 0 && object->context != 0x24;
+        if (!tag && g_unk00acb714 == 0 && MiniCutCam != 2 &&
+            !(target->tag_flags & 2) && !(target->flags140c & 0x40000000) &&
+            target->context != 0x24 && target->context != 0x1f &&
+            target->f254 != 0 &&
+            (target->f24d != 0 ||
+             (target->f131c == 1 && target->f54->p24->f_bc > 0.0f) ||
+             target->context == 0x4b ||
+             (((Unk42def0Fl148 *)target->f54->p24)->flags148 & 0x20000000)) &&
+            ON_SCREEN(target)) {
+          tag = 1;
+        }
+        if (tag && FUN_004a3e80(object, target, 1)) {
+          object = target;
+          join = 1;
+          break;
+        }
+      }
+    }
+    if (join) {
+      SetPlayerControl(object, 1);
+      object->f120c = 2.0f;
+      object->f1234 = TOGGLEHOLDTIME;
+      Unk_00535b70();
+      ResetTimer(&g_unk00a9600c, 0.0f);
+      changed = 1;
+      SetHitPoints((GameObject_s *)object, g_unk00ab3660[index].b0);
+      FUN_00486120((Unk486120View *)object);
+      FUN_0040f450((Obj0040f450 *)object);
+      object->flags1410 &= 0xfe7fffff;
+      object->f13fc = 0.0f;
+      object->f1400 = 0.0f;
+      if (MiniCutCam != 2 && (g_unk00aca574 == 0 || g_unk00ab0938 == 0)) {
+        GameCam_Blend(g_unk0095f624, 1.0f, 0.0f, 1);
+      }
+      if (g_unk00aca574 != 0 && g_unk00ab0938 != 0 && object->context != 0x24) {
+        FUN_0042ddb0((Unk42ddb0 *)object);
+      }
+      object->flags1410 |= 0x800;
+      GameAudio_PlaySfx(0x2f, &object->pos80, 0, 0);
+      drop_back_in_timer = 0.0f;
+      force_join = 0;
+    } else if (g_unk00aca574 == 0 || g_unk00ab0938 == 0) {
+      if (drop_back_in_timer == 0.0f && !force_join) {
+        drop_back_in_timer = g_unk0093af98;
+      }
+      object->flags1410 |= 0x2000000;
+    }
+  }
+  if ((g_unk00aca574 == 0 || g_unk00ab0938 == 0) && g_unk00acb714 == 0 &&
+      MiniCutCam == 0 && g_unk00acb7b4 == 0 && g_unk00a97d9c == -1 &&
+      menu != 0xd && menu != 0xc && menu != 0xe && menu != 0xf &&
+      menu != 0x11 && menu != 0x12 && menu != 0x13 && menu != 0x10 &&
+      menu != 8 && SecurityCamera::AllowPlayerDropOut()) {
+    drop_index = -1;
+    for (index = 0; index < 2; ++index) {
+      object = PLAYERS[index];
+      if (object == 0 || object->f257 != 0 || object->context == 0x2b ||
+          object->context == 0x51 || object->context == 0x1f) {
+        continue;
+      }
+      if (object->flags1410 & 0x2000000) {
+        if (ON_SCREEN(object) && object->screen_z < 1.0f) {
+          i32 clear_index;
+          for (clear_index = 0; clear_index < 8; ++clear_index) {
+            if (PLAYERS[clear_index] != 0) {
+              PLAYERS[clear_index]->flags1410 &= ~0x2000000;
+            }
+          }
+          continue;
+        }
+        if (object->keep_time >= 2.0f) {
+          continue;
+        }
+        if ((object->f254 != 0 || !OFF_SCREEN(object)) &&
+            !(object->tag_flags & 2) && !(object->flags140c & 0x40000000)) {
+          drop_back_in_timer = 0.000001f;
+        }
+      } else if (PLAYERS[0] != 0 && (PLAYERS[0]->b1fc & 0x80) &&
+                 PLAYERS[1] != 0 && (PLAYERS[1]->b1fc & 0x80)) {
+        if (object->keep_time >= 2.0f ||
+            (object->f254 == 0 && OFF_SCREEN(object))) {
+          drop_index = index;
+        }
+      }
+    }
+    if (drop_index != -1 && BonusWinner == -1) {
+      drop_back_in_timer = g_unk0093af98;
+      FUN_0042e280(drop_index, 0, 1, 0);
+    }
+  }
+  return changed;
 }
