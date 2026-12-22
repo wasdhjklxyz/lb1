@@ -875,10 +875,10 @@ static inline void Unk0050b6a0Set(f32 *v, f32 x, f32 y, f32 z, f32 w) {
   v[3] = t[3];
 }
 
+// The original subtracts in 16 bits: its NuASin returns a u16 angle.
 static __forceinline i16 Unk0050b6a0Angle(f32 sine) {
-  i16 s = (i16)NuASin(sine);
   i16 a = 0x4000;
-  a -= s;
+  a -= ((u16 (*)(f32))NuASin)(sine);
   return a;
 }
 
@@ -943,7 +943,7 @@ extern f32 g_unk008514d0;
 extern f32 g_unk00851b50;
 void FUN_004024aa(PART_s *part);
 
-// STUB: LEGOBATMAN 0x0050b530
+// FUNCTION: LEGOBATMAN 0x0050b530
 void FUN_0050b530(void) {
   nuvec_s vel;
   Unk50b530Part params = Default_ADDPART;
@@ -954,6 +954,7 @@ void FUN_0050b530(void) {
   matrix.m31 = matrix.m31 + g_unk008522a0;
   params.matrix = &matrix;
   memset(&vel, 0, sizeof(vel));
+  params.matrix = &matrix;
   vel.y = g_unk008514d0;
   params.velocity = &vel;
   NuSpecialGetRadius(&g_unk009cec54, &centre, &params.start_radius);
@@ -965,13 +966,14 @@ void FUN_0050b530(void) {
   params.gravity = g_unk008514d0;
   params.flicker = 1;
   params.pad50 = 0;
+  params.kill_fn = FUN_004024aa;
   params.time_step = FRAMETIME;
   params.flags = 0x8800393;
   params.fade_time = g_unk00851b50;
-  params.flicker = 1;
+  params.flags = 0x8800393;
   params.impact_fn = FUN_005f7bb0;
   params.collide = FUN_005f8a10;
-  params.kill_fn = FUN_004024aa;
+
   AddPart(&params);
 }
 
@@ -1028,13 +1030,13 @@ struct Unk5103a0Obj {
   i32 v48[3];
 };
 extern Unk5103a0Obj *g_unk009cefb8;
-extern f32 g_unk00945728, g_unk0094572c, g_unk00945730, g_unk00945734;
-extern f32 g_unk00945738, g_unk0094573c;
+static f32 g_unk00945728, g_unk0094572c, g_unk00945730;
+extern f32 g_unk00945734, g_unk00945738, g_unk0094573c;
 extern i32 g_unk0094574c, g_unk00945750, g_unk00945754;
 Unk5103a0Obj *FUN_0072afd0(void);
 i32 FUN_0050be00(f32 sin);
 
-// STUB: LEGOBATMAN 0x005103a0
+// FUNCTION: LEGOBATMAN 0x005103a0
 void FUN_005103a0(void) {
   g_unk009cefb8 = 0;
   g_unk009cefb8 = FUN_0072afd0();
@@ -1049,11 +1051,8 @@ void FUN_005103a0(void) {
   v[1] = t[1];
   v[2] = t[2];
   v[3] = 1.0f;
-  f32 sine = g_unk00945730;
-  *(Unk0050b6a0V3 *)g_unk009cefb8->v48 = *(Unk0050b6a0V3 *)&g_unk0094574c;
-  Unk5103a0Obj *o = g_unk009cefb8;
-  o->f38 = (f32)Unk0050b6a0Angle(sine) * 0.0054931640625;
-  o->f40 = 1.0f;
+  Unk0050b6a0Aim((Unk0050b6a0Obj **)&g_unk009cefb8,
+                 *(Unk0050b6a0V3 *)&g_unk0094574c, g_unk00945730);
   g_unk009cefb8->f30 = g_unk00945728;
   g_unk009cefb8->f34 = g_unk0094572c;
 }
@@ -2492,10 +2491,10 @@ static void FUN_00512830(f32 *m, i32 *rot) {
   m[11] = t11;
 }
 
-// STUB: LEGOBATMAN 0x005129a0
+// FUNCTION: LEGOBATMAN 0x005129a0
 static void FUN_005129a0(f32 *dst, f32 *a, f32 *b) {
   __declspec(align(16)) f32 t[16];
-  t[0] = a[0] * b[0] + a[1] * b[4] + a[2] * b[8] + a[3] * b[12];
+  t[0] = (a[0] * b[0]) + a[1] * b[4] + a[2] * b[8] + a[3] * b[12];
   t[1] = a[1] * b[5] + a[0] * b[1] + a[2] * b[9] + a[3] * b[13];
   t[2] = a[1] * b[6] + a[0] * b[2] + a[2] * b[10] + a[3] * b[14];
   t[3] = 0.0f;
@@ -3134,7 +3133,7 @@ struct Unk00515dd0Icon {
 
 static __forceinline u8 Unk00515dd0Byte(f32 f) { return (u8)(i32)(f * 128.0); }
 
-// STUB: LEGOBATMAN 0x00515dd0
+// FUNCTION: LEGOBATMAN 0x00515dd0
 void ShopComputer::FUN_00515dd0() {
   char *base = (char *)this;
   Unk00515dd0Icon *icon = (Unk00515dd0Icon *)GetCharacterIconMaterial(
@@ -3155,7 +3154,7 @@ void ShopComputer::FUN_00515dd0() {
   depth += 0.05f;
   FUN_005c6020(base + 0x4b8, &vs, 0.075f, 0, 0x80, 0x80, 0x80, 0x80, 0, 0);
   static ShopTextVec vq(0.5f, 0.45f, 0.0f, 1.0f);
-  u32 col =
+  i32 col =
       Unk_00512cf0(0, 0xff, 0, 0x80, *(Unk00512cf0Mtl **)(base + 0x518), 1);
   RenderSquare(vq, 0.5f, col, *(numtl_s **)(base + 0x518), depth);
   depth += 0.05f;
@@ -3647,9 +3646,7 @@ void ShopComputer::LoadSettings(char *name) {
   g_unk009cf618 = NULL;
 }
 
-// STUB: LEGOBATMAN 0x00514bd0
-// close: only "pop ebp" is scheduled one store earlier than the orig (3
-// store orders tried)
+// FUNCTION: LEGOBATMAN 0x00514bd0
 void ShopComputer::InitializeLevel(WORLDINFO_s *world) {
   InteractiveDisplay::InitializeLevel(world);
   if (NuStrICmp((char *)world, level_name) == 0) {
@@ -3669,12 +3666,8 @@ void ShopComputer::InitializeLevel(WORLDINFO_s *world) {
     i4c8 = 0;
     f4cc = 0.0f;
     menu = menu_data;
-    f4dc[0] = 1.0f;
-    f4dc[1] = 1.0f;
-    f4dc[2] = 1.0f;
-    f4dc[3] = 1.0f;
-    f4dc[4] = 1.0f;
-    f4dc[5] = 1.0f;
+    for (i32 j = 0; j < 6; j++)
+      f4dc[j] = 1.0f;
   }
 }
 
@@ -5404,7 +5397,8 @@ extern "C" void SmartTextEx(char *text, f32 x, f32 y, f32 z, f32 x_scale,
 
 // STUB: LEGOBATMAN 0x0060f640
 void FUN_0060f640(void) {
-  GetMenuID();
+  i32 (*get)(void) = GetMenuID;
+  get();
   if (g_unk00aca890 > 0.0f) {
     Unk60f560Obj *w = (Unk60f560Obj *)WORLD;
     char *obj = w->f12c;
