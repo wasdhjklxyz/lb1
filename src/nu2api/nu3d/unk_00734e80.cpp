@@ -1461,7 +1461,7 @@ static void NuPrim2DAddUVInline(f32 u, f32 v) {
   vtx->v = v;
 }
 
-// STUB: LEGOBATMAN 0x007340f0
+// FUNCTION: LEGOBATMAN 0x007340f0
 void FUN_007340f0(i32 rows, i32 cols, Mtl7340f0 *material,
                   i32 use_pixel_offsets, BloomParams7340f0 *parameters) {
   f32 inv_col = 1.0f / (cols - 1);
@@ -1535,7 +1535,7 @@ void FUN_007340f0(i32 rows, i32 cols, Mtl7340f0 *material,
   for (row = 0; row < rows - 1; ++row) {
     const i32 strip_row = row > 0;
     FUN_006f5b20(13, 7, (PrimMtl *)material);
-    for (col = 0; col < cols; ++col) {
+    for (col = 0; col < cols; ++col, y0 += step_y) {
       NUVEC4 direction;
       f32 brightness;
       const f32 direction_y = ((1.0f + y0) - 1.0f) * -camera.aspect;
@@ -1636,15 +1636,13 @@ void FUN_007340f0(i32 rows, i32 cols, Mtl7340f0 *material,
       NuPrim2DAddUVInline((f32)(row + 1) * inv_row + pixelOffsetX,
                           ((f32)col * inv_col + pixelOffsetY) * 0.9f);
       NuPrim2DAddXYZ(x1, y0 * -1.0f, 0.0f);
-      y0 += step_y;
     }
     NuPrimFlushCount();
     y0 = y_start;
     x0 += step_x;
     x1 += step_x;
   }
-  i32 restore_mode = g_unk00b0bab8[g_unk029dcd40 - 1];
-  g_unk029dcd40--;
+  i32 restore_mode = g_unk00b0bab8[--g_unk029dcd40];
   FUN_006ef3d0(restore_mode);
   RenderPostViewportPrefix = saved_prefix;
 }
