@@ -1,5 +1,6 @@
 // batman/, file unknown: hub functions near Hub_Reset.
 
+#include "../gameapi/area_unk.h"
 #include "../gameapi/gameapi_types.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nuinline_unk.h"
@@ -178,10 +179,10 @@ struct Unk00492d90 {
   f32 one;
   void SetFromSin(f32 s);
 };
-// STUB: LEGOBATMAN 0x00492d90
+// FUNCTION: LEGOBATMAN 0x00492d90
 void Unk00492d90::SetFromSin(f32 s) {
-  i16 a = 0x4000;
-  a -= NuASin(s);
+  // The original's NuASin returns i16 here; the header copy returns i32.
+  i16 a = 0x4000 - ((i16 (*)(f32))NuASin)(s);
   angle = (f32)a * 0.0054931640625;
   one = 1.0f;
 }
@@ -1274,7 +1275,6 @@ void MiniKit_InitPieces(MINIKIT *minikit, i32 count, variptr_u *buf,
 
 // STUB: LEGOBATMAN 0x00495d30
 void Unk_00495d30(HubMkWorld *w, variptr_u *buf, variptr_u *end) {
-  i32 off;
   i32 i;
   u32 mask;
   u32 size;
@@ -1296,41 +1296,35 @@ void Unk_00495d30(HubMkWorld *w, variptr_u *buf, variptr_u *end) {
       mask = 0x4000;
     }
   }
-  i = 0;
-  if (0 < AREACOUNT) {
-    off = 0;
-    do {
-      i32 count;
-      i32 id;
-      u32 flags;
-      if (bgGetProcActive() != 0 && g_unk00ab39dc == w->current_level->id &&
-          g_unk00ab39d0 != 0) {
-        return;
+  for (i = 0; i < AREACOUNT; i++) {
+    i32 count;
+    i32 id;
+    u32 flags;
+    if (bgGetProcActive() != 0 && g_unk00ab39dc == w->current_level->id &&
+        g_unk00ab39d0 != 0) {
+      return;
+    }
+    flags = ((AREADATA *)ADataList)[i].flags;
+    if ((mask & flags) == 0) {
+      if ((flags & 0x100) != 0) {
+        count = 0xf;
+      } else {
+        count = (flags & 0x10) != 0 ? 10 : 0;
       }
-      flags = *(u32 *)(ADataList + off + 0x7c);
-      if ((mask & flags) == 0) {
-        if ((flags & 0x100) != 0) {
-          count = 0xf;
+      id = ((AREADATA *)ADataList)[i].minikit_id;
+      if (count > 0 && id != -1) {
+        w->minikits[i] = (MINIKIT *)buf->void_ptr;
+        buf->addr += 0x18;
+        MiniKit_Load(w->minikits[i], id, buf, end, 0);
+        if (*(i32 *)w->minikits[i] != 0) {
+          MiniKit_InitPieces(w->minikits[i], count, buf, end);
+          ((char *)w->minikits[i])[9] = (char)i;
         } else {
-          count = (flags & 0x10) != 0 ? 10 : 0;
-        }
-        id = *(i16 *)(ADataList + off + 0x92);
-        if (count > 0 && id != -1) {
-          w->minikits[i] = (MINIKIT *)buf->void_ptr;
-          buf->addr += 0x18;
-          MiniKit_Load(w->minikits[i], id, buf, end, 0);
-          if (*(i32 *)w->minikits[i] != 0) {
-            MiniKit_InitPieces(w->minikits[i], count, buf, end);
-            ((char *)w->minikits[i])[9] = (char)i;
-          } else {
-            w->minikits[i] = 0;
-            buf->addr -= 0x18;
-          }
+          w->minikits[i] = 0;
+          buf->addr -= 0x18;
         }
       }
-      off += 0xbc;
-      i++;
-    } while (i < AREACOUNT);
+    }
   }
 }
 
@@ -3919,7 +3913,7 @@ void FUN_005c1d80(nuvec_s *position, f32 radius, i32 minimum, i32 maximum,
 struct AIANTINODE *AIAntinodeCreateSingleFrame(nuvec_s *position, f32 radius);
 extern i32 AREACOUNT;
 
-// STUB: LEGOBATMAN 0x0049c700
+// FUNCTION: LEGOBATMAN 0x0049c700
 void Hub_UpdateMiniKits(WORLDINFO_s *wi) {
   i32 count[72];
   if (g_unk009c96b4 != 0) {
@@ -3988,6 +3982,7 @@ void Hub_UpdateMiniKits(WORLDINFO_s *wi) {
       selected = g_unk009c96ec;
       kit->scale = 1.0f;
     } else {
+      double temp61;
       selected = g_unk009c910c;
       target = kit->scale_target;
       if (kit->scale == target) {
@@ -3999,7 +3994,8 @@ void Hub_UpdateMiniKits(WORLDINFO_s *wi) {
         }
         target = kit->scale_target;
       }
-      kit->scale = SeekLinearF(kit->scale, target, (f32)(FRAMETIME / 1.5));
+      temp61 = FRAMETIME / 1.5;
+      kit->scale = SeekLinearF(kit->scale, target, (f32)(temp61));
     }
     NUVEC target_velocity;
     target_velocity.x = (0.0f - kit->offset_x) * 5.0;
@@ -4440,7 +4436,9 @@ void Unk_004a1e10(void) {
   if (!(g_unk00a97d70 > 0.0f)) {
     g_unk009c9764 = FRAMETIME + g_unk009c9764;
     if (g_unk009c5870 == 0) {
-      if (g_unk00aca68c != 0) {
+      i32 confirm = g_unk00aca68c;
+      i32 cancel = g_unk00aca690;
+      if (confirm != 0) {
         HubWmDisp *disp =
             InteractiveDisplayManager::IsDisplayOfClassInteractiveMode(
                 "WorldMap");
@@ -4459,7 +4457,7 @@ void Unk_004a1e10(void) {
           NewMenuBatte(0x11, -1, -1);
           return;
         }
-      } else if (g_unk00aca690 != 0) {
+      } else if (cancel != 0) {
         GameAudio_PlaySfx(0x44, NULL, 0, 0);
         MenuReset();
         g_unk00aca844 = 1.0f;
@@ -4469,31 +4467,21 @@ void Unk_004a1e10(void) {
     } else {
       Hub4988f0Inner *inner = ((Hub4988f0Obj *)g_unk00acb6c8)->inner;
       i32 last = inner->count - 1;
-      HubPad *pad = HubPads;
-      do {
-        if (enter != 0) {
-          break;
-        }
-        if (back != 0) {
-          break;
-        }
+      for (; i < 2 && enter == 0 && back == 0; i++) {
         if (g_unk00aca818[i] != 0) {
-          u32 held = pad->pressed;
-          if ((g_unk0095f778 & held) != 0) {
+          if ((g_unk0095f778 & HubPads[i].pressed) != 0) {
             enter = 1;
-          } else if ((g_unk0095f77c & held) != 0) {
+          } else if ((g_unk0095f77c & HubPads[i].pressed) != 0) {
             back = 1;
-          } else if ((g_unk0095f740 & pad->left) != 0 ||
-                     (g_unk0095f740 & held) != 0) {
+          } else if ((g_unk0095f740 & HubPads[i].left) != 0 ||
+                     (g_unk0095f740 & HubPads[i].pressed) != 0) {
             left = 1;
-          } else if ((g_unk0095f744 & pad->left) != 0 ||
-                     (g_unk0095f744 & held) != 0) {
+          } else if ((g_unk0095f744 & HubPads[i].left) != 0 ||
+                     (g_unk0095f744 & HubPads[i].pressed) != 0) {
             right = 1;
           }
         }
-        pad++;
-        i++;
-      } while (i < 2);
+      }
       if (enter != 0) {
         GameAudio_PlaySfx(0x43, NULL, 0, 0);
         last_hub_area =
@@ -4514,7 +4502,7 @@ void Unk_004a1e10(void) {
       }
       u32 cur = ((Hub4988f0Obj *)g_unk00acb6c8)->cursor;
       if (left != 0) {
-        if (((Hub4988f0Obj *)g_unk00acb6c8)->cursor != 0) {
+        if (((Hub4988f0Obj *)g_unk00acb6c8)->cursor > 0) {
           ((Hub4988f0Obj *)g_unk00acb6c8)->cursor--;
         }
       } else if (right != 0 && (i32)cur < last &&
