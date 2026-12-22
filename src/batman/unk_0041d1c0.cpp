@@ -627,33 +627,22 @@ void FUN_0041e5a0(char *obj, i32 mode, i32 anim) {
   }
 }
 
-// STUB: LEGOBATMAN 0x0041e6f0
+// FUNCTION: LEGOBATMAN 0x0041e6f0
 void FUN_0041e6f0(i32 *out, i32 *count, i32 a, i32 b, Set41e6f0 *set) {
   i32 i;
-  if (out == 0) {
-    return;
-  }
-  if (count == 0) {
-    return;
-  }
-  *count = 0;
-  for (i = 0; i < 0x1a3; i++) {
-    u32 fl;
-    if (set->present[i] == 0) {
-      continue;
-    }
-    fl = set->items[i]->flags;
-    if ((fl & 0x10) == 0) {
-      continue;
-    }
-    if (a == b) {
-      if ((fl & 0x200000) == 0) {
-        continue;
+  if (out != 0 && count != 0) {
+    *count = 0;
+    for (i = 0; i < 0x1a3; i++) {
+      if (set->present[i] != 0 && (set->items[i]->flags & 0x10) != 0) {
+        if (a == b) {
+          if ((set->items[i]->flags & 0x200000) != 0) {
+            out[(*count)++] = i;
+          }
+        } else if ((set->items[i]->flags & 0x200000) == 0) {
+          out[(*count)++] = i;
+        }
       }
-    } else if ((fl & 0x200000) != 0) {
-      continue;
     }
-    out[(*count)++] = i;
   }
 }
 
@@ -709,23 +698,22 @@ struct CharAnimEnt41e930 {
 // GLOBAL: LEGOBATMAN 0x00942cb0
 extern CharAnimEnt41e930 *g_unk00942cb0;
 
-// STUB: LEGOBATMAN 0x0041e930
+// FUNCTION: LEGOBATMAN 0x0041e930
 // UpdateCharacterIdle; LB1 has no weapon-idle special case, 0x162c holds the
 // forced default idle (-1 when none).
 void FUN_0041e930(char *obj) {
   i32 alternate = 0x19;
   i32 default_idle;
-  i16 requested;
+  i32 anim;
   if (*(i32 *)(obj + 0x50) == 0) {
     return;
   }
-  requested = *(i16 *)(obj + 0x42);
-  if ((u16)requested != 1 && requested != alternate) {
+  if (*(i16 *)(obj + 0x42) != 1 && *(i16 *)(obj + 0x42) != alternate) {
     default_idle = *(i16 *)(obj + 0x162c);
-  } else if ((u16)requested == 1 && *(i16 *)(obj + 0x40) == alternate) {
+  } else if (*(i16 *)(obj + 0x42) == 1 && *(i16 *)(obj + 0x40) == alternate) {
     default_idle = 1;
-  } else if (requested == alternate && *(i16 *)(obj + 0x40) == 1) {
-    default_idle = alternate;
+  } else if (*(i16 *)(obj + 0x42) == alternate && *(i16 *)(obj + 0x40) == 1) {
+    default_idle = *(i16 *)(obj + 0x42);
   } else {
     default_idle = -1;
   }
@@ -733,13 +721,13 @@ void FUN_0041e930(char *obj) {
     FUN_0041e5a0(obj, 1, default_idle);
     return;
   }
-  if ((u16)requested == 1) {
+  if (*(i16 *)(obj + 0x42) == 1) {
     *(f32 *)(obj + 0x280) = *(f32 *)(obj + 0x280) + FRAMETIME;
     *(f32 *)(obj + 0x284) = *(f32 *)(obj + 0x284) + FRAMETIME;
     if (*(f32 *)(obj + 0x284) >= *(f32 *)(obj + 0x288) ||
         ((g_unk00942cb0[*(i16 *)(obj + 0x28c)].flags & 0x20000) != 0 &&
          *(i16 *)(obj + 0x162c) != *(i16 *)(obj + 0x28c))) {
-      if (*(i16 *)(obj + 0x28c) == requested) {
+      if (*(i16 *)(obj + 0x28c) == *(i16 *)(obj + 0x42)) {
         FUN_0041e790(obj, 1);
       } else {
         FUN_0041e5a0(obj, 1, 1);
@@ -748,14 +736,15 @@ void FUN_0041e930(char *obj) {
     *(i16 *)(obj + 0x42) = *(i16 *)(obj + 0x28c);
     return;
   }
-  if (requested == alternate) {
+  anim = *(i16 *)(obj + 0x42);
+  if (anim == alternate) {
     *(f32 *)(obj + 0x280) = *(f32 *)(obj + 0x280) + FRAMETIME;
     *(f32 *)(obj + 0x284) = *(f32 *)(obj + 0x284) + FRAMETIME;
     if (*(f32 *)(obj + 0x284) >= *(f32 *)(obj + 0x288)) {
-      if (*(i16 *)(obj + 0x28c) == alternate) {
-        FUN_0041e790(obj, alternate);
+      if (*(i16 *)(obj + 0x28c) == anim) {
+        FUN_0041e790(obj, anim);
       } else {
-        FUN_0041e5a0(obj, 1, alternate);
+        FUN_0041e5a0(obj, 1, anim);
       }
     }
     *(i16 *)(obj + 0x42) = *(i16 *)(obj + 0x28c);
@@ -1578,38 +1567,37 @@ void FUN_00424090(char *obj) {
   AddFootSteps(obj);
 }
 
-// STUB: LEGOBATMAN 0x00424630
-static __declspec(noinline) void FUN_00424630(i32 *out, i32 a, i32 b, i32 c,
-                                              char *obj, i32 d, i32 *out2) {
+static __forceinline void Set_00424630(i32 *out, char *obj, i32 x, i32 y) {
+  out[1] = x;
+  out[2] = y;
+  if (*(u32 *)(obj + 0x130c) & 0x200000)
+    out[3] = y;
+}
+
+// FUNCTION: LEGOBATMAN 0x00424630
+static __declspec(noinline) void FUN_00424630(char *obj, i32 *out, i32 a, i32 b,
+                                              i32 c, i32 d, i32 *out2) {
   if (a == 0 && b == 0 && c == 0 && d == 0)
     return;
   *out2 = 0xc;
   *out = 0xc;
-  i32 v;
   if (a != 0) {
     if (*(u8 *)(obj + 0x257) != 0)
       return;
-    out[1] = 0x5a;
-    v = 0x5b;
+    Set_00424630(out, obj, 0x5a, 0x5b);
   } else if (b != 0) {
     if (*(u8 *)(obj + 0x257) != 0)
       return;
-    out[1] = 0x5c;
-    v = 0x5d;
+    Set_00424630(out, obj, 0x5c, 0x5d);
   } else if (c != 0) {
     if (*(u8 *)(obj + 0x257) != 0)
       return;
-    out[1] = 0x5e;
-    v = 0x5f;
+    Set_00424630(out, obj, 0x5e, 0x5f);
   } else {
     if (d == 0 || *(u8 *)(obj + 0x257) != 0)
       return;
-    out[1] = 0x60;
-    v = 0x61;
+    Set_00424630(out, obj, 0x60, 0x61);
   }
-  out[2] = v;
-  if (*(u32 *)(obj + 0x130c) & 0x200000)
-    out[3] = v;
 }
 
 struct AnimModelView {
@@ -2328,7 +2316,7 @@ i32 Unk_Caller_00420770(i32 i, char *o, f32 *p) {
 }
 void Unk_Caller_00424630(i32 *out, i32 a, i32 b, i32 c, char *obj, i32 d,
                          i32 *out2) {
-  FUN_00424630(out, a, b, c, obj, d, out2);
+  FUN_00424630(obj, out, a, b, c, d, out2);
 }
 void Unk_Caller_00425c60(GameObject_s *o, i32 r) { FUN_00425c60(o, r); }
 void Unk_Caller_00420680(char *obj) { FUN_00420680(obj); }
