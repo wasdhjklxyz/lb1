@@ -2280,11 +2280,59 @@ static void FUN_006e7020(void **pair) {
   }
 }
 
-// STUB: LEGOBATMAN 0x006f3d80
+struct Unk6f87d0Sampler {
+  u32 low : 8;
+  u32 address_u : 3; // 8
+  u32 pad11 : 6;
+  u32 min_filter : 3; // 17
+};
+
+// saga's GRAPHICS_SAMPLER_FILTER_PAIR: mag and mip stored as one field
+struct Unk6f87d0FilterPair {
+  u32 : 20;
+  u32 mag_mip_filter : 6; // 20
+};
+
+static __forceinline void SetStageFilter6f87d0(StageTexView *texture, u32 min,
+                                               u32 mag) {
+  ((Unk6f87d0Sampler *)&texture->flags)->min_filter = min;
+  ((Unk6f87d0FilterPair *)&texture->flags)->mag_mip_filter = mag;
+}
+
+struct Unk6f87d0AddressV {
+  u32 : 11;
+  u32 address_v : 3; // 11
+};
+
+static __forceinline void SetStageAddress6f87d0(StageTexView *texture, u32 u,
+                                                u32 v) {
+  ((Unk6f87d0Sampler *)&texture->flags)->address_u = u;
+  ((Unk6f87d0AddressV *)&texture->flags)->address_v = v;
+}
+
+// PCGraphicsBindStageTexture (0x006f3b10) as the blur inlines it.
+static __forceinline void BindStage6f7080(u32 stage, StageTexView *texture) {
+  const u32 *tuple = &texture->flags;
+  if ((u32)PCDeviceSamplerInvalidation[stage][0] != tuple[0] ||
+      (u32)PCDeviceSamplerInvalidation[stage][1] != tuple[1]) {
+    PCGraphicsSetSamplerTuple(stage, tuple);
+  }
+  PCDeviceSetTexture(stage, texture->resource);
+}
+
+static __forceinline void BindStageChecked6f7080(u32 stage,
+                                                 StageTexView *texture) {
+  if (texture != 0) {
+    BindStage6f7080(stage, texture);
+  } else {
+    PCDeviceSetTexture(stage, 0);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x006f3d80
 void Unk6f3d80Obj::FUN_006f3d80() {
   Unk6f3d80Tex *tex = g_unk009d0fbc;
   f32 c[8];
-  i32 w, h;
   ((CD3DCoreB *)&g_d3dCoreGrab)->FUN_0052b150(name, 2);
   PCDeviceSetRenderState(0x16, 1);
   PCDeviceSetRenderState(0xf, 0);
@@ -2292,11 +2340,13 @@ void Unk6f3d80Obj::FUN_006f3d80() {
   PCDeviceSetRenderState(7, 0);
   PCDeviceSetRenderState(0x34, 0);
   FUN_006e7020(pair);
-  w = 0;
-  h = 0;
-  Unk_006ea580(&w, &h);
-  c[0] = g_unk009a2288 / (f32)(u32)w;
-  c[1] = g_unk009a2288 / (f32)(u32)h;
+  {
+    i32 w = 0;
+    i32 h = 0;
+    Unk_006ea580(&w, &h);
+    c[0] = g_unk009a2288 / (f32)(u32)w;
+    c[1] = g_unk009a2288 / (f32)(u32)h;
+  }
   c[2] = g_unk009a2284;
   c[3] = (f32)(g_unk029de3c8 == 0);
   c[4] = g_unk009a2280;
@@ -2304,16 +2354,8 @@ void Unk6f3d80Obj::FUN_006f3d80() {
   c[6] = 0.0f;
   c[7] = 0.0f;
   PCDeviceSetPixelShaderConstantsF(0, c, 2);
-  Unk6f3d80Fx *fx = (Unk6f3d80Fx *)g_unk029dcc08;
-  fx->flags = (((fx->flags & 0xfff5ffff) | 0x40000) & 0xfc2fffff) | 0x200000;
-  if (tex) {
-    if (g_unk00b09808 != tex->sampler[0] || g_unk00b0980c != tex->sampler[1]) {
-      PCGraphicsSetSamplerTuple(0, tex->sampler);
-    }
-    PCDeviceSetTexture(0, tex->tex);
-  } else {
-    PCDeviceSetTexture(0, 0);
-  }
+  SetStageFilter6f87d0((StageTexView *)g_unk029dcc08, 2, 2);
+  BindStageChecked6f7080(0, (StageTexView *)tex);
   ((CD3DCoreB *)&g_d3dCoreGrab)->FUN_0052b200();
   PCDeviceSetTexture(0, 0);
 }
@@ -4316,55 +4358,6 @@ struct NuPostFilter {
                       i32 dst_level, i32 a, i32 b, bool c, f32 scale,
                       nushaderprogram_s *program);
 };
-
-struct Unk6f87d0Sampler {
-  u32 low : 8;
-  u32 address_u : 3; // 8
-  u32 pad11 : 6;
-  u32 min_filter : 3; // 17
-};
-
-// saga's GRAPHICS_SAMPLER_FILTER_PAIR: mag and mip stored as one field
-struct Unk6f87d0FilterPair {
-  u32 : 20;
-  u32 mag_mip_filter : 6; // 20
-};
-
-static __forceinline void SetStageFilter6f87d0(StageTexView *texture, u32 min,
-                                               u32 mag) {
-  ((Unk6f87d0Sampler *)&texture->flags)->min_filter = min;
-  ((Unk6f87d0FilterPair *)&texture->flags)->mag_mip_filter = mag;
-}
-
-struct Unk6f87d0AddressV {
-  u32 : 11;
-  u32 address_v : 3; // 11
-};
-
-static __forceinline void SetStageAddress6f87d0(StageTexView *texture, u32 u,
-                                                u32 v) {
-  ((Unk6f87d0Sampler *)&texture->flags)->address_u = u;
-  ((Unk6f87d0AddressV *)&texture->flags)->address_v = v;
-}
-
-// PCGraphicsBindStageTexture (0x006f3b10) as the blur inlines it.
-static __forceinline void BindStage6f7080(u32 stage, StageTexView *texture) {
-  const u32 *tuple = &texture->flags;
-  if ((u32)PCDeviceSamplerInvalidation[stage][0] != tuple[0] ||
-      (u32)PCDeviceSamplerInvalidation[stage][1] != tuple[1]) {
-    PCGraphicsSetSamplerTuple(stage, tuple);
-  }
-  PCDeviceSetTexture(stage, texture->resource);
-}
-
-static __forceinline void BindStageChecked6f7080(u32 stage,
-                                                 StageTexView *texture) {
-  if (texture != 0) {
-    BindStage6f7080(stage, texture);
-  } else {
-    PCDeviceSetTexture(stage, 0);
-  }
-}
 
 // FUN_006e7020 as the blur's loop inlines it.
 static __forceinline void BindPrograms6f7080(void **pair) {
