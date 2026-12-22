@@ -964,6 +964,307 @@ struct CheatSysView434e90 {
 };
 extern CheatSysView434e90 *CheatSystem;
 
+struct AreaSave00434630 {
+  u8 trueHero[2];
+  u8 open;
+  u8 complete;
+  u8 pad4[2];
+  u8 minikit;
+  u8 flags; // 1: red brick, 2: challenge
+  f32 time;
+};
+struct EpisodeSave00434630 {
+  u8 superStory;
+  u8 pad1[0xc - 1];
+};
+struct Game00434630 {
+  char pad0[0x77d8];
+  AreaSave00434630 areas[(0x7b40 - 0x77d8) / 0xc];
+  char pad7b34[(0x7b40 - 0x77d8) % 0xc];
+  EpisodeSave00434630 episodes[5];
+  char pad7b7c[4];
+  u32 hintBits[9];
+  u32 goldBrickBits[(0x7bd4 - 0x7ba4) / 4];
+  u16 completionPoints;
+  u8 goldBricks;
+  char pad7bd7[0x7bdc - 0x7bd7];
+  u8 trueHeroCount[2];
+  char pad7bde[0x7cb0 - 0x7bde];
+  u8 missions[1];
+};
+#define GAME_00434630 ((Game00434630 *)g_unk009c59cc)
+
+struct AreaData00434630 {
+  char pad0[0x7c];
+  u32 flags;
+  char pad80[0x8c - 0x80];
+  u16 trialTime;
+  char pad8e[0xbc - 0x8e];
+};
+struct CollectId00434630 {
+  i16 id;
+  char pad2[6];
+  u8 flags;
+  char pad9[0x1c - 9];
+};
+struct Collection00434630 {
+  CollectId00434630 *list;
+  u16 pad4;
+  u16 count;
+};
+struct MissionSys00434630 {
+  char pad0[0x1c];
+  u8 count;
+};
+struct Hint00434630 {
+  u16 id;
+  u8 type;
+  char pad3[5];
+  u32 price;
+};
+struct CheatDef00434630 {
+  char pad0[8];
+  u64 flags;
+};
+struct Cheat00434630 {
+  CheatDef00434630 *def;
+  char pad4[0x1c - 4];
+};
+// Points per kind: 0 super story, 1 area, 2 character, 3 mission, 4 cheat,
+// 5 hint, 6 gold brick.
+struct PointInfo00434630 {
+  i32 total[7];
+  i32 got[7];
+};
+// GLOBAL: LEGOBATMAN 0x009c5a1c
+extern PointInfo00434630 g_unk009c5a1c;
+// GLOBAL: LEGOBATMAN 0x00ad0bd8
+extern Collection00434630 g_unk00ad0bd8;
+// GLOBAL: LEGOBATMAN 0x00acd7f8
+extern MissionSys00434630 *g_unk00acd7f8;
+// GLOBAL: LEGOBATMAN 0x009ccca0
+extern i32 g_unk009ccca0;
+// GLOBAL: LEGOBATMAN 0x009ccd18
+extern Hint00434630 *g_unk009ccd18;
+// GLOBAL: LEGOBATMAN 0x00ab08d0
+extern i32 g_unk00ab08d0; // points per character
+// GLOBAL: LEGOBATMAN 0x00ab08d4
+extern i32 g_unk00ab08d4; // points per super story
+// GLOBAL: LEGOBATMAN 0x00ab08d8
+extern i32 g_unk00ab08d8; // points per super bonus
+// GLOBAL: LEGOBATMAN 0x00ab08dc
+extern i32 g_unk00ab08dc; // points per time trial
+// GLOBAL: LEGOBATMAN 0x00ab08e0
+extern i32 g_unk00ab08e0; // points per story
+// GLOBAL: LEGOBATMAN 0x00ab08e4
+extern i32 g_unk00ab08e4; // points per challenge
+// GLOBAL: LEGOBATMAN 0x00ab08e8
+extern i32 g_unk00ab08e8; // points per minikit
+// GLOBAL: LEGOBATMAN 0x00ab08ec
+extern i32 g_unk00ab08ec; // points per true hero
+// GLOBAL: LEGOBATMAN 0x00ab08f0
+extern i32 g_unk00ab08f0; // points per red brick
+// GLOBAL: LEGOBATMAN 0x00ab08f4
+extern i32 g_unk00ab08f4; // points per mission
+// GLOBAL: LEGOBATMAN 0x00ab08f8
+extern i32 g_unk00ab08f8; // points per cheat
+// GLOBAL: LEGOBATMAN 0x00ab08fc
+extern i32 g_unk00ab08fc; // points per hint
+// GLOBAL: LEGOBATMAN 0x00ab0900
+extern i32 g_unk00ab0900; // points per gold brick
+// GLOBAL: LEGOBATMAN 0x00ab0908
+extern i32 g_unk00ab0908; // gold bricks in the shop
+// GLOBAL: LEGOBATMAN 0x00ab090c
+extern i32 g_unk00ab090c; // both true hero bricks count
+// GLOBAL: LEGOBATMAN 0x00ab0910
+extern i32 g_unk00ab0910; // gold brick for story
+// GLOBAL: LEGOBATMAN 0x00ab0914
+extern i32 g_unk00ab0914; // gold brick for minikit
+// GLOBAL: LEGOBATMAN 0x00ab0918
+extern i32 g_unk00ab0918; // gold brick for true hero
+// GLOBAL: LEGOBATMAN 0x00ab091c
+extern i32 EpisodeGoldBrickForSuperBonus;
+// GLOBAL: LEGOBATMAN 0x00ab0920
+extern i32 EpisodeGoldBrickForSuperStory;
+// GLOBAL: LEGOBATMAN 0x00ab0924
+extern i32 g_unk00ab0924; // gold brick for challenge
+// GLOBAL: LEGOBATMAN 0x00ab0928
+extern i32 g_unk00ab0928; // gold brick for time trial
+// GLOBAL: LEGOBATMAN 0x00ab092c
+extern i32 g_unk00ab092c; // gold brick for mission
+void AddToCompletionPoints(u32 points);
+void AddToGoldBricks();
+i32 CheatUnlocked(i32 cheat);
+i32 Collection_Got(i32 id);
+i32 FUN_006409e0(i32 id);
+int AreaCheck_006477f0(char *p, u32 mask);
+
+// Recalculates the completion points and gold bricks of the whole save.
+// FUNCTION: LEGOBATMAN 0x00434630
+void FUN_00434630() {
+  i32 i;
+  AreaData00434630 *area;
+  GAME_00434630->completionPoints = 0;
+  GAME_00434630->goldBricks = 0;
+  for (i = 0; i < 2; i++) {
+    GAME_00434630->trueHeroCount[i] = 0;
+  }
+  memset(g_unk009c5a1c.total, 0, sizeof(g_unk009c5a1c.total));
+  memset(g_unk009c5a1c.got, 0, sizeof(g_unk009c5a1c.got));
+  if (AreaCheck_006477f0((char *)GAME_00434630->areas, 0) != 0) {
+    FUN_006409e0(-1);
+  }
+  for (i = 0; i < g_unk00ad0bd8.count; i++) {
+    if (g_unk00ad0bd8.list[i].flags & 4) {
+      g_unk009c5a1c.total[2] += g_unk00ab08d0;
+      if (Collection_Got(g_unk00ad0bd8.list[i].id) != 0) {
+        AddToCompletionPoints(g_unk00ab08d0);
+        g_unk009c5a1c.got[2] += g_unk00ab08d0;
+      }
+    }
+  }
+  area = (AreaData00434630 *)g_aca554;
+  for (i = 0; i < g_aca560; i++, area++) {
+    if ((area->flags & 0x62) || (area->flags & 0x2000)) {
+      continue;
+    }
+    if (area->flags & 0x100) {
+      g_unk009c5a1c.total[1] += g_unk00ab08d8;
+      if (GAME_00434630->areas[i].complete != 0) {
+        AddToCompletionPoints(g_unk00ab08d8);
+        g_unk009c5a1c.got[1] += g_unk00ab08d8;
+        if (EpisodeGoldBrickForSuperBonus != 0) {
+          AddToGoldBricks();
+        }
+      }
+    } else if (area->flags & 4) {
+      g_unk009c5a1c.total[1] += g_unk00ab08dc;
+      if (GAME_00434630->areas[i].time < (f32)area->trialTime) {
+        AddToCompletionPoints(g_unk00ab08dc);
+        g_unk009c5a1c.got[1] += g_unk00ab08dc;
+        if (g_unk00ab0928 != 0) {
+          AddToGoldBricks();
+        }
+      }
+    } else {
+      g_unk009c5a1c.total[1] += g_unk00ab08e0;
+      if (GAME_00434630->areas[i].complete != 0) {
+        AddToCompletionPoints(g_unk00ab08e0);
+        g_unk009c5a1c.got[1] += g_unk00ab08e0;
+        if (g_unk00ab0910 != 0 && !(area->flags & 0x800)) {
+          AddToGoldBricks();
+        }
+      }
+      if (area->flags & 0x10) {
+        g_unk009c5a1c.total[1] += g_unk00ab08e8;
+        if (GAME_00434630->areas[i].minikit != 0) {
+          AddToCompletionPoints(g_unk00ab08e8);
+          g_unk009c5a1c.got[1] += g_unk00ab08e8;
+          if (g_unk00ab0914 != 0) {
+            AddToGoldBricks();
+          }
+        }
+        if (g_unk00ab090c != 0) {
+          g_unk009c5a1c.total[1] += g_unk00ab08ec;
+          if (GAME_00434630->areas[i].trueHero[0] != 0) {
+            AddToCompletionPoints(g_unk00ab08ec);
+            g_unk009c5a1c.got[1] += g_unk00ab08ec;
+            if (g_unk00ab0918 != 0) {
+              AddToGoldBricks();
+            }
+          }
+          g_unk009c5a1c.total[1] += g_unk00ab08ec;
+          if (GAME_00434630->areas[i].trueHero[1] != 0) {
+            g_unk009c5a1c.got[1] += g_unk00ab08ec;
+            AddToCompletionPoints(g_unk00ab08ec);
+            if (g_unk00ab0918 != 0) {
+              AddToGoldBricks();
+            }
+          }
+        } else {
+          g_unk009c5a1c.total[1] += g_unk00ab08ec;
+          if (GAME_00434630->areas[i].trueHero[0] != 0 ||
+              GAME_00434630->areas[i].trueHero[1] != 0) {
+            if (area->flags & 0x4000) {
+              GAME_00434630->trueHeroCount[0]++;
+            } else if (area->flags & 0x8000) {
+              GAME_00434630->trueHeroCount[1]++;
+            }
+            g_unk009c5a1c.got[1] += g_unk00ab08ec;
+            AddToCompletionPoints(g_unk00ab08ec);
+            if (g_unk00ab0918 != 0) {
+              AddToGoldBricks();
+            }
+          }
+        }
+        g_unk009c5a1c.total[1] += g_unk00ab08f0;
+        if (GAME_00434630->areas[i].flags & 1) {
+          g_unk009c5a1c.got[1] += g_unk00ab08f0;
+          AddToCompletionPoints(g_unk00ab08f0);
+        }
+        g_unk009c5a1c.total[1] += g_unk00ab08e4;
+        if (GAME_00434630->areas[i].flags & 2) {
+          g_unk009c5a1c.got[1] += g_unk00ab08e4;
+          AddToCompletionPoints(g_unk00ab08e4);
+          if (g_unk00ab0924 != 0) {
+            AddToGoldBricks();
+          }
+        }
+      }
+    }
+  }
+  if (g_unk00acd7f8 != 0) {
+    for (i = 0; i < g_unk00acd7f8->count; i++) {
+      g_unk009c5a1c.total[3] += g_unk00ab08f4;
+      if (GAME_00434630->missions[i] != 0) {
+        g_unk009c5a1c.got[3] += g_unk00ab08f4;
+        AddToCompletionPoints(g_unk00ab08f4);
+        if (g_unk00ab092c != 0) {
+          AddToGoldBricks();
+        }
+      }
+    }
+  }
+  for (i = 0; i < g_ad11c4; i++) {
+    g_unk009c5a1c.total[0] += g_unk00ab08d4;
+    if (GAME_00434630->episodes[i].superStory != 0) {
+      g_unk009c5a1c.got[0] += g_unk00ab08d4;
+      AddToCompletionPoints(g_unk00ab08d4);
+      if (EpisodeGoldBrickForSuperStory != 0) {
+        AddToGoldBricks();
+      }
+    }
+  }
+  for (i = 0; i < CheatSystem->count; i++) {
+    if (!(((Cheat00434630 *)CheatSystem->entries)[i].def->flags & 0x1000000)) {
+      g_unk009c5a1c.total[4] += g_unk00ab08f8;
+      if (CheatUnlocked(i) != 0) {
+        g_unk009c5a1c.got[4] += g_unk00ab08f8;
+        AddToCompletionPoints(g_unk00ab08f8);
+      }
+    }
+  }
+  for (i = 0; i < g_unk009ccca0; i++) {
+    if (g_unk009ccd18[i].price > 0 && g_unk009ccd18[i].type != 3 &&
+        g_unk009ccd18[i].type != 4) {
+      g_unk009c5a1c.total[5] += g_unk00ab08fc;
+      if (GAME_00434630->hintBits[i / 32] & (1ULL << (i % 32))) {
+        g_unk009c5a1c.got[5] += g_unk00ab08fc;
+        AddToCompletionPoints(g_unk00ab08fc);
+      }
+    }
+  }
+  for (i = 0; i < g_unk00ab0908; i++) {
+    g_unk009c5a1c.total[6] += g_unk00ab0900;
+    if (GAME_00434630->goldBrickBits[i / 32] & (1ULL << (i % 32))) {
+      // The original counts these with the hints, not in got[6].
+      g_unk009c5a1c.got[5] += g_unk00ab0900;
+      AddToCompletionPoints(g_unk00ab0900);
+      AddToGoldBricks();
+    }
+  }
+}
+
 void FUN_004eced0(i32 n);
 
 void FUN_004ecea0(i32 n);
@@ -1268,8 +1569,7 @@ void FUN_00436ad0(char *obj, i32 mode) {
 
 extern "C" char *ADataList;
 extern "C" i32 AREACOUNT;
-extern "C" void FUN_00434630(char *world);
-extern "C" void FUN_00496420(void);
+extern "C" void FUN_00496420(char *world);
 
 // FUNCTION: LEGOBATMAN 0x00436c80
 void FUN_00436c80(i32 flag) {
@@ -1290,7 +1590,7 @@ void FUN_00436c80(i32 flag) {
   ((char *)g_unk009c59cc)[3] = 1;
   if (WORLD != 0 && *(i32 *)(WORLD + 0x12c) != 0 &&
       (*(u32 *)(*(char **)(WORLD + 0x12c) + 0x64) & 0x1000000) != 0) {
-    FUN_00434630(WORLD);
+    FUN_00496420(WORLD);
   }
-  FUN_00496420();
+  FUN_00434630();
 }
