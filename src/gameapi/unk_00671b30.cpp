@@ -879,7 +879,7 @@ extern Vec00674140 g_unk00acae30[];
 i32 Customiser_GetSlotState_00610300(i32 i);
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
 
-extern f32 g_unk0086ed4c;
+static const f32 g_unk0086ed4c = 2.0f;
 extern i32 g_unk00acaea4[];
 
 struct Slot00672f80 {
@@ -903,13 +903,13 @@ void Cls00672f80::Fn(f32 dt, i32 i) {
   __declspec(align(16)) f32 a[4];
   __declspec(align(16)) f32 b[4];
   Slot00672f80 *p = (Slot00672f80 *)((char *)this + i * 0x60);
-  if (g_unk0086ed4c <= *(f32 *)((char *)this + i * 0x60 + 0x1bc)) {
+  if (*(f32 *)((char *)this + i * 0x60 + 0x1bc) >= g_unk0086ed4c) {
     p->timer = g_unk0086ed4c;
     return;
   }
-  p->timer = p->timer + dt;
-  f32 f = 1.0f -
-          (NuSinApprox(0x4000 - (i32)(p->timer * 0.5 * -32768.0)) + 1.0f) * 0.5;
+  p->timer += dt;
+  f64 h = p->timer * 0.5;
+  f32 f = 1.0f - (NuSinApprox(0x4000 - (i32)(h * -32768.0)) + 1.0f) * 0.5;
   f32 *g = (f32 *)&g_unk00acae30[i];
   a[0] = g[0];
   a[1] = g[1];
@@ -1685,7 +1685,8 @@ void Cls00674610::Fn(i32 a) {
   s->f1b8 = 0.0f;
   s->f1b4 = 0;
   FUN_00612090();
-  if (((i16 *)(p4 + 0x84))[a] != ((Pl00674610 *)Player[idx])->f15b0) {
+  i16 cur = ((Pl00674610 *)Player[idx])->f15b0;
+  if (((i16 *)(p4 + 0x84))[a] != cur) {
     if (FUN_00427de0(Player[idx], ((i16 *)(p4 + 0x84))[a],
                      ((Pl00674610 *)Player[idx])->f15b0, 0) == 0) {
       ((Cls00673370 *)this)->FUN_00673130(a, 0);
@@ -1693,12 +1694,11 @@ void Cls00674610::Fn(i32 a) {
     }
   }
   __declspec(align(16)) f32 t[4];
-  t[0] = ((f32 *)&g_unk00acae30[a])[0];
-  t[1] = ((f32 *)&g_unk00acae30[a])[1];
-  t[2] = ((f32 *)&g_unk00acae30[a])[2];
-  t[0] = v150[a][0] + t[0];
-  t[1] = v150[a][1] + t[1];
-  t[2] = v150[a][2] + t[2];
+  f32 *g = (f32 *)&g_unk00acae30[a];
+  t[0] = g[0];
+  t[1] = g[1];
+  t[2] = g[2];
+  NuVecAddInline(t, v150[a], t);
   *(Unk674610Vec3 *)((Pl00674610 *)Player[idx])->pos = *(Unk674610Vec3 *)t;
   ((Pl00674610 *)Player[idx])->a5a = (u16)(g_unk00acaea4[a * 3] + 0x8000);
   ((Pl00674610 *)Player[idx])->a58 = ((Pl00674610 *)Player[idx])->a5a;
