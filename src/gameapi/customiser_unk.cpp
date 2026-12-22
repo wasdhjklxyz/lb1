@@ -2645,37 +2645,41 @@ void FUN_006125f0(i32 a, void *b, u32 c, i32 d);
 void ResetAnimPacket(void *packet, i32 animation);
 void SetAnimTimeRandom(void *model, void *packet);
 
-// STUB: LEGOBATMAN 0x00614650
+struct Chars00614650 {
+  char pad0[0x84];
+  i16 ids[2];
+  char anim[2][0x48];
+  char pad118[0xb88 - 0x118];
+  u8 flag_b88[2];
+  u8 padb8a[2];
+  f32 f_b8c[2];
+};
+
+static __forceinline void Reset00614650(void) {
+  Chars00614650 *c = (Chars00614650 *)g_unk00acad34;
+  if (c != NULL) {
+    for (i32 i = 0; i < 2; i++) {
+      g_unk00acad68[i] = 0.0f;
+      ResetAnimPacket(c->anim[i], -1);
+      void *m = APICharacterLoaded(((Chars00614650 *)g_unk00acad34)->ids[i]);
+      if (m) {
+        SetAnimTimeRandom(m, c->anim[i]);
+      }
+      c->f_b8c[i] = 0.0f;
+      c->flag_b88[i] = 2;
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00614650
 void FUN_00614650(CustomiserOwnerView *o) {
   if (g_unk00acaf90 == 1) {
     g_unk00acaf90 = 2;
     FUN_006125f0(0, &g_unk00acaf88, g_unk00acaf8c, 1);
     g_unk00acaf90 = 3;
   }
-  char *c = (char *)g_unk00acad34;
-  if (c != NULL && g_unk009c5874 == 0 && g_unk00963508 > -1 && o != NULL &&
-      o->table != NULL && o->table[g_unk00963508] != 0) {
-    if (g_unk00acad34 != NULL) {
-      c = (char *)g_unk00acad34;
-      f32 *pf = g_unk00acad68;
-      u8 *pb = (u8 *)(c + 0xb88);
-      f32 *pq = (f32 *)(c + 0xb8c);
-      char *pk = c + 0x88;
-      for (i32 off = 0x84; off < 0x88; off += 2) {
-        *pf = 0.0f;
-        ResetAnimPacket(pk, -1);
-        void *m =
-            APICharacterLoaded(*(i16 *)((char *)off + (i32)g_unk00acad34));
-        if (m) {
-          SetAnimTimeRandom(m, pk);
-        }
-        pf++;
-        *pq = 0.0f;
-        *pb = 2;
-        pq++;
-        pk += 0x48;
-        pb++;
-      }
-    }
+  if (g_unk00acad34 != NULL && g_unk009c5874 == 0 && g_unk00963508 > -1 &&
+      o != NULL && o->table != NULL && o->table[g_unk00963508] != 0) {
+    Reset00614650();
   }
 }
