@@ -439,7 +439,7 @@ i32 Unk_AddBrickEntry(char *obj, i16 val) {
 }
 
 // FUNCTION: LEGOBATMAN 0x0064d1f0
-__declspec(noinline) void Unk_PushPair(char *obj, u8 a, u8 b) {
+__declspec(noinline) void Unk_PushPair(char *obj, i32 a, i32 b) {
   *(u8 *)(obj + *(u8 *)(obj + 0xc5) + 0xd6) = a;
   *(u8 *)(obj + *(u8 *)(obj + 0xc5) + 0xfe) = b;
   *(u8 *)(obj + 0xc5) += 1;
@@ -912,10 +912,10 @@ void FUN_0064d2c0(void *world) {
       return;
     }
     if (p->flags.bonus && area != -1) {
-      gold = 0;
       p->elapsed_time = g_unk00a95fd0;
       p->flags.bonus_winner = BonusWinner;
       p->previous_best_time = STATUS_SAVE[area].best_time;
+      gold = 0;
       if ((STATUS_SAVE != 0 && STATUS_SAVE[area].best_time <= 0.0f) ||
           STATUS_SAVE[area].best_time > p->elapsed_time) {
         if (STATUS_WORLD->area->trial_time > 0 &&
@@ -1045,11 +1045,11 @@ void FUN_0064d2c0(void *world) {
       g_unk00ad1270 = 1;
       return;
     }
-    if ((u64)p->coins_remaining[0] + (u64)p->coins_remaining[1] >=
+    if ((u64)p->coins_remaining[0] + (u64)p->coins_remaining[1] <
         4000000000ULL) {
-      p->collected_score = 4000000000.0f;
-    } else {
       p->collected_score = (f32)(p->coins_remaining[0] + p->coins_remaining[1]);
+    } else {
+      p->collected_score = 4000000000.0f;
     }
     if (area != -1) {
       StatusAreaSave64d2c0 *save = &STATUS_SAVE[area];
