@@ -866,7 +866,7 @@ i32 FUN_0058adc0(void) {
   return n;
 }
 
-// STUB: LEGOBATMAN 0x0058ae20
+// FUNCTION: LEGOBATMAN 0x0058ae20
 char *__stdcall FUN_0058ae20(char *item) {
   i32 i;
   i32 j;
@@ -883,29 +883,22 @@ char *__stdcall FUN_0058ae20(char *item) {
     return 0;
   }
   {
-    i32 pi = item[0x38];
-    char *p;
-    if (g_unk0095e39c[pi] == 0)
+    if (g_unk0095e39c[item[0x38]] == 0)
       return 0;
-    p = g_unk0095e39c[pi];
+    i = item[0x38];
+    char *p = g_unk0095e39c[i];
     if (p == 0)
       return 0;
     j = (item - p - 0x4604) / 0x4c + 1;
-    if (pi >= 32)
-      return 0;
-    {
-      char **pp = &g_unk0095e39c[pi];
-      do {
-        p = *pp;
-        if (p != 0) {
-          for (; j < 32; j++) {
-            if (*(i32 *)(p + 0x4618 + j * 0x4c) != 0)
-              return p + 0x4604 + j * 0x4c;
-          }
+    for (; i < 32; i++) {
+      p = g_unk0095e39c[i];
+      if (p != 0) {
+        for (; j < 32; j++) {
+          if (*(i32 *)(p + 0x4618 + j * 0x4c) != 0)
+            return p + 0x4604 + j * 0x4c;
         }
-        pp++;
-        j = 0;
-      } while ((i32)pp < (i32)&g_unk0095e39c[32]);
+      }
+      j = 0;
     }
     return 0;
   }
@@ -2705,36 +2698,38 @@ struct RtlLightView {
   char pad3[0x4c - 0x3a];
 };
 
-// STUB: LEGOBATMAN 0x0058e800
+// FUNCTION: LEGOBATMAN 0x0058e800
 RtlLightView *rtlFindNearestLight(char *base, NUVEC *pos) {
   i32 best = -1;
   if (base == NULL)
     return NULL;
-  i32 mask = rtl_light_mask;
-  RtlLightView *l = (RtlLightView *)(base + 0x4604);
-  u32 i = 0;
-  do {
-    if (l->mask != 0 && mask != 0 && (mask & l->mask) == 0)
-      goto next;
-    if (l->type == 0 || l->type >= 2)
-      goto next;
-    {
-      f32 d = (pos->x - l->x) * (pos->x - l->x) +
-              (pos->y - l->y) * (pos->y - l->y) +
-              (pos->z - l->z) * (pos->z - l->z);
-      if (!(d < l->radius * l->radius))
-        goto next;
-      if (best == -1 ||
-          l->radius > ((RtlLightView *)(base + 0x4604))[best].radius)
+  struct S {
+    char pad[0x4604];
+    RtlLightView lights[32];
+  };
+  S *s = (S *)base;
+  for (i32 i = 0; i < 32; i++) {
+    if (s->lights[i].mask != 0 && rtl_light_mask != 0 &&
+        (rtl_light_mask & s->lights[i].mask) == 0)
+      continue;
+    if (s->lights[i].type == 0 || s->lights[i].type >= 2)
+      continue;
+    f32 d = (pos->x - s->lights[i].x) * (pos->x - s->lights[i].x) +
+            (pos->y - s->lights[i].y) * (pos->y - s->lights[i].y) +
+            (pos->z - s->lights[i].z) * (pos->z - s->lights[i].z);
+    if (d < s->lights[i].radius * s->lights[i].radius) {
+      if (best == -1)
+        best = i;
+      else if (s->lights[i].radius < s->lights[best].radius)
         best = i;
     }
-  next:
-    i++;
-    l++;
-  } while (i < 32);
-  if (best == -1)
+  }
+  switch (best) {
+  case -1:
     return NULL;
-  return &((RtlLightView *)(base + 0x4604))[best];
+  default:
+    return &s->lights[best];
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x0058e8d0
@@ -3092,10 +3087,7 @@ void __stdcall FUN_0058f250(f32 *m, f32 *p) {
   __declspec(align(16)) V3 rot = *(V3 *)(p + 3);
   __declspec(align(16)) V3 off;
   __declspec(align(16)) Unk58f250V4 t;
-  f32 nk = -g_unk0095e224;
-  rot.x = nk * rot.x;
-  rot.y = nk * rot.y;
-  rot.z = nk * rot.z;
+  NuVecScaleInline(&rot.x, &rot.x, -g_unk0095e224);
   NuMtxCopyInline(m, (f32 *)&vumtx_identity);
   FUN_006878f0(m, (f32 *)&rot);
   off.x = rot.x * -0.5;
