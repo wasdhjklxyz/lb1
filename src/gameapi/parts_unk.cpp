@@ -2835,225 +2835,366 @@ i32 PlatformChecks(i32 count, NUVEC *movement) {
     }
 #endif
 
-// parked 0x005829c0 NewTerrainScaleYMask (needs terrain.c types and ~12
-// callees) does not compile yet: C2146: syntax error : missing ';' before
-// identifier 'scan_words'
-#if 0
-// from saga gameapi/gameliball.cpp
-extern "C" void NewTerrainScaleYMask(NUVEC *position, NUVEC *movement, u8 *hit_flags, i32 object_index, f32 radius, f32 collision_radius,
-                                     f32 object_scale, i32 embedded_retry, i32 scan_flags, i32 terrain_mask) {
-    TerrPolyInfo.material[0] = 0;
-    TerrPolyInfo.material[1] = 0;
-    TerrPolyInfo.flags = 0;
-    TerrPolyInfo.normal_flags = 0;
-    TerrImpact = 0;
-    plathitid = -1;
-    TerrPolyObj = -1;
-    TerrPoly = 0;
-    TerrWallInfo = 0;
-    PlatCrush = 0;
-    terrhitflags = 0;
-    castnum = -1;
+// Local views of terrain.c's types for NewTerrainScaleYMask.
+struct SyShape {
+  char pad0[0x48];
+  NUVEC normals[2]; // 0x48
+  u8 material[2];   // 0x60
+  u8 flags;         // 0x62
+  u8 normal_flags;  // 0x63
+};
+struct SyQuery {
+  u32 flags;                      // 0x00
+  NUVEC start_position;           // 0x04
+  NUVEC start_movement;           // 0x10
+  NUVEC position;                 // 0x1c
+  NUVEC movement;                 // 0x28
+  u8 scan_result;                 // 0x34
+  u8 shape_adjusted;              // 0x35
+  i16 object_index;               // 0x36
+  f32 radius;                     // 0x38
+  f32 horizontal_movement_length; // 0x3c
+  u8 *hit_flags;                  // 0x40
+  char pad44[0x50 - 0x44];
+  f32 collision_radius;         // 0x50
+  f32 collision_radius_sq;      // 0x54
+  f32 inverse_collision_radius; // 0x58
+  f32 object_scale;             // 0x5c
+  f32 object_scale_sq;          // 0x60
+  f32 inverse_object_scale;     // 0x64
+  f32 inverse_object_scale_sq;  // 0x68
+  i16 terrain_group_index;      // 0x6c
+  char pad6e[0x88 - 0x6e];
+  u8 hit_type; // 0x88
+  char pad89[0x90 - 0x89];
+  SyShape *surface; // 0x90
+  char pad94[0xa0 - 0x94];
+  f32 separation_epsilon; // 0xa0
+  f32 compare_epsilon;    // 0xa4
+  NUVEC movement_normal;  // 0xa8
+  NUVEC impact_normal;    // 0xb4
+  char padc0[0x948 - 0xc0];
+};
+struct SyGroup {
+  char pad0[0x2c];
+  i32 chunk_type;  // 0x2c
+  i16 scene_index; // 0x30
+  i16 field_0x32;
+  f32 radius; // 0x34
+};
+struct SyPlatform {
+  char pad0[0x4c];
+  u32 rotating : 1; // 0x4c
+  u32 hit : 1;
+  char pad50[0x6c - 0x50];
+};
+struct SyTrackSlot {
+  void *id;
+  char pad4[0x18 - 4];
+};
+struct SyTerrain {
+  SyGroup *groups; // 0x00
+  char pad4[0x68 - 4];
+  SyPlatform *platforms; // 0x68
+  char pad6c[0x198 - 0x6c];
+  SyTrackSlot track_slots[64]; // 0x198
+};
+struct SyLastImpact {
+  NUVEC position;
+  f32 hit_type;
+};
+#define SY_TERRAIN ((SyTerrain *)CurrentTerrain)
 
-    if (CurrentTerrain == NULL) {
-        TerImpactData = 0;
-        return;
-    }
+// The statics below are terrain.c's; static here too because the original
+// keeps TerI in a register across the float stores, which an extern blocks.
+// GLOBAL: LEGOBATMAN 0x009e9564
+static SyQuery *TerI;
+// GLOBAL: LEGOBATMAN 0x00a0f7e8
+static SyShape TerrPolyInfo;
+// GLOBAL: LEGOBATMAN 0x009e9530
+static i16 TerrImpact;
+// GLOBAL: LEGOBATMAN 0x009f7800
+static i32 plathitid;
+// GLOBAL: LEGOBATMAN 0x009f7a54
+static i32 TerrPolyObj;
+// GLOBAL: LEGOBATMAN 0x00a0f9c8
+static SyShape *TerrPoly;
+// GLOBAL: LEGOBATMAN 0x009e894f
+static u8 TerrWallInfo;
+// GLOBAL: LEGOBATMAN 0x009e9538
+static i32 PlatCrush;
+// GLOBAL: LEGOBATMAN 0x009e89c4
+extern i32 terrhitflags;
+// GLOBAL: LEGOBATMAN 0x00a28b08
+static i16 castnum;
+// GLOBAL: LEGOBATMAN 0x00a29578
+static void *TerImpactData;
+// GLOBAL: LEGOBATMAN 0x00a0f7d0
+static SyLastImpact TerrLastImpact;
+// GLOBAL: LEGOBATMAN 0x00a0f8c8
+static SyTrackSlot *CurTrackInfo;
+// GLOBAL: LEGOBATMAN 0x00a0fa48
+static SyShape **TerrOverRideScan;
+// GLOBAL: LEGOBATMAN 0x009e8980
+static i32 platinrange;
+// GLOBAL: LEGOBATMAN 0x009f7a44
+extern "C" NUVEC ShadNorm;
+// GLOBAL: LEGOBATMAN 0x00a0f8c0
+static i32 TerrShapeAdjCnt;
+// GLOBAL: LEGOBATMAN 0x00a0f874
+static f32 wallover;
+// GLOBAL: LEGOBATMAN 0x009e81b8
+extern NUVEC TerrImpactPos;
+// GLOBAL: LEGOBATMAN 0x00a0fa10
+extern NUVEC TerrImpactNormal;
 
-    TerrLastImpact.hit_type = 0.0f;
-    CurTrackInfo = ScanTerrId(hit_flags);
-    TerrOverRideScan = 0;
+extern "C" void *NuScratchAlloc32(i32 size);
+extern "C" void NuScratchRelease(void);
+void ScanTerrain(i32 scan_type, i32 terrain_mask, i32 scan_flags);
+i32 PlatformChecks(i32 count, NUVEC *movement);
+void DerotateMovementVector(void);
+i32 HitTerrain(void);
+void TerrainImpactNorm(void);
+void StorePlatImpact(void);
+void NewTerrStoreAnyInfo(void);
+i32 TerrainPlatformEmbedded(NUVEC *movement);
+i32 TerrShapeSideStep(NUVEC *position, NUVEC *movement, u8 *hit_flags);
+void TerrainImpact(NUVEC *position, NUVEC *movement, u8 *hit_flags);
 
-    TerI = static_cast<TerrainQuery_s *>(NuScratchAlloc32(sizeof(TerrainQuery_s)));
-    TerI->object_scale = object_scale;
-    TerI->object_scale_sq = object_scale * object_scale;
-    f32 inverse = TerrainDivideNonzeroPC(1.0f, object_scale);
-    TerI->inverse_object_scale = inverse;
-    TerI->inverse_object_scale_sq = inverse * inverse;
-    TerI->collision_radius = collision_radius;
-    inverse = TerrainDivideNonzeroPC(1.0f, collision_radius);
-    TerI->inverse_collision_radius = inverse;
-    TerI->collision_radius_sq = collision_radius * collision_radius;
-    castnum = -1;
-
-    TERRAIN_FLOAT_BITS value;
-    value.value = position->x;
-    TerI->position.x = value.value;
-    TerI->start_position.x = value.value;
-    value.value = collision_radius * object_scale + position->y;
-    TerI->position.y = value.value;
-    TerI->start_position.y = value.value;
-    value.value = position->z;
-    TerI->position.z = value.value;
-    TerI->start_position.z = value.value;
-    value.value = movement->x;
-    TerI->movement.x = value.value;
-    TerI->start_movement.x = value.value;
-    value.value = movement->y;
-    TerI->movement.y = value.value;
-    TerI->start_movement.y = value.value;
-    value.value = movement->z;
-    TerI->movement.z = value.value;
-    TerI->start_movement.z = value.value;
-    TerI->flags &= ~1u;
-    TerI->radius = radius;
-    TerI->separation_epsilon = 0.005f;
-    TerI->object_index = static_cast<i16>(object_index);
-    TerI->hit_flags = hit_flags;
-    TerI->compare_epsilon = 0.000005f;
-    TerI->scan_result = 0;
-    ScanTerrain(1, terrain_mask, scan_flags != 0 ? 0x40 : 0);
-
-    if (hit_flags[1] != 0) {
-        f32 absolute_x;
-        NU_FABS_STORE(absolute_x, movement->x);
-        if (absolute_x < radius) {
-            f32 absolute_y;
-            NU_FABS_STORE(absolute_y, movement->y);
-            if (absolute_y < radius) {
-                f32 absolute_z;
-                NU_FABS_STORE(absolute_z, movement->z);
-                if (absolute_z < radius && platinrange == 0) {
-                    NuScratchRelease();
-                    terrhitflags |= 2;
-                    ShadNorm.x = 0.0f;
-                    ShadNorm.y = 1.0f;
-                    ShadNorm.z = 0.0f;
-                    TerrShapeAdjCnt = 0;
-                    TerImpactData = 0;
-                    return;
-                }
-            }
-        }
-    }
-
-    TerI->position.y = TerI->inverse_object_scale * TerI->position.y;
-    TerI->movement.y = TerI->inverse_object_scale * TerI->movement.y;
-    hit_flags[0] = 0;
-    hit_flags[1] = 0;
-
-    i32 resolved;
-    i32 scan_count = PlatformChecks(6, movement);
-    do {
-        DerotateMovementVector();
-        HitTerrain();
-        TerrainImpactNorm();
-        StorePlatImpact();
-
-        resolved = 0;
-        if (TerI->hit_type > TERRAIN_HIT_TYPE_SECOND_NORMAL && TerI->terrain_group_index != -1 &&
-            CurrentTerrain->groups[TerI->terrain_group_index].chunk_type == TERRAIN_CHUNK_GROUP_SECONDARY) {
-            --scan_count;
-            NewTerrStoreAnyInfo();
-            NUVEC before = TerI->position;
-            i32 embedded = TerrainPlatformEmbedded(movement);
-            if (embedded == 0 && (before.x != TerI->position.x || before.y != TerI->position.y || before.z != TerI->position.z)) {
-                resolved = 1;
-            }
-        }
-
-        if (resolved == 0) {
-            --scan_count;
-            if (TerI->hit_type != TERRAIN_HIT_TYPE_NONE && TerI->terrain_group_index >= 0) {
-                ShadNorm = TerI->impact_normal;
-
-                TERRAIN_POLYGON_INFO *surface = TerI->surface;
-                f32 wall_limit;
-                if (surface != NULL) {
-                    wall_limit = surface->normals[0].y * TerI->movement_normal.y + surface->normals[0].x * TerI->movement_normal.x +
-                                 surface->normals[0].z * TerI->movement_normal.z;
-                } else {
-                    wall_limit = 0.707f;
-                }
-
-                TERRAIN_GROUP *group = &CurrentTerrain->groups[TerI->terrain_group_index];
-                if (group->chunk_type == TERRAIN_CHUNK_GROUP_SECONDARY) {
-                    wall_limit =
-                        (TerI->hit_type & TERRAIN_HIT_TYPE_CLASS_MASK) > TERRAIN_HIT_TYPE_FACE && (f64)0.95f > wall_limit ? 0.98f : 0.707f;
-                } else {
-                    wall_limit = TerI->shape_adjusted != 0 ? 1.1f : -1.1f;
-                }
-
-                if (wallover != 0.0f) {
-                    wall_limit = wallover;
-                }
-                if ((TerI->hit_type & TERRAIN_HIT_TYPE_CLASS_MASK) != TERRAIN_HIT_TYPE_FACE) {
-                    wall_limit = 0.707f;
-                }
-                if (surface != NULL && TerI->terrain_group_index >= 0 &&
-                    (surface->normal_flags & TERRAIN_SURFACE_CLASS_MASK) == TERRAIN_SURFACE_CLASS_WALL_OVERRIDE) {
-                    TerI->position.x += TerI->movement_normal.x * (f64)0.001f;
-                    TerI->position.z += TerI->movement_normal.z * (f64)0.001f;
-                    wall_limit = 1.1f;
-                }
-
-                if (TerI->impact_normal.y >= wall_limit && group->chunk_type == TERRAIN_CHUNK_GROUP_SECONDARY) {
-                    CurrentTerrain->platforms[group->scene_index].flags |= TERRAIN_PLATFORM_FLAG_COLLIDED;
-                }
-            }
-
-            if (TerrShapeAdjCnt != 0) {
-                if (TerrShapeSideStep(position, movement, hit_flags) != 0) {
-                    TerrainImpact(position, movement, hit_flags);
-                }
-            } else {
-                TerrainImpact(position, movement, hit_flags);
-            }
-
-            TerrLastImpact.position.x = TerI->position.x - TerI->movement_normal.x * TerI->collision_radius;
-            TerrLastImpact.position.y = (TerI->position.y - TerI->movement_normal.y * TerI->collision_radius) * TerI->object_scale;
-            TerrLastImpact.position.z = TerI->position.z - TerI->movement_normal.z * TerI->collision_radius;
-            TerrLastImpact.hit_type = static_cast<f32>(static_cast<i32>(TerI->hit_type));
-        }
-
-        if (TerI->hit_type != TERRAIN_HIT_TYPE_NONE) {
-            TerrImpact = TerI->surface == NULL ? 2 : 1;
-            TerrImpactPos.x = TerI->position.x - TerI->movement_normal.x * TerI->collision_radius;
-            TerrImpactPos.y = (TerI->position.y - TerI->movement_normal.y * TerI->collision_radius) * TerI->object_scale;
-            TerrImpactPos.z = TerI->position.z - TerI->movement_normal.z * TerI->collision_radius;
-            TerrImpactNormal = TerI->impact_normal;
-        }
-    } while (TerI->hit_type != TERRAIN_HIT_TYPE_NONE && scan_count > 0 &&
-             TerI->movement_normal.y * TerI->movement_normal.y + TerI->movement_normal.x * TerI->movement_normal.x +
-                     TerI->movement_normal.z * TerI->movement_normal.z <=
-                 1.5);
-
-    if (TerI->hit_type != TERRAIN_HIT_TYPE_NONE) {
-        position->x = TerI->position.x;
-        position->y = TerI->position.y * TerI->object_scale - TerI->collision_radius * TerI->object_scale;
-        position->z = TerI->position.z;
-    } else if (scan_count > 3 && hit_flags[0] == 0 && hit_flags[1] == 0 && embedded_retry != 0) {
-        TerI->position.x = position->x;
-        TerI->position.y = TerI->inverse_object_scale * position->y + TerI->collision_radius + (f64)0.003f;
-        TerI->position.z = position->z;
-        TerI->movement.x = 0.0f;
-        TerI->movement.y = -0.007f;
-        TerI->movement.z = 0.0f;
-        DerotateMovementVector();
-        HitTerrain();
-        if (TerI->hit_type != TERRAIN_HIT_TYPE_NONE &&
-            (TerI->terrain_group_index < 0 ||
-             (TerI->surface->normal_flags & TERRAIN_SURFACE_CLASS_MASK) != TERRAIN_SURFACE_CLASS_WALL_OVERRIDE)) {
-            TerrainImpactNorm();
-            ShadNorm = TerI->impact_normal;
-            TerI->start_movement.x = movement->x;
-            TerI->start_movement.y = movement->y;
-            TerI->start_movement.z = movement->z;
-            TerrainImpact(position, movement, hit_flags);
-            position->x = TerI->position.x;
-            position->y = TerI->position.y * TerI->object_scale - TerI->collision_radius * TerI->object_scale;
-            position->z = TerI->position.z;
-            movement->x = TerI->start_movement.x;
-            movement->y = TerI->start_movement.y;
-            movement->z = TerI->start_movement.z;
-        }
-    }
-
-    NuScratchRelease();
-    TerrShapeAdjCnt = 0;
-    TerImpactData = 0;
+static inline SyTrackSlot *SyScanTerrId(void *id) {
+  i32 i;
+  if (CurrentTerrain == NULL)
+    return NULL;
+  for (i = 0; i < 64; i++) {
+    if (SY_TERRAIN->track_slots[i].id == id)
+      return &SY_TERRAIN->track_slots[i];
+  }
+  return NULL;
 }
-#endif
+
+// STUB: LEGOBATMAN 0x005829c0
+void NewTerrainScaleYMask(NUVEC *position, NUVEC *movement, u8 *hit_flags,
+                          i32 object_index, f32 radius, f32 collision_radius,
+                          f32 object_scale, i32 embedded_retry, i32 scan_flags,
+                          i32 terrain_mask) {
+  TerrPolyInfo.material[0] = 0;
+  TerrPolyInfo.material[1] = 0;
+  TerrPolyInfo.flags = 0;
+  TerrPolyInfo.normal_flags = 0;
+  TerrImpact = 0;
+  plathitid = -1;
+  TerrPolyObj = -1;
+  TerrPoly = 0;
+  TerrWallInfo = 0;
+  PlatCrush = 0;
+  terrhitflags = 0;
+  castnum = -1;
+
+  if (CurrentTerrain == NULL) {
+    TerImpactData = 0;
+    return;
+  }
+
+  TerrLastImpact.hit_type = 0.0f;
+  CurTrackInfo = SyScanTerrId(hit_flags);
+  TerrOverRideScan = 0;
+
+  TerI = (SyQuery *)NuScratchAlloc32(sizeof(SyQuery));
+  TerI->object_scale = object_scale;
+  TerI->object_scale_sq = object_scale * object_scale;
+  f32 value = NuFdiv(1.0f, object_scale);
+  TerI->inverse_object_scale = value;
+  TerI->inverse_object_scale_sq = value * value;
+  TerI->collision_radius = collision_radius;
+  value = NuFdiv(1.0f, collision_radius);
+  TerI->inverse_collision_radius = value;
+  TerI->collision_radius_sq = collision_radius * collision_radius;
+  castnum = -1;
+
+  value = position->x;
+  TerI->position.x = value;
+  TerI->start_position.x = value;
+  value = collision_radius * object_scale + position->y;
+  TerI->position.y = value;
+  TerI->start_position.y = value;
+  value = position->z;
+  TerI->position.z = value;
+  TerI->start_position.z = value;
+  value = movement->x;
+  TerI->movement.x = value;
+  TerI->start_movement.x = value;
+  value = movement->y;
+  TerI->movement.y = value;
+  TerI->start_movement.y = value;
+  value = movement->z;
+  TerI->movement.z = value;
+  TerI->start_movement.z = value;
+  TerI->flags &= ~1u;
+  TerI->radius = radius;
+  TerI->separation_epsilon = 0.005f;
+  TerI->object_index = (i16)object_index;
+  TerI->hit_flags = hit_flags;
+  TerI->compare_epsilon = 0.000005f;
+  TerI->scan_result = 0;
+  ScanTerrain(1, terrain_mask, scan_flags != 0 ? 0x40 : 0);
+
+  if (hit_flags[1] != 0) {
+    if (NuFabs(movement->x) < radius && NuFabs(movement->y) < radius &&
+        NuFabs(movement->z) < radius && platinrange == 0) {
+      NuScratchRelease();
+      terrhitflags |= 2;
+      ShadNorm.x = 0.0f;
+      ShadNorm.y = 1.0f;
+      ShadNorm.z = 0.0f;
+      TerrShapeAdjCnt = 0;
+      TerImpactData = 0;
+      return;
+    }
+  }
+
+  TerI->position.y = TerI->inverse_object_scale * TerI->position.y;
+  TerI->movement.y = TerI->inverse_object_scale * TerI->movement.y;
+  hit_flags[0] = 0;
+  hit_flags[1] = 0;
+
+  i32 resolved;
+  i32 scan_count = PlatformChecks(6, movement);
+  do {
+    DerotateMovementVector();
+    HitTerrain();
+    TerrainImpactNorm();
+    StorePlatImpact();
+
+    resolved = 0;
+    if (TerI->hit_type > 16 && TerI->terrain_group_index != -1 &&
+        SY_TERRAIN->groups[TerI->terrain_group_index].chunk_type == 1) {
+      --scan_count;
+      NewTerrStoreAnyInfo();
+      NUVEC before = TerI->position;
+      i32 embedded = TerrainPlatformEmbedded(movement);
+      if (embedded == 0 &&
+          (before.x != TerI->position.x || before.y != TerI->position.y ||
+           before.z != TerI->position.z)) {
+        resolved = 1;
+      }
+    }
+
+    if (resolved == 0) {
+      --scan_count;
+      if (TerI->hit_type != 0 && TerI->terrain_group_index >= 0) {
+        ShadNorm = TerI->impact_normal;
+
+        SyShape *surface = TerI->surface;
+        f32 wall_limit;
+        if (surface != NULL) {
+          wall_limit = surface->normals[0].y * TerI->movement_normal.y +
+                       surface->normals[0].x * TerI->movement_normal.x +
+                       surface->normals[0].z * TerI->movement_normal.z;
+        } else {
+          wall_limit = 0.707f;
+        }
+
+        SyGroup *group = &SY_TERRAIN->groups[TerI->terrain_group_index];
+        if (group->chunk_type == 1) {
+          wall_limit = (TerI->hit_type & 15) > 1 && (f64)0.95f > wall_limit
+                           ? 0.98f
+                           : 0.707f;
+        } else {
+          wall_limit = TerI->shape_adjusted != 0 ? 1.1f : -1.1f;
+        }
+
+        if (wallover != 0.0f) {
+          wall_limit = wallover;
+        }
+        if ((TerI->hit_type & 15) != 1) {
+          wall_limit = 0.707f;
+        }
+        if (surface != NULL && TerI->terrain_group_index >= 0 &&
+            (surface->normal_flags & 0x7c) == 4) {
+          TerI->position.x += TerI->movement_normal.x * (f64)0.001f;
+          TerI->position.z += TerI->movement_normal.z * (f64)0.001f;
+          wall_limit = 1.1f;
+        }
+
+        if (TerI->impact_normal.y >= wall_limit && group->chunk_type == 1) {
+          SY_TERRAIN->platforms[group->scene_index].hit = 1;
+        }
+      }
+
+      if (TerrShapeAdjCnt != 0) {
+        if (TerrShapeSideStep(position, movement, hit_flags) != 0) {
+          TerrainImpact(position, movement, hit_flags);
+        }
+      } else {
+        TerrainImpact(position, movement, hit_flags);
+      }
+
+      TerrLastImpact.position.x =
+          TerI->position.x - TerI->movement_normal.x * TerI->collision_radius;
+      TerrLastImpact.position.y =
+          (TerI->position.y -
+           TerI->movement_normal.y * TerI->collision_radius) *
+          TerI->object_scale;
+      TerrLastImpact.position.z =
+          TerI->position.z - TerI->movement_normal.z * TerI->collision_radius;
+      TerrLastImpact.hit_type = (f32)(i32)TerI->hit_type;
+    }
+
+    if (TerI->hit_type != 0) {
+      TerrImpact = TerI->surface == NULL ? 2 : 1;
+      TerrImpactPos.x =
+          TerI->position.x - TerI->movement_normal.x * TerI->collision_radius;
+      TerrImpactPos.y = (TerI->position.y -
+                         TerI->movement_normal.y * TerI->collision_radius) *
+                        TerI->object_scale;
+      TerrImpactPos.z =
+          TerI->position.z - TerI->movement_normal.z * TerI->collision_radius;
+      TerrImpactNormal = TerI->impact_normal;
+    }
+  } while (TerI->hit_type != 0 && scan_count > 0 &&
+           TerI->movement_normal.y * TerI->movement_normal.y +
+                   TerI->movement_normal.x * TerI->movement_normal.x +
+                   TerI->movement_normal.z * TerI->movement_normal.z <=
+               1.5);
+
+  if (TerI->hit_type != 0) {
+    position->x = TerI->position.x;
+    position->y = TerI->position.y * TerI->object_scale -
+                  TerI->collision_radius * TerI->object_scale;
+    position->z = TerI->position.z;
+  } else if (scan_count > 3 && hit_flags[0] == 0 && hit_flags[1] == 0 &&
+             embedded_retry != 0) {
+    TerI->position.x = position->x;
+    TerI->position.y = TerI->inverse_object_scale * position->y +
+                       TerI->collision_radius + (f64)0.003f;
+    TerI->position.z = position->z;
+    TerI->movement.x = 0.0f;
+    TerI->movement.y = -0.007f;
+    TerI->movement.z = 0.0f;
+    DerotateMovementVector();
+    HitTerrain();
+    if (TerI->hit_type != 0 && (TerI->terrain_group_index < 0 ||
+                                (TerI->surface->normal_flags & 0x7c) != 4)) {
+      TerrainImpactNorm();
+      ShadNorm = TerI->impact_normal;
+      TerI->start_movement.x = movement->x;
+      TerI->start_movement.y = movement->y;
+      TerI->start_movement.z = movement->z;
+      TerrainImpact(position, movement, hit_flags);
+      position->x = TerI->position.x;
+      position->y = TerI->position.y * TerI->object_scale -
+                    TerI->collision_radius * TerI->object_scale;
+      position->z = TerI->position.z;
+      movement->x = TerI->start_movement.x;
+      movement->y = TerI->start_movement.y;
+      movement->z = TerI->start_movement.z;
+    }
+  }
+
+  NuScratchRelease();
+  TerrShapeAdjCnt = 0;
+  TerImpactData = 0;
+}
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc gameapi/gameliball.cpp
