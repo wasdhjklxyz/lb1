@@ -2784,6 +2784,8 @@ public:
   void RenderOverlay();
   void RenderSquare(const ShopTextVec &pos, f32 size, const u32 &colour,
                     numtl_s *mtl, f32 depth) const;
+  i32 Unk005c6020(char *str, f32 *pos, f32 lh, i32 p5, u8 p6, u8 p7, u8 p8,
+                  u8 p9, u8 wrap, i32 nodraw);
   void FUN_005c6660(f32 a);
   void FUN_005c4b20(f32 *pos, f32 w, f32 h, u32 *color, void *mtl, f32 depth);
   void *GetCharacterIconMaterial(WORLDINFO_s *world, i32 character,
@@ -3754,7 +3756,33 @@ extern i16 g_unk009cd720;
 i32 FUN_0073c990(f32 v);
 void Text_MakeScore(u32 score, char *text);
 i32 NuSpecialDrawAt(void *sp, numtx_s *m);
-void MtxMulAffineUnk005145f0(f32 *dst, f32 *a, f32 *b);
+// This file's copy of the header static at 0x005145f0 (unk_00514340.cpp).
+static void NuMtxMulInline(f32 *dst, f32 *a, f32 *b) {
+  __declspec(align(16)) f32 t[16];
+  t[0] = (a[0] * b[0]) + a[1] * b[4] + a[2] * b[8] + a[3] * b[12];
+  t[1] = a[1] * b[5] + a[0] * b[1] + a[2] * b[9] + a[3] * b[13];
+  t[2] = a[1] * b[6] + a[0] * b[2] + a[2] * b[10] + a[3] * b[14];
+  t[3] = 0.0f;
+  t[4] = a[5] * b[4] + b[0] * a[4] + a[6] * b[8] + b[12] * a[7];
+  t[5] = a[5] * b[5] + a[4] * b[1] + a[6] * b[9] + b[13] * a[7];
+  t[6] = a[5] * b[6] + a[4] * b[2] + a[6] * b[10] + b[14] * a[7];
+  t[7] = 0.0f;
+  t[8] = a[9] * b[4] + a[8] * b[0] + a[10] * b[8] + a[11] * b[12];
+  t[9] = a[9] * b[5] + a[8] * b[1] + a[10] * b[9] + a[11] * b[13];
+  t[10] = a[9] * b[6] + a[8] * b[2] + a[10] * b[10] + a[11] * b[14];
+  t[11] = 0.0f;
+  t[12] = a[13] * b[4] + a[12] * b[0] + a[14] * b[8] + a[15] * b[12];
+  t[13] = a[13] * b[5] + a[12] * b[1] + a[14] * b[9] + a[15] * b[13];
+  t[14] = a[13] * b[6] + a[12] * b[2] + a[14] * b[10] + a[15] * b[14];
+  t[15] = 1.0f;
+  NuMtxCopyInline(dst, t);
+}
+
+static inline f32 Lerp516e90(f32 a, f32 b, f32 t) {
+  b = b - a;
+  b = b * t;
+  return a + b;
+}
 
 // STUB: LEGOBATMAN 0x00516e90
 void ShopComputer::FUN_00516e90(i32 score, f32 x, f32 y, f32 scale, f32 spacing,
@@ -3768,12 +3796,10 @@ void ShopComputer::FUN_00516e90(i32 score, f32 x, f32 y, f32 scale, f32 spacing,
   f32 mod = 1.0f;
   i32 neg = score == -1;
   if (y > 0.5f && f4d4 != 0.0f) {
-    f32 s = NuFabs(NuSinApprox(
+    mod = NuFabs(NuSinApprox(
         0x4000 - (i32)(i64)((f4cc * g_unk00851018 / f4d4 + g_unk00851018) *
                             g_unk00851b20)));
-    f32 t = s - 1.0f;
-    t = t * g_unk00851018;
-    mod = 1.0f + t;
+    mod = Lerp516e90(1.0f, mod, 0.5f);
     scale = mod * scale;
   }
   if (neg) {
@@ -3781,15 +3807,14 @@ void ShopComputer::FUN_00516e90(i32 score, f32 x, f32 y, f32 scale, f32 spacing,
   } else {
     Text_MakeScore(score, buf);
   }
-  u8 nb = (u8)(neg != 0);
-  i32 ai = (i32)(alpha * g_unk00851438);
-  FUN_005c6020(buf, &pos, scale, 0, 0x80, (u8)(nb - 1) & 0x80, 0, (u8)ai, 0, 0);
+  Unk005c6020(buf, &pos.x, scale, 0, 0x80, neg ? 0 : 0x80, 0,
+              (u8)(alpha * g_unk00851438), 0, 0);
   if (!neg) {
     f32 len = (f32)NuStrLen(buf);
-    f32 w = len / g_unk00854240;
-    w = len + (1.0f - w) * 2.0f;
-    f32 k = w * mod;
+    len = len + (1.0f - len / g_unk00854240) * 2.0f;
+    f32 k = len * mod;
     f32 a[4], b[4];
+    f32 v[4];
     f32 *pp = &pos.x;
     pp[0] = pp[0] - k * spacing;
     FUN_005c40b0(a, pp);
@@ -3799,11 +3824,12 @@ void ShopComputer::FUN_00516e90(i32 score, f32 x, f32 y, f32 scale, f32 spacing,
     NuMtxCopyInline((f32 *)&m1, (f32 *)((char *)this + 0x120));
     NuMtxCopyInline((f32 *)&m2, g_unk00969630);
     f32 sv = mod * g_unk00851460 * alpha;
-    m2.m00 = sv;
-    m2.m11 = sv;
-    m2.m22 = sv;
+    v[0] = v[1] = v[2] = sv;
+    m2.m00 = v[0];
+    m2.m11 = v[1];
+    m2.m22 = v[2];
     m2.m33 = 1.0f;
-    MtxMulAffineUnk005145f0((f32 *)&m3, (f32 *)&m1, (f32 *)&m2);
+    NuMtxMulInline((f32 *)&m3, (f32 *)&m1, (f32 *)&m2);
     NuMtxCopyInline((f32 *)&m1, (f32 *)&m3);
     m1.m30 = a[0];
     m1.m31 = a[1];
