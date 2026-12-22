@@ -42,6 +42,20 @@ extern u8 *g_unk009c59cc;
 
 struct WORLDINFO_s;
 
+static __inline i32 Unk478330Mode(char *p) {
+  u32 flags = *(u32 *)(p + 0x7c);
+  if (flags & 4) {
+    if (!(flags & 0x4000) && (flags & 0x8000)) {
+      return 1;
+    }
+  } else if (flags & 0x4000) {
+    return 2;
+  } else if (flags & 0x8000) {
+    return 3;
+  }
+  return 0;
+}
+
 // STUB: LEGOBATMAN 0x00478330
 void Status_SceneName(WORLDINFO_s *world, char *out) {
   char hero[] = "stuff\\status\\hero_";
@@ -58,16 +72,7 @@ void Status_SceneName(WORLDINFO_s *world, char *out) {
   name[2] = 0;
   name[1] = 0;
   name[0] = 0;
-  flags = *(u32 *)(p + 0x7c);
-  if (flags & 4) {
-    if (!(flags & 0x4000) && (flags & 0x8000)) {
-      mode = 1;
-    }
-  } else if (flags & 0x4000) {
-    mode = 2;
-  } else if (flags & 0x8000) {
-    mode = 3;
-  }
+  mode = Unk478330Mode(p);
   switch (mode) {
   case 0:
     NuStrCpy(out, hero);
@@ -113,11 +118,10 @@ i32 NuSpecialExistsFn(Unk4785a0Special *sp);
 i32 NuSpecialCompare(Unk4785a0Special *a, Unk4785a0Special *b);
 void NuSpecialGetBounds(Unk4785a0Special *special, f32 *min, f32 *max);
 
-// STUB: LEGOBATMAN 0x004785a0
+// FUNCTION: LEGOBATMAN 0x004785a0
 void FUN_004785a0(char *obj) {
   i32 count = 0;
   if (obj != 0) {
-    Unk4785a0Special *specials;
     if (*(Unk4785a0Special **)(obj + 0x53c0) == 0) {
       u32 p = (*(u32 *)(obj + 0x104) + 3) & ~3u;
       *(u32 *)(obj + 0x104) = p;
@@ -126,44 +130,35 @@ void FUN_004785a0(char *obj) {
         *(u32 *)(obj + 0x104) = p + 0x6c;
       }
     }
-    specials = *(Unk4785a0Special **)(obj + 0x53c0);
-    i32 k = 0;
-    i32 j;
-    if (g_unk0093d7bc[0].id != -1) {
-      do {
-        Unk4785a0Special found;
-        found.a = 0;
-        found.b = 0;
-        found.c = 0;
-        if (NuSpecialFind(*(void **)(obj + 0x140), &found,
-                          g_unk0093d7bc[k].name, 0)) {
-          j = 0;
-          Unk4785a0Special *s = specials;
-          do {
-            if (NuSpecialExistsFn(s)) {
-              if (NuSpecialCompare(s, &found) != 0) {
-                g_unk0093d7bc[k].special = &specials[j];
-                break;
-              }
-              j++;
-              s++;
-            } else {
-              count++;
-              specials[j] = found;
+    Unk4785a0Special found;
+    Unk4785a0Special *specials = *(Unk4785a0Special **)(obj + 0x53c0);
+    for (i32 k = 0; g_unk0093d7bc[k].id != -1; k++) {
+      memset(&found, 0, sizeof found);
+      if (NuSpecialFind(*(void **)(obj + 0x140), &found, g_unk0093d7bc[k].name,
+                        0)) {
+        i32 j = 0;
+        do {
+          if (NuSpecialExistsFn(&specials[j])) {
+            if (NuSpecialCompare(&specials[j], &found) != 0) {
               g_unk0093d7bc[k].special = &specials[j];
               break;
             }
-          } while (j <= count);
-          f32 mn[3];
-          f32 mx[3];
-          NuSpecialGetBounds(specials, mn, mx);
-          g_unk0093d774 = mx[1] - mn[1];
-          g_unk0093d778 = mx[0] - mn[0];
-          g_unk009c61ec = -g_unk0093d774;
-          g_unk009c61f0 = -g_unk0093d778;
-        }
-        k++;
-      } while (g_unk0093d7bc[k].id != -1);
+          } else {
+            count++;
+            specials[j] = found;
+            g_unk0093d7bc[k].special = &specials[j];
+            break;
+          }
+          j++;
+        } while (j <= count);
+        nuvec_s mx;
+        nuvec_s mn;
+        NuSpecialGetBounds(specials, &mn.x, &mx.x);
+        g_unk0093d774 = mx.x - mn.x;
+        g_unk0093d778 = mx.z - mn.z;
+        g_unk009c61ec = -g_unk0093d774;
+        g_unk009c61f0 = -g_unk0093d778;
+      }
     }
   }
 }
