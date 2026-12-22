@@ -5,6 +5,7 @@
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "gameobject_unk.h"
 #include "gizmo_unk.h"
 #include "sfx_unk.h"
 
@@ -227,7 +228,9 @@ typedef struct sGizFlock {
   u32 char_special : 1;  // 0x18 bit 17
   u32 flags_hi : 14;
   nuvec_s position; // 0x1c
-  u8 pad28[0x34 - 0x28];
+  u8 pad28[0x2c - 0x28];
+  f32 f2c; // 0x2c
+  u8 pad30[0x34 - 0x30];
   f32 f34[4]; // 0x34
   f32 f44[4]; // 0x44
   u16 w54;    // 0x54
@@ -259,11 +262,15 @@ typedef struct sGizFlock {
   nuvec_s v194; // 0x194
   f32 f1a0;     // 0x1a0
   nuvec_s v1a4; // 0x1a4
-  u8 pad1b0[0x1d0 - 0x1b0];
+  nuvec_s v1b0; // 0x1b0
+  u16 w1bc;     // 0x1bc
+  u8 pad1be[0x1c4 - 0x1be];
+  nuvec_s v1c4; // 0x1c4
   u16 b0 : 1;
   u16 active : 1;    // 0x1d0 bit 1
   u16 triggered : 1; // 0x1d0 bit 2
   u16 finished : 1;  // 0x1d0 bit 3
+  u16 b4 : 1;        // 0x1d0 bit 4
   u8 pad1d2[0x1d4 - 0x1d2];
 } GIZFLOCK;
 
@@ -1479,9 +1486,6 @@ extern Boid0066b400 g_unk00ad2288[32]; // GLOBAL: LEGOBATMAN 0x00ad2288
 extern i32 g_unk00ad2588;              // GLOBAL: LEGOBATMAN 0x00ad2588
 extern i32 g_unk00ab3648;              // GLOBAL: LEGOBATMAN 0x00ab3648
 extern char *g_unk00ab364c;            // GLOBAL: LEGOBATMAN 0x00ab364c
-extern f32 g_unk008514d0;              // GLOBAL: LEGOBATMAN 0x008514d0
-extern f64 g_unk008513f0;              // GLOBAL: LEGOBATMAN 0x008513f0
-extern char g_unk0086ea94[];           // GLOBAL: LEGOBATMAN 0x0086ea94
 void FUN_006696e0(void *a, void *flock);
 void FUN_00667c60(void *a, void *flock);
 #define GFO(p, T, o) (*(T *)((char *)(p) + (o)))
@@ -1489,113 +1493,95 @@ void FUN_00667c60(void *a, void *flock);
 // STUB: LEGOBATMAN 0x0066b400
 static void GizFlock_UpdateBoids(GIZFLOCK *flocks, u16 count,
                                  sGizFlockSys *sys) {
-  char *p = (char *)flocks + 0x1d0;
-  if (flocks == 0 || count == 0)
+  if (flocks == NULL)
     return;
-  i32 n = g_unk00ab3648;
-  f32 one = g_unk008514d0;
-  do {
-    u16 fl = GFO(p, u16, 0);
-    if ((fl & 2) != 0) {
-      if ((fl & 0xc) == 0) {
-        if ((fl & 0x10) != 0 && 0 < n) {
-          i32 i = 0;
-          char *o = g_unk00ab364c + 0x88;
-          do {
-            u8 m = GFO(p, u8, -0x3f);
-            if ((GFO(o, u32, 0x174) & 0x1000) != 0 && GFO(o, u8, 0x1cf) == 0 &&
-                ((m & 1) == 0 || GFO(o, i8, 0x1c4) != -1) &&
-                ((m & 2) == 0 || (GFO(o, u8, 0x170) & 1) != 0) &&
-                ((m & 4) == 0 ||
-                 (GFO(GFO(o, char *, -0x34), u32, 4) & 0x2000) != 0)) {
-              f32 dx = GFO(o, f32, -8) - GFO(p, f32, -0x20);
-              f32 dy = GFO(o, f32, -4) - GFO(p, f32, -0x1c);
-              f32 dz = GFO(o, f32, 0) - GFO(p, f32, -0x18);
-              f32 r = GFO(p, f32, -0x30);
-              if (dx * dx + dy * dy + dz * dz < r * r &&
-                  (GFO(p, u8, -0x40) != 4 && GFO(p, u8, -0x40) != 5 ||
-                   (GFO(p, f32, -0x20) - GFO(p, f32, -0x2c) <=
-                        GFO(o, f32, -8) &&
-                    GFO(o, f32, -8) <=
-                        GFO(p, f32, -0x2c) + GFO(p, f32, -0x20) &&
-                    GFO(p, f32, -0x18) - GFO(p, f32, -0x24) <= GFO(o, f32, 0) &&
-                    GFO(o, f32, 0) <= GFO(p, f32, -0x24) + GFO(p, f32, -0x18) &&
-                    GFO(p, f32, -0x1c) - GFO(p, f32, -0x28) <=
-                        GFO(o, f32, -4) &&
-                    GFO(o, f32, -4) <=
-                        GFO(p, f32, -0x28) + GFO(p, f32, -0x1c)))) {
-                GFO(p, u16, 0) = fl | 5;
-                n = g_unk00ab3648;
-                break;
-              }
-            }
-            i++;
-            o += 0x1648;
-          } while (i < n);
+  GIZFLOCK *flock = flocks;
+  for (i32 n = 0; n < count; n++, flock++) {
+    u16 *fl = (u16 *)((char *)flock + 0x1d0);
+    if ((*fl & 2) == 0)
+      continue;
+    if ((*fl & 0xc) == 0) {
+      if ((*fl & 0x10) != 0) {
+        for (i32 i = 0; i < g_unk00ab3648; i++) {
+          GameObject_s *obj = (GameObject_s *)g_unk00ab364c + i;
+          if ((obj->flags1fc & 0x1000) == 0 || obj->b257 != 0)
+            continue;
+          u8 mask = flock->b191;
+          if ((mask & 1) != 0 && obj->b24c == -1)
+            continue;
+          if ((mask & 2) != 0 && (obj->flags1f8 & 1) == 0)
+            continue;
+          if ((mask & 4) != 0 && (obj->p54->model_flags & 0x2000) == 0)
+            continue;
+          nuvec_s d;
+          NuVecSubInline(&d.x, &obj->v80.x, &flock->v1b0.x);
+          if (NuVecMagSqrInline(&d.x) < flock->f1a0 * flock->f1a0 &&
+              (flock->b190 != 4 && flock->b190 != 5 ||
+               !(obj->v80.x < flock->v1b0.x - flock->v1a4.x ||
+                 obj->v80.x > flock->v1a4.x + flock->v1b0.x ||
+                 obj->v80.z < flock->v1b0.z - flock->v1a4.z ||
+                 obj->v80.z > flock->v1a4.z + flock->v1b0.z ||
+                 obj->v80.y < flock->v1b0.y - flock->v1a4.y ||
+                 obj->v80.y > flock->v1a4.y + flock->v1b0.y))) {
+            *fl |= 5;
+            break;
+          }
         }
-      } else {
-        i32 k = 0;
-        g_unk00ad2588 = 0;
-        if ((GFO(p, u32, -0x1b8) & 0x200) != 0 && 0 < n) {
-          Boid0066b400 *b = g_unk00ad2288;
-          u32 *o = (u32 *)(g_unk00ab364c + 0x1fc);
-          do {
-            if ((*o & 1) != 0 && (*o & 0x1000) != 0 && GFO(o, u8, 0x5b) == 0) {
-              b->kind = 0;
-              b->pos[0] = GFO(o, f32, -0x17c);
-              b->pos[1] = GFO(o, f32, -0x178);
-              b->pos[2] = GFO(o, f32, -0x174);
-              if ((GFO(p, u8, -0x1b8) & 2) == 0)
-                b->pos[1] = GFO(p, f32, -0x1a4);
-              b->kind = 0;
-              b->scale = GFO(o, f32, -0x150) * g_unk008513f0;
-              b->w = 1.0f;
-              u32 gf = GFO(p, u32, -0x1b8);
-              if ((GFO(o, u8, -4) & 1) == 0) {
-                if ((gf & 0x400) == 0) {
-                  if ((gf & 0x1000) != 0) {
-                    b->kind = 2;
-                    b->scale = GFO(p, f32, -0x44) * b->scale;
-                    b->w = one;
-                  }
-                } else {
-                  b->kind = 1;
-                  b->scale = GFO(p, f32, -0x48) * b->scale;
-                  b->w = 1.0f;
-                }
-              } else if ((gf & 0x800) != 0) {
-                b->kind = 1;
-                b->scale = GFO(p, f32, -0x48) * b->scale;
-                b->w = 1.0f;
-              } else if ((gf & 0x2000) != 0) {
-                b->kind = 2;
-                b->scale = GFO(p, f32, -0x44) * b->scale;
-                b->w = one;
-              }
-              k++;
-              b++;
-            }
-            o += 0x592;
-            n--;
-            g_unk00ad2588 = k;
-          } while (n != 0);
-        }
-        if (GFO(p, u16, -0x14) != 0)
-          GameAudio_PlaySfxById(GetSfxId(g_unk0086ea94), (nuvec_s *)(p - 0xc),
-                                0, 0);
-        if ((GFO(p, u8, -0x1b8) & 2) == 0)
-          FUN_006696e0(sys, p - 0x1d0);
-        else
-          FUN_00667c60(sys, p - 0x1d0);
-        n = g_unk00ab3648;
-        one = g_unk008514d0;
       }
+    } else {
+      i32 k = 0;
+      g_unk00ad2588 = 0;
+      if ((flock->flags_lo & 0x200) != 0) {
+        Boid0066b400 *b = g_unk00ad2288;
+        for (i32 i = 0; i < g_unk00ab3648; i++) {
+          GameObject_s *obj = (GameObject_s *)g_unk00ab364c + i;
+          if ((obj->flags1fc & 1) != 0 && (obj->flags1fc & 0x1000) != 0 &&
+              obj->b257 == 0) {
+            b->kind = 0;
+            *(nuvec_s *)b->pos = obj->v80;
+            if ((flock->flags_lo & 2) == 0)
+              b->pos[1] = flock->f2c;
+            b->kind = 0;
+            b->scale = obj->collision_radius * 3.0;
+            b->w = 1.0f;
+            if ((obj->flags1f8 & 1) != 0) {
+              if ((flock->flags_lo & 0x800) != 0) {
+                b->kind = 1;
+                b->scale = flock->f188 * b->scale;
+                b->w = 1.0f;
+              } else if ((flock->flags_lo & 0x2000) != 0) {
+                b->kind = 2;
+                b->scale = flock->f18c * b->scale;
+                b->w = -1.0f;
+              }
+            } else {
+              if ((flock->flags_lo & 0x400) != 0) {
+                b->kind = 1;
+                b->scale = flock->f188 * b->scale;
+                b->w = 1.0f;
+              } else if ((flock->flags_lo & 0x1000) != 0) {
+                b->kind = 2;
+                b->scale = flock->f18c * b->scale;
+                b->w = -1.0f;
+              }
+            }
+            k++;
+            b++;
+          }
+          g_unk00ad2588 = k;
+        }
+      }
+      if (flock->w1bc != 0)
+        GameAudio_PlaySfxById(GetSfxId("Bat_Swarm"), &flock->v1c4, 0, 0);
+      if (flock->flags_lo & 2)
+        FUN_00667c60(sys, flock);
+      else
+        FUN_006696e0(sys, flock);
     }
-    p += 0x1d4;
-    count--;
-  } while (count != 0);
+  }
 }
-// STUB: LEGOBATMAN 0x0066b740
+
+// FUNCTION: LEGOBATMAN 0x0066b740
 void GizFlock_UpdateAllBoids(void *unused, sGizFlockSys *sys) {
   u8 *p = (u8 *)sys;
   if (*(u16 *)(p + 4) != 0) {
