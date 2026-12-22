@@ -62,7 +62,8 @@ extern i32 g_unk009ce8f4;
 extern i32 g_unk009ce8ec;
 extern u32 g_unk009ce870[];
 extern GameObject_s *g_unk009ce7a0;
-extern i32 g_unk009ce990;
+// GLOBAL: LEGOBATMAN 0x009ce990
+static i32 g_unk009ce990;
 extern void *g_unk009ce988;
 extern GameObject_s *g_unk009ce98c;
 extern i16 g_unk009364a0;
@@ -153,9 +154,9 @@ struct FactoryObs {
 FactoryObs *GizObstacle_FindByName(GIZOBSTACLESYS_s *sys, char *name);
 void *AIAntinodeCreateSingleFrame(NUVEC *position, f32 radius);
 // GLOBAL: LEGOBATMAN 0x009ca128
-static FactoryObs *g_fa0;
+FactoryObs *g_fa0;
 // GLOBAL: LEGOBATMAN 0x009ca12c
-static FactoryObs *g_fa1;
+FactoryObs *g_fa1;
 // GLOBAL: LEGOBATMAN 0x009ca130
 static FactoryObs *g_fa2;
 // GLOBAL: LEGOBATMAN 0x009ca134
@@ -167,13 +168,11 @@ void Unk_00503940(WORLDINFO_s *world) {
   StreetsChase_Reset(world);
 }
 
-// STUB: LEGOBATMAN 0x00503970
+// FUNCTION: LEGOBATMAN 0x00503970
 void Unk_00503970(WORLDINFO_s *world) {
-  GIZOBSTACLESYS_s *sys = world->giz_obstacle_sys;
   g_unk009ce990 = 2;
-  g_fa0 = GizObstacle_FindByName(sys, "HARLQUIN_PAD");
-  sys = world->giz_obstacle_sys;
-  g_fa1 = GizObstacle_FindByName(sys, "JOKER_PAD");
+  g_fa0 = GizObstacle_FindByName(world->giz_obstacle_sys, "HARLQUIN_PAD");
+  g_fa1 = GizObstacle_FindByName(world->giz_obstacle_sys, "JOKER_PAD");
   g_unk009ca264 = CheckGizAIMessage(gizaimessagesys, "isitHarley", 0);
   g_unk009ca268 =
       (Unk00503f10View *)CheckGizAIMessage(gizaimessagesys, "isitJoker", 0);
@@ -2459,12 +2458,12 @@ struct VuVector {
   f32 x, y, z, w;
 };
 
-struct VuMtx {
+struct __declspec(align(16)) VuMtx {
   f32 m[12];
   f32 t[4]; // 0x30
 
   void SetTranslation(const VuVector &v);
-  f32 *FUN_00512c90(f32 *dst, f32 *b);
+  VuMtx FUN_00512c90(const VuMtx &b) const;
 };
 
 // FUNCTION: LEGOBATMAN 0x00512830
@@ -2538,10 +2537,11 @@ struct Unk00512cf0Mtl {
 
 static void FUN_005129a0(f32 *dst, f32 *a, f32 *b);
 
-// STUB: LEGOBATMAN 0x00512c90
-f32 *VuMtx::FUN_00512c90(f32 *dst, f32 *b) {
-  FUN_005129a0(dst, m, b);
-  return dst;
+// FUNCTION: LEGOBATMAN 0x00512c90
+VuMtx VuMtx::FUN_00512c90(const VuMtx &b) const {
+  VuMtx r;
+  FUN_005129a0(r.m, (f32 *)m, (f32 *)b.m);
+  return r;
 }
 
 // FUNCTION: LEGOBATMAN 0x00512cf0
@@ -3725,13 +3725,15 @@ void ShopComputer::DumpLevel(WORLDINFO_s *world) {
   }
 }
 
-// STUB: LEGOBATMAN 0x005150f0
-// the shared "return 0" tail lands at the end instead of after the first test
-// (early-return, nested and single-condition forms tried)
+// FUNCTION: LEGOBATMAN 0x005150f0
 i32 ShopComputer::IsMenuChanging() {
-  if (!IsInteractiveMode() || menu == NULL ||
-      (menu->f1c < 0.001f && menu->f8 > (f64)0.999f))
+  if (!IsInteractiveMode()) {
     return 0;
+  } else if (menu == NULL) {
+    return 0;
+  } else if (menu->f1c < 0.001f && menu->f8 > (f64)0.999f) {
+    return 0;
+  }
   return 1;
 }
 
