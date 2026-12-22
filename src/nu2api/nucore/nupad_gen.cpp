@@ -7479,20 +7479,63 @@ extern "C" int NuPPGetSize(int file) {
 
 extern "C" void NuPPUnpack(void *source, void *destination);
 
-// STUB: LEGOBATMAN 0x006dfde0
-// saga body with the bounds-checked seek; the original lays the small-file
-// seek path out of line and its retry loops differ (ours 1182 B).
+// NuFileSeek's whence 0 path as NuPPLoadBuffer has it inlined: the mem and dat
+// levels are inlined too, and the dat file's own seek stays a call.
+static __forceinline __int64 NuDatFileSeekLoad(int file, __int64 offset) {
+  NuFileUnk0ae3f80 *info;
+  NUDATOPENFILEINFO *open_info;
+  __int64 offset_in_dat;
+
+  file -= 0x800;
+  info = &g_nuFileUnk0ae3f80[file];
+  open_info = &((NUDATOPENFILEINFO *)info->p0)[info->i20 + 3];
+  offset_in_dat = offset + info->i8;
+  __int64 (*const seek)(int, __int64, int) = NuFileSeek;
+  info->i10 = seek(open_info->dat_file, offset_in_dat, 0);
+  open_info->pos = info->i10;
+  return info->i10;
+}
+
+static __forceinline __int64 NuMemFileSeekLoad(int file, __int64 offset) {
+  if (file >= 0x800)
+    return NuDatFileSeekLoad(file, offset);
+  file -= 0x400;
+  g_nuFileUnk0afa0a8[file].i8 = g_nuFileUnk0afa0a8[file].start + (int)offset;
+  return g_nuFileUnk0afa0a8[file].i8 - g_nuFileUnk0afa0a8[file].start;
+}
+
+static __forceinline __int64 NuFileSeekLoad(int file, __int64 offset) {
+  FILEINFO *info;
+
+  if (file >= 0x2000)
+    return NuFileSmallSeekStart(file, (int)offset);
+  if (file >= 0x1000)
+    return 0;
+  if (file >= 0x400)
+    return NuMemFileSeekLoad(file, offset);
+  file -= 1;
+  info = &file_info[file];
+  if (info->use_buf) {
+    info->pos = offset;
+    return info->pos;
+  }
+  return NuPSFileLSeek(file, offset, 0);
+}
+
+// FUNCTION: LEGOBATMAN 0x006dfde0
 int NuPPLoadBuffer(int file, void *buf, int buf_size) {
   int size;
   int loaded;
   unsigned char *source;
   NUPPHEADER header;
   do {
-    while (NuFileSeekStart(file, 0) < 0)
+    while (NuFileSeekLoad(file, 0) < 0) {
       Unk006d24d0();
+    }
     loaded = NuFileRead(file, &header, sizeof(header));
-    if (loaded < 0)
+    if (loaded < 0) {
       Unk006d24d0();
+    }
   } while (loaded < 0);
   if (header.magic == 0x02434e52) {
     header.unpacked_size = NUPP_SWAP32(header.unpacked_size);
@@ -7501,22 +7544,32 @@ int NuPPLoadBuffer(int file, void *buf, int buf_size) {
     source += header.unpacked_size + 256;
     source -= header.packed_size;
     do {
-      while (NuFileSeekStart(file, 4) < 0)
+      Unk006d24d0();
+      while (NuFileSeekLoad(file, 4) < 0) {
         Unk006d24d0();
+      }
+      Unk006d24d0();
       loaded = NuFileRead(file, source, header.packed_size - 4);
-      if (loaded < 0)
-        Unk006d24d0();
+      if (loaded < 0) {
+        Unk006d24d0(loaded);
+      }
     } while (loaded < 0);
     NuPPUnpack(source - 4, buf);
+    Unk006d24d0(header.packed_size, header.unpacked_size, 0);
     size = header.unpacked_size;
   } else {
     size = (int)NuFileOpenSize(file);
+    if (size > buf_size) {
+      Unk006d24b0(buf_size, size);
+    }
     do {
-      while (NuFileSeekStart(file, 0) < 0)
+      while (NuFileSeekLoad(file, 0) < 0) {
         Unk006d24d0();
+      }
       loaded = NuFileRead(file, buf, size);
-      if (loaded < 0)
+      if (loaded < 0) {
         Unk006d24d0();
+      }
     } while (loaded < 0);
   }
   return size;
