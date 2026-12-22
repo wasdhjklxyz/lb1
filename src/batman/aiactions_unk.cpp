@@ -6345,60 +6345,61 @@ void FUN_006171a0(nuvec_s *camera, nuvec_s *target, i32 zero, f32 start,
 i32 Action_CameraCut(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                      AIPACKET_s *packet, char **params, i32 param_count,
                      i32 first_time, f32 elapsed) {
-  char *target_object;
-  char *target_blowup;
-  f32 end;
-  i32 use_current_camera;
-  char *camera_locator;
-  i32 relative_rotation;
-  u16 relative_yrot;
-  i32 rotation_y;
+  nuvec_s target_position;
+  nuvec_s camera_position;
+  nuvec_s camera_delta;
   f32 range;
   i32 rotation_x;
-  i32 borders;
-  i32 follow_target;
-  f32 blend_out;
-  f32 blend_in;
-  f32 start;
-  nuvec_s camera_position;
-  nuvec_s target_position;
-  nuvec_s camera_delta;
-  nuhspecial_s special;
+  i32 rotation_y;
+  i32 relative_rotation;
+  i32 relative_yrot;
   char *target_locator;
+  char *target_character;
+  char *target_object;
+  char *target_blowup;
+  char *camera_locator;
+  i32 follow_target;
+  i32 borders;
+  i32 use_current_camera;
+  f32 start;
+  f32 end;
+  f32 blend_in;
+  f32 blend_out;
   char *value;
   nuvec_s *target;
   AILOCATOR_s *locator;
   GameObject_s *object;
-  char *target_character;
+  nuhspecial_s special;
+  CameraCutMtx_s *matrix;
   i32 index;
 
-  target_locator = NULL;
   start = 0.0f;
   end = 30.0f;
-  blend_in = 0.0f;
-  follow_target = 0;
-  blend_out = 0.0f;
-  use_current_camera = 0;
-  borders = 1;
   target_position.x = 1000000000.0f;
-  target_character = NULL;
   target_position.y = 1000000000.0f;
-  target_object = NULL;
   target_position.z = 1000000000.0f;
-  target_blowup = NULL;
   camera_position.x = 1000000000.0f;
-  camera_locator = NULL;
   camera_position.y = 1000000000.0f;
-  rotation_y = 0;
   camera_position.z = 1000000000.0f;
-  rotation_x = 0;
-  object = NULL;
+  blend_in = 0.0f;
+  blend_out = 0.0f;
   camera_delta.x = 0.0f;
-  relative_rotation = 0;
   camera_delta.y = 0.0f;
-  relative_yrot = 0;
   camera_delta.z = 0.0f;
   range = 1.0f;
+  follow_target = 0;
+  use_current_camera = 0;
+  borders = 1;
+  target_locator = NULL;
+  target_character = NULL;
+  target_object = NULL;
+  target_blowup = NULL;
+  camera_locator = NULL;
+  rotation_y = 0;
+  rotation_x = 0;
+  object = NULL;
+  relative_rotation = 0;
+  relative_yrot = 0;
   if (first_time != 0) {
     for (index = 0; index < param_count; ++index) {
       if (NuStrICmp("Reset", params[index]) == 0) {
@@ -6428,22 +6429,23 @@ i32 Action_CameraCut(AISYS_s *sys, AISCRIPTPROCESS_s *process,
       } else if ((value = NuStrIStr(params[index], "tgt_pickup=")) != NULL) {
         CameraCutPickup_s *pickup = (CameraCutPickup_s *)GizmoPickup_FindByName(
             (WORLDINFO_s *)g_unk00960894, value + 11);
-        if (pickup != NULL)
+        if (pickup != NULL) {
           target_position = pickup->position;
+        }
       } else if ((value = NuStrIStr(params[index], "cam_locator=")) != NULL) {
         camera_locator = value + 12;
       } else if ((value = NuStrIStr(params[index], "range=")) != NULL) {
         range = AIParamToFloat(process, value + 6);
       } else if ((value = NuStrIStr(params[index], "roty=")) != NULL) {
-        rotation_y =
-            (i32)((i32)AIParamToFloat(process, value + 5) * 182.04444885253906);
+        rotation_y = (i32)AIParamToFloat(process, value + 5) * (65536 / 360.0f);
       } else if ((value = NuStrIStr(params[index], "rotx=")) != NULL) {
-        rotation_x = (i32)(-(i32)AIParamToFloat(process, value + 5) *
-                           182.04444885253906);
+        rotation_x =
+            -(i32)AIParamToFloat(process, value + 5) * (65536 / 360.0f);
       } else if ((value = NuStrIStr(params[index], "relative_yrot=")) != NULL) {
         relative_rotation = 1;
-        i16 rel = (i16)(-(i32)AIParamToFloat(process, value + 14));
-        relative_yrot = (u16)(i64)(rel * 182.04444885253906);
+        relative_yrot =
+            (u16)(i64)((i16)(-(i32)AIParamToFloat(process, value + 14)) *
+                       (65536 / 360.0f));
       } else if (NuStrICmp(params[index], "FollowTgt") == 0) {
         follow_target = 1;
       } else if ((value = NuStrIStr(params[index], "dcampos_x=")) != NULL) {
@@ -6472,57 +6474,68 @@ i32 Action_CameraCut(AISYS_s *sys, AISCRIPTPROCESS_s *process,
     target = NULL;
     if (target_locator != NULL) {
       locator = AIPathFindLocator(sys, target_locator);
-      if (locator == NULL)
+      if (locator == NULL) {
         return 1;
+      }
       target = (nuvec_s *)((u8 *)locator + 0x10);
     } else if (target_character != NULL) {
       if (packet != NULL && packet->pd0 != NULL &&
           NuStrICmp(target_character, "myself") == 0) {
         object = packet->pd0->obj;
       } else {
-        if (GetNamedAPIObjectFn == NULL)
+        Unk_AIPacketObj *named;
+        if (GetNamedAPIObjectFn == NULL) {
           return 1;
-        Unk_AIPacketObj *named = GetNamedAPIObjectFn(sys, target_character);
-        if (named == NULL)
+        }
+        named = GetNamedAPIObjectFn(sys, target_character);
+        if (named == NULL) {
           return 1;
+        }
         object = named->obj;
       }
-      if (object == NULL)
+      if (object == NULL) {
         return 1;
+      }
       target = &object->v80;
     } else if (target_object != NULL) {
       if (NuSpecialFind(*(nugscn_s **)((u8 *)g_unk00960894 + 0x140), &special,
-                        target_object, 1) == 0)
+                        target_object, 1) == 0) {
         return 1;
+      }
       target = NuSpecialGetDrawPos(&special);
     } else if (target_blowup != NULL) {
-      GIZMO_s *gizmo = GizmoFindByName(g_unk00960894->gizmoSys2b0c,
-                                       blowup_gizmotype_id, target_blowup);
-      if (gizmo == NULL)
+      GIZMO_s *gizmo =
+          GizmoFindByName(*(GIZMOSYS_s **)((u8 *)g_unk00960894 + 0x2b0c),
+                          blowup_gizmotype_id, target_blowup);
+      if (gizmo == NULL) {
         return 1;
+      }
       target = (nuvec_s *)((u8 *)gizmo->object + 0x58);
     } else {
-      if (target_position.x == 1000000000.0 ||
-          target_position.y == 1000000000.0 ||
-          target_position.z == 1000000000.0)
+      if (target_position.x == 1000000000.0f ||
+          target_position.y == 1000000000.0f ||
+          target_position.z == 1000000000.0f) {
         return 1;
+      }
       target = &target_position;
     }
-    if (target == NULL)
+    if (target == NULL) {
       return 1;
+    }
 
     if (use_current_camera != 0) {
-      CameraCutMtx_s *matrix = FUN_007163a0();
+      matrix = FUN_007163a0();
       if (matrix != NULL) {
         camera_position = matrix->translation;
         NuVecAdd(&camera_position, &camera_position, &camera_delta);
         goto camera_ready;
       }
     } else {
-      if (camera_position.x != 1000000000.0 &&
-          camera_position.y != 1000000000.0 &&
-          camera_position.z != 1000000000.0)
+      if (camera_position.x != 1000000000.0f &&
+          camera_position.y != 1000000000.0f &&
+          camera_position.z != 1000000000.0f) {
         goto camera_ready;
+      }
       if (camera_locator != NULL) {
         locator = AIPathFindLocator(sys, camera_locator);
         if (locator != NULL) {
@@ -6531,8 +6544,9 @@ i32 Action_CameraCut(AISYS_s *sys, AISCRIPTPROCESS_s *process,
         }
       }
     }
-    if (object != NULL && relative_rotation != 0)
-      rotation_y = *(u16 *)((u8 *)object + 0x5a) + (i16)relative_yrot;
+    if (object != NULL && relative_rotation != 0) {
+      rotation_y = (u16)object->facing_angle + (i16)relative_yrot;
+    }
     camera_position.x = 0.0f;
     camera_position.y = 0.0f;
     camera_position.z = range;
