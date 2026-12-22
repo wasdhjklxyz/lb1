@@ -2275,7 +2275,7 @@ void StartLaunch(GameObject_s *go) {
 extern f32 FRAMETIME;
 f32 FUN_004b87f0(char *p);
 
-// STUB: LEGOBATMAN 0x004be680
+// FUNCTION: LEGOBATMAN 0x004be680
 static void FUN_004be680(GameObject_s *go) {
   JObj *object = (JObj *)go;
   f32 hover;
@@ -2313,7 +2313,6 @@ static void FUN_004be680(GameObject_s *go) {
     break;
   case 2: {
     f32 time;
-    f32 blend;
     object->context_timer += FRAMETIME;
     time = object->context_timer;
     if (time >= 1.0f) {
@@ -2327,11 +2326,11 @@ static void FUN_004be680(GameObject_s *go) {
                   ((f64)object->character_data->game_character->run_speed *
                    0.5) +
               (f64)time * object->character_data->game_character->run_speed);
-    blend =
+    time =
         (f32)(1.0 -
               (1.0 + (f64)NuSinApprox(0x4000 - (i32)(time * -32768.0))) * 0.5);
     object->position.y =
-        (1.0f - blend) * object->ai_update_position.y + blend * hover;
+        (1.0f - time) * object->ai_update_position.y + time * hover;
     break;
   }
   default:
@@ -3497,9 +3496,9 @@ struct Unk4c0de0Add {
   u32 pad44[(0x9c - 0x44) / 4];
   f32 time_step; // 0x9c
   u32 fa0;       // 0xa0
-  u32 pada4;
-  u32 fa8; // 0xa8
-  u32 padac[(0xd8 - 0xac) / 4];
+  u32 pada4[(0xbc - 0xa4) / 4];
+  u32 fbc; // 0xbc
+  u32 padc0[(0xd8 - 0xc0) / 4];
 };
 struct Unk4c0de0Part {
   char pad0[0x12c];
@@ -3521,7 +3520,7 @@ Unk4c0de0Part *AddPart(Unk4c0de0Add *part);
 u32 ObjHitObj_Flags(void *obj);
 void FUN_005f8a10(void *part);
 
-// STUB: LEGOBATMAN 0x004c0de0
+// FUNCTION: LEGOBATMAN 0x004c0de0
 void FUN_004c0de0(Unk4c0de0Obj *o) {
   if (o->b9db != 0x5d) {
     return;
@@ -3561,10 +3560,10 @@ void FUN_004c0de0(Unk4c0de0Obj *o) {
   p.fa0 = o->b259;
   p.collide = (void *)FUN_005f8a10;
   if (((Unk4c0de0World *)WORLD)->lev_objs[215].active != 0) {
-    p.fa8 = (u16)(NuFmod(g_a96020, 0.4f) / (f64)0.4f * 65536.0);
+    p.fbc = (u16)(NuFmod(g_a96020, 0.4f) / (f64)0.4f * 65536.0);
   } else if (((Unk4c0de0World *)WORLD)->lev_objs[216].active == 0 &&
              ((Unk4c0de0World *)WORLD)->lev_objs[217].active != 0) {
-    p.fa8 = (u16)(NuFmod(g_a96020, 3.0f) / 3.0 * 65536.0);
+    p.fbc = (u16)(NuFmod(g_a96020, 3.0f) / 3.0 * 65536.0);
   }
   Unk4c0de0Part *part = AddPart(&p);
   if (part == 0) {
