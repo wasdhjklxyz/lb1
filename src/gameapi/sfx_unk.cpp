@@ -1909,17 +1909,40 @@ i32 AddScaledVariableShotDebrisEffect5(i32 effect, NUVEC *position,
   return scaled;
 }
 
-extern DEBRISGENERATOR g_gensorttab_95deec[];
-extern DEBRISMOMENTUMADJUSTER g_gencodetab_95df20[];
-extern DEBRISKEY *g_debstack_a28cc4;
-extern DEBRISKEY *volatile g_debkey_a28cc0;
 void FUN_0055bbe0(i32 index);
 void FUN_0055bb80(i32 index);
 i32 DebAlloc(void);
 void DebrisEmitterPos(i32 handle, f32 x, f32 y, f32 z);
 void DebrisStartOffset(i32 handle, f32 offset);
 
-// STUB: LEGOBATMAN 0x0057d8b0
+static inline void DebrisReflectionOrientation(i32 handle, i16 x, i16 y,
+                                               f32 plane, f32 scale) {
+  if (handle != -1) {
+    debkeydata[handle].reflection_x = x;
+    debkeydata[handle].reflection_y = y;
+    debkeydata[handle].collision_plane = plane;
+    debkeydata[handle].reflection_scale = scale;
+  }
+}
+
+static inline void DebrisSetTrigger(i32 handle, i32 first, i32 second,
+                                    f32 third) {
+  if (handle != -1) {
+    debkeydata[handle].trigger_first = first;
+    debkeydata[handle].trigger_second = second;
+    debkeydata[handle].switch_variable = third;
+  }
+}
+
+static inline void AddDebrisEffectToStack(DEBRISKEY *key) {
+  if (debris_keystack != NULL) {
+    debris_keystack->next = key;
+  }
+  key->previous = debris_keystack;
+  debris_keystack = key;
+}
+
+// FUNCTION: LEGOBATMAN 0x0057d8b0
 void AddDebrisEffect(i32 *handle, i32 effect_index, f32 x, f32 y, f32 z) {
   i32 i;
   DEBRIS_INFO *effect;
@@ -1943,96 +1966,87 @@ void AddDebrisEffect(i32 *handle, i32 effect_index, f32 x, f32 y, f32 z) {
     newly_allocated = 1;
   }
   key_index = *handle;
-  if (key_index != -1) {
-    now = effect->time_group == 4 ? panelglobaltime : globaltime;
-    FUN_0055bb80(key_index);
-    g_debkey_a28cc0[key_index].effect_index = (i16)(effect_index);
-    g_debkey_a28cc0[key_index].finite = 0;
-    DebrisStartOffset(key_index, effect->emission_start_offset);
-    g_debkey_a28cc0[key_index].generator =
-        g_gensorttab_95deec[effect->generator_type];
-    g_debkey_a28cc0[key_index].momentum_adjuster =
-        g_gencodetab_95df20[effect->momentum_adjustment_type];
-    g_debkey_a28cc0[key_index].finite_count = 0;
-    g_debkey_a28cc0[key_index].emitter_rotation_x = 0;
-    g_debkey_a28cc0[key_index].emitter_rotation_y = 0;
-    g_debkey_a28cc0[key_index].sphere_index = 0;
-    g_debkey_a28cc0[key_index].sphere_next_time = 0.0f;
-    for (i = 0; i < debtab[effect_index]->process_spheres; ++i) {
-      g_debkey_a28cc0[key_index].process_spheres[i].time = -1.0f;
-    }
-    g_debkey_a28cc0[key_index].emission_position.x = 0.0f;
-    g_debkey_a28cc0[key_index].emission_position.y = 0.0f;
-    g_debkey_a28cc0[key_index].emission_position.z = 0.0f;
-    g_debkey_a28cc0[key_index].momentum.x = 0.0f;
-    g_debkey_a28cc0[key_index].momentum.y = 0.0f;
-    g_debkey_a28cc0[key_index].momentum.z = 0.0f;
-    g_debkey_a28cc0[key_index].emitter_momentum.x = 0.0f;
-    g_debkey_a28cc0[key_index].emitter_momentum.y = 0.0f;
-    g_debkey_a28cc0[key_index].emitter_momentum.z = 0.0f;
-    g_debkey_a28cc0[key_index].portal_room = -1;
-    g_debkey_a28cc0[key_index].orientation_flags = 7;
-    g_debkey_a28cc0[key_index].gscene = NULL;
-    g_debkey_a28cc0[key_index].orientation_dirty = 0.0f;
-    g_debkey_a28cc0[key_index].cutoff_distance = 999999.0f;
-    g_debkey_a28cc0[key_index].process_collision_sound = 0;
-    g_debkey_a28cc0[key_index].last_update_time = now;
-    g_debkey_a28cc0[key_index].runtime_created = 1;
-    g_debkey_a28cc0[key_index].user_data = NULL;
-    g_debkey_a28cc0[key_index].custom_facing = 0;
-    if (g_debkey_a28cc0[key_index].emission_end_time < now) {
-      g_debkey_a28cc0[key_index].emission_epoch =
-          g_debkey_a28cc0[key_index].emission_end_time;
-    } else {
-      g_debkey_a28cc0[key_index].emission_epoch = now;
-    }
-    g_debkey_a28cc0[key_index].emission_disabled = 0;
-
-    switch (effect->particle_type) {
-    case 2:
-      g_debkey_a28cc0[key_index].render_priority = 50000;
-      break;
-    case 3:
-      g_debkey_a28cc0[key_index].render_priority = 40000;
-      break;
-    case 7:
-      g_debkey_a28cc0[key_index].render_priority = 20000;
-      break;
-    default:
-      g_debkey_a28cc0[key_index].render_priority = 30000;
-      break;
-    }
-    for (i = 0; i < 4; ++i) {
-      g_debkey_a28cc0[key_index].collision_timers[i] = 9999;
-      if (effect->sound_data[i * 3] != -1 &&
-          effect->sound_data[i * 3] != 9998) {
-        if (effect->sound_data[i * 3 + 1] == 4 ||
-            effect->sound_data[i * 3 + 1] == 3) {
-          g_debkey_a28cc0[key_index].collision_timers[i] = 1;
-        }
-        g_debkey_a28cc0[key_index].process_collision_sound = 1;
-      }
-    }
-    DebrisEmitterPos(key_index, x, y, z);
-    SfxResetEntryMtx3(key_index, 0, 0, 0);
-    SfxResetEntryMtx(key_index, 0, 0);
-    g_debkey_a28cc0[key_index].reflection_x = 0;
-    g_debkey_a28cc0[key_index].reflection_y = 0;
-    g_debkey_a28cc0[key_index].collision_plane = 0.0f;
-    g_debkey_a28cc0[key_index].reflection_scale = 0.9f;
-    g_debkey_a28cc0[key_index].trigger_first = 0;
-    g_debkey_a28cc0[key_index].trigger_second = -1;
-    g_debkey_a28cc0[key_index].switch_variable = 0.0f;
-    if (newly_allocated) {
-      DEBRISKEY *key = g_debkey_a28cc0 + key_index;
-      if (g_debstack_a28cc4 != NULL) {
-        g_debstack_a28cc4->previous = key;
-      }
-      key->next = g_debstack_a28cc4;
-      g_debstack_a28cc4 = key;
-    }
-    g_debkey_a28cc0[key_index].emission_disabled = 0;
+  if (key_index == -1) {
+    g_debrisInfo_a28cbc[effect_index].disabled = 0;
+    return;
   }
+
+  now = effect->time_group == 4 ? panelglobaltime : globaltime;
+  FUN_0055bb80(key_index);
+  debkeydata[key_index].effect_index = (i16)(effect_index);
+  debkeydata[key_index].finite = 0;
+  DebrisStartOffset(key_index, effect->emission_start_offset);
+  debkeydata[key_index].generator = g_gensorttab_95deec[effect->generator_type];
+  debkeydata[key_index].momentum_adjuster =
+      g_gencodetab_95df20[effect->momentum_adjustment_type];
+  debkeydata[key_index].finite_count = 0;
+  debkeydata[key_index].emitter_rotation_x = 0;
+  debkeydata[key_index].emitter_rotation_y = 0;
+  debkeydata[key_index].sphere_index = 0;
+  debkeydata[key_index].sphere_next_time = 0.0f;
+  for (i = 0; i < debtab[effect_index]->process_spheres; ++i) {
+    debkeydata[key_index].process_spheres[i].time = -1.0f;
+  }
+  debkeydata[key_index].emission_position.x = 0.0f;
+  debkeydata[key_index].emission_position.y = 0.0f;
+  debkeydata[key_index].emission_position.z = 0.0f;
+  debkeydata[key_index].momentum.x = 0.0f;
+  debkeydata[key_index].momentum.y = 0.0f;
+  debkeydata[key_index].momentum.z = 0.0f;
+  debkeydata[key_index].emitter_momentum.x = 0.0f;
+  debkeydata[key_index].emitter_momentum.y = 0.0f;
+  debkeydata[key_index].emitter_momentum.z = 0.0f;
+  debkeydata[key_index].portal_room = -1;
+  debkeydata[key_index].orientation_flags = 7;
+  debkeydata[key_index].gscene = NULL;
+  debkeydata[key_index].orientation_dirty = 0.0f;
+  debkeydata[key_index].cutoff_distance = 999999.0f;
+  debkeydata[key_index].process_collision_sound = 0;
+  debkeydata[key_index].last_update_time = now;
+  debkeydata[key_index].runtime_created = 1;
+  debkeydata[key_index].user_data = NULL;
+  debkeydata[key_index].custom_facing = 0;
+  if (debkeydata[key_index].emission_end_time < now) {
+    debkeydata[key_index].emission_epoch =
+        debkeydata[key_index].emission_end_time;
+  } else {
+    debkeydata[key_index].emission_epoch = now;
+  }
+  debkeydata[key_index].emission_disabled = 0;
+
+  switch (effect->particle_type) {
+  case 3:
+    debkeydata[key_index].render_priority = 40000;
+    break;
+  case 7:
+    debkeydata[key_index].render_priority = 20000;
+    break;
+  case 2:
+    debkeydata[key_index].render_priority = 50000;
+    break;
+  default:
+    debkeydata[key_index].render_priority = 30000;
+    break;
+  }
+  for (i = 0; i < 4; ++i) {
+    debkeydata[key_index].collision_timers[i] = 9999;
+    if (effect->sound_data[i * 3] != -1 && effect->sound_data[i * 3] != 9998) {
+      if (effect->sound_data[i * 3 + 1] == 4 ||
+          effect->sound_data[i * 3 + 1] == 3) {
+        debkeydata[key_index].collision_timers[i] = 1;
+      }
+      debkeydata[key_index].process_collision_sound = 1;
+    }
+  }
+  DebrisEmitterPos(key_index, x, y, z);
+  SfxResetEntryMtx3(key_index, 0, 0, 0);
+  SfxResetEntryMtx(key_index, 0, 0);
+  DebrisReflectionOrientation(key_index, 0, 0, 0, 0.9f);
+  DebrisSetTrigger(key_index, 0, -1, 0);
+  if (newly_allocated) {
+    AddDebrisEffectToStack(debkeydata + key_index);
+  }
+  debkeydata[key_index].allocation_locked = 0;
   g_debrisInfo_a28cbc[effect_index].disabled = 0;
 }
 
