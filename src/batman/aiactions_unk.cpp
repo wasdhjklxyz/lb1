@@ -6438,14 +6438,14 @@ i32 Action_CameraCut(AISYS_s *sys, AISCRIPTPROCESS_s *process,
 
   start = 0.0f;
   end = 30.0f;
+  blend_in = 0.0f;
+  blend_out = 0.0f;
   target_position.x = 1000000000.0f;
   target_position.y = 1000000000.0f;
   target_position.z = 1000000000.0f;
   camera_position.x = 1000000000.0f;
   camera_position.y = 1000000000.0f;
   camera_position.z = 1000000000.0f;
-  blend_in = 0.0f;
-  blend_out = 0.0f;
   camera_delta.x = 0.0f;
   camera_delta.y = 0.0f;
   camera_delta.z = 0.0f;
@@ -6464,75 +6464,81 @@ i32 Action_CameraCut(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   relative_rotation = 0;
   relative_yrot = 0;
   if (first_time != 0) {
-    for (index = 0; index < param_count; ++index) {
-      if (NuStrICmp("Reset", params[index]) == 0) {
-        FUN_006171a0(NULL, NULL, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0, 0);
-        return 1;
-      } else if (NuStrICmp("use_current_campos", params[index]) == 0) {
-        use_current_camera = 1;
-      } else if ((value = NuStrIStr(params[index], "start_time=")) != NULL) {
-        start = AIParamToFloat(process, value + 11);
-      } else if (NuStrICmp("end_time=infinite", params[index]) == 0) {
-        end = 1000000000.0f;
-      } else if ((value = NuStrIStr(params[index], "end_time=")) != NULL) {
-        end = AIParamToFloat(process, value + 9);
-      } else if ((value = NuStrIStr(params[index], "blend_in_time=")) != NULL) {
-        blend_in = AIParamToFloat(process, value + 14);
-      } else if ((value = NuStrIStr(params[index], "blend_out_time=")) !=
-                 NULL) {
-        blend_out = AIParamToFloat(process, value + 15);
-      } else if ((value = NuStrIStr(params[index], "tgt_locator=")) != NULL) {
-        target_locator = value + 12;
-      } else if ((value = NuStrIStr(params[index], "tgt_character=")) != NULL) {
-        target_character = value + 14;
-      } else if ((value = NuStrIStr(params[index], "tgt_obj=")) != NULL) {
-        target_object = value + 8;
-      } else if ((value = NuStrIStr(params[index], "tgt_blowup=")) != NULL) {
-        target_blowup = value + 11;
-      } else if ((value = NuStrIStr(params[index], "tgt_pickup=")) != NULL) {
-        CameraCutPickup_s *pickup = (CameraCutPickup_s *)GizmoPickup_FindByName(
-            (WORLDINFO_s *)g_unk00960894, value + 11);
-        if (pickup != NULL) {
-          target_position = pickup->position;
+    if (0 < param_count)
+      for (index = 0; index < param_count; ++index) {
+        if (NuStrICmp("Reset", params[index]) == 0) {
+          FUN_006171a0(NULL, NULL, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0, 0);
+          return 1;
+        } else if (NuStrICmp("use_current_campos", params[index]) == 0) {
+          use_current_camera = 1;
+        } else if ((value = NuStrIStr(params[index], "start_time=")) != NULL) {
+          start = AIParamToFloat(process, value + 11);
+        } else if (NuStrICmp("end_time=infinite", params[index]) == 0) {
+          end = 1000000000.0f;
+        } else if ((value = NuStrIStr(params[index], "end_time=")) != NULL) {
+          end = AIParamToFloat(process, value + 9);
+        } else if ((value = NuStrIStr(params[index], "blend_in_time=")) !=
+                   NULL) {
+          blend_in = AIParamToFloat(process, value + 14);
+        } else if ((value = NuStrIStr(params[index], "blend_out_time=")) !=
+                   NULL) {
+          blend_out = AIParamToFloat(process, value + 15);
+        } else if ((value = NuStrIStr(params[index], "tgt_locator=")) != NULL) {
+          target_locator = value + 12;
+        } else if ((value = NuStrIStr(params[index], "tgt_character=")) !=
+                   NULL) {
+          target_character = value + 14;
+        } else if ((value = NuStrIStr(params[index], "tgt_obj=")) != NULL) {
+          target_object = value + 8;
+        } else if ((value = NuStrIStr(params[index], "tgt_blowup=")) != NULL) {
+          target_blowup = value + 11;
+        } else if ((value = NuStrIStr(params[index], "tgt_pickup=")) != NULL) {
+          CameraCutPickup_s *pickup =
+              (CameraCutPickup_s *)GizmoPickup_FindByName(
+                  (WORLDINFO_s *)g_unk00960894, value + 11);
+          if (pickup != NULL) {
+            target_position = pickup->position;
+          }
+        } else if ((value = NuStrIStr(params[index], "cam_locator=")) != NULL) {
+          camera_locator = value + 12;
+        } else if ((value = NuStrIStr(params[index], "range=")) != NULL) {
+          range = AIParamToFloat(process, value + 6);
+        } else if ((value = NuStrIStr(params[index], "roty=")) != NULL) {
+          rotation_y =
+              (i32)AIParamToFloat(process, value + 5) * (65536 / 360.0f);
+        } else if ((value = NuStrIStr(params[index], "rotx=")) != NULL) {
+          rotation_x =
+              -(i32)AIParamToFloat(process, value + 5) * (65536 / 360.0f);
+        } else if ((value = NuStrIStr(params[index], "relative_yrot=")) !=
+                   NULL) {
+          relative_rotation = 1;
+          relative_yrot =
+              (u16)(i64)((i16)(-(i32)AIParamToFloat(process, value + 14)) *
+                         (65536 / 360.0f));
+        } else if (NuStrICmp(params[index], "FollowTgt") == 0) {
+          follow_target = 1;
+        } else if ((value = NuStrIStr(params[index], "dcampos_x=")) != NULL) {
+          camera_delta.x = AIParamToFloat(process, value + 10);
+        } else if ((value = NuStrIStr(params[index], "dcampos_y=")) != NULL) {
+          camera_delta.y = AIParamToFloat(process, value + 10);
+        } else if ((value = NuStrIStr(params[index], "dcampos_z=")) != NULL) {
+          camera_delta.z = AIParamToFloat(process, value + 10);
+        } else if ((value = NuStrIStr(params[index], "campos_x=")) != NULL) {
+          camera_position.x = AIParamToFloat(process, value + 9);
+        } else if ((value = NuStrIStr(params[index], "campos_y=")) != NULL) {
+          camera_position.y = AIParamToFloat(process, value + 9);
+        } else if ((value = NuStrIStr(params[index], "campos_z=")) != NULL) {
+          camera_position.z = AIParamToFloat(process, value + 9);
+        } else if ((value = NuStrIStr(params[index], "tgtpos_x=")) != NULL) {
+          target_position.x = AIParamToFloat(process, value + 9);
+        } else if ((value = NuStrIStr(params[index], "tgtpos_y=")) != NULL) {
+          target_position.y = AIParamToFloat(process, value + 9);
+        } else if ((value = NuStrIStr(params[index], "tgtpos_z=")) != NULL) {
+          target_position.z = AIParamToFloat(process, value + 9);
+        } else if (NuStrICmp("no_borders", params[index]) == 0) {
+          borders = 0;
         }
-      } else if ((value = NuStrIStr(params[index], "cam_locator=")) != NULL) {
-        camera_locator = value + 12;
-      } else if ((value = NuStrIStr(params[index], "range=")) != NULL) {
-        range = AIParamToFloat(process, value + 6);
-      } else if ((value = NuStrIStr(params[index], "roty=")) != NULL) {
-        rotation_y = (i32)AIParamToFloat(process, value + 5) * (65536 / 360.0f);
-      } else if ((value = NuStrIStr(params[index], "rotx=")) != NULL) {
-        rotation_x =
-            -(i32)AIParamToFloat(process, value + 5) * (65536 / 360.0f);
-      } else if ((value = NuStrIStr(params[index], "relative_yrot=")) != NULL) {
-        relative_rotation = 1;
-        relative_yrot =
-            (u16)(i64)((i16)(-(i32)AIParamToFloat(process, value + 14)) *
-                       (65536 / 360.0f));
-      } else if (NuStrICmp(params[index], "FollowTgt") == 0) {
-        follow_target = 1;
-      } else if ((value = NuStrIStr(params[index], "dcampos_x=")) != NULL) {
-        camera_delta.x = AIParamToFloat(process, value + 10);
-      } else if ((value = NuStrIStr(params[index], "dcampos_y=")) != NULL) {
-        camera_delta.y = AIParamToFloat(process, value + 10);
-      } else if ((value = NuStrIStr(params[index], "dcampos_z=")) != NULL) {
-        camera_delta.z = AIParamToFloat(process, value + 10);
-      } else if ((value = NuStrIStr(params[index], "campos_x=")) != NULL) {
-        camera_position.x = AIParamToFloat(process, value + 9);
-      } else if ((value = NuStrIStr(params[index], "campos_y=")) != NULL) {
-        camera_position.y = AIParamToFloat(process, value + 9);
-      } else if ((value = NuStrIStr(params[index], "campos_z=")) != NULL) {
-        camera_position.z = AIParamToFloat(process, value + 9);
-      } else if ((value = NuStrIStr(params[index], "tgtpos_x=")) != NULL) {
-        target_position.x = AIParamToFloat(process, value + 9);
-      } else if ((value = NuStrIStr(params[index], "tgtpos_y=")) != NULL) {
-        target_position.y = AIParamToFloat(process, value + 9);
-      } else if ((value = NuStrIStr(params[index], "tgtpos_z=")) != NULL) {
-        target_position.z = AIParamToFloat(process, value + 9);
-      } else if (NuStrICmp("no_borders", params[index]) == 0) {
-        borders = 0;
       }
-    }
 
     target = NULL;
     if (target_locator != NULL) {
@@ -6545,16 +6551,11 @@ i32 Action_CameraCut(AISYS_s *sys, AISCRIPTPROCESS_s *process,
       if (packet != NULL && packet->pd0 != NULL &&
           NuStrICmp(target_character, "myself") == 0) {
         object = packet->pd0->obj;
-      } else {
-        Unk_AIPacketObj *named;
-        if (GetNamedAPIObjectFn == NULL) {
-          return 1;
+      } else if (GetNamedAPIObjectFn != NULL) {
+        Unk_AIPacketObj *named = GetNamedAPIObjectFn(sys, target_character);
+        if (named != NULL) {
+          object = named->obj;
         }
-        named = GetNamedAPIObjectFn(sys, target_character);
-        if (named == NULL) {
-          return 1;
-        }
-        object = named->obj;
       }
       if (object == NULL) {
         return 1;
