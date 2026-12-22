@@ -807,13 +807,15 @@ f32 NuVecMag(nuvec_s *v);
 f32 FUN_006ac960(BPSrc *p, BPCtx *ctx) {
   BPNode *a = p->node;
   if (a && a->link) {
+    BPLink *const &l = p->node->link;
+    BPEnt *pe = &ctx->ents[p->idx];
     nuvec_s v1, v2;
-    v1.x = ctx->ents[a->link->idx].pos.x - ctx->ents[a->idx].pos.x;
-    v1.y = ctx->ents[a->link->idx].pos.y - ctx->ents[a->idx].pos.y;
-    v1.z = ctx->ents[a->link->idx].pos.z - ctx->ents[a->idx].pos.z;
-    v2.x = ctx->ents[p->idx].pos.x - ctx->ents[a->idx].pos.x;
-    v2.y = ctx->ents[p->idx].pos.y - ctx->ents[a->idx].pos.y;
-    v2.z = ctx->ents[p->idx].pos.z - ctx->ents[a->idx].pos.z;
+    v1.x = ctx->ents[l->idx].pos.x - ctx->ents[a->idx].pos.x;
+    v1.y = ctx->ents[l->idx].pos.y - ctx->ents[a->idx].pos.y;
+    v1.z = ctx->ents[l->idx].pos.z - ctx->ents[a->idx].pos.z;
+    v2.x = pe->pos.x - ctx->ents[a->idx].pos.x;
+    v2.y = pe->pos.y - ctx->ents[a->idx].pos.y;
+    v2.z = pe->pos.z - ctx->ents[a->idx].pos.z;
     NuVecNorm(&v1, &v1);
     NuVecNorm(&v2, &v2);
     NuVecScale(&v1, &v1, ctx->ents[a->idx].f10);
@@ -3937,14 +3939,10 @@ struct AICONDITIONDEF {
 
 // GLOBAL: LEGOBATMAN 0x00ad4538
 extern f32 g_unk00ad4538;
-// STUB: LEGOBATMAN 0x006b2650
+// FUNCTION: LEGOBATMAN 0x006b2650
 i32 FUN_006b2650(AISYS_s *system, AISCRIPTPROCESS_s *processor,
                  AIPACKET_s *packet, AICONDITION *condition, i32 stack_index) {
   f32 comparison_value;
-  union {
-    f32 value;
-    u32 bits;
-  } magnitude, absolute;
   f32 (*eval_fn)(AISYS_s *, AISCRIPTPROCESS_s *, AIPACKET_s *, i32, i32);
   AICONDITION *pc;
 
@@ -3977,9 +3975,7 @@ i32 FUN_006b2650(AISYS_s *system, AISCRIPTPROCESS_s *processor,
   }
   switch (condition->comparison) {
   case 0:
-    magnitude.value = g_unk00ad4538 - comparison_value;
-    absolute.bits = magnitude.bits & 0x7fffffff;
-    if (!(1e-05f < absolute.value)) {
+    if (NuFabs(g_unk00ad4538 - comparison_value) <= 1e-05f) {
       return 1;
     }
     break;
@@ -4004,9 +4000,7 @@ i32 FUN_006b2650(AISYS_s *system, AISCRIPTPROCESS_s *processor,
     }
     break;
   case 5:
-    magnitude.value = g_unk00ad4538 - comparison_value;
-    absolute.bits = magnitude.bits & 0x7fffffff;
-    if (1e-05f < absolute.value) {
+    if (NuFabs(g_unk00ad4538 - comparison_value) > 1e-05f) {
       return 1;
     }
     break;
@@ -7526,7 +7520,7 @@ void BugPitFlowNode::FUN_006bd510(void *owner, float x, void *sp, float p5,
   NuSpecialDrawAt(sp, &mtx);
 }
 
-// STUB: LEGOBATMAN 0x006bd6c0
+// FUNCTION: LEGOBATMAN 0x006bd6c0
 void BugPitInitObj48::FUN_006bd6c0(float h) {
   grid->owner = this;
   grid->FUN_006b1bc0();
@@ -7553,19 +7547,19 @@ void BugPitInitObj48::FUN_006bd6c0(float h) {
     float lv = level;
     d[1] = lv;
     if (h != -1000.0) {
-      BugPitV3 origin;
+      AIVec origin;
       origin.x = d[0] + 0.0f;
       origin.y = d[1] + 1.0;
       origin.z = 0.0f + d[2];
-      BugPitV3 dir;
+      AIVec dir;
       dir.x = 0.0f;
       dir.y = -1.0f;
       dir.z = 0.0f;
-      BugPitV3 o2 = origin;
-      BugPitV3 d2 = dir;
+      BugPitV3 d2 = *(BugPitV3 *)&dir;
+      BugPitV3 o2 = *(BugPitV3 *)&origin;
       BugPitV3 r;
       if (NewRayCast(&o2, &d2, 4.0f, 0)) {
-        NuVecAdd(&r, &d2, &o2);
+        NuVecAdd(&r, &o2, &d2);
         d[1] = r.y + h;
       }
     }
