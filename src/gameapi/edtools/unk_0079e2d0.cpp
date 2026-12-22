@@ -181,11 +181,15 @@ public:
   nuhspecial_s special; // 0x18
 };
 
+// theSceneObjectHelper.unknown_04 is its registered class.
+struct EdClass;
+
 class SceneObject : public SpecialObject { // size 0x2c
 public:
   SceneObject();
   static void *operator new(size_t size);
-  virtual ~SceneObject();
+  static void operator delete(void *memory);
+  virtual Placeable *Clone(i32 attributes) const;
   i32 editor_owned; // 0x24
   i32 hidden;       // 0x28
 };
@@ -212,6 +216,7 @@ extern u8 g_unk02a126cd; // saga: theLevelEditor.destroying_objects
 class SceneInstance : public SceneObject, public CSListLink<SceneInstance> {
 public:
   SceneInstance();
+  static void operator delete(void *memory);
   const char *GetName() const;
   void SetName(const char *value);
   __declspec(align(16)) VuMtx initial_transform; // 0x40
@@ -234,9 +239,11 @@ extern i32 g_unk009a9340;
 // GLOBAL: LEGOBATMAN 0x009a9314
 extern SceneClassInterface **g_unk009a9314;
 
-// saga EdSubSystem link: vptr, then the list's next/previous.
+// saga EdSubSystem link: vptr, then the list's next/previous. Instances are
+// never heap-deleted.
 struct EdSubSystemLink {
-  u32 vptr;
+  virtual ~EdSubSystemLink() {}
+  static void operator delete(void *) {}
   EdSubSystemLink *next;
   EdSubSystemLink *previous;
 };
@@ -277,14 +284,22 @@ struct PlaceableHelperView {
 // GLOBAL: LEGOBATMAN 0x02a12620
 extern PlaceableHelperView g_unk02a12620; // thePlaceableHelper
 
-class SceneObjectHelper {
+// The primary base of SceneObjectHelper (vtable 0x86805c).
+struct SceneObjectInterface {
+  virtual ~SceneObjectInterface() {}
+  u32 unknown_04; // 0x04
+  i32 scene_id;   // 0x08
+};
+
+class SceneObjectHelper : public SceneObjectInterface,
+                          public EdSubSystemLink { // 0x0c
 public:
-  virtual ~SceneObjectHelper();
+  SceneObjectHelper();
   virtual void Unk04();
   virtual void Unk08();
   virtual void Unk0c();
   virtual void Unk10();
-  virtual void Unk14();
+  virtual SceneInstance *CreateObject(i32 a, i32 b, i32 c);
   virtual void DestroyObject(void *object, i32 flags);
   virtual void Unk1c();
   virtual void Unk20();
@@ -305,9 +320,6 @@ public:
   void LoadSlot(u32 slot);
   void Initialise();
 
-  u32 unknown_04;            // 0x04
-  i32 scene_id;              // 0x08
-  EdSubSystemLink subsystem; // 0x0c
   u32 unknown_18;
   u32 slots_1c[32]; // 0x1c
   u32 slots_9c[32]; // 0x9c
@@ -378,6 +390,33 @@ inline void *EdRefConstruct::operator new(size_t size) {
   return g_unk02a125cc->Alloc(size, 1, (i32) "EdRef", 0);
 }
 
+// The pool as the class deletes use it: returns a block of an already rounded
+// size to the free list for that size.
+struct ScenePool : public ChainOwnerB {
+  __forceinline void Free(void *memory, i32 size) {
+    i32 slot = (size - 1) / 32;
+    Unlink((char *)memory, size);
+    *(ChainNodeB **)memory = bucket[slot];
+    bucket[slot] = (ChainNodeB *)memory;
+    count += 1;
+    bucket_count[slot] += 1;
+  }
+  __forceinline void Delete(void *memory, i32 size) {
+    if (memory == NULL) {
+      return;
+    }
+    Free(memory, size);
+  }
+};
+
+inline void SceneObject::operator delete(void *memory) {
+  ((ScenePool *)g_unk02a125cc)->Delete(memory, 0x40);
+}
+
+inline void SceneInstance::operator delete(void *memory) {
+  ((ScenePool *)g_unk02a125cc)->Delete(memory, 0xe0);
+}
+
 struct PortalRefOut;
 struct RiaScene;
 i32 Unk_00719c70(RiaScene *scene);
@@ -425,7 +464,11 @@ void SceneObjectHelper::LoadSlot(u32 slot) {
 struct EdClass;
 
 // theEdRegistry (0x799ce0 is NotifyDestroyObject, see unk_007994c0.cpp).
-struct EdRegistryView {
+struct EdRegistry {
+  void Initialise(VARIPTR &buffer, VARIPTR &buffer_end, i32 table_1c_capacity,
+                  i32 table_18_capacity, i32 mapping_capacity,
+                  i32 notifier_capacity, i32 table_14_capacity);
+  void RegisterBaseTypes();
   void NotifyDestroyObject(void *object, EdClass *object_class, i32 index,
                            i32 flags);
   void NotifyCreateObject(void *object, EdClass *object_class, void *source,
@@ -433,7 +476,7 @@ struct EdRegistryView {
 };
 
 // GLOBAL: LEGOBATMAN 0x009a92f0
-extern EdRegistryView g_unk009a92f0;
+extern EdRegistry g_unk009a92f0;
 
 // STUB: LEGOBATMAN 0x0079e700
 void SceneObjectHelper::ResetSlot(i32 index) {
@@ -557,7 +600,14 @@ class SplinePointBlock : public CSListLink<SplinePointBlock> { // size 0x18
 public:
   SplinePointBlock();
   SplinePointBlock(i32 requested_capacity);
-  virtual ~SplinePointBlock();
+  virtual ~SplinePointBlock() {
+    if (points != NULL) {
+      g_unk02a125cc->Release((ChainNodeB *)points, capacity * sizeof(VuVec), 0);
+    }
+  }
+  static void operator delete(void *memory) {
+    ((ScenePool *)g_unk02a125cc)->Free(memory, 0x20);
+  }
 
   i32 capacity;    // 0x0c
   i32 point_count; // 0x10
@@ -836,6 +886,7 @@ struct EdClass { // size 0x18
 
   i32 FindMember(EdMember *result, void *object, i32 attributes, i32 recursive);
   void SerialiseObject(EdStream &stream, void *object);
+  void CopyObject(void *destination, void *source);
 };
 
 struct ClassObject { // size 0xc
@@ -857,7 +908,7 @@ struct EdClassInterface {
 struct SplineHelper : public EdClassInterface { // size 0x20
   SplineHelper();
   virtual ~SplineHelper() {}
-  virtual void Unk04();
+  virtual void ClearScene();
   virtual void Unk08();
   virtual void Unk0c();
   virtual void *GetNextObject(void *current);
@@ -866,6 +917,20 @@ struct SplineHelper : public EdClassInterface { // size 0x20
   virtual void Unk1c();
   virtual void Unk20();
   virtual void Unk24(void *object, i32 flags);
+  virtual void Unk28();
+  virtual void Unk2c();
+  virtual void Unk30();
+  virtual void Unk34();
+  virtual void Unk38();
+  virtual void Unk3c();
+  virtual void Unk40();
+  virtual void Unk44();
+  virtual void Unk48();
+  virtual void Unk4c();
+  virtual void ClearLevel(i32 level);
+  virtual void Unk54(i32 a, i32 b);
+  virtual void Unk58();
+  virtual void GeneratePoints(i32 a, i32 b);
 
   EdClass *object_class; // 0x04
   u32 unknown_08;
@@ -876,8 +941,6 @@ struct SplineHelper : public EdClassInterface { // size 0x20
   void SerialiseObject(EdStream &stream, void *object);
   i32 GetObjectCount() const;
   void LoadSceneSplines(u32 slot);
-  void ClearLevel(i32 level);
-  void GeneratePoints(i32 a, i32 b);
 };
 
 struct KnotHelper { // size 0x14
@@ -904,6 +967,8 @@ SplinePointBlock::SplinePointBlock() {
   points = (VuVec *)g_unk02a125cc->Alloc(capacity * sizeof(VuVec), 1,
                                          EDSPLINE_FILE, 0x105);
 }
+
+// SYNTHETIC: LEGOBATMAN 0x0079ec30 SplinePointBlock::`scalar deleting destructor'
 
 // FUNCTION: LEGOBATMAN 0x0079ec90
 SplinePointBlock::SplinePointBlock(i32 requested_capacity) {
@@ -1255,6 +1320,14 @@ struct SceneSplineSource {
   i32 spline_count;          // 0x30
   SceneSplineEntry *splines; // 0x34
 };
+
+// FUNCTION: LEGOBATMAN 0x0079f980
+void SplineHelper::ClearScene() {
+  for (i32 level = 0; level < 32; level++) {
+    ClearLevel(level);
+  }
+  objects.Clear();
+}
 
 // GLOBAL: LEGOBATMAN 0x009a9318
 extern i32 (*g_unk009a9318)(i32);
@@ -1618,11 +1691,34 @@ struct EdView : public CSListLink<EdView> { // size 0x54
   EdStack<EdViewItem *, 16> items; // 0x10
 };
 
+// FUNCTION: LEGOBATMAN 0x007a0870
+void SplineHelper::Unk54(i32 a, i32 b) { GeneratePoints(a, b); }
+
 // Emits SplineHelper's vtable in this TU, so the deleting destructor below is
 // generated (the real constructor is not located yet).
 SplineHelper::SplineHelper() {}
 
 // SYNTHETIC: LEGOBATMAN 0x007a0880 SplineHelper::`scalar deleting destructor'
+
+// Emits SceneObjectHelper's vtables in this TU, so the deleting destructor and
+// its thunk below are generated (the real constructor is not located yet).
+SceneObjectHelper::SceneObjectHelper() {}
+
+// SYNTHETIC: LEGOBATMAN 0x007a0900 SceneObjectHelper::`vector deleting destructor'`adjustor{12}'
+// SYNTHETIC: LEGOBATMAN 0x007a0910 SceneObjectHelper::`scalar deleting destructor'
+
+// An editor object of unknown name (vtable 0x90afcc); slot 1 sets up the
+// registry and ignores `this`.
+struct Unk007a0940Obj {
+  virtual ~Unk007a0940Obj();
+  virtual void Initialise(VARIPTR &buffer, VARIPTR &buffer_end, i32 unused);
+};
+
+// FUNCTION: LEGOBATMAN 0x007a0940
+void Unk007a0940Obj::Initialise(VARIPTR &buffer, VARIPTR &buffer_end, i32) {
+  g_unk009a92f0.Initialise(buffer, buffer_end, 0x20, 0x20, 0xa, 4, 4);
+  g_unk009a92f0.RegisterBaseTypes();
+}
 
 // FUNCTION: LEGOBATMAN 0x007a0da0
 EdView::EdView() {
@@ -1647,6 +1743,10 @@ public:
 // Inline destructor: only the vptr store shows in ~LevelEditor.
 class EditorSettings {
 public:
+  EditorSettings() {
+    cursor_radius = 1.0f;
+    snap_terrain = 1;
+  }
   virtual ~EditorSettings() {}
   f32 cursor_radius;
   i32 snap_terrain;
@@ -1675,7 +1775,13 @@ public:
     u32 value;
     u32 flags;    // 2 editable, 4 saved
   } scenes[0x20]; // 0x34
-  u32 unknown_1534[4];
+  struct Unk1534 {
+    Unk1534() : unknown_00(0), unknown_04(0), unknown_08(0) {}
+    u32 unknown_00;
+    u32 unknown_04;
+    u32 unknown_08;
+  } unknown_1534; // 0x1534
+  u32 unknown_1540;
   char save_filename[0x104]; // 0x1544
   i32 multi_load_active;     // 0x1648
   char led_file_id;          // 0x164c
@@ -1684,8 +1790,11 @@ public:
   VARIPTR buffer_end;        // 0x1658
 };
 
-// Emits LevelEditor's vtable in this TU (the real constructor is not located).
-LevelEditor::LevelEditor() {}
+// FUNCTION: LEGOBATMAN 0x007a0e60
+LevelEditor::LevelEditor() {
+  active = 0;
+  unknown_2c[1] = 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x007a0ea0
 const char *LevelEditor::GetName() { return "LevelEditor"; }
@@ -1822,6 +1931,21 @@ EdView *EdViewOwner::AddView(char const *name) {
 
 // SYNTHETIC: LEGOBATMAN 0x007a2220 SpecialObject::`scalar deleting destructor'
 
+// SYNTHETIC: LEGOBATMAN 0x007a2240 SceneObject::`scalar deleting destructor'
+
+// FUNCTION: LEGOBATMAN 0x007a2280
+Placeable *SceneObject::Clone(i32 new_attributes) const {
+  SceneInstance *clone = theSceneObjectHelper.CreateObject(0, 0, 0);
+  if (clone != NULL) {
+    ((EdClass *)theSceneObjectHelper.unknown_04)
+        ->CopyObject(clone, (void *)this);
+    clone->attributes = new_attributes;
+  }
+  return clone;
+}
+
+// SYNTHETIC: LEGOBATMAN 0x007a22c0 SceneInstance::`scalar deleting destructor'
+
 // GLOBAL: LEGOBATMAN 0x009a9234
 extern f32 g_unk009a9234; // saga: SplineMinStep
 
@@ -1857,7 +1981,7 @@ void SceneObjectHelper::Initialise() {
   type->name = "Scene Object";
   type->object_interface = this;
   scene_id = g_unk02a12620.object_type_count;
-  EdSubSystemLink *link = &subsystem;
+  EdSubSystemLink *link = &static_cast<EdSubSystemLink &>(*this);
   link->next = NULL;
   link->previous = g_unk02a12614.last;
   if (g_unk02a12614.last != NULL) {
