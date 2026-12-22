@@ -168,7 +168,7 @@ void FUN_004785a0(char *obj) {
   }
 }
 
-// STUB: LEGOBATMAN 0x00478810
+// FUNCTION: LEGOBATMAN 0x00478810
 void FUN_00478810(Unk478810Obj *obj) {
   i32 k;
   i32 i;
@@ -182,8 +182,7 @@ void FUN_00478810(Unk478810Obj *obj) {
   for (; i < n; i++) {
     if (EDataList[i].flags1b & 1) {
       k++;
-      i32 id = obj->b84;
-      if (((u16 *)EDataList)[i * 16 + EDataList[i].b19 + 1] == id) {
+      if ((i16)EDataList[i].w[EDataList[i].b19 + 1] == obj->b84) {
         i32 j = -1;
         for (i = 0; i < n; i++) {
           if (EDataList[i].flags1b & 2) {
@@ -230,9 +229,9 @@ f32 SeekLinearF(f32 current, f32 target, f32 step);
 
 // STUB: LEGOBATMAN 0x00478900
 void FUN_00478900(Unk478900Obj *obj) {
-  nuvec_s v = v000;
   i32 hit = 0;
   i32 slot = -1;
+  nuvec_s v = v000;
   i32 i;
   f32 w;
   f32 z = 0.0f;
@@ -274,21 +273,21 @@ void FUN_00478900(Unk478900Obj *obj) {
     }
   }
   if (obj->p138->i20 == -1) {
+    f32 q;
     Unk478900Sel *a = obj->p138;
     f32 lim = 3.1f;
-    if (hit != 0 && lim > a->f24) {
+    if (hit != 0 && a->f24 < lim) {
       a->f24 = lim;
     }
     obj->p138->f24 = obj->p138->f24 + g_unk00a95fe0;
     a = obj->p138;
     if (a->f24 < 1.0f) {
-      f32 q =
-          (f32)(1.0 -
+      q = (f32)(1.0 -
                 (NuSinApprox(0x4000 - (i32)(a->f24 * -32768.0)) + 1.0) * 0.5);
       q = (f32)(q * 0.25);
       g_unk009c61f4 = SeekLinearF(g_unk009c61f4, 0.0f, q);
     } else if (a->f24 < 2.0f) {
-      f32 q = (f32)(a->f24 - 1.0);
+      q = (f32)(a->f24 - 1.0);
       q = (f32)(NuSinApprox((i32)(q * 16384.0 + 32768.0) + 0x4000) + 1.0);
       g_unk009c61ec =
           g_unk009c61ec +
@@ -297,8 +296,8 @@ void FUN_00478900(Unk478900Obj *obj) {
           g_unk009c61f0 +
           ((f32) - (slot / g_unk0093d784) * g_unk0093d778 - g_unk009c61f0) * q;
     } else if (a->f24 < 2.1f && !(obj->flagsbc & 2)) {
-      f32 q = (f32)(a->f24 - 2.0);
-      q = (f32)(1.0 - q / 0.1);
+      q = (f32)(a->f24 - 2.0);
+      q = (f32)(1.0 - q / 0.1f);
       q = NuSinApprox((i32)(q * 16384.0 + 49152.0) + 0x4000);
       g_unk009c61ec =
           g_unk009c61ec +
@@ -306,10 +305,10 @@ void FUN_00478900(Unk478900Obj *obj) {
       g_unk009c61f0 =
           g_unk009c61f0 +
           ((f32) - (slot / g_unk0093d784) * g_unk0093d778 - g_unk009c61f0) * q;
-    } else if (a->f24 < 2.1f && !(obj->flagsbc & 2)) {
-      f32 q = (f32)(a->f24 - 2.1);
+    } else if (a->f24 < lim && !(obj->flagsbc & 2)) {
+      q = (f32)(a->f24 - 2.1f);
       if (g_unk0093d780 == 1.1f) {
-        a->f24 = 1.1f;
+        a->f24 = lim;
         return;
       }
       q = (f32)(1.0 - (NuSinApprox(0x4000 - (i32)(q * -32768.0)) + 1.0) * 0.5);
