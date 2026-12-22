@@ -677,63 +677,61 @@ extern JObj *g_ab3984;
 extern i32 g_9cb0c0;
 extern "C" f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
+static __inline f32 Unk4b8940Short(f32 a, f32 b) {
+  f32 low = a - b;
+  if (low < b) {
+    return b - low;
+  }
+  return 0.0f;
+}
+
 // STUB: LEGOBATMAN 0x004b8940
 f32 FUN_004b8940(JObj *o, f32 *out) {
   f32 v;
-  f32 t;
-  f32 r;
-  f32 lo;
-  f32 hi;
-  f32 d;
-  f32 f;
-  f32 g;
-  f32 h;
   if (o->hover_height_override != 1000000000.0) {
     v = o->hover_height_override;
-  } else if (0.0f != ((LEVELDATA_s *)WORLD->p12c)->hover_height) {
-    v = ((LEVELDATA_s *)WORLD->p12c)->hover_height;
   } else {
-    v = o->character_data->game_character->unknown_bc;
-  }
-  if (g_aca584 == 0 || (g_ab3980 != 0 && (g_ab3980->flags_130c & 0x20)) ||
-      (g_ab3984 != 0 && (g_ab3984->flags_130c & 0x20))) {
-    if (out != 0) {
-      *out = 0.0f;
+    if (((LEVELDATA_s *)WORLD->p12c)->hover_height != 0.0f) {
+      v = ((LEVELDATA_s *)WORLD->p12c)->hover_height;
+    } else {
+      v = o->character_data->game_character->unknown_bc;
     }
-    g_9cb0c0 = 0;
-    return v;
   }
-  JObj *a = g_ab3960;
-  JObj *b = g_ab3964;
-  t = (b->unknown_1e0 + a->unknown_1e0) * (f32)0.6f;
-  r = b->unknown_1dc + a->unknown_1dc;
-  hi = r * 3.0;
-  lo = r * r;
-  hi = hi * hi;
-  d = NuVecXZDistSqr(&a->position, &b->position, 0);
-  if (d < lo) {
-    f = 1.0f;
-  } else if (hi > d) {
-    f = 1.0f - (d - lo) / (hi - lo);
-  } else {
-    f = 0.0f;
-  }
-  g = f * t;
-  f32 w = v - g;
-  h = w > g ? 0.0f : g - w;
-  if (o == g_ab3960) {
-    v = v + g;
-    if (out != 0) {
-      *out = g;
+  if (g_aca584 != 0 && !(g_ab3980 != 0 && (g_ab3980->flags_130c & 0x20)) &&
+      !(g_ab3984 != 0 && (g_ab3984->flags_130c & 0x20))) {
+    f32 t = (g_ab3960->unknown_1e0 + g_ab3964->unknown_1e0) * (f32)0.6f;
+    f32 r = g_ab3960->unknown_1dc + g_ab3964->unknown_1dc;
+    f32 hi = r * 3.0;
+    r = r * r;
+    hi = hi * hi;
+    f32 d = NuVecXZDistSqr(&g_ab3960->position, &g_ab3964->position, 0);
+    f32 f;
+    if (d < r) {
+      f = 1.0f;
+    } else if (d < hi) {
+      f = 1.0f - (d - r) / (hi - r);
+    } else {
+      f = 0.0f;
     }
-  } else {
-    v = w;
-    if (out != 0) {
-      *out = -g;
+    t *= f;
+    f32 h = Unk4b8940Short(v, t);
+    if (o == g_ab3960) {
+      v = v + t;
+      if (out != 0) {
+        *out = t;
+      }
+    } else {
+      v = v - t;
+      if (out != 0) {
+        *out = -t;
+      }
     }
+    v = h + v;
+  } else if (out != 0) {
+    *out = 0.0f;
   }
   g_9cb0c0 = 0;
-  return h + v;
+  return v;
 }
 
 struct Unk4b9810Obj {
@@ -2156,7 +2154,7 @@ struct JHeld {
   u32 flags_14; // 0x14
 };
 
-// STUB: LEGOBATMAN 0x004be180
+// FUNCTION: LEGOBATMAN 0x004be180
 void FUN_004be180(JObj *object, numtx_s *m) {
   switch ((i8)object->character_context) {
   case 0x36: {
@@ -2188,15 +2186,13 @@ void FUN_004be180(JObj *object, numtx_s *m) {
     f32 s1 = NuSinApprox(0x4000 - (i32)(t * -32768.0));
     i32 a = (i32)((1.0 - (s1 + 1.0) * 0.5) * 32768.0);
     NuMtxPreRotateY(m, a);
-    i32 b = (i32)(t * -32768.0);
-    f32 s2 = NuSinApprox(0x4000 - b);
-    f32 mag;
-    *(u32 *)&mag = *(u32 *)&s2 & 0x7fffffff;
+    f32 u = t;
+    f32 mag = NuFabs(NuSinApprox(0x4000 - (i32)(u * -32768.0)));
     FUN_00686340(m, (i32)((1.0 - mag) * 5461.0));
     return;
   }
   case 0x3a: {
-    f32 t = 1.0f - object->context_timer / object->context_duration;
+    f64 t = 1.0f - object->context_timer / object->context_duration;
     i32 a;
     if (object->character_data->game_character->flags_14c & 0x8000) {
       f32 s = NuSinApprox(0x4000 - (i32)(t * -65536.0));
