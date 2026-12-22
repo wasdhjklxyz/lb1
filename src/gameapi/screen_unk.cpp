@@ -621,27 +621,29 @@ extern i32 CUTSTOPGAME;
 // GLOBAL: LEGOBATMAN 0x00a97c00
 GameFog_unk GameFogOld;
 // GLOBAL: LEGOBATMAN 0x00a97c60
-GameFog_unk GameFogNew;
+static GameFog_unk GameFogNew;
 // GLOBAL: LEGOBATMAN 0x00a97ca0
 GameFog_unk GameFog;
 // GLOBAL: LEGOBATMAN 0x00a97c40
 extern f32 dof_fstop;
 // GLOBAL: LEGOBATMAN 0x0095f840
-extern f32 GameFogDefaultFStop;
+static f32 GameFogDefaultFStop = 22.0f;
 extern struct nucamera_s *pNuCam;
 
 // from saga-pc legoapi/screen.cpp
-// STUB: LEGOBATMAN 0x005a4850
+// FUNCTION: LEGOBATMAN 0x005a4850
 void GameFog_Update(FogWorld_unk *world) {
   FogSet_unk *previous = (FogSet_unk *)GameFogSet;
   FogSet_unk *fog;
+  f32 blend;
   if (world->rtl_set != NULL &&
       !(CUTSTOPGAME != 0 && g_unk00acb71c != NULL &&
-        (((FogCutStop_unk *)g_unk00acb71c)->flags & 4) != 0))
+        (((FogCutStop_unk *)g_unk00acb71c)->flags & 4) != 0)) {
     fog = (FogSet_unk *)rtlFindNearestLight(world->rtl_set,
                                             (NUVEC *)((char *)pNuCam + 0x30));
-  else
+  } else {
     fog = NULL;
+  }
   GameFogSet = fog;
   if (GameFogSnap == 0 && fog != previous) {
     GameFogTime = 0.0f;
@@ -705,13 +707,12 @@ void GameFog_Update(FogWorld_unk *world) {
     if (GameFogTime >= GameFogDuration) {
       GameFog = GameFogNew;
     } else {
-      f32 blend =
-          (f32)(1.0 -
-                ((f64)NuSinApprox(
-                     (i32)((f64)(GameFogTime / GameFogDuration) * 32768.0) +
-                     0x4000) +
-                 1.0) *
-                    0.5);
+      blend = (f32)(1.0 -
+                    ((f64)NuSinApprox(
+                         (i32)((f64)(GameFogTime / GameFogDuration) * 32768.0) +
+                         0x4000) +
+                     1.0) *
+                        0.5);
       GameFog.colour_channels[0] =
           GameFogOld.colour_channels[0] +
           (GameFogNew.colour_channels[0] - GameFogOld.colour_channels[0]) *
