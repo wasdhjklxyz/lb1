@@ -120,6 +120,18 @@ struct StdString {
   StdString &assign(const char *s, u32 n);
   StdString &FUN_006a0190(const StdString &s, u32 off, u32 n);
   void FUN_0069f110(u32 n, u32 keep);
+
+  // Inlined xstring helpers of FUN_0069f110.
+  char *Myptr() { return cap >= 16 ? u.ptr : u.buf; }
+  static void Assign(char &left, const char &right) { left = right; }
+  void Eos(u32 n) { Assign(Myptr()[size = n], char()); }
+  void Tidy(bool built, u32 newsize = 0) {
+    if (built && cap >= 16) {
+      operator delete(u.ptr);
+    }
+    cap = 15;
+    Eos(newsize);
+  }
 };
 
 void operator delete(void *p);
@@ -474,26 +486,17 @@ void StdString::FUN_0069f110(u32 n, u32 keep) {
     try {
       p = std::_Allocate<char>(newres + 1, 0);
     } catch (...) {
-      if (cap >= 16) {
-        operator delete(u.ptr);
-      }
-      cap = 15;
-      size = 0;
-      u.buf[0] = 0;
+      Tidy(true);
       throw;
     }
   }
   if (keep > 0) {
-    memcpy_s(p, newres + 1, cap >= 16 ? u.ptr : u.buf, keep);
+    memcpy_s(p, newres + 1, Myptr(), keep);
   }
-  if (cap >= 16) {
-    operator delete(u.ptr);
-  }
-  u.buf[0] = 0;
+  Tidy(true);
   u.ptr = p;
   cap = newres;
-  size = keep;
-  (cap >= 16 ? p : u.buf)[keep] = 0;
+  Eos(keep);
 }
 
 // FUNCTION: LEGOBATMAN 0x0069f2a0
