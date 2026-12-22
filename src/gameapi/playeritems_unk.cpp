@@ -74,7 +74,8 @@ struct Unk5edb70B {
 };
 
 // FUNCTION: LEGOBATMAN 0x005edb70
-static u32 PlayerItems_CombineFlags(Unk5edb70A *a, Unk5edb70B *b) {
+static __declspec(noinline) u32 PlayerItems_CombineFlags(Unk5edb70A *a,
+                                                         Unk5edb70B *b) {
   u32 r = 0;
   if (a)
     r = a->f6;
@@ -849,16 +850,20 @@ struct Unk5f08a0Obj {
   Unk5f08a0Type *type;
 };
 void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+static __inline f32 PlayerItems_Fdiv(f32 a, f32 b) {
+  if (a == 0.0f || b == 0.0f)
+    return 0.0f;
+  return a / b;
+}
 static f32 NuSinApprox(i32 angle);
 
-// STUB: LEGOBATMAN 0x005f08a0
+// FUNCTION: LEGOBATMAN 0x005f08a0
 void FUN_005f08a0(Unk5f08a0Obj *o) {
   nuvec_s d;
   nuvec_s w;
   nuvec_s v;
   NuVecSub(&d, &o->src, &o->dst);
-  f32 m = NuVecMag(&d);
-  f32 t = g_unk00962158 / m;
+  f32 t = NuVecMag(&d) / g_unk00962158;
   if (o->fc > t) {
     if (o->type != 0) {
       if (o->kind == 3) {
@@ -906,30 +911,12 @@ void FUN_005f08a0(Unk5f08a0Obj *o) {
   } else {
     NuMtxSetRotationX((numtx_s *)o, ((i32)(o->fc * g_unk0096215c) << 16) / 360);
   }
-  o->pos.x = u + o->dst.x;
+  o->pos.x = w.x + o->dst.x;
   o->pos.y = o->dst.y + w.y;
   o->pos.z = o->dst.z + w.z;
-  f32 dx = o->pos.x - o->prev.x;
-  f32 dy = o->pos.y - o->prev.y;
-  f32 dz = o->pos.z - o->prev.z;
-  f32 qx = 0.0f;
-  if (dx != 0.0f) {
-    if (FRAMETIME != 0.0f)
-      qx = dx / FRAMETIME;
-  }
-  o->vel.x = qx;
-  f32 qy = 0.0f;
-  if (dy != 0.0f) {
-    if (FRAMETIME != 0.0f)
-      qy = dy / FRAMETIME;
-  }
-  o->vel.y = qy;
-  f32 qz = 0.0f;
-  if (dz != 0.0f) {
-    if (FRAMETIME != 0.0f)
-      qz = dz / FRAMETIME;
-  }
-  o->vel.z = qz;
+  o->vel.x = PlayerItems_Fdiv(o->pos.x - o->prev.x, FRAMETIME);
+  o->vel.y = PlayerItems_Fdiv(o->pos.y - o->prev.y, FRAMETIME);
+  o->vel.z = PlayerItems_Fdiv(o->pos.z - o->prev.z, FRAMETIME);
 }
 struct Unk5f0ec0Pad;
 void NewBuzzFrames(Unk5f0ec0Pad *pad, i32 frames, i32 unused);
