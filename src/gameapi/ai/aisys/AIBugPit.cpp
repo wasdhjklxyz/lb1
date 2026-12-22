@@ -7820,7 +7820,8 @@ void BugPitProcNode::FUN_006bd2c0(void *owner, float f, void *sp) {
   } else {
     best = d2;
   }
-  short diff = (short)((u16)NuAtan2D(d.x, d.z) - yaw);
+  u16 ang = NuAtan2D(d.x, d.z);
+  short diff = (u16)(ang - yaw);
   float k;
   if (diff > 0x1555) {
     k = 65536.0f;
@@ -7834,15 +7835,14 @@ void BugPitProcNode::FUN_006bd2c0(void *owner, float f, void *sp) {
   yaw += (short)(k * f);
   BugPitDrawMtx mtx;
   NuMtxSetRotationY(&mtx, yaw + 0x8000);
-  AIVec t;
   AIVec v;
   if (flag != 0) {
-    t.x = f * mtx.m[8];
-    t.y = mtx.m[9] * f;
-    t.z = f * mtx.m[10];
-    v.x = t.x * 3.0;
-    v.y = t.y * 3.0;
-    v.z = t.z * 3.0;
+    d.x = f * mtx.m[8];
+    d.y = mtx.m[9] * f;
+    d.z = f * mtx.m[10];
+    v.x = d.x * 3.0;
+    v.y = d.y * 3.0;
+    v.z = d.z * 3.0;
   } else {
     v.x = f * mtx.m[8];
     v.y = mtx.m[9] * f;
@@ -8417,7 +8417,16 @@ struct BugPitData {
                           struct nugscn_s **scenes, i32 count);
 };
 
-// STUB: LEGOBATMAN 0x006be180
+struct BugPitDensityGrid : BugPitGrid32Full {
+  BugPitDensityGrid(f32 cell, const AIVec *a, const AIVec *b, char clampFlag)
+      : BugPitGrid32Full(cell, a, b, clampFlag) {}
+};
+struct BugPitSplatterGrid : BugPitGrid48Full {
+  BugPitSplatterGrid(f32 cell, const AIVec *a, const AIVec *b, char clampFlag)
+      : BugPitGrid48Full(cell, a, b, clampFlag) {}
+};
+
+// FUNCTION: LEGOBATMAN 0x006be180
 void BugPitData::Init(struct biospline_s *sp, f32 densityCell, f32 splatterCell,
                       char *names, i32 a18, f32 a1c, f32 a20, f32 lvl, f32 a28,
                       f32 a2c, f32 a30, i32 noLevel, struct nugscn_s **scenes,
@@ -8429,20 +8438,20 @@ void BugPitData::Init(struct biospline_s *sp, f32 densityCell, f32 splatterCell,
   f32 *s = (f32 *)sp;
   level = s[9];
   if (lvl != -1000.0) {
-    AIVec pos;
+    AIVec origin;
+    origin.x = s[8] + 0.0f;
+    origin.y = s[9] + 1.0;
+    origin.z = 0.0f + s[10];
     AIVec dir;
-    AIVec hit;
-    AIVec res;
-    pos.x = s[8] + 0.0f;
-    pos.y = s[9] + 1.0;
-    pos.z = 0.0f + s[10];
     dir.x = 0.0f;
     dir.y = -1.0f;
     dir.z = 0.0f;
-    hit = dir;
-    if (NewRayCast((BugPitV3 *)&pos, (BugPitV3 *)&hit, 4.0f, 0)) {
-      NuVecAdd((BugPitV3 *)&res, (BugPitV3 *)&pos, (BugPitV3 *)&hit);
-      level = res.y + lvl;
+    BugPitV3 d2 = *(BugPitV3 *)&dir;
+    BugPitV3 o2 = *(BugPitV3 *)&origin;
+    BugPitV3 r;
+    if (NewRayCast(&o2, &d2, 4.0f, 0)) {
+      NuVecAdd(&r, &o2, &d2);
+      level = r.y + lvl;
     }
   }
   v[0] = s[8];
@@ -8458,13 +8467,14 @@ void BugPitData::Init(struct biospline_s *sp, f32 densityCell, f32 splatterCell,
   f_110 = a30;
   f_100 = a1c;
   f_104 = a20;
-  density = new BugPitGrid32Full(densityCell, (AIVec *)sp, (AIVec *)(s + 4), 1);
+  density =
+      new BugPitDensityGrid(densityCell, (AIVec *)sp, (AIVec *)(s + 4), 1);
   if (density == 0) {
     return;
   }
   ((BugPitInitObj *)this)->FUN_006bd840(a40);
   splatter =
-      new BugPitGrid48Full(splatterCell, (AIVec *)sp, (AIVec *)(s + 4), 1);
+      new BugPitSplatterGrid(splatterCell, (AIVec *)sp, (AIVec *)(s + 4), 1);
   if (splatter == 0) {
     return;
   }
