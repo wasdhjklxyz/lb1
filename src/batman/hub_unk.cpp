@@ -4372,7 +4372,7 @@ struct Unk49e860Vec4 {
   }
 };
 
-// STUB: LEGOBATMAN 0x0049e860
+// FUNCTION: LEGOBATMAN 0x0049e860
 void FUN_0049e860(i32 mode) {
   if (g_unk00936940 != -1) {
     FUN_00401370(mode);
@@ -4390,35 +4390,34 @@ void FUN_0049e860(i32 mode) {
     memcpy(m, dm, 64);
     NUVEC4 *tail = (NUVEC4 *)&m[12];
     *tail = g_unk0093f630;
-    __declspec(align(16)) NUVEC4 src =
-        mode == 2 ? g_unk0093f600 : g_unk0093f5e0;
+    NUVEC4 src = i == 2 ? g_unk0093f600 : g_unk0093f5e0;
     NUVEC4 out;
     NuVecMtxTransform((nuvec_s *)&out, (nuvec_s *)&src, (numtx_s *)m);
-    NUVEC4 t;
-    t.x = out.x;
-    t.y = out.y;
-    t.z = out.z;
-    t.w = out.w;
-    NuVecNorm((nuvec_s *)&t, (nuvec_s *)&t);
-    t.w = 1.0f;
-    i32 a = (i16)(0x4000 - NuASin(t.x));
-    i32 sign = t.w < 0.0f ? 1 : -1;
-    i32 yaw = sign * a + ((mode >= 2) - 1 & 0x8000);
-    slots[i].obj->u246 = (u16)yaw;
-    slots[i].obj->facing_angle = (i16)yaw;
-    slots[i].obj->yaw58 = (u16)yaw;
+    NuVec4Copy(&src.x, &out.x);
+    NuVecNorm((nuvec_s *)&src, (nuvec_s *)&src);
+    src.w = 1.0f;
+    i32 a = (i16)(0x4000 - ((i16 (*)(f32))NuASin)(src.x));
+    i32 yaw = (src.z < 0.0f ? 1 : -1) * a + (i >= 2 ? 0 : 0x8000);
+    slots[i].obj->u246 = yaw;
+    slots[i].obj->facing_angle = yaw;
+    slots[i].obj->yaw58 = yaw;
     static Unk49e860Vec4 offs[3] = {Unk49e860Vec4(0.0f, -0.15f, -0.45f, 1.0f),
                                     Unk49e860Vec4(0.0f, -0.25f, 0.15f, 1.0f),
                                     Unk49e860Vec4(0.1f, -0.1f, -0.65f, 1.0f)};
     NuMtxCopyInline(m, (f32 *)&vumtx_identity);
     FUN_00492720((nuvec_s *)m, yaw);
-    f32 v2[4];
-    NuVecMtxTransform((nuvec_s *)v2, (nuvec_s *)&offs[i], (numtx_s *)m);
-    f32 *dmf = (f32 *)dm;
-    f32 *pos = &slots[i].obj->position.x;
-    pos[0] = v2[0] + dmf[12];
-    pos[1] = v2[1] + dmf[13];
-    pos[2] = v2[2] + dmf[14];
+    NUVEC4 off = *(NUVEC4 *)&offs[i];
+    NUVEC4 res;
+    NuVecMtxTransform((nuvec_s *)&res, (nuvec_s *)&off, (numtx_s *)m);
+    NuVec4Copy(&off.x, &res.x);
+    NUVEC4 pos;
+    pos.x = dm->m30;
+    pos.y = dm->m31;
+    pos.z = dm->m32;
+    pos.x += off.x;
+    pos.y += off.y;
+    pos.z += off.z;
+    slots[i].obj->position = *(nuvec_s *)&pos;
   }
 }
 
