@@ -9,6 +9,7 @@
 #include "../../nu2api/numath/numtx_inline_unk.h"
 #include "../gameapi_types.h"
 #include "edref_unk.h"
+#include <d3d9.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -3359,4 +3360,313 @@ Unk007a4660Entry *Unk_007a4660(const Unk007a4660Entry *key,
   }
   *found = 0;
   return first;
+}
+
+// GLOBAL: LEGOBATMAN 0x009d10c4
+extern i32 g_unk009d10c4;
+// GLOBAL: LEGOBATMAN 0x02a141a8
+extern i32 g_unk02a141a8;
+// GLOBAL: LEGOBATMAN 0x02a141b0
+extern Unk007a4660Entry g_unk02a141b0[];
+
+void BeginUnk009d58f4Section(void);
+void EndUnk009d58f4Section(void);
+extern "C" void
+PCDeviceCreateVertexDeclaration(const D3DVERTEXELEMENT9 *elements,
+                                IDirect3DVertexDeclaration9 **decl);
+
+static __forceinline void Unk007a46d0ElementSet(D3DVERTEXELEMENT9 *element,
+                                                i32 stream, i32 offset,
+                                                i32 type, i32 usage,
+                                                i32 usage_index) {
+  element->Stream = stream;
+  element->Offset = offset;
+  element->Type = type;
+  element->Method = 0;
+  element->Usage = usage;
+  element->UsageIndex = usage_index;
+}
+
+// Returns the cached vertex declaration for a vertex format descriptor,
+// building it on first use.
+// STUB: LEGOBATMAN 0x007a46d0
+i32 FUN_007a46d0(i32 a, i32 b) {
+  u32 descriptor = a;
+  i32 *stride = (i32 *)b;
+  Unk007a4660Entry key = {descriptor, 0, 0};
+  u8 found = 0;
+  Unk007a4660Entry *record =
+      Unk_007a4660(&key, g_unk02a141b0, g_unk02a141a8, &found);
+  if (!found) {
+    D3DVERTEXELEMENT9 elements[24];
+    i32 position;
+    i32 normal;
+    i32 tangent;
+    i32 binormal;
+    i32 diffuse;
+    i32 specular;
+    i32 texture_mode;
+    i32 half_texture_mode;
+    i32 weights;
+    i32 colour2;
+    i32 skinned;
+    i32 instanced;
+    i32 element_count;
+    i32 offset;
+    i32 offset1;
+    NuMemCpy(record + 1, record,
+             (g_unk02a141a8 - (record - g_unk02a141b0)) * sizeof(*record));
+    ++g_unk02a141a8;
+    if (descriptor & 0x10000000) {
+      position = 2;
+    } else {
+      position = descriptor & 1;
+    }
+    if ((descriptor & 8) != 0 || (descriptor & 0x880000) != 0) {
+      normal = 2;
+    } else {
+      normal = (descriptor >> 2) & 1;
+    }
+    if ((descriptor & 0x20) != 0 || (descriptor & 0x1000000) != 0) {
+      tangent = 2;
+    } else {
+      tangent = (descriptor >> 4) & 1;
+    }
+    if ((descriptor & 0x80) != 0 || (descriptor & 0x2000000) != 0) {
+      binormal = 2;
+    } else {
+      binormal = (descriptor >> 6) & 1;
+    }
+    diffuse = (descriptor >> 8) & 1;
+    specular = (descriptor & 0x600) != 0;
+    if ((descriptor >> 27) & 1) {
+      texture_mode = 0;
+    } else {
+      texture_mode = (descriptor >> 11) & 7;
+    }
+    if ((descriptor >> 27) & 1) {
+      half_texture_mode = (descriptor >> 11) & 7;
+    } else {
+      half_texture_mode = 0;
+    }
+    weights = (descriptor & 0x8000) ? 2 : (descriptor >> 14) & 1;
+    colour2 = (descriptor & 0x20000) ? 2 : (descriptor >> 16) & 1;
+    instanced = (descriptor >> 22) & 1;
+    skinned = (descriptor >> 26) & 1;
+    element_count = 0;
+    offset = 0;
+    offset1 = 0;
+    switch (position) {
+    case 1:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT3, D3DDECLUSAGE_POSITION, 0);
+      ++element_count;
+      offset += 12;
+      break;
+    case 2:
+      Unk007a46d0ElementSet(&elements[element_count], 1, offset,
+                            D3DDECLTYPE_FLOAT3, D3DDECLUSAGE_POSITION, 0);
+      ++element_count;
+      Unk007a46d0ElementSet(&elements[element_count], 2, offset1,
+                            D3DDECLTYPE_FLOAT3, D3DDECLUSAGE_POSITION, 1);
+      ++element_count;
+      offset1 += 12;
+      break;
+    }
+    switch (normal) {
+    case 1:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT3, D3DDECLUSAGE_NORMAL, 0);
+      ++element_count;
+      offset += 12;
+      break;
+    case 2:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_UBYTE4N, D3DDECLUSAGE_NORMAL, 0);
+      if (g_unk009d10c4 <= 1) {
+        elements[element_count].Type = D3DDECLTYPE_D3DCOLOR;
+      }
+      ++element_count;
+      offset += 4;
+      break;
+    }
+    switch (tangent) {
+    case 1:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT3, D3DDECLUSAGE_TANGENT, 0);
+      ++element_count;
+      offset += 12;
+      break;
+    case 2:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_UBYTE4N, D3DDECLUSAGE_TANGENT, 0);
+      if (g_unk009d10c4 <= 1) {
+        elements[element_count].Type = D3DDECLTYPE_D3DCOLOR;
+      }
+      ++element_count;
+      offset += 4;
+      break;
+    }
+    switch (binormal) {
+    case 1:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT3, D3DDECLUSAGE_TANGENT, 1);
+      ++element_count;
+      offset += 12;
+      break;
+    case 2:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_UBYTE4N, D3DDECLUSAGE_TANGENT, 1);
+      if (g_unk009d10c4 <= 1) {
+        elements[element_count].Type = D3DDECLTYPE_D3DCOLOR;
+      }
+      ++element_count;
+      offset += 4;
+      break;
+    }
+    if (diffuse) {
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_D3DCOLOR, D3DDECLUSAGE_COLOR, 0);
+      ++element_count;
+      offset += 4;
+    }
+    if (specular) {
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_D3DCOLOR, D3DDECLUSAGE_COLOR, 1);
+      ++element_count;
+      offset += 4;
+    }
+    switch (texture_mode) {
+    case 1:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT2, D3DDECLUSAGE_TEXCOORD, 0);
+      ++element_count;
+      offset += 8;
+      break;
+    case 2:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT4, D3DDECLUSAGE_TEXCOORD, 0);
+      ++element_count;
+      offset += 16;
+      break;
+    case 3:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT4, D3DDECLUSAGE_TEXCOORD, 0);
+      ++element_count;
+      offset += 16;
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT2, D3DDECLUSAGE_TEXCOORD, 1);
+      ++element_count;
+      offset += 8;
+      break;
+    case 4:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT4, D3DDECLUSAGE_TEXCOORD, 0);
+      ++element_count;
+      offset += 16;
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT4, D3DDECLUSAGE_TEXCOORD, 1);
+      ++element_count;
+      offset += 16;
+      break;
+    }
+    switch (half_texture_mode) {
+    case 1:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT16_2, D3DDECLUSAGE_TEXCOORD, 0);
+      ++element_count;
+      offset += 4;
+      break;
+    case 2:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT16_4, D3DDECLUSAGE_TEXCOORD, 0);
+      ++element_count;
+      offset += 8;
+      break;
+    case 3:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT16_4, D3DDECLUSAGE_TEXCOORD, 0);
+      ++element_count;
+      offset += 8;
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT16_2, D3DDECLUSAGE_TEXCOORD, 1);
+      ++element_count;
+      offset += 4;
+      break;
+    case 4:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT16_4, D3DDECLUSAGE_TEXCOORD, 0);
+      ++element_count;
+      offset += 8;
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT16_4, D3DDECLUSAGE_TEXCOORD, 1);
+      ++element_count;
+      offset += 8;
+      break;
+    }
+    switch (weights) {
+    case 1:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT2, D3DDECLUSAGE_BLENDWEIGHT, 0);
+      ++element_count;
+      offset += 8;
+      break;
+    case 2:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_UBYTE4N, D3DDECLUSAGE_BLENDWEIGHT, 0);
+      if (g_unk009d10c4 <= 1) {
+        elements[element_count].Type = D3DDECLTYPE_D3DCOLOR;
+      }
+      ++element_count;
+      offset += 4;
+      break;
+    }
+    switch (colour2) {
+    case 1:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_FLOAT3, D3DDECLUSAGE_BLENDINDICES, 0);
+      ++element_count;
+      offset += 12;
+      break;
+    case 2:
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_UBYTE4, D3DDECLUSAGE_BLENDINDICES, 0);
+      if (g_unk009d10c4 <= 1) {
+        elements[element_count].Type = D3DDECLTYPE_D3DCOLOR;
+      }
+      ++element_count;
+      offset += 4;
+      break;
+    }
+    if (skinned) {
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_UBYTE4N, D3DDECLUSAGE_TEXCOORD, 6);
+      if (g_unk009d10c4 <= 1) {
+        elements[element_count].Type = D3DDECLTYPE_D3DCOLOR;
+      }
+      ++element_count;
+      offset += 4;
+      Unk007a46d0ElementSet(&elements[element_count], 0, offset,
+                            D3DDECLTYPE_D3DCOLOR, D3DDECLUSAGE_TEXCOORD, 7);
+      ++element_count;
+      offset += 4;
+    }
+    if (instanced == 1) {
+      Unk007a46d0ElementSet(&elements[element_count], 1, offset1,
+                            D3DDECLTYPE_FLOAT3, D3DDECLUSAGE_POSITION, 1);
+      ++element_count;
+    }
+    Unk007a46d0ElementSet(&elements[element_count], 0xff, 0, D3DDECLTYPE_UNUSED,
+                          0, 0);
+    record->key = descriptor;
+    BeginUnk009d58f4Section();
+    PCDeviceCreateVertexDeclaration(
+        elements, (IDirect3DVertexDeclaration9 **)&record->unknown_04);
+    EndUnk009d58f4Section();
+    record->unknown_08 = offset;
+  }
+  if (stride != NULL) {
+    *stride = record->unknown_08;
+  }
+  return record->unknown_04;
 }
