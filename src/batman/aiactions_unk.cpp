@@ -4502,27 +4502,26 @@ void FUN_00470ae0(i32 a, NULISTHDR *list) {
   }
 }
 
-// STUB: LEGOBATMAN 0x004717b0
-// original keeps `target` in the dead `packet` home slot and `stun_flags` in
-// a local; this form allocates them the other way round (edi/esi swapped too)
+// FUNCTION: LEGOBATMAN 0x004717b0
 i32 Action_StunOpponent(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                         AIPACKET_s *packet, char **args, int argc, int flags,
                         f32 time) {
+  i32 stun_flags = 0;
   f32 stun_time = 5.0f;
   GameObject_s *self = packet->pd0->obj;
   GameObject_s *target = packet->pe4->obj;
-  i32 stun_flags = 0;
   char *s;
   i32 i;
-  for (i = 0; i < argc; i++) {
-    if ((s = NuStrIStr(args[i], "stun_time")))
-      stun_time =
-          AIParamToFloatEx(packet, process, s + NuStrLen("stun_time") + 1);
-    else if (NuStrIStr(args[i], "stun_player"))
-      stun_flags |= 0x80000;
-    else if (NuStrIStr(args[i], "nearest"))
-      target = packet->pd4->obj;
-  }
+  if (argc > 0)
+    for (i = 0; i < argc; i++) {
+      if ((s = NuStrIStr(args[i], "stun_time")) != NULL) {
+        s += NuStrLen("stun_time") + 1;
+        stun_time = AIParamToFloatEx(packet, process, s);
+      } else if (NuStrIStr(args[i], "stun_player"))
+        stun_flags |= 0x80000;
+      else if (NuStrIStr(args[i], "nearest"))
+        target = packet->pd4->obj;
+    }
   StunGameObject(target, self, stun_time, stun_flags);
   return 1;
 }
@@ -6939,9 +6938,7 @@ i32 Action_SetAIOverrideControl(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 1;
 }
 
-// STUB: LEGOBATMAN 0x00455b90
-// original keeps a separate epilogue after the locator branch and puts
-// object in ebx / args in edi; ours merges and swaps them (3 tries)
+// FUNCTION: LEGOBATMAN 0x00455b90
 i32 Action_SetLastSafePathPos(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                               AIPACKET_s *packet, char **args, int argc,
                               int flags, f32 time) {
@@ -6971,9 +6968,7 @@ i32 Action_SetLastSafePathPos(AISYS_s *sys, AISCRIPTPROCESS_s *process,
     if (locator != NULL) {
       object->respawn_pos = *(nuvec_s *)(locator + 0x10);
       object->last_safe_pos = *(nuvec_s *)(locator + 0x10);
-      return 1;
-    }
-    if (object != NULL) {
+    } else if (object != NULL) {
       object->respawn_pos = object->pos5c;
       object->last_safe_pos = object->pos5c;
     }
@@ -9890,11 +9885,7 @@ struct SPECIALROUTE_s {
   unsigned __int64 saved_users; // 0x20
 };
 
-SPECIALROUTE_s *AISysFindRouteByName(AISYS_s *sys, char *name, i32 *index);
-
-// STUB: LEGOBATMAN 0x00473e40
-// prologue pushes all four registers before the locals are zeroed and the
-// object loops keep `index` in ecx; ours differs (3 tries)
+// FUNCTION: LEGOBATMAN 0x00473e40
 i32 Action_ChangeSpecialRoute(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                               AIPACKET_s *packet, char **args, int argc,
                               int flags, f32 time) {
@@ -9902,39 +9893,39 @@ i32 Action_ChangeSpecialRoute(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   i32 clear = 0;
   i32 restore = 0;
   SPECIALROUTE_s *route = 0;
-  if (argc > 0) {
+  if (argc > 0)
     for (i32 i = 0; i < argc; i++) {
       char *s = NuStrIStr(args[i], "route_name=");
       if (s != 0) {
         s += NuStrLen("route_name=");
-        route = AISysFindRouteByName(sys, s, &index);
+        route = (SPECIALROUTE_s *)Unk_FindEntryByName((Unk473da0Obj *)sys, s,
+                                                      &index);
       } else if (NuStrIStr(args[i], "clear_users") != 0) {
         clear = 1;
       } else if (NuStrIStr(args[i], "restore_users") != 0) {
         restore = 1;
       }
     }
-    if (route != 0) {
-      if (clear != 0) {
-        route->users = 0;
-        for (i32 j = 0; j < HIGHGAMEOBJECT; j++) {
-          if ((Obj[j].flags1fc & 1) != 0 && (Obj[j].flags1fc & 0x1000) != 0) {
-            Unk_GameObject4 **p = &Obj[j].p4;
-            (*p)->route_mask &= ~(1 << index);
-            if ((*p)->route != 0xff && (*p)->route == index)
-              (*p)->route = 0xff;
-          }
-        }
-      } else if (restore != 0) {
-        if ((route->saved_users & 0x8000000000000000) != 0)
-          route->users = (unsigned __int64)-1;
-        else
-          route->users = route->saved_users;
-        for (i32 j = 0; j < HIGHGAMEOBJECT; j++) {
-          if ((Obj[j].flags1fc & 1) != 0 && (Obj[j].flags1fc & 0x1000) != 0)
-            Obj[j].p4->route_mask |= 1 << index;
-        }
+  if (route == 0)
+    return 1;
+  if (clear != 0) {
+    route->users = 0;
+    for (i32 j = 0; j < HIGHGAMEOBJECT; j++) {
+      GameObject_s *o = &Obj[j];
+      if ((o->flags1fc & 1) != 0 && (o->flags1fc & 0x1000) != 0) {
+        o->p4->route_mask &= ~(1 << index);
+        if (o->p4->route != 0xff && o->p4->route == index)
+          o->p4->route = 0xff;
       }
+    }
+  } else if (restore != 0) {
+    if ((route->saved_users & 0x8000000000000000) != 0)
+      route->users = (unsigned __int64)-1;
+    else
+      route->users = route->saved_users;
+    for (i32 j = 0; j < HIGHGAMEOBJECT; j++) {
+      if ((Obj[j].flags1fc & 1) != 0 && (Obj[j].flags1fc & 0x1000) != 0)
+        Obj[j].p4->route_mask |= 1 << index;
     }
   }
   return 1;
