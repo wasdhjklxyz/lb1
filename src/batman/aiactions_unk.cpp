@@ -6775,20 +6775,20 @@ i32 Action_BlowupSuperCarryItem(AISYS_s *sys, AISCRIPTPROCESS_s *process,
 void Unk_00664c20(char *o, i32 a, i32 *p);
 extern i16 g_unk00961b0c;
 
-// STUB: LEGOBATMAN 0x00471d90
+// FUNCTION: LEGOBATMAN 0x00471d90
 i32 Unk00471d90(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
                 char **args, int argc, int flags, f32 time) {
   nuvec_s pos = v000;
-  i32 i = 0;
   i32 have_pos = 0;
   GIZMOBLOWUP_s *blowup = 0;
   f32 best;
   nuvec_s d;
+  i32 i = 0;
   if (packet == 0 || packet->pd0 == 0 || packet->pd0->obj == 0)
     return 1;
   if (flags != 0) {
     GameObject_s *obj = packet->pd0->obj;
-    if (0 < argc) {
+    if (argc != 0 && argc > 0) {
       do {
         char *s = NuStrIStr(args[i], "blowup_name=");
         if (s != 0) {
@@ -6822,7 +6822,7 @@ i32 Unk00471d90(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
                   }
                 }
                 pp++;
-              } while ((i32)pp < 0xab3980);
+              } while ((i32)pp < (i32)&Player[8]);
               if (nearest != 0) {
                 pos = nearest->v80;
                 have_pos = 1;
@@ -6842,9 +6842,9 @@ i32 Unk00471d90(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
     if (obj == 0 || blowup == 0)
       return 1;
     f32 dist = NuVecDistSqr((nuvec_s *)((u8 *)blowup + 0x40), &obj->v80, &d);
-    f64 reach = obj->radius + 0.35;
+    f64 reach = obj->radius + 0.35f;
     f32 r2 = reach * reach;
-    if (r2 <= dist)
+    if (!(dist < r2))
       return 1;
     process->action_timer =
         AnimDuration(obj->type15b0, g_unk00961b0c, 0.0f, 0.0f, 1);
@@ -6853,10 +6853,10 @@ i32 Unk00471d90(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
     else
       Unk_00664c20((char *)obj, (i32)blowup, 0);
   }
-  if (0.0f < process->action_timer) {
-    time = process->action_timer - time;
-    process->action_timer = time;
-    if (time <= 0.0f) {
+  if (process->action_timer > 0.0f) {
+    f32 t = process->action_timer - time;
+    process->action_timer = t;
+    if (t <= 0.0f) {
       process->action_timer = 0.0f;
       return 1;
     }
