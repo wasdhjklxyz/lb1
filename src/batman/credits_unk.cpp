@@ -3,6 +3,7 @@
 #include "../gameapi/gameapi_types.h"
 #include "../nu2api/nu3d/nucamera.h"
 #include "../nu2api/nu3d/nuspecial.h"
+#include "../nu2api/nucore/nulist.h"
 #include "../nu2api/nucore/numem.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nuinline_unk.h"
@@ -3316,3 +3317,469 @@ void FUN_004abda0(void) {
   g_unk009c6238 = 0;
   g_unk00aca8c8 = 1;
 }
+
+struct AntVari_s;
+struct BDWORLD_s;
+struct BTWorld_s;
+struct CSWORLD;
+struct CS_WORLDINFO_s;
+struct CUTSYS;
+struct FUN_00632110_ctx;
+struct GIZFLOW;
+struct GIZFLOW_s;
+struct HubMkWorld;
+struct IdListInit;
+struct MiniKitCollection00647430;
+struct MiniKitWorld;
+struct Owner004316f0;
+struct RtlDirectionEntry;
+struct SOCKSYS;
+struct SockSysBlock;
+struct Sys004316f0;
+struct TWorldView;
+struct Unk005a4620Obj;
+struct Unk5e20e0Buf;
+struct World0060ea60;
+struct APIOBJECTSYS_s;
+struct nufpcomjmp_s;
+struct GAMEANIMSYS_s;
+typedef struct WORLDINFO_s WORLDINFO;
+struct MINIKIT {
+  nugscn_s *gscn; // 0x00
+  u8 pad4[0x18 - 4];
+};
+
+class LightningManager {
+public:
+  static void Lightning_Configure(WORLDINFO_s *world, char *buffer);
+};
+class InteractiveDisplayManager {
+public:
+  static void InitializeLevel(WORLDINFO_s *world);
+};
+
+// GLOBAL: LEGOBATMAN 0x00aa0568
+extern char ConfigBuffer[];
+// GLOBAL: LEGOBATMAN 0x00aca8cc
+extern nufpcomjmp_s *g_unk_00aca8cc;
+// GLOBAL: LEGOBATMAN 0x009ca9a0
+extern char g_unk009ca9a0[];
+// GLOBAL: LEGOBATMAN 0x0093a4d0
+extern char *g_unk0093a4d0[];
+// GLOBAL: LEGOBATMAN 0x00acb820
+extern i32 CHARCOUNT;
+// GLOBAL: LEGOBATMAN 0x009363bc
+extern i16 g_unk009363bc;
+// GLOBAL: LEGOBATMAN 0x009364e8
+extern i16 g_unk009364e8;
+// GLOBAL: LEGOBATMAN 0x00936480
+extern i16 g_unk00936480;
+// GLOBAL: LEGOBATMAN 0x0093647c
+extern i16 g_unk0093647c;
+// GLOBAL: LEGOBATMAN 0x00ad12b4
+extern i32 g_unk00ad12b4;
+// GLOBAL: LEGOBATMAN 0x009c5a00
+extern i32 g_unk009c5a00;
+// GLOBAL: LEGOBATMAN 0x009cced4
+extern i32 g_unk009cced4;
+// GLOBAL: LEGOBATMAN 0x00940ee4
+extern u32 g_unk00940ee4;
+// GLOBAL: LEGOBATMAN 0x0093e824
+extern f32 g_unk0093e824;
+// GLOBAL: LEGOBATMAN 0x009c8fe8
+extern f32 g_unk009c8fe8;
+// GLOBAL: LEGOBATMAN 0x00ad435c
+extern NULISTHDR global_aiscripts;
+
+void Level_LoadConfigFile(WORLDINFO_s *world);
+void LevelConfig_BeforeLoad(LEVELDATA *level, char *buffer,
+                            nufpcomjmp_s *keywords);
+void Status_SceneName(WORLDINFO_s *world, char *out);
+void SaveSceneObjectAnimTFactors(nugscn_s *scene);
+GAMEANIMSYS_s *GameAnimSys_Create(variptr_u *buf, variptr_u *buf_end);
+void Particles_Load(WORLDINFO_s *world, char **debris_name, i32 count,
+                    i32 flags);
+void LoadPartFile(WORLDINFO_s *world);
+void BoltTypes_Configure(BTWorld_s *world, char *config);
+void *GameAntnode_CreateSys(void *world, AntVari_s *buffer, AntVari_s *end,
+                            i32 count);
+GIZMOSYS_s *CreateGizmoSys(void *world, variptr_u *buf, variptr_u *buf_end);
+char *FUN_005f27d0(variptr_u *buf, variptr_u *buf_end, i32 count);
+i32 LoadEditorSplines(WORLDINFO_s *world, char *path, variptr_u *buf,
+                      variptr_u *buf_end);
+void LevelObjects_InitForLevel(World0060ea60 *world);
+void FUN_005d87d0(WORLDINFO_s *world);
+void GizFlock_ConfigureExtras(WORLDINFO_s *world, char const *config,
+                              u32 flags);
+void GizmoBlowupResetNameTable();
+void LoadGizmoSys(GIZMOSYS_s *gizmo_sys, void *world, char *config_file);
+void Unk_00495d30(HubMkWorld *w, variptr_u *buf, variptr_u *end);
+void MiniKit_Load(MINIKIT *minikit, i32 id, variptr_u *buf, variptr_u *buf_end);
+void MiniKit_InitPieces(MINIKIT *minikit, i32 count, variptr_u *buf,
+                        variptr_u *buf_end);
+void CutScenes_LoadLevelCharacters(WORLDINFO_s *w, char *buffer, i32 *abort);
+CUTSYS *CutScenes_Load(char *config, struct nugscn_s *gscn1,
+                       struct nugscn_s *gscn2, i32 param1, VARIPTR *buf,
+                       VARIPTR *buf_end, i32 param2, i32 param3,
+                       CS_WORLDINFO_s *world);
+void CharScenes_LevelLoad(CSWORLD *world);
+SockSysBlock *FUN_0067eb60(u8 **cursor, u8 *end, void *scene);
+void LevelSplines_InitForLevel(WORLDINFO_s *world);
+void LevelConfig_AfterLoad(LEVELDATA *level, char *buffer,
+                           nufpcomjmp_s *keywords);
+void EquivalentObjects_Configure(WORLDINFO_s *world, char *config);
+void Doors_Configure(WORLDINFO_s *world, char *config);
+void Faders_Configure(WORLDINFO_s *world, char *config);
+void CharPlatforms_Configure(WORLDINFO_s *world, char *config);
+void Grabber_Configure(WORLDINFO *world, char *config);
+void Pulses_Configure(WORLDINFO_s *info, char *config);
+void TrafficAnimSys_Configure(TWorldView *world, char *config);
+void BackdropSys_Configure(BDWORLD_s *world, char *config);
+void SpecialMiniKits_Configure(MiniKitWorld *world, char *config);
+void Unk_LoadSpecials(Unk005a4620Obj *obj, i32 arg);
+void GizForceSFX_Configure(WORLDINFO_s *world, char *config);
+extern "C" void SockSys_Configure(SOCKSYS *sock_sys, char *config, i32 unused,
+                                  VARIPTR *buf, VARIPTR *buf_end,
+                                  nugscn_s *gscn);
+void SockSys_GenerateData(SOCKSYS *sock_sys, VARIPTR *buf, VARIPTR buf_end);
+void FUN_00647430(MiniKitCollection00647430 *collection, char *world,
+                  variptr_u *buf, variptr_u *buf_end);
+void *FUN_0072e270(char *name, char *tex_name, i32 unused, i32 unused2,
+                   u32 *cursor, u32 *limit);
+void LoadTerrainFile(WORLDINFO *world);
+void LoadGrassFile(WORLDINFO *world);
+void *AISysLoad(void *buffer, void *buffer_end, int storage_size, void *scene,
+                char *directory, char *name, char *parameter);
+void *AIPathCnxControlSysCreate(VARIPTR *buffer, VARIPTR *end, i32 count);
+Unk5e20e0Buf *FUN_005e20e0(void *cursor, void *end, i32 n);
+void *FUN_0040a820(void *a, void *b);
+void FUN_00470ae0(i32 a, NULISTHDR *list);
+void *CreateClimbObjectSys(VARIPTR *buffer, VARIPTR *end, i32 count);
+APIOBJECTSYS_s *APIObjectSysInit(i32 size, variptr_u *buf, variptr_u *buf_end);
+void LoadLights(WORLDINFO_s *world, char *path);
+extern "C" i32 rtlFindByUserId(RtlDirectionEntry *entries, u32 user_id);
+extern "C" i32 rtlGetDirection(RtlDirectionEntry *entries, u32 index,
+                               void **out);
+void RippleEffects_Configure(WORLDINFO_s *world, char *config);
+void PortalDoors_Configure(WORLDINFO_s *world, char *config);
+void Surfaces_ConfigureOverrides(char *world, char *buffer);
+void GizmoSysAddGizmos(GIZMOSYS_s *gizmo_sys, GIZFLOW_s *giz_flow, void *world);
+GIZFLOW *LoadGizFlow(void *world, void *gizmo_sys, char *path, VARIPTR *buffer,
+                     VARIPTR *end);
+int Unk_InitIdList(IdListInit *o);
+void LoadSpecialSfxFile(WORLDINFO *world);
+void FUN_005c93b0(WORLDINFO *world);
+i32 FUN_005c9620(WORLDINFO *world, i32 level_index);
+void FUN_00632110(FUN_00632110_ctx *w);
+Sys004316f0 *Unk004316f0(Owner004316f0 *o, variptr_u *buf, variptr_u *buf_end,
+                         u32 count);
+void *GameBufferAlloc(variptr_u *buf, variptr_u *buf_end, i32 size);
+
+#define WF(off, T) (*(T *)((char *)world + (off)))
+#define LEVF(off, T) (*(T *)((char *)world->current_level + (off)))
+#define AREAF(off, T) (*(T *)((char *)world->area + (off)))
+
+// WorldInfo_Load
+// FUNCTION: LEGOBATMAN 0x004adf10
+void FUN_004adf10(WORLDINFO_s *world) {
+  char path[256];
+  char ai_name[32];
+  char title_light_path[] = "levels\\titles\\titles";
+  char cam_path[256];
+  void *scene;
+  i32 no_gameplay;
+
+  WF(0x110, i32) = 1;
+  Level_LoadConfigFile(world);
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  if (world->config_count > 0)
+    LevelConfig_BeforeLoad(world->current_level, ConfigBuffer, g_unk_00aca8cc);
+  if ((world->current_level->flags & 2) != 0 &&
+      (world->current_level->flags & 0xe0) == 0)
+    no_gameplay = 0;
+  else
+    no_gameplay = 1;
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  if ((world->current_level->flags & 4) != 0) {
+    world->buf104.addr = (world->buf104.addr + 3) & ~3;
+    if ((world->current_level->flags & 0x400) != 0) {
+      Status_SceneName(world, path);
+      NuStrCpy(cam_path, path);
+    } else {
+      NuStrCpy(path, world->config_file);
+      NuStrCpy(cam_path, world->config_file);
+    }
+    u32 start = world->buf104.addr;
+    NuStrCat(path, ".gsc");
+    if ((world->current_level->flags & 0x400) == 0)
+      NuWin32SetDFS(LEVF(0xaa, i8) + 1);
+    world->scn140 = (nugscn_s *)_NuGScnRead((u32 *)&world->buf104,
+                                            world->bufEnd108.addr, path);
+    if ((world->current_level->flags & 0x400) == 0)
+      NuWin32SetDFS(0);
+    StoreSceneProgress((SPROG_SCN *)world->scn140, &WF(0x164, SPROG), 1);
+    SaveSceneObjectAnimTFactors(world->scn140);
+    if (world->scn140 != 0)
+      FUN_004aa1b0((char *)world);
+    if (no_gameplay == 0) {
+      world->buf104.addr = (world->buf104.addr + 3) & ~3;
+      NuStrCpy(path, cam_path);
+      NuStrCat(path, "_cam.gsc");
+      NuWin32SetDFS(LEVF(0xaa, i8) + 1);
+      WF(0x144, void *) =
+          _NuGScnRead((u32 *)&world->buf104, world->bufEnd108.addr, path);
+      NuWin32SetDFS(0);
+    }
+    WF(0x296c, u32) = world->buf104.addr - start;
+    if (g_unk00ab39d0 != 0)
+      goto abort;
+  }
+  if (world->current_level == g_unk00aca8c0) {
+    Credits_LoadImages(world);
+    if (g_unk00ab39d0 != 0)
+      goto abort;
+  }
+  world->game_anim_sys = GameAnimSys_Create(&world->buf104, &world->bufEnd108);
+  Particles_Load(world, g_unk0093a4d0, 400, 0x89);
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  LoadPartFile(world);
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  if (world->config_count > 0)
+    BoltTypes_Configure((BTWorld_s *)world, ConfigBuffer);
+  WF(0x5280, void *) = GameAntnode_CreateSys(
+      world, (AntVari_s *)&world->buf104, (AntVari_s *)&world->bufEnd108,
+      (u16)world->current_level->max_gameantinodes);
+  world->gizmoSys2b0c =
+      CreateGizmoSys(world, &world->buf104, &world->bufEnd108);
+  WF(0x53a0, char *) = FUN_005f27d0(&world->buf104, &world->bufEnd108, 8);
+  NuSPrintf(path, "%s%s", world->config_file, ".spl");
+  LoadEditorSplines(world, path, &world->buf104, &world->bufEnd108);
+  if (g_unk00ab0950 == 0 && (world->current_level->flags & 0x1000400) != 0 &&
+      big_icon_scene == 0)
+    WF(0x2978, void *) = _NuGScnRead((u32 *)&world->buf104,
+                                     world->bufEnd108.addr, g_unk00963c98);
+  LevelObjects_InitForLevel((World0060ea60 *)world);
+  if (g_unk009c5a00 != 0)
+    FUN_005d87d0(world);
+  if (world->config_count > 0)
+    GizFlock_ConfigureExtras(world, ConfigBuffer,
+                             APICharacterLoaded(g_unk009363bc) != 0 ||
+                                 APICharacterLoaded(g_unk009364e8) != 0);
+  GizmoBlowupResetNameTable();
+  LoadGizmoSys(world->gizmoSys2b0c, world, world->config_file);
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  if ((world->current_level->flags & 0x3000000) == 0x3000000 &&
+      g_unk00ab0950 == 0) {
+    Unk_00495d30((HubMkWorld *)world, &world->buf104, &world->bufEnd108);
+    if (g_unk00ab39d0 != 0)
+      goto abort;
+  } else if ((world->current_level->flags & 0x400) != 0 && world->area != 0) {
+    if (g_unk00ab0950 == 0 && AREAF(0x92, i16) != -1) {
+      ((void (*)(MINIKIT *, i32, variptr_u *, variptr_u *, i32))MiniKit_Load)(
+          &WF(0x297c, MINIKIT), AREAF(0x92, i16), &world->buf104,
+          &world->bufEnd108, 0);
+      if (WF(0x297c, MINIKIT).gscn != 0)
+        MiniKit_InitPieces(&WF(0x297c, MINIKIT), 10, &world->buf104,
+                           &world->bufEnd108);
+      if (g_unk00ab39d0 != 0)
+        goto abort;
+    }
+    if ((AREAF(0x7c, u32) & 0x8000) != 0)
+      ((void (*)(MINIKIT *, i32, variptr_u *, variptr_u *, i32))MiniKit_Load)(
+          &WF(0x2994, MINIKIT) + g_unk00ad12b4, g_unk00936480, &world->buf104,
+          &world->bufEnd108, 0);
+    else if ((AREAF(0x7c, u32) & 0x4000) != 0)
+      ((void (*)(MINIKIT *, i32, variptr_u *, variptr_u *, i32))MiniKit_Load)(
+          &WF(0x2994, MINIKIT) + g_unk00ad12b4, g_unk0093647c, &world->buf104,
+          &world->bufEnd108, 0);
+    if ((&WF(0x2994, MINIKIT))[g_unk00ad12b4].gscn != 0)
+      MiniKit_InitPieces(&WF(0x2994, MINIKIT) + g_unk00ad12b4, 15,
+                         &world->buf104, &world->bufEnd108);
+  }
+  if (world->config_count > 0)
+    CutScenes_LoadLevelCharacters(world, ConfigBuffer, &g_unk00ab39d0);
+  scene = area_scene;
+  if (scene == 0 || world->area == 0 || (AREAF(0x7c, u32) & 0x400) == 0)
+    scene = g_unk00a958ac;
+  world->cutscene_sys =
+      CutScenes_Load(ConfigBuffer, world->scn140, (nugscn_s *)scene,
+                     world->page_pp, &world->buf104, &world->bufEnd108,
+                     world->i124, world->level_idx, (CS_WORLDINFO_s *)world);
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  world->buf104.addr = (world->buf104.addr + 3) & ~3;
+  WF(0x29c4, u32) = world->buf104.addr;
+  world->buf104.addr += CHARCOUNT * 0x10;
+  CharScenes_LevelLoad((CSWORLD *)world);
+  if (no_gameplay == 0) {
+    scene = WF(0x144, void *);
+    if (scene == 0)
+      scene = world->scn140;
+    world->sock_sys = (SOCKSYS_s *)FUN_0067eb60(
+        (u8 **)&world->buf104, (u8 *)world->bufEnd108.addr, scene);
+  }
+  LevelSplines_InitForLevel(world);
+  if (world->config_count > 0) {
+    LevelConfig_AfterLoad(world->current_level, ConfigBuffer,
+                          (nufpcomjmp_s *)g_unk009ca9a0);
+    EquivalentObjects_Configure(world, ConfigBuffer);
+    Doors_Configure(world, ConfigBuffer);
+    Faders_Configure(world, ConfigBuffer);
+    CharPlatforms_Configure(world, ConfigBuffer);
+    Grabber_Configure(world, ConfigBuffer);
+    Pulses_Configure(world, ConfigBuffer);
+    TrafficAnimSys_Configure((TWorldView *)world, ConfigBuffer);
+    BackdropSys_Configure((BDWORLD_s *)world, ConfigBuffer);
+    SpecialMiniKits_Configure((MiniKitWorld *)world, ConfigBuffer);
+    LightningManager::Lightning_Configure(world, ConfigBuffer);
+    Unk_LoadSpecials((Unk005a4620Obj *)world, (i32) "FOGEXCLUSION");
+    GizForceSFX_Configure(world, ConfigBuffer);
+  }
+  if (world->sock_sys != 0) {
+    if (world->config_count > 0)
+      SockSys_Configure((SOCKSYS *)world->sock_sys, ConfigBuffer, 0,
+                        &world->buf104, &world->bufEnd108, world->scn140);
+    world->buf104.addr = (world->buf104.addr + 3) & ~3;
+    SockSys_GenerateData((SOCKSYS *)world->sock_sys, &world->buf104,
+                         world->bufEnd108);
+    if (g_unk00ab39d0 != 0)
+      goto abort;
+  }
+  if (world->area != 0 && (AREAF(0x7c, u32) & 5) == 5 &&
+      (world->current_level->flags & 0x4e0) == 0) {
+    FUN_00647430((MiniKitCollection00647430 *)g_unk009c591c, (char *)world,
+                 &world->buf104, &world->bufEnd108);
+    if (g_unk00ab39d0 != 0)
+      goto abort;
+  }
+  if ((world->current_level->flags & 0x400) != 0 ||
+      world->current_level == g_unk00aca8c0)
+    WF(0x53ac, void *) =
+        FUN_0072e270("stuff\\text\\font2", "stuff\\text\\font2", 4, 1,
+                     (u32 *)&world->buf104, (u32 *)&world->bufEnd108);
+  if (world->current_level == g_unk00aca8a8) {
+    Credits_TitlePath_004a6f40(path);
+    NuStrCat(path, ".gsc");
+    world->buf104.addr = (world->buf104.addr + 3) & ~3;
+    world->scn148 = (nugscn_s *)_NuGScnRead((u32 *)&world->buf104,
+                                            world->bufEnd108.addr, path);
+  } else if (g_unk00ab0950 != 0 && (world->current_level->flags & 0x400) != 0) {
+    NuStrCpy(path, "stuff\\demoscreen\\");
+    DemoLevelPath(cam_path);
+    NuStrCat(path, cam_path);
+    NuStrCat(path, ".gsc");
+    world->buf104.addr = (world->buf104.addr + 3) & ~3;
+    world->scn148 = (nugscn_s *)_NuGScnRead((u32 *)&world->buf104,
+                                            world->bufEnd108.addr, path);
+  }
+  u32 ter_start = world->buf104.addr;
+  LoadTerrainFile(world);
+  WF(0x2970, u32) = world->buf104.addr - ter_start;
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  LoadGrassFile(world);
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  if ((world->current_level->flags & 2) != 0 &&
+      (world->current_level->flags & 0xe0) == 0)
+    WF(0x2bf4, i32) = 0;
+  else
+    WF(0x2bf4, i32) = 1;
+  if (WF(0x2bf4, i32) == 0) {
+    world->buf104.addr = (world->buf104.addr + 3) & ~3;
+    NuSPrintf(ai_name, "ai");
+    world->aiSys2bf8 = (AISYS_s *)AISysLoad(
+        &world->buf104, &world->bufEnd108, 0x1cc00, world->scn140,
+        (char *)world->current_level, world->current_level->name, ai_name);
+    world->ai_path_cnx_control_sys =
+        AIPathCnxControlSysCreate(&world->buf104, &world->bufEnd108, 0x20);
+    world->ai_path_cnx_helper_sys =
+        FUN_005e20e0(&world->buf104, &world->bufEnd108, 0x40);
+    world->ai_trigger_set_sys =
+        (AITRIGGERSETSYS_s *)FUN_0040a820(&world->buf104, &world->bufEnd108);
+    FUN_00470ae0((i32)world, &global_aiscripts);
+    FUN_00470ae0((i32)world, (NULISTHDR *)((char *)world->aiSys2bf8 + 0x228));
+    WF(0x478c, void *) =
+        CreateClimbObjectSys(&world->buf104, &world->bufEnd108,
+                             world->current_level->max_climb_objects);
+  }
+  g_unk0093e824 =
+      world->area != 0 && (AREAF(0x7c, u8) & 1) != 0 ? 23.04f : 5.76f;
+  g_unk009c8fe8 = g_unk0093e824 + g_unk0093e824;
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  if (g_unk009cced4 == 0)
+    world->api_object_sys = 0;
+  else
+    world->api_object_sys = (Unk_WorldApiObjSys *)APIObjectSysInit(
+        0x1648, &world->buf104, &world->bufEnd108);
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  if ((world->current_level->flags & 4) != 0) {
+    LoadLights(world, world->current_level == g_unk00aca8a8
+                          ? title_light_path
+                          : world->config_file);
+    WF(0x2af8, i32) =
+        rtlFindByUserId((RtlDirectionEntry *)world->rtl_set, g_unk00940ee4);
+    if (WF(0x2af8, i32) != -1)
+      rtlGetDirection((RtlDirectionEntry *)world->rtl_set, WF(0x2af8, i32),
+                      &WF(0x2afc, void *));
+    else
+      WF(0x2afc, void *) = 0;
+  } else {
+    WF(0x2af8, i32) = -1;
+    WF(0x2afc, void *) = 0;
+  }
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  if (world->config_count > 0) {
+    RippleEffects_Configure(world, ConfigBuffer);
+    PortalDoors_Configure(world, ConfigBuffer);
+    Surfaces_ConfigureOverrides((char *)world, ConfigBuffer);
+    if (g_unk00ab39d0 != 0)
+      goto abort;
+  }
+  GizmoSysAddGizmos(world->gizmoSys2b0c, (GIZFLOW_s *)world->p2b10, world);
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  NuStrCpy(path, world->config_file);
+  NuStrCat(path, ".git");
+  world->p2b10 = LoadGizFlow(world, world->gizmoSys2b0c, path, &world->buf104,
+                             &world->bufEnd108);
+  if (g_unk00ab39d0 != 0)
+    goto abort;
+  Unk_InitIdList((IdListInit *)world);
+  LoadSpecialSfxFile(world);
+  if (g_unk00ab39d0 != 0) {
+  abort:
+    FUN_005c93b0(world);
+    FUN_005c9620(world, -1);
+    return;
+  }
+  void (*load)(void) = world->current_level->fns[0];
+  if (load != 0)
+    ((void (*)(WORLDINFO_s *, variptr_u *, variptr_u *))load)(
+        world, &world->buf104, &world->bufEnd108);
+  FUN_00632110((FUN_00632110_ctx *)world);
+  Unk004316f0((Owner004316f0 *)world, &world->buf104, &world->bufEnd108, 0x10);
+  InteractiveDisplayManager::InitializeLevel(world);
+  if (world->current_level != 0 &&
+      (world->current_level->flags & 0x8000000) != 0) {
+    world->buf104.addr = (world->buf104.addr + 3) & ~3;
+    if (world->buf104.addr + 0x7e18 < world->bufEnd108.addr)
+      WF(0x53c4, void *) =
+          GameBufferAlloc(&world->buf104, &world->bufEnd108, 0x7e18);
+  } else {
+    WF(0x53c4, void *) = 0;
+  }
+  world->i114 = 1;
+}
+
+#undef WF
+#undef LEVF
+#undef AREAF
