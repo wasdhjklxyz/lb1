@@ -2646,15 +2646,13 @@ void Unk_00499250(void) {
                         g_unk009cda70);
 }
 
-// STUB: LEGOBATMAN 0x004998e0
+// FUNCTION: LEGOBATMAN 0x004998e0
 void Hub_MakeModelList(AREADATA_s *area) {
   i32 count;
   i32 *pair;
   i16 extra[16];
-  i32 end = -1;
-  i32 idx = g_unk00aca8c4;
 
-  if (idx > end) {
+  if (g_unk00aca8c4 > -1) {
     if (g_unk00960684[0] < 0) {
       g_unk00960684[0] = g_unk009363bc;
     }
@@ -2681,8 +2679,8 @@ void Hub_MakeModelList(AREADATA_s *area) {
         g_unk0096068c[0] = g_unk00936434;
       }
     }
-    if (NuStrIStr((char *)(HubLDataBytes + idx * 0x150 + 0x40), "batcave_f") !=
-        0) {
+    if (NuStrIStr((char *)(HubLDataBytes + g_unk00aca8c4 * 0x150 + 0x40),
+                  "batcave_f") != 0) {
       pair = g_unk0096068c;
     } else {
       pair = g_unk00960684;
@@ -2693,13 +2691,13 @@ void Hub_MakeModelList(AREADATA_s *area) {
       PlayerID[1] = pair[1];
     }
   }
-  Hub_ModelList[1].load = 1;
-  Hub_ModelList[0].load = 1;
   if (NuStrIStr((char *)(HubLDataBytes + g_unk00aca8c4 * 0x150 + 0x40),
                 "batcave_a") != 0) {
+    Hub_ModelList[0].load = 1;
+    Hub_ModelList[1].load = 1;
+    count = 4;
     Hub_ModelList[2].load = 1;
     Hub_ModelList[3].load = 1;
-    count = 4;
     if (g_unk00acb6c0 == 2) {
       Hub_ModelList[0].model_id = g_unk0096068c[0];
       Hub_ModelList[1].model_id = g_unk0096068c[1];
@@ -2712,6 +2710,8 @@ void Hub_MakeModelList(AREADATA_s *area) {
       Hub_ModelList[3].model_id = g_unk0096068c[1];
     }
   } else {
+    Hub_ModelList[0].load = 1;
+    Hub_ModelList[1].load = 1;
     Hub_ModelList[0].model_id = PlayerID[0];
     Hub_ModelList[1].model_id = PlayerID[1];
     count = 2;
@@ -2721,7 +2721,7 @@ void Hub_MakeModelList(AREADATA_s *area) {
         *(APICHARACTERMODELLIST_s **)((u8 *)area + 0xac);
     if (entry != 0 && count < 16) {
       do {
-        if (entry->model_id == end) {
+        if (entry->model_id == -1) {
           break;
         }
         Hub_ModelList[count].model_id = entry->model_id;
@@ -2732,24 +2732,24 @@ void Hub_MakeModelList(AREADATA_s *area) {
       } while (count < 16);
     }
   }
-  Hub_ModelList[count].model_id = end;
+  Hub_ModelList[count].model_id = -1;
   ExtraModels_MakeList(Hub_ModelList, count, g_unk009363ac, extra, 16);
-  if (extra[0] != end) {
+  if (extra[0] != -1) {
     i16 *p = extra;
-    while (count < 16) {
+    do {
+      if (count >= 16) {
+        break;
+      }
       Hub_ModelList[count].model_id = *p;
       Hub_ModelList[count].load = 1;
       count++;
       p++;
-      if (*p == end) {
-        break;
-      }
-    }
+    } while (*p != -1);
   }
-  Hub_ModelList[count].model_id = end;
+  Hub_ModelList[count].model_id = -1;
   g_unk00ab36f8[0] = Hub_ModelList[0].model_id;
   g_unk00ab36f8[1] = Hub_ModelList[1].model_id;
-  g_unk00ab36f8[2] = end;
+  g_unk00ab36f8[2] = -1;
 }
 
 struct HubCharInfo {
