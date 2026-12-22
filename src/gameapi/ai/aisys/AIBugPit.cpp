@@ -5399,7 +5399,19 @@ static __forceinline f32 BugPitFloor(f32 x) {
   return t;
 }
 
-// STUB: LEGOBATMAN 0x006b16a0
+static __forceinline void BugPitCells(nuvec_s *lo, nuvec_s *hi, f32 s, i32 &nz,
+                                      i32 &nx) {
+  AIVec v;
+  AIVec w;
+  NuVecScale((nuvec_s *)&v, lo, s);
+  v.x = BugPitFloor(v.x);
+  v.z = BugPitFloor(v.z);
+  NuVecScale((nuvec_s *)&w, hi, s);
+  nx = (i32)(w.x + 1.0f - v.x);
+  nz = (i32)(w.z + 1.0f - v.z);
+}
+
+// FUNCTION: LEGOBATMAN 0x006b16a0
 i32 __stdcall BugPitGetMemNeeded(nuvec_s *lo, nuvec_s *hi, i32 argc,
                                  char **argv, i32 a5, i32 a6, i32 a7) {
   i32 density = 25;
@@ -5422,27 +5434,14 @@ i32 __stdcall BugPitGetMemNeeded(nuvec_s *lo, nuvec_s *hi, i32 argc,
       NuAToF(argv[i] + 11);
     }
   }
-  AIVec v;
-  AIVec w;
-  NuVecScale((nuvec_s *)&v, lo, 1.0f);
-  v.x = BugPitFloor(v.x);
-  v.z = BugPitFloor(v.z);
-  NuVecScale((nuvec_s *)&w, hi, 1.0f);
-  i32 nx = (i32)(w.x + 1.0f - v.x);
-  i32 nz = (i32)(w.z + 1.0f - v.z);
-  i32 cells = nz * nx;
-  u32 total = (cells + 15) << 5;
+  i32 nx, nz;
+  BugPitCells(lo, hi, 1.0f, nz, nx);
+  i32 total = (nx * nz + 15) << 5;
   if (a6 > 0) {
-    total += ((u32)(cells * density << 5) / (u32)a6) * a7;
+    total += ((u32)(nx * nz * density << 5) / (u32)a6) * a7;
   }
-  NuVecScale((nuvec_s *)&v, lo, 2.0f);
-  v.x = BugPitFloor(v.x);
-  v.z = BugPitFloor(v.z);
-  NuVecScale((nuvec_s *)&w, hi, 2.0f);
-  i32 nz2 = (i32)(w.z + 1.0f - v.z);
-  i32 nx2 = (i32)(w.x + 1.0f - v.x);
-  i32 cells2 = nz2 * nx2;
-  return ((a5 + cells2 * 3) << 4) + total;
+  BugPitCells(lo, hi, 2.0f, nz, nx);
+  return ((a5 + nx * nz * 3) << 4) + total;
 }
 
 // FUNCTION: LEGOBATMAN 0x006b1e40
