@@ -1128,7 +1128,7 @@ void TerrDrawPlat(TERRAIN_SHAPE *terrain, i16 index);
 void SphereDrawEx(NUVEC *centre, f32 radius, f32 vertical_scale, i32 colour);
 void NuVec4MtxTransformVU0(NUVEC4 *out, NUVEC4 *in, void *m);
 
-// STUB: LEGOBATMAN 0x00565490
+// FUNCTION: LEGOBATMAN 0x00565490
 void TerrDrawPlat(TERRAIN_SHAPE *terrain, i16 index) {
   TERRAIN_PLATFORM *platform;
   i32 i;
@@ -1137,10 +1137,10 @@ void TerrDrawPlat(TERRAIN_SHAPE *terrain, i16 index) {
   NUVEC *origin;
   i32 colour;
   f32 t;
-  i32 visible;
   i8 blue = (i8)(index & 0xf0);
   i8 green = (i8)(index << 4);
 
+  i32 visible = 1;
   if (CurTerr->platforms[CurTerr->groups[index].scene_index].instance_flags !=
       NULL) {
     if (CurTerr->platforms[CurTerr->groups[index].scene_index]
@@ -1148,15 +1148,14 @@ void TerrDrawPlat(TERRAIN_SHAPE *terrain, i16 index) {
       visible = *CurTerr->platforms[CurTerr->groups[index].scene_index]
                      .instance_flags &
                 2;
-      if (!visible) {
-        return;
-      }
-    } else if (*CurTerr->platforms[CurTerr->groups[index].scene_index]
-                    .instance_flags &
-               1) {
-    } else {
-      return;
+    } else if ((*CurTerr->platforms[CurTerr->groups[index].scene_index]
+                     .instance_flags &
+                1) == 0) {
+      visible = 0;
     }
+  }
+  if (!visible) {
+    return;
   }
 
   for (i = 0; i < 4; ++i) {
