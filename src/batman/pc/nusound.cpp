@@ -143,14 +143,14 @@ struct NuDSound {
 struct NuDSoundBuffer {
   virtual int __stdcall QueryInterface(const void *iid, void **out);
   virtual int __stdcall V1();
-  virtual int __stdcall V2();
+  virtual int __stdcall Release();
   virtual int __stdcall V3();
   virtual int __stdcall V4();
   virtual int __stdcall V5();
-  virtual int __stdcall V6();
+  virtual int __stdcall GetVolume(long *volume);
   virtual int __stdcall V7();
   virtual int __stdcall V8();
-  virtual int __stdcall V9();
+  virtual int __stdcall GetStatus(unsigned *status);
   virtual int __stdcall V10();
   virtual int __stdcall Lock(unsigned off, unsigned bytes, void **p1,
                              unsigned *b1, void **p2, unsigned *b2,
@@ -161,7 +161,7 @@ struct NuDSoundBuffer {
   virtual int __stdcall V15();
   virtual int __stdcall V16();
   virtual int __stdcall V17();
-  virtual int __stdcall V18();
+  virtual int __stdcall Stop();
   virtual int __stdcall Unlock(void *p1, unsigned b1, void *p2, unsigned b2);
 };
 struct NuDSound3DListener {
@@ -1170,19 +1170,17 @@ void NuSoundPlay3dLoopSfx(const float *pos, int chan, int vol, int p4, int p5,
       bool r =
           ((Unk534980Obj *)&g_nuSoundMgr)->FUN_00534980((int)pos, chan, &h);
       if (h > -1) {
-        g_unk009e6e50[h].pos = pos;
-        g_unk009e6e50[h].active = true;
-        g_unk009e6e50[h].f8 = g_unk0094eaac;
-        g_unk009e6e50[h].fc = g_unk0094eaa8;
-        g_unk009e6e50[h].vol = vol;
         g_unk009e6e50[h].f14 = g_unk009e6e00;
+        g_unk009e6e50[h].f8 = g_unk0094eaac;
+        g_unk009e6e50[h].pos = pos;
+        g_unk009e6e50[h].fc = g_unk0094eaa8;
+        g_unk009e6e50[h].active = true;
+        g_unk009e6e50[h].vol = vol;
         g_unk009e6e50[h].f18 = g_unk0094ead8;
         if (!r) {
           ((Unk534ac0Mgr *)&g_nuSoundMgr)->FUN_00534ac0(h, (float *)&local, 1);
-          if (v > 0x3fff)
-            v = 0;
           ((Unk5347c0Obj *)&g_nuSoundMgr)
-              ->FUN_005347c0(h, 1, g_nuSoundVolumeTable[v], p5);
+              ->FUN_005347c0(h, 1, NuSoundVolume(v), p5);
           g_unk009e6df8++;
         } else {
           ((Unk534ac0Mgr *)&g_nuSoundMgr)->FUN_00534ac0(h, (float *)&local, 0);
@@ -1432,22 +1430,9 @@ void UnkNuSoundMgr3::Unk00535ec0() {
   } while (--i != 0);
 }
 
-struct Unk535f30Vt {
-  char pad0[8];
-  void(__stdcall *rel)(void *);
-  char pad0c[0xc];
-  void(__stdcall *getvol)(void *, int *);
-  char pad1c[8];
-  void(__stdcall *getstatus)(void *, unsigned *);
-  char pad28[0x48 - 0x28];
-  void(__stdcall *stop)(void *);
-};
-struct Unk535f30If {
-  Unk535f30Vt *vt;
-};
 struct Unk535f30Ent {
-  Unk535f30If *a;
-  Unk535f30If *b;
+  NuDSoundBuffer *a;
+  NuDSoundBuffer *b;
   char pad8[0x14 - 8];
   int f14;
   char f18;
@@ -1463,7 +1448,6 @@ struct Unk535f30Mgr {
   char pad1[0xd10 - 0xc - 0x40 * 0x34];
   int count;
   void Unk00535f30();
-  void Unk005348d0(int i);
 };
 extern int g_unk009e6e00;
 static int g_unk009e6e04;
@@ -1476,13 +1460,13 @@ void Unk535f30Mgr::Unk00535f30() {
   g_unk009e6e04 = 0;
   g_unk009e6e08 = 0;
   g_unk009e6e00 = GetTickCount() & 0x7fffffff;
-  Unk535f30Ent *p = &e[0x20];
-  for (int i = 0x20; i < 0x40; i++, p++) {
-    Unk535f30If *o = p->a;
+  int i = 0x20;
+  for (Unk535f30Ent *p = &e[i]; i < 0x40; i++, p++) {
+    NuDSoundBuffer *o = p->a;
     if (o) {
       unsigned status;
       g_unk009e6e04++;
-      o->vt->getstatus(o, &status);
+      o->GetStatus(&status);
       if (p->f14 && (status & 4)) {
         int d = g_unk009e6e00 - p->f28;
         if (d < 0)
@@ -1490,11 +1474,11 @@ void Unk535f30Mgr::Unk00535f30() {
         char c = d > p->f2c;
         p->f19 = c;
         if (c) {
-          int vol = 0;
-          p->a->vt->getvol(p->a, &vol);
+          long vol = 0;
+          p->a->GetVolume(&vol);
           vol += (i32)(g_unk00adf688 * -3500.0);
           if (vol < -7000)
-            Unk005348d0(i);
+            ((Unk5348d0Obj *)this)->FUN_005348d0(i);
           else
             NuSoundSetVolumeI((NuSoundVolIf *)p->a, vol);
         }
@@ -1502,19 +1486,19 @@ void Unk535f30Mgr::Unk00535f30() {
       }
     }
   }
-  Unk535f30Ent *q = &e[0];
-  for (int i = 0x20; i != 0; i--, q++) {
-    Unk535f30If *o = q->a;
+  for (int i = 0; i < 0x20; i++) {
+    Unk535f30Ent *q = &e[i];
+    NuDSoundBuffer *o = q->a;
     if (o) {
       unsigned status;
       g_unk009e6e08++;
-      o->vt->getstatus(o, &status);
+      o->GetStatus(&status);
       if (!(status & 1)) {
         if (q->a) {
           if (q->b)
-            q->b->vt->rel(q->b);
-          q->a->vt->stop(q->a);
-          q->a->vt->rel(q->a);
+            q->b->Release();
+          q->a->Stop();
+          q->a->Release();
           q->a = 0;
           q->b = 0;
           count--;
