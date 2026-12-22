@@ -1499,6 +1499,152 @@ void Unk_004988f0(Hub4988f0Obj *obj) {
   }
 }
 
+// Episode data entries (32 bytes).
+struct EDATA_s {
+  i16 name_id; // 0x00
+  i16 text_id; // 0x02
+  u8 pad4[0x20 - 0x4];
+};
+
+// GLOBAL: LEGOBATMAN 0x00ad11bc
+extern i32 EpCompleteCount;
+// GLOBAL: LEGOBATMAN 0x00ab090c
+extern i32 g_unk00ab090c;
+// GLOBAL: LEGOBATMAN 0x0093f5b8
+extern f32 *HubAreaPanelX;
+// GLOBAL: LEGOBATMAN 0x00ad11a0
+extern i32 EpStoryBuildUpCount;
+// GLOBAL: LEGOBATMAN 0x00ad1184
+extern i32 EpStoryBuildUpTotal;
+// GLOBAL: LEGOBATMAN 0x00ad11a8
+extern i32 EpFreePlayBuildUpCount;
+// GLOBAL: LEGOBATMAN 0x00ad11ac
+extern i32 EpFreePlayBuildUpTotal;
+// GLOBAL: LEGOBATMAN 0x00ad118c
+extern i32 EpBuildUpCount;
+// GLOBAL: LEGOBATMAN 0x00ad1180
+extern i32 EpBuildUpTotal;
+// GLOBAL: LEGOBATMAN 0x00ad119c
+extern i32 EpMiniKitCount;
+// GLOBAL: LEGOBATMAN 0x00ad1188
+extern i32 EpMiniKitTotal;
+// GLOBAL: LEGOBATMAN 0x00ad11a4
+extern i32 EpRedBrickCount;
+// GLOBAL: LEGOBATMAN 0x00ad11b0
+extern i32 EpRedBrickTotal;
+// GLOBAL: LEGOBATMAN 0x00ad1194
+extern i32 EpGoldBrickCount;
+// GLOBAL: LEGOBATMAN 0x00ad1198
+extern i32 EpGoldBrickTotal;
+// GLOBAL: LEGOBATMAN 0x00ad11b4
+extern i32 EpCharKitCount;
+// GLOBAL: LEGOBATMAN 0x00ad11b8
+extern i32 EpCharKitTotal;
+// GLOBAL: LEGOBATMAN 0x0093ea14
+extern f32 HubTrueJediLabelOffset;
+// GLOBAL: LEGOBATMAN 0x0093ea18
+extern f32 HubTrueJediLabelScale;
+// GLOBAL: LEGOBATMAN 0x0093ea1c
+extern f32 HubTrueJediLabelWidth;
+// GLOBAL: LEGOBATMAN 0x0093ea20
+extern u8 HubTrueJediLabelRed;
+// GLOBAL: LEGOBATMAN 0x0093ea24
+extern u8 HubTrueJediLabelGreen;
+// GLOBAL: LEGOBATMAN 0x0093ea28
+extern u8 HubTrueJediLabelBlue;
+// GLOBAL: LEGOBATMAN 0x0093ea2c
+extern i32 HubTrueJediTypeAlpha;
+extern i16 g_unk009cd8d8;
+extern i16 g_unk009cd8dc;
+
+// from saga-pc legogame/hub.cpp (HubDrawEpisodeStats)
+// FUNCTION: LEGOBATMAN 0x00498950
+static void Hub_DrawEpisodeStats(i32 index, f32 phase) {
+  char text[256];
+  EDATA_s *episode = &((EDATA_s *)EDataList)[index];
+  const i32 alpha = (i32)(128.0 * phase);
+  Episode_CountOpenAreas(index, -1);
+  if (EpCompleteCount == 0) {
+    if (episode->name_id != -1) {
+      SmartTextEx(TTab[episode->name_id], 0.0f, HubEpisodeTitleY, 1.0f,
+                  HubEpisodeTitleSize, HubEpisodeTitleSize, HubEpisodeTitleSize,
+                  0, HubEpisodeRed, HubEpisodeGreen, HubEpisodeBlue, 1.7f, 1,
+                  NULL, 0, alpha);
+    }
+  } else {
+    if (g_unk00ab090c) {
+      f32 x = HubAreaPanelX[1];
+      if (x > -99.0f) {
+        FUN_0040150a(x, g_unk00966830 + HubEpisodeTitleY - g_unk00966838, 100,
+                     100, NuSinApprox((i32)(16384.0 * phase)), 1.0f, 1.0f, 0);
+        sprintf(text, "%i/%i", EpStoryBuildUpCount, EpStoryBuildUpTotal);
+        FUN_006c2fd0(text, x, HubEpisodeTitleY, 1.0f, g_unk00966834,
+                     g_unk00966834, g_unk00966834, 0, 0xff, 0, 0x7f, alpha);
+        SmartTextEx(
+            TTab[g_unk009cd8d8], x, HubTrueJediLabelOffset + HubEpisodeTitleY,
+            1.0f, HubTrueJediLabelScale, HubTrueJediLabelScale,
+            HubTrueJediLabelScale, 0, HubTrueJediLabelRed,
+            HubTrueJediLabelGreen, HubTrueJediLabelBlue, HubTrueJediLabelWidth,
+            1, NULL, 0, (i32)(i64)((f32)HubTrueJediTypeAlpha * phase));
+      }
+      f32 x2 = HubAreaPanelX[4];
+      if (x2 > -99.0f) {
+        FUN_0040150a(x2, g_unk00966830 + HubEpisodeTitleY - g_unk00966838, 100,
+                     100, NuSinApprox((i32)(16384.0 * phase)), 1.0f, 1.0f, 0);
+        sprintf(text, "%i/%i", EpFreePlayBuildUpCount, EpFreePlayBuildUpTotal);
+        FUN_006c2fd0(text, x2, HubEpisodeTitleY, 1.0f, g_unk00966834,
+                     g_unk00966834, g_unk00966834, 0, 0xff, 0, 0x7f, alpha);
+        SmartTextEx(
+            TTab[g_unk009cd8dc], x2, HubTrueJediLabelOffset + HubEpisodeTitleY,
+            1.0f, HubTrueJediLabelScale, HubTrueJediLabelScale,
+            HubTrueJediLabelScale, 0, HubTrueJediLabelRed,
+            HubTrueJediLabelGreen, HubTrueJediLabelBlue, HubTrueJediLabelWidth,
+            1, NULL, 0, (i32)(i64)((f32)HubTrueJediTypeAlpha * phase));
+      }
+    } else {
+      f32 x = HubAreaPanelX[1];
+      if (x > -99.0f) {
+        FUN_0040150a(x, g_unk00966830 + HubEpisodeTitleY - g_unk00966838, 100,
+                     100, NuSinApprox((i32)(16384.0 * phase)), 1.0f, 1.0f, 0);
+        sprintf(text, "%i/%i", EpBuildUpCount, EpBuildUpTotal);
+        FUN_006c2fd0(text, x, HubEpisodeTitleY, 1.0f, g_unk00966834,
+                     g_unk00966834, g_unk00966834, 0, 0xff, 0, 0x7f, alpha);
+      }
+    }
+    f32 px = HubAreaPanelX[0];
+    if (px > -99.0f) {
+      FUN_00496440(EpMiniKitCount, px, HubEpisodeTitleY, EpMiniKitTotal, phase);
+    }
+    px = HubAreaPanelX[2];
+    if (px > -99.0f) {
+      Hub_DrawImportantBrick(0xb4, px, HubEpisodeTitleY, phase, EpRedBrickCount,
+                             EpRedBrickTotal);
+    }
+    px = HubAreaPanelX[3];
+    if (px > -99.0f) {
+      Hub_DrawImportantBrick(0xb5, px, HubEpisodeTitleY, phase,
+                             EpGoldBrickCount, EpGoldBrickTotal);
+    }
+    px = HubAreaPanelX[5];
+    if (px > -99.0f) {
+      g_unk009c974c = 1;
+      FUN_00496440(EpCharKitCount, px, HubEpisodeTitleY, EpCharKitTotal, phase);
+    }
+  }
+  if (episode->text_id != -1) {
+    SmartTextEx(TTab[episode->text_id], 0.0f, HubEpisodeSubtitleY, 1.0f,
+                HubEpisodeSubtitleSize, HubEpisodeSubtitleSize,
+                HubEpisodeSubtitleSize, 0, HubEpisodeRed, HubEpisodeGreen,
+                HubEpisodeBlue, 1.7f, 1, NULL, 0, alpha);
+  }
+}
+
+// Keeps Hub_DrawEpisodeStats alive and static until its caller (0x004a0fb0)
+// is in this file.
+void Unk_InlineUser_00498950(i32 index, f32 phase) {
+  Hub_DrawEpisodeStats(index, phase);
+}
+
 // FUNCTION: LEGOBATMAN 0x00499190
 i32 Unk_00499190() {
   i32 id = GetMenuID();
