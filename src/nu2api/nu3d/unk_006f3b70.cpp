@@ -1212,10 +1212,78 @@ void NuVecMtxTransformBlock(NUVEC *out, NUVEC *vectors, NUMTX *matrix,
   }
 }
 
-// 0x006f22c0 is hand-written SSE assembly (explicit push/pop of esi, edi, ebx,
-// ecx, edx around a movaps loop): it cannot live in src/ (no inline asm).
+// STUB: LEGOBATMAN 0x006f22c0
 void PCVecMtxTransformClipBlocks(NUVEC4BLOCK *destination, NUVEC4BLOCK *source,
-                                 NUMTX *matrix, i32 count, u32 *outcodes);
+                                 NUMTX *matrix, i32 count, u32 *outcodes) {
+  count = (count + 3) >> 2;
+  if (count <= 0) {
+    return;
+  }
+
+  __m128 row0 = _mm_load_ps(&matrix->m00);
+  __m128 row1 = _mm_load_ps(&matrix->m10);
+  __m128 row2 = _mm_load_ps(&matrix->m20);
+  __m128 row3 = _mm_load_ps(&matrix->m30);
+
+  do {
+    __m128 x = _mm_add_ps(
+        _mm_add_ps(_mm_add_ps(_mm_shuffle_ps(row3, row3, 0x00),
+                              _mm_mul_ps(_mm_shuffle_ps(row0, row0, 0x00),
+                                         _mm_load_ps(source->x))),
+                   _mm_mul_ps(_mm_shuffle_ps(row1, row1, 0x00),
+                              _mm_load_ps(source->y))),
+        _mm_mul_ps(_mm_shuffle_ps(row2, row2, 0x00), _mm_load_ps(source->z)));
+    _mm_store_ps(destination->x, x);
+    __m128 y = _mm_add_ps(
+        _mm_add_ps(_mm_add_ps(_mm_shuffle_ps(row3, row3, 0x55),
+                              _mm_mul_ps(_mm_shuffle_ps(row0, row0, 0x55),
+                                         _mm_load_ps(source->x))),
+                   _mm_mul_ps(_mm_shuffle_ps(row1, row1, 0x55),
+                              _mm_load_ps(source->y))),
+        _mm_mul_ps(_mm_shuffle_ps(row2, row2, 0x55), _mm_load_ps(source->z)));
+    _mm_store_ps(destination->y, y);
+    __m128 z = _mm_add_ps(
+        _mm_add_ps(_mm_add_ps(_mm_shuffle_ps(row3, row3, 0xaa),
+                              _mm_mul_ps(_mm_shuffle_ps(row0, row0, 0xaa),
+                                         _mm_load_ps(source->x))),
+                   _mm_mul_ps(_mm_shuffle_ps(row1, row1, 0xaa),
+                              _mm_load_ps(source->y))),
+        _mm_mul_ps(_mm_shuffle_ps(row2, row2, 0xaa), _mm_load_ps(source->z)));
+    _mm_store_ps(destination->z, z);
+
+    __m128 codes =
+        _mm_and_ps(_mm_cmplt_ps(z, _mm_load1_ps(&global_camera.near_clip)),
+                   _mm_load_ps((const f32 *)ClipOutcodeMask32));
+    codes = _mm_or_ps(codes,
+                      _mm_and_ps(_mm_cmpnle_ps(z, _mm_load_ps(ClipFarLimits)),
+                                 _mm_load_ps((const f32 *)ClipOutcodeMask16)));
+
+    __m128 limit = _mm_mul_ps(_mm_mul_ps(_mm_load1_ps(&zx), z),
+                              _mm_load_ps(ClipOutcodeMinusOne));
+    codes = _mm_or_ps(
+        codes, _mm_and_ps(_mm_cmplt_ps(_mm_load_ps(destination->x), limit),
+                          _mm_load_ps((const f32 *)ClipOutcodeMask1)));
+    limit = _mm_mul_ps(limit, _mm_load_ps(ClipOutcodeMinusOne));
+    codes = _mm_or_ps(
+        codes, _mm_and_ps(_mm_cmpnle_ps(_mm_load_ps(destination->x), limit),
+                          _mm_load_ps((const f32 *)ClipOutcodeMask2)));
+
+    limit = _mm_mul_ps(_mm_mul_ps(_mm_load1_ps(&zy), z),
+                       _mm_load_ps(ClipOutcodeMinusOne));
+    codes = _mm_or_ps(
+        codes, _mm_and_ps(_mm_cmplt_ps(_mm_load_ps(destination->y), limit),
+                          _mm_load_ps((const f32 *)ClipOutcodeMask8)));
+    limit = _mm_mul_ps(limit, _mm_load_ps(ClipOutcodeMinusOne));
+    codes = _mm_or_ps(
+        codes, _mm_and_ps(_mm_cmpnle_ps(_mm_load_ps(destination->y), limit),
+                          _mm_load_ps((const f32 *)ClipOutcodeMask4)));
+    _mm_store_ps((f32 *)outcodes, codes);
+
+    destination++;
+    source++;
+    outcodes += 4;
+  } while (--count != 0);
+}
 
 #define CLIP_CODE(code, v, far_clip)                                           \
   {                                                                            \
