@@ -539,39 +539,42 @@ struct HubE70 {
   char pad2[0x8];
 };
 
-// STUB: LEGOBATMAN 0x00493470
-void FUN_00493470(WORLDINFO_s *arg) {
-  i32 limit = *(u8 *)(g_unk009c59cc + 0x7bd6);
-  WORLDINFO_s *world = arg;
+// FUNCTION: LEGOBATMAN 0x00493470
+static void FUN_00493470(WORLDINFO_s *world) {
   i32 i = 0;
   i32 bit = 0;
+  const i32 gold_bricks = *(u8 *)(g_unk009c59cc + 0x7bd6);
   HubE70 *info = (HubE70 *)HubAreaInfo_Get();
-  if (info != 0 && info[0].a != 0) {
-    do {
-      if (info[i].p34 != 0) {
-        if (GizmoGetOutput(world->gizmoSys2b0c, (GIZMO_s *)info[i].p34, 0, 0) ==
-            0) {
-          HubSpecialView *v = info[i].p34->view;
-          if (v->count <= limit) {
-            if ((*(u8 *)((char *)v + 0x7e) & 1) == 0) {
-              GizmoActivate(world->gizmoSys2b0c, (GIZMO_s *)info[i].p34, 1, 0);
-            }
-          } else {
-            GizmoSetVisibility(world->gizmoSys2b0c, (GIZMO_s *)info[i].p34, 0,
-                               0);
-            Hub_SetSpecialsVisible(v, limit);
-          }
-        }
-        if (GizmoGetOutput(world->gizmoSys2b0c, (GIZMO_s *)info[i].p34, 0, 0) !=
-            0) {
-          *(u8 *)(g_unk009c59cc + 0x7bd8) |= (u8)(1 << bit);
-        }
-        bit++;
+  if (info != 0) {
+    for (; info[i].a != 0; ++i) {
+      HubGizmoEntry *gizmo = info[i].p34;
+      if (gizmo == 0) {
+        continue;
       }
-      i++;
-    } while (info[i].a != 0);
+      if (GizmoGetOutput(world->gizmoSys2b0c, (GIZMO_s *)gizmo, 0, 0) == 0) {
+        gizmo = info[i].p34;
+        HubSpecialView *buildit = gizmo->view;
+        if (buildit->count <= gold_bricks) {
+          if ((*(u8 *)((char *)buildit + 0x7e) & 1) == 0) {
+            GizmoActivate(world->gizmoSys2b0c, (GIZMO_s *)gizmo, 1, 0);
+          }
+        } else {
+          GizmoSetVisibility(world->gizmoSys2b0c, (GIZMO_s *)gizmo, 0, 0);
+          Hub_SetSpecialsVisible(buildit, gold_bricks);
+        }
+      }
+      if (GizmoGetOutput(world->gizmoSys2b0c, (GIZMO_s *)info[i].p34, 0, 0) !=
+          0) {
+        *(u8 *)(g_unk009c59cc + 0x7bd8) |= (u8)(1 << bit);
+      }
+      ++bit;
+    }
   }
 }
+
+// Keeps FUN_00493470 alive and static until its caller (0x0049ed00) is in this
+// file.
+void Unk_InlineUser_00493470(WORLDINFO_s *world) { FUN_00493470(world); }
 
 // FUNCTION: LEGOBATMAN 0x004935c0
 void FUN_004935c0() {
@@ -728,9 +731,10 @@ extern i8 net_FreePlayModelCount;                    // 0x009cb359
 extern APICHARACTERMODELLIST NetFreePlayModelList[]; // 0x009cb120
 extern APICHARACTERMODELLIST FreePlayModelList[];    // 0x009ca018
 extern APICHARACTERMODELLIST fplist[];               // 0x009c9188
-extern i32 fpcount;                                  // 0x009c9180
-extern i32 NextArea_FreePlay;                        // 0x00ab0884
-extern i32 FreePlay;                                 // 0x00ab0894
+// GLOBAL: LEGOBATMAN 0x009c9180
+static i32 fpcount;
+extern i32 NextArea_FreePlay; // 0x00ab0884
+extern i32 FreePlay;          // 0x00ab0894
 
 // from saga-pc legogame/hub.cpp
 // FUNCTION: LEGOBATMAN 0x00494c70
@@ -780,16 +784,31 @@ extern i16 PlayerList[2];
 i32 Collection_FindIndex(i32 id, void *list, i32 count);
 void MakeFreePlayModelList(i32 first, i32 second, i32 area, i32 a, i32 b);
 
-// STUB: LEGOBATMAN 0x004949e0
+struct HubFreeLevel { // size 0x150
+  u8 pad0[0xab];
+  i8 area_index; // 0xab
+  u8 padac[0x150 - 0xac];
+};
+struct HubFreeArea { // size 0xbc
+  u8 pad0[0x7c];
+  u32 flags; // 0x7c
+  u8 pad80[0xbc - 0x80];
+};
+struct HubFreeChar { // size 0x48
+  u32 unknown_00;
+  u32 model_flags; // 0x4
+  u8 pad8[0x48 - 8];
+};
+
+// FUNCTION: LEGOBATMAN 0x004949e0
 static void Hub_MakeFreePlayList(i32 first_model, i32 second_model) {
-  const i32 area = *(char *)(LDataList + hub_new_level * 0x150 + 0xab);
-  i32 index = 0;
   fpcount = 0;
+  const i32 area = ((HubFreeLevel *)LDataList)[hub_new_level].area_index;
   MakeFreePlayModelList(first_model, second_model, area, -1, 1);
-  if ((*(u32 *)(ADataList + area * 0xbc + 0x7c) & 5) == 5) {
-    for (; index < FreePlayModelCount; ++index) {
+  if ((((HubFreeArea *)ADataList)[area].flags & 5) == 5) {
+    for (i32 index = 0; index < FreePlayModelCount; ++index) {
       const i32 model = FreePlayModelList[index].model_id;
-      if ((*(u32 *)(CDataList + model * 0x48 + 4) & 0x4000000) == 0 ||
+      if ((((HubFreeChar *)CDataList)[model].model_flags & 0x4000000) == 0 ||
           Collection_FindIndex(model, MiniKitCollection.list,
                                MiniKitCollection.count) == -1 ||
           model == PlayerList[0] || model == PlayerList[1] ||
@@ -800,23 +819,24 @@ static void Hub_MakeFreePlayList(i32 first_model, i32 second_model) {
     }
   } else {
     const i32 count = FreePlayResidentCount + FreePlayBonusCount;
-    APICHARACTERMODELLIST *entry = &FreePlayModelList[2];
-    for (i32 i = 0; i < count; ++i, ++entry) {
-      const i32 model = entry->model_id;
+    for (i32 offset = 0; offset < count; ++offset) {
+      const i32 index = offset + 2;
+      const i32 model = FreePlayModelList[index].model_id;
       if (model == -1) {
         break;
       }
       if (area != -1) {
-        if ((*(u32 *)(ADataList + area * 0xbc + 0x7c) & 1) != 0) {
-          if ((*(u32 *)(CDataList + model * 0x48 + 4) & 0x2000) == 0) {
+        if ((((HubFreeArea *)ADataList)[area].flags & 1) != 0) {
+          if ((((HubFreeChar *)CDataList)[model].model_flags & 0x2000) == 0) {
             continue;
           }
-        } else if ((*(u32 *)(CDataList + model * 0x48 + 4) & 0x2000) != 0) {
+        } else if ((((HubFreeChar *)CDataList)[model].model_flags & 0x2000) !=
+                   0) {
           continue;
         }
       }
       if (Collection_Got(model) != 0) {
-        fplist[fpcount++] = *entry;
+        fplist[fpcount++] = FreePlayModelList[index];
       }
     }
   }
@@ -3377,8 +3397,25 @@ static void Hub_DrawMiniKitPanel(i32 index, f32 phase) {
   }
 }
 
-// STUB: LEGOBATMAN 0x0049a590
-static void HubDrawSuperBonusStats(char *area, f32 alpha) {
+struct HubStatsArea {
+  char pad0[0x78];
+  i16 name_id; // 0x78
+  char pad7a[0x84 - 0x7a];
+  u8 index; // 0x84
+};
+struct HubGameAreaSave { // size 0xc
+  u8 pad0[3];
+  u8 area_complete; // 0x3
+  u8 pad4[4];
+  f32 challenge_trial_time; // 0x8
+};
+struct HubGameSave {
+  u8 pad0[0x77d8];
+  HubGameAreaSave area_save[1]; // 0x77d8
+};
+
+// FUNCTION: LEGOBATMAN 0x0049a590
+static void HubDrawSuperBonusStats(HubStatsArea *area, f32 alpha) {
   const i32 opacity = (i32)(alpha * 128.0);
   if (area == NULL) {
     SmartTextEx((char *)"?", 0.0f, HubEpisodeSubtitleY, 1.0f,
@@ -3387,17 +3424,20 @@ static void HubDrawSuperBonusStats(char *area, f32 alpha) {
                 HubEpisodeBlue, 1.7f, 1, NULL, 0, opacity);
     return;
   }
-  SmartTextEx(TTab[*(i16 *)(area + 0x78)], 0.0f, HubEpisodeSubtitleY, 1.0f,
+  SmartTextEx(TTab[area->name_id], 0.0f, HubEpisodeSubtitleY, 1.0f,
               HubEpisodeSubtitleSize, HubEpisodeSubtitleSize,
               HubEpisodeSubtitleSize, 0, HubEpisodeRed, HubEpisodeGreen,
               HubEpisodeBlue, 1.7f, 1, NULL, 0, opacity);
-  u8 idx = *(u8 *)(area + 0x84);
-  if (*(char *)(g_unk009c59cc + idx * 12 + 0x77db) != 0) {
+  if (((HubGameSave *)g_unk009c59cc)->area_save[area->index].area_complete !=
+      0) {
     char text[64];
     SmartTextEx(TTab[g_unk009cd730], 0.0f, (f32)(HubEpisodeTitleY + 0.125),
                 1.0f, HubEpisodeTitleSize, HubEpisodeTitleSize,
                 HubEpisodeTitleSize, 0, 191, 0, 127, 0.7f, 1, NULL, 0, opacity);
-    Text_MakeTime(*(f32 *)(g_unk009c59cc + idx * 12 + 0x77e0), 1, 1, 1, text);
+    Text_MakeTime(((HubGameSave *)g_unk009c59cc)
+                      ->area_save[area->index]
+                      .challenge_trial_time,
+                  1, 1, 1, text);
     FUN_006c2fd0(text, 0.0f, HubEpisodeTitleY, 1.0f, HubEpisodeSubtitleSize,
                  HubEpisodeSubtitleSize, HubEpisodeSubtitleSize, 0, 255, 255,
                  255, opacity);
@@ -3538,7 +3578,7 @@ void HubDrawSelectMode(void) {
   }
   char *area = ADataList + last_hub_area * 0xbc;
   if (*(u32 *)(area + 0x7c) & 0x100) {
-    HubDrawSuperBonusStats(area, alpha);
+    HubDrawSuperBonusStats((HubStatsArea *)area, alpha);
   } else if (*(u32 *)(area + 0x7c) & 4) {
     HubDrawBonusStats(alpha, -1, g_unk009c9088, -1);
   } else {
@@ -3611,7 +3651,9 @@ void HubDrawBonusMode(void) {
     HubDrawBonusStats(alpha, -1, g_unk009c9088, g_unk009c9170);
   } else {
     HubDrawSuperBonusStats(
-        g_unk009c916c != -1 ? ADataList + g_unk009c916c * 0xbc : NULL, alpha);
+        g_unk009c916c != -1 ? (HubStatsArea *)(ADataList + g_unk009c916c * 0xbc)
+                            : NULL,
+        alpha);
   }
 
   const f32 first_alpha =
