@@ -5837,9 +5837,7 @@ void FUN_006b8b40(AISYS *system, AIPACKET *packet, APIOBJECT *object,
   }
 }
 
-// STUB: LEGOBATMAN 0x006b8c30
-// match.py: exact (352 B with its jump table). manifest.py only allows 495 B
-// here: the function at 0x006b8d90 has no start signal, so it runs on into it.
+// FUNCTION: LEGOBATMAN 0x006b8c30
 void FUN_006b8c30(void *a, Unk6b8c30Self *self, Unk6b8c30Tgt *tgt, f32 d) {
   self->flags &= 0xdfffffff;
   if (g_unk00ad6958 &&
