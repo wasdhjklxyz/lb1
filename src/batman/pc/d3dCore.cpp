@@ -998,7 +998,6 @@ void CD3DCore::FUN_0052b470(f32 *mtx, f32 fov, f32 width, f32 depth,
   f32 half;
   f32 w;
   f32 r;
-  f32 tmp[4];
   __declspec(align(16)) f32 m[16];
   f64 t;
   f32 *p;
@@ -1008,37 +1007,39 @@ void CD3DCore::FUN_0052b470(f32 *mtx, f32 fov, f32 width, f32 depth,
     half = (f32)(fov * g_unk00851018);
     ang = (i32)(half * g_unk00856f30);
     t = NuSinApprox(ang) * depth;
-    lock = 0;
     half = (f32)(t / NuSinApprox(ang + 0x4000));
     w = half * width;
     r = farDepth / depth;
+    lock = 0;
     FUN_005314f0(0, 0, (i32)&lock, 0x2000,
                  *(Unk_VtObj2 **)((u8 *)this + 0x6b8));
     v = lock;
-    v[0] = -w;
-    v[1] = -half;
-    v[2] = depth;
-    v[3] = 1.0f;
-    v[7] = 1.0f;
-    v[4] = -w;
-    v[5] = half;
-    v[6] = depth;
-    v[8] = w;
-    v[9] = half;
-    v[10] = depth;
-    v[0xb] = 1.0f;
-    v[0xf] = 1.0f;
-    v[0xc] = w;
-    v[0xd] = -half;
-    v[0xe] = depth;
-    NuVecScaleInline(tmp, v, r);
-    NuVec4Copy(v + 0x10, tmp);
-    NuVecScaleInline(tmp, v + 4, r);
-    NuVec4Copy(v + 0x14, tmp);
-    NuVecScaleInline(tmp, v + 8, r);
-    NuVec4Copy(v + 0x18, tmp);
-    NuVecScaleInline(tmp, v + 0xc, r);
-    NuVec4Copy(v + 0x1c, tmp);
+    ((NUVEC4 *)v)[0].SetXYZW(-w, -half, depth, 1.0f);
+    ((NUVEC4 *)v)[1].SetXYZW(-w, half, depth, 1.0f);
+    ((NUVEC4 *)v)[2].SetXYZW(w, half, depth, 1.0f);
+    ((NUVEC4 *)v)[3].SetXYZW(w, -half, depth, 1.0f);
+    {
+      f32 t0[4];
+      NuVecScaleInline(t0, v, r);
+      NuVec4Copy(v + 0x10, t0);
+    }
+    {
+      f32 t1[4];
+      t1[0] = r * v[4];
+      t1[1] = v[5] * r;
+      t1[2] = v[6] * r;
+      NuVec4Copy(v + 0x14, t1);
+    }
+    {
+      f32 t2[4];
+      NuVecScaleInline(t2, v + 8, r);
+      NuVec4Copy(v + 0x18, t2);
+    }
+    {
+      f32 t3[4];
+      NuVecScaleInline(t3, v + 0xc, r);
+      NuVec4Copy(v + 0x1c, t3);
+    }
     p = v;
     n = 8;
     do {
