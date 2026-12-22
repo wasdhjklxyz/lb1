@@ -1,6 +1,8 @@
 // nu2api/nu3d/nuanim_gen.cpp: __FILE__ anchor at 0x0072c750
 // (NuAnimDataChunkDestroy).
 
+#include <xmmintrin.h>
+
 #include "../nu2api_types.h"
 #include "../nucore/nufile.h"
 #include "../nucore/nustring.h"
@@ -2155,9 +2157,232 @@ extern i32 *g_unk029f3ef4;
 // GLOBAL: LEGOBATMAN 0x02a10c68
 extern NUVEC g_unk02a10c68[256];
 void NuMtxMulVU0(NUMTX *result, NUMTX *left, NUMTX *right);
-void FUN_0072c870(void *stream, ANI3_BUFFER *buffer, NUHGOBJ_EVAL *object,
+void *NuScratchAlloc128(i32 size);
+void NuMtxPreScale(NUMTX *m, NUVEC *s);
+void FUN_006fceb0(void);
+NUVEC NuMtxGetScale(NUMTX *m);
+void NuMtxToQuat(NUMTX *m, NUQUAT *out);
+void NuQuatToMtx(NUQUAT *quat, NUMTX *out);
+void NuVecMtxTransform(NUVEC *out, NUVEC *v, NUMTX *m);
+
+// Stand-in for 0x006fd630 (lives in numainfilter_gen_unk.cpp): gives
+// FUN_0072c870 its register convention.
+static void NuQuatMulAligned(f32 *out, const f32 *parent, const f32 *rotation) {
+  __m128 q = _mm_load_ps(rotation);
+  __m128 p = _mm_load_ps(parent);
+  __m128 a = q;
+  __m128 b;
+  __m128 c;
+  __m128 d;
+  __m128 lo0;
+  __m128 lo1;
+  __m128 hi1;
+  __m128 sum;
+  q = _mm_shuffle_ps(q, q, 0x1b);
+  b = q;
+  q = _mm_shuffle_ps(q, q, 0xb1);
+  c = q;
+  a = _mm_sub_ps(_mm_setzero_ps(), _mm_mul_ps(a, p));
+  b = _mm_mul_ps(b, p);
+  c = _mm_mul_ps(c, p);
+  q = _mm_shuffle_ps(q, q, 0x1b);
+  d = _mm_mul_ps(q, p);
+  c = _mm_shuffle_ps(c, c, 0x36);
+  d = _mm_shuffle_ps(d, d, 0x6c);
+  b = _mm_shuffle_ps(b, b, 0xb4);
+  lo0 = _mm_unpacklo_ps(d, a);
+  d = _mm_unpackhi_ps(d, a);
+  lo1 = _mm_unpacklo_ps(b, c);
+  hi1 = _mm_unpackhi_ps(b, c);
+  sum = _mm_add_ps(_mm_add_ps(_mm_movelh_ps(lo1, lo0), _mm_movehl_ps(lo0, lo1)),
+                   _mm_movelh_ps(hi1, d));
+  _mm_store_ps(out, _mm_sub_ps(sum, _mm_movehl_ps(d, hi1)));
+}
+
+static __forceinline void NuMtxMirrorZ(NUMTX *matrix) {
+  matrix->m02 = -matrix->m02;
+  matrix->m12 = -matrix->m12;
+  matrix->m20 = -matrix->m20;
+  matrix->m21 = -matrix->m21;
+  matrix->m23 = -matrix->m23;
+  matrix->m32 = -matrix->m32;
+}
+
+// from saga-pc nu2api/nu3d_includes.cpp (NuAnimBuffEvaluate_3_QuatB)
+// STUB: LEGOBATMAN 0x0072c870
+void FUN_0072c870(NUMTX *base, ANI3_BUFFER *buffer, NUHGOBJ_EVAL *object,
                   NUMTX *matrices, Unk0072d000RootFn root_fn,
-                  NUVEC *root_translation, void *root_data);
+                  NUVEC *root_translation, void *root_data) {
+  void *callback_data[256];
+  __declspec(align(16)) NUQUAT identity;
+  NUQUAT *quaternions;
+  NUQUAT *rotation;
+  NUVEC *scales;
+  NUVEC *scale;
+  NUVEC *parent_scale;
+  NUVEC *root_scale;
+  NUVEC root_values;
+  NUVEC *root_unscaled = NULL;
+  void *block;
+  ANI3_JOINT *joint;
+  NUHGOBJ_EVAL_JOINT *nodes;
+  NUMTX *matrix;
+  i32 count;
+  i32 index;
+  i32 parent;
+  u8 flags;
+  u8 *joint_flags;
+
+  count = buffer->joint_count;
+  if (count > object->joint_count) {
+    count = object->joint_count;
+  }
+  block = NuScratchAlloc128((count + 2) * sizeof(NUQUAT));
+  scales = (NUVEC *)NuScratchAlloc32((count + 2) * sizeof(NUVEC));
+  if (block == NULL || scales == NULL) {
+    FUN_006fceb0();
+  }
+  rotation = quaternions = (NUQUAT *)(((u32)block + 15) & ~15);
+  identity.x = identity.y = identity.z = 0.0f;
+  identity.w = 1.0f;
+  if (g_unk029f3ef0 != NULL && g_unk029f3ef4 != NULL) {
+    memset(callback_data, 0, object->joint_count * sizeof(void *));
+    for (index = 0; g_unk029f3ef0[index] != NULL; ++index) {
+      if (g_unk029f3ef4[index] >= 0 &&
+          g_unk029f3ef4[index] < object->joint_override_map_count) {
+        parent = object->joint_override_map[g_unk029f3ef4[index]];
+        if (parent != 255) {
+          callback_data[parent] = g_unk029f3ef0[index];
+        }
+      }
+    }
+  }
+  root_scale = &scales[count];
+  if (base != NULL) {
+    *root_scale = NuMtxGetScale(base);
+    NuMtxToQuat(base, &quaternions[count]);
+  } else {
+    root_scale->x = root_scale->y = root_scale->z = 1.0f;
+    quaternions[count] = identity;
+  }
+  joint = buffer->joints;
+  root_values.x = root_values.y = root_values.z = 0.0f;
+  nodes = object->joints;
+  joint_flags = buffer->joint_flags;
+  matrix = matrices;
+  scale = scales;
+  for (index = 0; index < count;
+       ++index, ++rotation, ++nodes, ++joint, ++matrix, ++scale) {
+    parent = nodes->parent_index;
+    flags = *joint_flags++;
+    if ((flags & 1) != 0) {
+      *rotation = *(NUQUAT *)&joint->rotation;
+    } else {
+      *rotation = identity;
+    }
+    if (parent != 255) {
+      NuQuatMulAligned((f32 *)rotation, (f32 *)&quaternions[parent],
+                       (f32 *)rotation);
+      parent_scale = &scales[parent];
+    } else {
+      parent_scale = root_scale;
+    }
+    NuQuatToMtx(rotation, matrix);
+    if ((flags & 0x10) != 0) {
+      if ((flags & 8) != 0) {
+        scale->x = joint->scale.x;
+        scale->y = joint->scale.y;
+        scale->z = joint->scale.z;
+        if (root_unscaled != NULL) {
+          scale->x *= root_unscaled->x;
+          scale->y = root_unscaled->y * scale->y;
+          scale->z = root_unscaled->z * scale->z;
+        }
+      } else {
+        *scale = *root_scale;
+      }
+    } else {
+      if ((flags & 8) != 0) {
+        scale->x = joint->scale.x * parent_scale->x;
+        scale->y = parent_scale->y * joint->scale.y;
+        scale->z = parent_scale->z * joint->scale.z;
+      } else {
+        *scale = *parent_scale;
+      }
+    }
+    if (scale->x != 1.0f || scale->y != 1.0f || scale->z != 1.0f) {
+      NuMtxPreScale(matrix, scale);
+    }
+    if ((flags & 2) != 0) {
+      root_values.x = joint->translation.x;
+      root_values.y = joint->translation.y;
+      root_values.z = -joint->translation.z;
+      if (parent != 255) {
+        NuVecMtxTransform((NUVEC *)&matrix->m30, (NUVEC *)&joint->translation,
+                          &matrices[parent]);
+      } else if (base != NULL) {
+        NuVecMtxTransform((NUVEC *)&matrix->m30, (NUVEC *)&joint->translation,
+                          base);
+      } else {
+        *(NUVEC *)&matrix->m30 = *(NUVEC *)&joint->translation;
+      }
+    } else if (parent != 255) {
+      matrix->m30 = matrices[parent].m30;
+      matrix->m31 = matrices[parent].m31;
+      matrix->m32 = matrices[parent].m32;
+      matrix->m33 = matrices[parent].m33;
+    } else if (base != NULL) {
+      matrix->m30 = base->m30;
+      matrix->m31 = base->m31;
+      matrix->m32 = base->m32;
+      matrix->m33 = base->m33;
+    }
+    if (parent == 255) {
+      if (root_fn != NULL) {
+        root_fn(matrix, root_data, &root_values, &root_values, root_translation,
+                0.0f);
+        root_fn = NULL;
+      }
+      if ((flags & 0x40) != 0) {
+        root_unscaled = scale;
+        *root_scale = *scale;
+      }
+    }
+    if (g_unk029f3eec != NULL && callback_data[index] != NULL) {
+      NuMtxMirrorZ(matrix);
+      g_unk029f3eec(matrix, callback_data[index], rotation);
+      NuMtxMirrorZ(matrix);
+      NuMtxToQuat(matrix, rotation);
+    }
+  }
+  matrix -= count;
+  for (index = 0; index < count; ++index, ++matrix) {
+    NuMtxMirrorZ(matrix);
+  }
+  for (; index < object->joint_count; ++index, ++matrix) {
+    matrix->m00 = vumtx_identity.m00;
+    matrix->m01 = vumtx_identity.m01;
+    matrix->m02 = vumtx_identity.m02;
+    matrix->m03 = vumtx_identity.m03;
+    matrix->m10 = vumtx_identity.m10;
+    matrix->m11 = vumtx_identity.m11;
+    matrix->m12 = vumtx_identity.m12;
+    matrix->m13 = vumtx_identity.m13;
+    matrix->m20 = vumtx_identity.m20;
+    matrix->m21 = vumtx_identity.m21;
+    matrix->m22 = vumtx_identity.m22;
+    matrix->m23 = vumtx_identity.m23;
+    matrix->m30 = vumtx_identity.m30;
+    matrix->m31 = vumtx_identity.m31;
+    matrix->m32 = vumtx_identity.m32;
+    matrix->m33 = vumtx_identity.m33;
+  }
+  g_unk029f3eec = NULL;
+  g_unk029f3ef0 = NULL;
+  g_unk029f3ef4 = NULL;
+  NuScratchRelease();
+  NuScratchRelease();
+}
 
 // from saga-pc nu2api/nu3d_includes.cpp (NuAnimBuffEvaluate_3)
 // STUB: LEGOBATMAN 0x0072d000
