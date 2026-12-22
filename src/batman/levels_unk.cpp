@@ -1815,10 +1815,8 @@ extern "C" void NuMtxInvLookAtY(numtx_s *m, nuvec_s *pnt);
 extern "C" void NuSpecialSetDrawMtx(nuhspecial_s *sp, numtx_s *m);
 extern char g_unk009ca300[];
 
-// STUB: LEGOBATMAN 0x005051d0
+// FUNCTION: LEGOBATMAN 0x005051d0
 void FUN_005051d0(char *self) {
-  f32 best;
-  char *op;
   nuvec_s off;
   nuvec_s tgt;
   nuvec_s pos;
@@ -1827,7 +1825,7 @@ void FUN_005051d0(char *self) {
   nuvec_s *base;
   if (self != g_unk507d70_boss)
     return;
-  best = 4.0f;
+  f32 best = 4.0f;
   i32 idx = *(i8 *)(*(char **)(*(char **)(self + 0x54) + 0x24) + 0x1f0);
   if (idx != -1 && *(i32 *)(*(char **)(self + 0x50) + idx * 4 + 0x14) != 0) {
     off.x = 0.0f;
@@ -1843,6 +1841,7 @@ void FUN_005051d0(char *self) {
   NuVecAdd(&off, &off, base);
   if (Techno_GetFlag25(self) != 0) {
     g_unk009ce96c = off;
+    char *op;
     if (Techno_FindOperator(self, 0, &op) != 0 &&
         *(i32 *)(self + 0x1298) != -1) {
       char *q;
@@ -1866,9 +1865,7 @@ void FUN_005051d0(char *self) {
           break;
         }
       } else {
-        tgt.x = *(f32 *)(op + 0x190);
-        tgt.y = *(f32 *)(op + 0x194);
-        tgt.z = *(f32 *)(op + 0x198);
+        tgt = *(nuvec_s *)(op + 0x190);
       }
       pos = *(nuvec_s *)(self + 0x80);
       if (*(u8 *)(self + 0x254) != 0) {
@@ -1886,14 +1883,14 @@ void FUN_005051d0(char *self) {
       FUN_004015eb(WORLD, op, &tgt, &pos, 0.0f);
     }
   } else {
-    for (char **pp = g_unk00ab3960; (i32)pp < (i32)(g_unk00ab3960 + 8); pp++) {
+    for (char **pp = g_unk00ab3960; (i32)pp < (i32)(g_unk00ab3960 + 2); pp++) {
       char *p = *pp;
       if (p != 0) {
         u32 fl = *(u32 *)(p + 0x1fc);
-        if ((fl & 0x80) && (fl & 0x1000) && 2.0f > *(f32 *)(p + 0x60)) {
+        if ((fl & 0x80) && (fl & 0x1000) && *(f32 *)(p + 0x60) < 2.0f) {
           f32 d = NuVecXZDistSqr((nuvec_s *)(self + 0x80),
                                  (nuvec_s *)(p + 0x80), 0);
-          if (best > d) {
+          if (d < best) {
             best = d;
             off = *(nuvec_s *)(*pp + 0x80);
             *(u32 *)(*(char **)(self + 0x112c) + 8) |= g_unk0095f72c;
