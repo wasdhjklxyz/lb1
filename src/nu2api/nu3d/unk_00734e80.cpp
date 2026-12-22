@@ -5,11 +5,15 @@
 #include "../nucore/common.h"
 #include "../nucore/nufile.h"
 #include "../nucore/nuthread.h"
+#include "../numath/nutrig_unk.h"
 #include "../numath/nuvec4.h"
 #include "nu3d_types.h"
+#include "nucamera.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
 
 struct NuFramebuffer;
 struct NuProxyAttachment;
@@ -1190,7 +1194,9 @@ void FUN_00733f50(void) {
 }
 
 struct NuTexDim734bd0 {
-  char pad0[0x18];
+  i32 width;
+  i32 height;
+  char pad8[0x10];
   i32 ref_count;
 };
 struct NuTex734bd0;
@@ -1357,6 +1363,271 @@ static __declspec(noinline) PrimMtl *FUN_00727b60(i32 is_3d, i32 count,
   }
   NuMtlCreatePS((NUMTL_PS *)m, is_3d);
   return m;
+}
+
+struct Mtl7340f0 {
+  u8 pad0[0x74];
+  i16 texture_id;
+};
+
+struct BloomParams7340f0 {
+  u32 unk_0x00;
+  f32 near_angle;           // 0x04
+  f32 near_scale;           // 0x08
+  f32 far_angle;            // 0x0c
+  f32 far_scale;            // 0x10
+  f32 intensity;            // 0x14
+  i32 clear_screen;         // 0x18
+  u32 unk_0x1c[3];          // 0x1c
+  i32 directional;          // 0x28
+  NUVEC direction;          // 0x2c
+  f32 direction_near_angle; // 0x38
+  f32 direction_far_scale;  // 0x3c
+  f32 direction_far_angle;  // 0x40
+  f32 direction_near_scale; // 0x44
+  f32 direction_bias;       // 0x48
+};
+
+struct RPV_PREFIX {
+  u32 words[16];
+};
+// GLOBAL: LEGOBATMAN 0x009a19e8
+extern RPV_PREFIX RenderPostViewportPrefix;
+// GLOBAL: LEGOBATMAN 0x029f3d20
+extern NUCAMERA global_camera;
+// GLOBAL: LEGOBATMAN 0x029e6410
+extern u8 g_unk029e6410[];
+
+void RenderPostViewportReset(void);
+extern "C" void RenderPostClearScreen(void);
+extern "C" u8 NuPrim2DAddCLR(i32 minimum_unused, i32 maximum_unused, f32 value);
+float NuVecNorm(nuvec_s *out, nuvec_s *v);
+void NuVecMtxTransform(nuvec_s *out, nuvec_s *v, numtx_s *m);
+float NuVecDot(nuvec_s *a, nuvec_s *b);
+f32 NuPow(f32 x, f32 y);
+void FUN_006ef3d0(i32 mode);
+void NuPrim2DAddXYZ(f32 x, f32 y, f32 z);
+void NuPrimFlushCount(void);
+void FUN_006f5b20(u32 primitive_type, u32 vertex_format, PrimMtl *material);
+i16 NuASin(f32 sin);
+
+struct Unk029dcd34 {
+  f32 x, y, z; // 0x00
+  u32 colour;  // 0x0c
+  f32 u, v;    // 0x10
+};
+// GLOBAL: LEGOBATMAN 0x029dcc13
+extern u8 g_unk029dcc13;
+// GLOBAL: LEGOBATMAN 0x029dcd34
+extern Unk029dcd34 **g_unk029dcd34;
+// GLOBAL: LEGOBATMAN 0x029dcd40
+extern i32 g_unk029dcd40; // coordinate-system stack depth
+// GLOBAL: LEGOBATMAN 0x00b0bab8
+extern i32 g_unk00b0bab8[];
+
+// The three prim helpers below are the per-TU inlines of nuinline_unk.h, which
+// this file cannot include (it has its own NuFdiv).
+static void NuPrim2DAddCLR(u32 c) {
+  if (g_unk029dcc13)
+    (*g_unk029dcd34)->colour = ((c >> 16) & 0xff) + ((c & 0xff) << 16) +
+                               (c & 0xff000000) + (c & 0xff00);
+  else
+    (*g_unk029dcd34)->colour = ((c >> 1) & 0x7f00) + ((c & 0xfe) << 15) +
+                               ((c >> 17) & 0x7f) + (c & 0xff000000);
+}
+
+static void NuPrim2DAddUVInline(f32 u, f32 v) {
+  Unk029dcd34 *vtx = *g_unk029dcd34;
+  vtx->u = u;
+  vtx->v = v;
+}
+
+// STUB: LEGOBATMAN 0x007340f0
+void FUN_007340f0(i32 rows, i32 cols, Mtl7340f0 *material,
+                  i32 use_pixel_offsets, BloomParams7340f0 *parameters) {
+  f32 inv_col = 1.0f / (cols - 1);
+  f32 inv_row = 1.0f / (rows - 1);
+  f32 x0 = 0.0f * inv_row * 2.0f - 1.0f;
+  f32 y0 = 0.0f * inv_col * 2.0f - 1.0f;
+  f32 y_start = y0;
+  f32 x1 = inv_row * 2.0f - 1.0f;
+  f32 step_y = inv_col * 2.0f;
+  f32 step_x = inv_row * 2.0f;
+  f32 near_scale = parameters->near_scale * 128.0f;
+  f32 far_scale = parameters->far_scale * 128.0f;
+  f32 near_angle = parameters->near_angle / 180.0f;
+  f32 far_angle = parameters->far_angle / 180.0f;
+  f32 scale_delta = far_scale - near_scale;
+  f32 angle_delta = far_angle - near_angle;
+  RPV_PREFIX saved_prefix = RenderPostViewportPrefix;
+  __declspec(align(16)) NUCAMERA camera;
+  // GLOBAL: LEGOBATMAN 0x02a11964
+  static f32 pixelOffsetX = 0;
+  // GLOBAL: LEGOBATMAN 0x02a11960
+  static f32 pixelOffsetY = 0;
+  // GLOBAL: LEGOBATMAN 0x009a7834
+  static i32 first = 1;
+  // GLOBAL: LEGOBATMAN 0x02a1195c
+  static f32 camFov = 0;
+  // GLOBAL: LEGOBATMAN 0x02a11958
+  static f32 adjacent = 0;
+  // GLOBAL: LEGOBATMAN 0x02a11954
+  static i32 row = 0;
+  // GLOBAL: LEGOBATMAN 0x02a11950
+  static i32 col = 0;
+  RenderPostViewportReset();
+
+  camera = global_camera;
+  if (parameters->clear_screen != 0) {
+    RenderPostClearScreen();
+  }
+  if (parameters->directional) {
+    NuVecNorm(&parameters->direction, &parameters->direction);
+  }
+
+  if (use_pixel_offsets) {
+    pixelOffsetX = 0.5f / (f32)g_unk029f1884[material->texture_id - 1]->width;
+    pixelOffsetY = 0.5f / (f32)g_unk029f1884[material->texture_id - 1]->height;
+  }
+
+  if (first) {
+    f32 half_fov;
+    camFov = camera.fov;
+    half_fov = camera.fov * 0.5f;
+    f32 sine = NuSinApprox((i32)(half_fov * 10430.378f));
+    adjacent =
+        1.0f / (sine / NuSinApprox(0x4000 - (i32)(half_fov * -10430.378f)));
+    first = 0;
+  }
+  if (camFov != camera.fov) {
+    f32 half_fov = camera.fov * 0.5f;
+    f32 sine = NuSinApprox((i32)(half_fov * 10430.378f));
+    adjacent =
+        1.0f / (sine / NuSinApprox(0x4000 - (i32)(half_fov * -10430.378f)));
+    camera.fov = camFov;
+  }
+  camera.mtx.m30 = 0.0f;
+  camera.mtx.m31 = 0.0f;
+  camera.mtx.m32 = 0.0f;
+  camera.mtx.m33 = 1.0f;
+
+  g_unk029dcd40++;
+  FUN_006ef3d0(1);
+  for (row = 0; row < rows - 1; ++row) {
+    const i32 strip_row = row > 0;
+    FUN_006f5b20(13, 7, (PrimMtl *)material);
+    for (col = 0; col < cols; ++col) {
+      NUVEC4 direction;
+      f32 brightness;
+      const f32 direction_y = ((1.0f + y0) - 1.0f) * -camera.aspect;
+      direction.x = (1.0f + x0) - 1.0f;
+      direction.y = direction_y;
+      direction.z = adjacent;
+      NuVecNorm((nuvec_s *)&direction, (nuvec_s *)&direction);
+      direction.w = 1.0f;
+      NuVecMtxTransform((nuvec_s *)&direction, (nuvec_s *)&direction,
+                        &camera.mtx);
+      NuVecNorm((nuvec_s *)&direction, (nuvec_s *)&direction);
+      direction.w = 1.0f;
+      brightness = direction.y * 0.5 + 0.5;
+      if (strip_row) {
+        NuPrim2DAddCLR(((u32)g_unk029e6410[col] << 24) | 0x808080);
+      } else {
+        if (brightness <= near_angle) {
+          brightness = parameters->intensity * near_scale;
+        } else if (brightness >= far_angle) {
+          brightness = parameters->intensity * far_scale;
+        } else {
+          brightness = ((brightness - near_angle) * scale_delta / angle_delta +
+                        near_scale) *
+                       parameters->intensity;
+        }
+        if (parameters->directional) {
+          f32 dot = NuVecDot(&parameters->direction, (nuvec_s *)&direction);
+          f32 angle = (i16)(0x4000 - NuASin(dot)) * 0.0054931640625;
+          if (angle < parameters->direction_near_angle) {
+            brightness += parameters->direction_far_scale * 128.0;
+          } else if (!(angle > parameters->direction_far_angle)) {
+            brightness +=
+                ((1.0f -
+                  (parameters->direction_bias == 1.0f
+                       ? (angle - parameters->direction_near_angle) /
+                             (parameters->direction_far_angle -
+                              parameters->direction_near_angle)
+                       : NuPow((angle - parameters->direction_near_angle) /
+                                   (parameters->direction_far_angle -
+                                    parameters->direction_near_angle),
+                               parameters->direction_bias))) *
+                     (parameters->direction_far_scale -
+                      parameters->direction_near_scale) +
+                 parameters->direction_near_scale) *
+                128.0;
+          }
+        }
+        NuPrim2DAddCLR(((u32)NuPrim2DAddCLR(0, 255, brightness) << 24) |
+                       0x808080);
+      }
+      NuPrim2DAddUVInline((f32)row * inv_row + pixelOffsetX,
+                          ((f32)col * inv_col + pixelOffsetY) * 0.9f);
+      NuPrim2DAddXYZ(x0, y0 * -1.0f, 0.0f);
+
+      direction.x = (1.0f + x1) - 1.0f;
+      direction.y = direction_y;
+      direction.z = adjacent;
+      NuVecNorm((nuvec_s *)&direction, (nuvec_s *)&direction);
+      direction.w = 1.0f;
+      NuVecMtxTransform((nuvec_s *)&direction, (nuvec_s *)&direction,
+                        &camera.mtx);
+      NuVecNorm((nuvec_s *)&direction, (nuvec_s *)&direction);
+      direction.w = 1.0f;
+      brightness = direction.y * 0.5 + 0.5;
+      if (brightness <= near_angle) {
+        brightness = parameters->intensity * near_scale;
+      } else if (brightness >= far_angle) {
+        brightness = parameters->intensity * far_scale;
+      } else {
+        brightness = ((brightness - near_angle) * scale_delta / angle_delta +
+                      near_scale) *
+                     parameters->intensity;
+      }
+      if (parameters->directional) {
+        f32 dot = NuVecDot(&parameters->direction, (nuvec_s *)&direction);
+        f32 angle = (i16)(0x4000 - NuASin(dot)) * 0.0054931640625;
+        if (angle < parameters->direction_near_angle) {
+          brightness += parameters->direction_far_scale * 128.0;
+        } else if (!(angle > parameters->direction_far_angle)) {
+          brightness +=
+              ((1.0f - (parameters->direction_bias == 1.0f
+                            ? (angle - parameters->direction_near_angle) /
+                                  (parameters->direction_far_angle -
+                                   parameters->direction_near_angle)
+                            : NuPow((angle - parameters->direction_near_angle) /
+                                        (parameters->direction_far_angle -
+                                         parameters->direction_near_angle),
+                                    parameters->direction_bias))) *
+                   (parameters->direction_far_scale -
+                    parameters->direction_near_scale) +
+               parameters->direction_near_scale) *
+              128.0;
+        }
+      }
+      g_unk029e6410[col] =
+          (u8)(MAX(0.0f, brightness) > 255.0f ? 255.0f : MAX(0.0f, brightness));
+      NuPrim2DAddCLR(((u32)g_unk029e6410[col] << 24) | 0x808080);
+      NuPrim2DAddUVInline((f32)(row + 1) * inv_row + pixelOffsetX,
+                          ((f32)col * inv_col + pixelOffsetY) * 0.9f);
+      NuPrim2DAddXYZ(x1, y0 * -1.0f, 0.0f);
+      y0 += step_y;
+    }
+    NuPrimFlushCount();
+    y0 = y_start;
+    x0 += step_x;
+    x1 += step_x;
+  }
+  i32 restore_mode = g_unk00b0bab8[g_unk029dcd40 - 1];
+  g_unk029dcd40--;
+  FUN_006ef3d0(restore_mode);
+  RenderPostViewportPrefix = saved_prefix;
 }
 
 struct MtlShaderDescBlob {
@@ -3413,7 +3684,6 @@ void *FUN_00737320(Src007396f0 *src, void *item, char **cursor, int arg);
 void FUN_00707840(Unk73a5e0Out *d, int arg);
 int FUN_00716930(nuvec_s *pts, int count, numtx_s *m);
 extern "C++" int NuCameraSphereCulled(nuvec_s *v, f32 r, numtx_s *m);
-f32 NuSinApprox(i32 angle);
 void NuVecMtxTransform(nuvec_s *out, nuvec_s *v, numtx_s *m);
 void NuVecMtxRotate(nuvec_s *out, nuvec_s *v, numtx_s *m);
 void NuMtxGetPerspectiveD3D(numtx_s *m, f32 *fovy, f32 *aspect, f32 *zn,
