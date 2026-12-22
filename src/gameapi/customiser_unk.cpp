@@ -169,13 +169,11 @@ void Unk0060ff40(u32 *buf, u32 buf_end) {
   }
 }
 
-// STUB: LEGOBATMAN 0x0060ff90
+// FUNCTION: LEGOBATMAN 0x0060ff90
 u8 *Unk_0060ff90(i32 idx, i32 saved) {
-  u8 *p = g_unk00acad30;
-  if (saved == 0) {
-    p = (u8 *)g_unk009c59d0;
-  }
-  return p + idx * 60;
+  if (saved)
+    return (u8 *)((i32(*)[15])g_unk00acad30 + idx);
+  return (u8 *)((i32(*)[15])g_unk009c59d0 + idx);
 }
 
 // STUB: LEGOBATMAN 0x0060ffc0
@@ -624,7 +622,13 @@ struct World00610ce0 {
 };
 extern World00610ce0 *WORLD;
 
-// STUB: LEGOBATMAN 0x00610ce0
+static __inline Ent00610ce0 *Ent00610ce0At(i32 b, i32 i) {
+  if (WORLD->tbl[b])
+    return &WORLD->tbl[b][i];
+  return NULL;
+}
+
+// FUNCTION: LEGOBATMAN 0x00610ce0
 i32 Customiser_Lookup_00610ce0(i32 a, i32 b) {
   if (WORLD->tbl[b] == NULL)
     return 0;
@@ -637,12 +641,11 @@ i32 Customiser_Lookup_00610ce0(i32 a, i32 b) {
     r = 1;
   else if (r < 0)
     return 0;
-  Ent00610ce0 *e = WORLD->tbl[b] + ((u16 *)g_unk009c59d0)[r * 30 + b];
-  i32 v = e->v;
-  return v;
+  Ent00610ce0 *e = Ent00610ce0At(b, ((u16 *)g_unk009c59d0)[r * 30 + b]);
+  return e->v;
 }
 
-// STUB: LEGOBATMAN 0x00610d60
+// FUNCTION: LEGOBATMAN 0x00610d60
 i32 Customiser_Lookup_00610d60(i32 a, i32 b) {
   if (WORLD->tbl[b] == NULL)
     return 0;
@@ -655,7 +658,7 @@ i32 Customiser_Lookup_00610d60(i32 a, i32 b) {
     r = 1;
   else if (r < 0)
     return 0;
-  Ent00610ce0 *e = &WORLD->tbl[b][((u16 *)g_unk009c59d0)[r * 30 + b]];
+  Ent00610ce0 *e = Ent00610ce0At(b, ((u16 *)g_unk009c59d0)[r * 30 + b]);
   return e->w;
 }
 
