@@ -573,39 +573,41 @@ struct Unk40e510 {
 };
 i32 FUN_0040e190(Unk40e510Inner *p);
 
-// STUB: LEGOBATMAN 0x0040e510
+// FUNCTION: LEGOBATMAN 0x0040e510
 static i32 FUN_0040e510(Unk40e510 *o, Vec3_40e510 *out, i32 idx) {
   if (o->f189 != 0 && o->f188 > 0 && idx == o->f188) {
-    Unk40e510Inner *p;
     *out = o->f164->pos80;
-    p = o->f164;
-    if (*(u8 *)((char *)p + 0x1310) & 0x20) {
-      i32 r = FUN_0040e190(p);
-      if (r != -1 && *(i32 *)(p->f50 + r + 5) != 0)
-        *out = *(Vec3_40e510 *)((char *)p + 0xbc8 + r * 64);
+    if (*(u8 *)((char *)o->f164 + 0x1310) & 0x20) {
+      Unk40e510Inner *p = o->f164;
+      i32 joint = FUN_0040e190(p);
+      if (joint != -1 && *(i32 *)(p->f50 + joint + 5) != 0) {
+        *out = *(Vec3_40e510 *)((char *)p + 0xbc8 + joint * 64);
+      }
     }
     return 1;
   }
-  if (idx < o->f188 && o->slots[idx].f5 == 0) {
-    Vec3_40e510 *src;
-    if (o->slots[idx].kind == 0) {
-      src = (Vec3_40e510 *)(o->slots[idx].ptr + 0x80);
-    copy:
-      *out = *src;
-      return 1;
-    }
-    if (o->slots[idx].kind == 1) {
-      src = (Vec3_40e510 *)(o->slots[idx].ptr + 0xc);
-      goto copy;
-    }
-    if (o->slots[idx].kind == 2) {
-      src = (Vec3_40e510 *)(o->slots[idx].ptr + 0x58);
-      goto copy;
-    }
-    if (o->slots[idx].kind == 3) {
-      src = (Vec3_40e510 *)o->slots[idx].ptr;
-      goto copy;
-    }
+  if (idx >= o->f188) {
+    return 0;
+  }
+  Unk40e510Slot *target = &o->slots[idx];
+  if (target->f5 != 0) {
+    return 0;
+  }
+  if (target->kind == 0) {
+    *out = *(Vec3_40e510 *)(target->ptr + 0x80);
+    return 1;
+  }
+  if (target->kind == 1) {
+    *out = *(Vec3_40e510 *)(target->ptr + 0xc);
+    return 1;
+  }
+  if (target->kind == 2) {
+    *out = *(Vec3_40e510 *)(target->ptr + 0x58);
+    return 1;
+  }
+  if (target->kind == 3) {
+    *out = *(Vec3_40e510 *)target->ptr;
+    return 1;
   }
   return 0;
 }
