@@ -504,8 +504,21 @@ struct Unk703550View {
   char *f90;
 };
 
-void FUN_00702860(char *c0, char *c1, f32 *frac, u8 *ma, u8 *mb, f32 *o0,
-                  f32 *o1, f32 *o2);
+static __forceinline void Unk703550Frac(f32 *fr, f32 *p) {
+  fr[0] = p[0] - (f32)(i32)p[0];
+  fr[2] = p[2] - (f32)(i32)p[2];
+}
+
+static __forceinline u32 Unk703550Face(f32 *fr) {
+  if (fr[0] < 0.5f) {
+    if (fr[2] < 0.5f)
+      return 0;
+    return 2;
+  }
+  if (fr[2] < 0.5f)
+    return 1;
+  return 3;
+}
 
 // STUB: LEGOBATMAN 0x00703550
 void FUN_00703550(Unk703550View *a, f32 *v, f32 *out) {
@@ -513,7 +526,7 @@ void FUN_00703550(Unk703550View *a, f32 *v, f32 *out) {
   f32 fr[3];
   f32 o1[9];
   f32 o2[9];
-  char *cells[4];
+  u8 *cells[4];
   u8 s7c, s79;
   u32 face;
   FUN_00703430((Unk703350View *)a, v, p);
@@ -521,25 +534,15 @@ void FUN_00703550(Unk703550View *a, f32 *v, f32 *out) {
   p[2] = a->f84 * p[2];
   u32 idx = (u32)p[0] * a->f8c;
   idx += (u32)p[2];
-  fr[0] = p[0] - (f32)(i32)p[0];
-  fr[2] = p[2] - (f32)(i32)p[2];
-  if (fr[0] < g_unk008510a4) {
-    if (fr[2] < g_unk008510a4)
-      face = 0;
-    else
-      face = 2;
-  } else {
-    face = 1;
-    if (fr[2] >= g_unk008510a4)
-      face = 3;
-  }
-  char *c0 = a->f90 + idx * 16;
-  char *c1 = a->f90 + (a->f8c + idx) * 16;
+  Unk703550Frac(fr, p);
+  face = Unk703550Face(fr);
+  u8 *c0 = (u8 *)a->f90 + idx * 16;
+  u8 *c1 = c0 + a->f8c * 16;
   cells[0] = c0;
   cells[1] = c1;
   cells[2] = c0 + 16;
   cells[3] = c1 + 16;
-  u8 m = FUN_007027a0(&face, (u8 *)(cells[face] + 0xc));
+  u8 m = FUN_007027a0(&face, cells[face] + 0xc);
   s79 = m & 2;
   s7c = m & 1;
   FUN_00702860(c0, c1, fr, &s7c, &s79, &o1[0], &o1[3], &o1[6]);
@@ -665,7 +668,7 @@ void FUN_00703a70(Unk703a70View *a, f32 *v, f32 *out) {
   f32 fr[3];
   f32 o1[9];
   f32 o2[9];
-  char *cells[4];
+  u8 *cells[4];
   u8 s7c, s79;
   u32 face;
   FUN_007038b0((Unk7038b0View *)a, v, p);
@@ -674,25 +677,15 @@ void FUN_00703a70(Unk703a70View *a, f32 *v, f32 *out) {
   u32 idx = (u32)p[1] * a->f88;
   idx += (u32)p[0];
   idx = idx * a->f8c + (u32)p[2];
-  fr[0] = p[0] - (f32)(i32)p[0];
-  fr[2] = p[2] - (f32)(i32)p[2];
-  if (fr[0] < g_unk008510a4) {
-    if (fr[2] < g_unk008510a4)
-      face = 0;
-    else
-      face = 2;
-  } else {
-    face = 1;
-    if (fr[2] >= g_unk008510a4)
-      face = 3;
-  }
-  char *c0 = a->f9c + idx * 16;
-  char *c1 = a->f9c + (a->f8c + idx) * 16;
+  Unk703550Frac(fr, p);
+  face = Unk703550Face(fr);
+  u8 *c0 = (u8 *)a->f9c + idx * 16;
+  u8 *c1 = c0 + a->f8c * 16;
   cells[0] = c0;
   cells[1] = c1;
   cells[2] = c0 + 16;
   cells[3] = c1 + 16;
-  u8 m = FUN_007027a0(&face, (u8 *)(cells[face] + 0xc));
+  u8 m = FUN_007027a0(&face, cells[face] + 0xc);
   s79 = m & 2;
   s7c = m & 1;
   FUN_00702860(c0, c1, fr, &s7c, &s79, &o1[0], &o1[3], &o1[6]);
