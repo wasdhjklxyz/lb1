@@ -619,23 +619,23 @@ void FUN_0071b990(i32 x, i32 y, i32 w, i32 h, f32 u0, f32 v0, f32 u1, f32 v1,
         (((col) >> 1) & 0x7f00) + (((col) >> 17) & 0x7f);                      \
   }
 
-// STUB: LEGOBATMAN 0x0071bbf0
+// FUNCTION: LEGOBATMAN 0x0071bbf0
 void NuRndrSphereMtx(void *matrix, u32 colour, i32 segments, void *material) {
   f32 step = (f32)(65536.0 / segments);
   f32 theta = 0.0f;
   i32 ring;
   i32 i;
-  i32 half;
+  f32 angle;
+  f32 radius;
   FUN_006f5cc0(15, 5, material, matrix);
-  half = segments / 2;
-  for (ring = 0; ring < half; ++ring) {
+  for (ring = 0; ring < segments / 2; ++ring) {
     i32 t = (i32)theta;
     f32 sin_theta = NuSinApprox(t);
     f32 cos_theta = NuCosApprox(t);
-    f32 angle = 0.0f;
+    angle = 0.0f;
     for (i = 0; i <= segments; ++i) {
       i32 a = (i32)angle;
-      f32 radius = NuSinApprox(a);
+      radius = NuSinApprox(a);
       SET_COLOUR_INLINE(colour)
       g_unk029dcd34->vertex_ptr->x = radius * sin_theta;
       g_unk029dcd34->vertex_ptr->y = NuCosApprox(a);
@@ -648,11 +648,11 @@ void NuRndrSphereMtx(void *matrix, u32 colour, i32 segments, void *material) {
   }
   FUN_006ef240();
   theta = step;
-  for (ring = 1; ring < half; ++ring) {
+  for (ring = 1; ring < segments / 2; ++ring) {
     i32 t = (i32)theta;
-    f32 radius = NuSinApprox(t);
+    radius = NuSinApprox(t);
     f32 y = NuCosApprox(t);
-    f32 angle = 0.0f;
+    angle = 0.0f;
     FUN_006f5cc0(15, 5, material, matrix);
     for (i = 0; i <= segments; ++i) {
       i32 a;
