@@ -853,6 +853,14 @@ struct MemoryBuffer { // size 0x10
     return allocation;
   }
 
+  void Skip(u32 size) {
+    if (size < end->addr - position->addr) {
+      position->addr += size;
+      used += size;
+      remaining -= size;
+    }
+  }
+
   void Set(VARIPTR *start, VARIPTR *limit) {
     position = start;
     end = limit;
@@ -3119,16 +3127,16 @@ EdRegistry *Unk_007a2fd0(MemoryBuffer *buffer) {
   return object;
 }
 
-// STUB: LEGOBATMAN 0x007a3040
+// FUNCTION: LEGOBATMAN 0x007a3040
 i32 LevelEditor::Load(char *filename, VARIPTR *buffer, VARIPTR *buffer_end_in,
                       i32 flags) {
-  MemoryBuffer scratch;
-  i32 loaded = 0;
-  i32 scene;
   MemoryBuffer source;
+  MemoryBuffer scratch;
+  i32 loaded;
+  i32 scene;
   char scene_name[0x20];
   char directory[0x80];
-  char path[0x6c];
+  char path[0x80];
   source.Set(buffer, buffer_end_in);
   if (buffer_from_front == 0) {
     buffer_end = *buffer_end_in;
@@ -3136,19 +3144,20 @@ i32 LevelEditor::Load(char *filename, VARIPTR *buffer, VARIPTR *buffer_end_in,
   }
   NuFileExtractPath(directory, filename);
   NuFileExtractFile(scene_name, filename);
-  scene = (char)AddScene(scene_name, 0, 1, 1);
-  Placeable_CurrentLedFile = scene;
+  Placeable_CurrentLedFile = AddScene(scene_name, 0, 1, 1);
+  scene = Placeable_CurrentLedFile;
   if (scene != -1) {
     NuStrCpy(scenes[scene].directory, directory);
   }
-  buffer_cursor = buffer_begin;
   led_file_id = scene;
+  buffer_cursor = buffer_begin;
   scratch.Set(&buffer_cursor, &buffer_end);
   SetSaveFilename(filename);
   if (multi_load_active == 0) {
     theClassEditor.Unk796910(&source, &scratch);
   }
   char *suffix = NULL;
+  loaded = 0;
   for (i32 level = 0; level < g_unk009a9320; level++) {
     if (level >= 0 && level < g_unk009a9320) {
       suffix = (char *)g_unk009a9304 + level * 0x20;
@@ -3159,11 +3168,7 @@ i32 LevelEditor::Load(char *filename, VARIPTR *buffer, VARIPTR *buffer_end_in,
     void *data = scratch.position->void_ptr;
     i32 size = NuFileLoadBuffer(path, data, scratch.remaining);
     if (size > 0) {
-      if ((u32)size < (u32)(scratch.end->addr - scratch.position->addr)) {
-        scratch.position->addr += size;
-        scratch.used += size;
-        scratch.remaining -= size;
-      }
+      scratch.Skip(size);
       i32 file = NuMemFileOpen(data, size, 0);
       if (file != 0) {
         EdFileInputStream stream(&source, &scratch);
