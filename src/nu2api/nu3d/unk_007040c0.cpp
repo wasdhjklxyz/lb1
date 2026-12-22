@@ -23,11 +23,13 @@ extern i32 cubeEdgeTopologies[12][2];
 // GLOBAL: LEGOBATMAN 0x009a76c8
 extern f32 PostShadowPlaneExtrusion;
 
+// operator-'s result: 16-byte temporaries in AddOccluder
+struct __declspec(align(16)) NUVEC3A : nuvec_s {};
 struct __declspec(align(16)) NUVEC4 {
   f32 x, y, z, w;
 
   NUVEC4() {}
-  nuvec_s operator-(const NUVEC4 &o) const;
+  NUVEC3A operator-(const NUVEC4 &o) const;
 };
 void NuVec4MtxTransform(NUVEC4 *out, const NUVEC *v, const NUMTX *m);
 
@@ -1000,10 +1002,10 @@ static void Unk7150BindShaders(Unk7150Shaders *s) {
 
 // Draws the stacked shadow/light slices; the original takes the context and a
 // level (stack args).
-// STUB: LEGOBATMAN 0x00707150
+// FUNCTION: LEGOBATMAN 0x00707150
 void FUN_00707150(Unk7150Ctl *p, i32 level) {
-  i32 n = (i32)((p->f44 - p->f40) / 0.10000000149011612);
-  n = n < g_unk009a2348 ? n : g_unk009a2348;
+  i32 count = (i32)((p->f44 - p->f40) / 0.10000000149011612);
+  i32 n = count < g_unk009a2348 ? count : g_unk009a2348;
   if (g_unk0094c0a8 == 0 || p->mode == 2)
     n = 1;
   for (i32 i = 0; i < n; i++) {
@@ -1040,13 +1042,10 @@ void FUN_00707150(Unk7150Ctl *p, i32 level) {
     } else if (p->mode == 2) {
       Unk707da0Mtx tm;
       NuMtxTranspose(&tm, &p->m58);
-      f32 h = p->f44;
+      f32 hh = p->f44;
       f32 ang = p->f48 * 0.5;
       f32 s = NuSinApprox((i32)(ang * 182.04444885253906));
-      f32 q = s / NuSinApprox(0x4000 - (i32)(ang * -182.04444885253906));
-      f32 hh = h;
-      h = q * hh;
-      f32 ww = h;
+      f32 ww = s / NuSinApprox(0x4000 - (i32)(ang * -182.04444885253906)) * hh;
       Unk707da0Mtx d;
       d.f[0] = ww;
       d.f[1] = 0.0f;
@@ -1153,18 +1152,19 @@ void FUN_00707150(Unk7150Ctl *p, i32 level) {
     if (g_unk0094c0a8 == 0) {
       PCDeviceSetRenderState(0x13, 9);
       PCDeviceSetRenderState(0x14, 3);
+      PCDeviceSetRenderState(0xab, 1);
     } else {
       PCDeviceSetRenderState(0x13, 2);
       PCDeviceSetRenderState(0x14, 2);
+      PCDeviceSetRenderState(0xab, 1);
     }
-    PCDeviceSetRenderState(0xab, 1);
     f32 v = w * p->fac * 0.5;
     f32 ps[4];
     ps[0] = v;
     ps[1] = v;
     ps[2] = v;
     ps[3] = 1.0f;
-    PCDeviceSetPixelShaderConstantsF((g_unk009d10c4 < 4) - 1 & 0x85, ps, 1);
+    PCDeviceSetPixelShaderConstantsF(g_unk009d10c4 >= 4 ? 0x85 : 0, ps, 1);
     Unk7150BindShaders((Unk7150Shaders *)g_unk029f3e50);
     if (p->mode == 1)
       g_unk009d08d0.FUN_0052b370(0);
@@ -1598,16 +1598,6 @@ static f32 VuVecDot00704400(const VuVec00704400 &a, const VuVec00704400 &b) {
   return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
-struct __declspec(align(16)) OccluderVec00704400 : NUVEC {
-  OccluderVec00704400(const NUVEC &v) : NUVEC(v) {}
-};
-
-static inline void OccluderCross00704400(NUVEC *dst,
-                                         const OccluderVec00704400 &a,
-                                         const OccluderVec00704400 &b) {
-  NuVecCross(dst, (NUVEC *)&a, (NUVEC *)&b);
-}
-
 // STUB: LEGOBATMAN 0x00704400
 bool OccluderSet::IsOccludedSphere(const NUVEC *center, f32 radius) {
   if (!queries_prepared || valid_count == 0) {
@@ -1638,8 +1628,8 @@ bool OccluderSet::IsOccludedSphere(const NUVEC *center, f32 radius) {
       continue;
     }
     NUVEC cross;
-    OccluderCross00704400(&cross, record.transformed[2] - record.transformed[0],
-                          record.transformed[1] - record.transformed[0]);
+    OccluderCross(&cross, record.transformed[2] - record.transformed[0],
+                  record.transformed[1] - record.transformed[0]);
     bool clockwise = cross.z > 0.0f;
     __declspec(align(16)) NUVEC4 normal;
     normal.z = normal.w = 0.0f;
@@ -1945,7 +1935,7 @@ void Unk_NuVec4MinMax_Caller(NUVEC4 *o, NUVEC4 *a, NUVEC4 *b) {
   NuVec4Max(o + 1, a, b);
 }
 
-// STUB: LEGOBATMAN 0x0072a240
+// FUNCTION: LEGOBATMAN 0x0072a240
 void OcclusionManager::FUN_0072a240(const NUVEC *a, const NUVEC *b,
                                     const NUVEC *c, const NUVEC *d) {
   if (!initialized || !enabled ||
