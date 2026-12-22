@@ -1591,26 +1591,32 @@ extern Unk598e00Sys *g_unk00a94740;
 extern i32 g_unk00a94744;
 extern i32 g_unk00a94748;
 
-// STUB: LEGOBATMAN 0x00598e00
+static inline i32 CopyLen598e00(char *dst, const char *src) {
+  i32 n = 0;
+  while (src[n] != 0) {
+    dst[n] = src[n];
+    n++;
+  }
+  dst[n] = 0;
+  return n;
+}
+
+// FUNCTION: LEGOBATMAN 0x00598e00
 static i32 FUN_00598e00(char *name, char *buf, i32 flag) {
   if (name[0] == 'c' && name[1] == 'h' && name[2] == 'a' && name[3] == 'r' &&
       name[4] == 's' && name[5] == '\\') {
     name += 6;
   }
-  i32 len = 0;
-  while (name[len] != 0) {
-    buf[len] = name[len];
-    len++;
-  }
-  buf[len] = 0;
+  i32 len = CopyLen598e00(buf, name);
   if (flag == 0) {
     len -= g_unk00a94744;
     buf[len] = 'a';
+    buf[len + 1] = 0;
   } else {
     len -= g_unk00a94748;
     buf[len] = 'b';
+    buf[len + 1] = 0;
   }
-  buf[len + 1] = 0;
   Unk598e00Entry *e = (Unk598e00Entry *)g_unk00a94740->names;
   for (i32 i = 0; i < g_unk00a94740->count; i++, e++) {
     if (NuStrCmp(buf, (char *)e) == 0) {
@@ -1632,9 +1638,9 @@ struct Unk598eb0Sys {
 void *FUN_007398c0(void *block, int tag);
 #define SYS598EB0 ((Unk598eb0Sys *)g_unk00a94740)
 
-// STUB: LEGOBATMAN 0x00598eb0
-static void *FUN_00598eb0(char *name, void *block, i32 tag, i32 which,
-                          i32 flag) {
+// FUNCTION: LEGOBATMAN 0x00598eb0
+static void *FUN_00598eb0(char *name, void *block, i32 flag, i32 tag,
+                          i32 which) {
   char buf[0x40];
   i32 found = FUN_00598e00(name, buf, which);
   if (found != 0)
@@ -1668,7 +1674,7 @@ void Unk_InlineUser_00598eb0(char **names, i32 *block, i32 flag, i32 tag,
 void *FUN_00737880(char *name, i32 *block, i32 tag);
 i32 NuFileExists(char *name);
 
-// STUB: LEGOBATMAN 0x00598f60
+// FUNCTION: LEGOBATMAN 0x00598f60
 static void *FUN_00598f60(char *name, i32 *block, i32 flag, i32 tag,
                           i32 which) {
   char buf[0x40];
@@ -1767,12 +1773,13 @@ void Unk_InlineUser_005990d0(i32 *block, char *str, Unk5990d0Tab *tab,
   FUN_005990d0(block, str, tab, e, flag, tag, str2);
 }
 
-// STUB: LEGOBATMAN 0x00599260
+// FUNCTION: LEGOBATMAN 0x00599260
 static void FUN_00599260(char *sys, char *name, char *h, u16 tag,
                          Unk599260Idx *idx, i32 flag) {
   char buf[0x40];
   char *hp = h;
-  char *esi = (*(u32 *)(h + 4) & 0xffffff00) == 0x414e4900 ? h + 4 : h;
+  u32 *magic = (u32 *)(hp + 4);
+  char *esi = (*magic & 0xffffff00) == 0x414e4900 ? (char *)magic : hp;
   if (*(u8 *)(esi + 0x12) == 0) {
     FUN_00737650(tag, &hp);
     *(u8 *)(esi + 0x12) = 1;
