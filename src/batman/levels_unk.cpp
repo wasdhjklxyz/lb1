@@ -356,8 +356,10 @@ void PartImpact_Seed(Unk504740Part *part) {
   Unk504740V3 *pp = &part->pos;
   PlaySfx("GreenManGrow", (nuvec_s *)pp);
   Unk504740Loc *loc = (Unk504740Loc *)GetPlantLocator(e);
-  Unk504740V3 p = *pp;
-  p.y += 0.5;
+  Unk504740V3 p;
+  p.y = pp->y + 0.5;
+  p.x = pp->x;
+  p.z = pp->z;
   p.y = GameShadow(0, (nuvec_s *)&p, 2.0f, 0);
   if (p.y != 1000000000.0) {
     loc->pos = p;
@@ -1057,7 +1059,7 @@ void FUN_005103a0(void) {
 
 struct Unk510930Obj {
   char pad0[0xa0];
-  u8 flags : 1;
+  u32 flags : 1;
 };
 extern Unk00503f10View *g_unk009ca268;
 extern Unk510930Obj *g_unk009ced94;
@@ -1131,7 +1133,7 @@ void FUN_0050ab50(void) {
   }
 }
 
-// STUB: LEGOBATMAN 0x00510930
+// FUNCTION: LEGOBATMAN 0x00510930
 void FUN_00510930(void) {
   u8 flags[3];
   i16 vols[3];
@@ -1299,22 +1301,6 @@ void Unk005f8b10(void *p);
 extern u8 g_unk009623b4;
 extern u8 g_unk00aca1f8;
 
-// WORLDINFO +0x5220: 0x2c-byte records.
-struct AABRESETITEM_s {
-  u8 pad0[0x17];
-  u8 kind;  // 0x17
-  u8 flags; // 0x18
-  u8 pad19[0x24 - 0x19];
-  u8 active; // 0x24
-  u8 pad25[0x2c - 0x25];
-};
-
-struct AABRESETLIST_s {
-  AABRESETITEM_s *items; // 0x00
-  u32 pad4;
-  i32 count; // 0x08
-};
-
 // GLOBAL: LEGOBATMAN 0x009ce74c
 extern u8 g_unk009ce74c;
 // GLOBAL: LEGOBATMAN 0x009ce74d
@@ -1332,21 +1318,24 @@ extern void *g_aabGhosts[7];
 
 void *Unk0044c930(AISYS_s *sys, char *name);
 
-#define AAB_LIST(w) (*(AABRESETLIST_s **)((u8 *)(w) + 0x5220))
-
-// STUB: LEGOBATMAN 0x005013a0
-// close: item/temp registers swapped eax-ecx in the reset loop, 3 tries
+// FUNCTION: LEGOBATMAN 0x005013a0
 void ArkhamAsylum_B_Reset(WORLDINFO_s *world) {
   char name[12];
-  AABRESETITEM_s *item = AAB_LIST(world)->items;
+  Unk_WorldInfo5220Entry *item = world->p5220->list;
   g_unk009ce74f = 0;
   g_unk009ce74c = 0;
   g_unk009ce74e = 0;
   g_unk009ce74d = 0;
   g_unk009ce780 = 0;
-  for (i32 i = 0; item != NULL && i < AAB_LIST(world)->count; i++, item++) {
-    if ((item->flags & 8) == 0 && (u8)(item->kind - 1) <= 2)
-      item->active = 0;
+  for (i32 i = 0; item != NULL && i < world->p5220->count; i++, item++) {
+    if (!item->collected) {
+      switch (item->b17) {
+      case 1:
+      case 2:
+      case 3:
+        item->b24 = 0;
+      }
+    }
   }
   g_aabGhostCount = 0;
   for (i32 i = 0; i < 7; i++) {
