@@ -1762,41 +1762,45 @@ struct CSSubEntry {
   f32 y;
   f32 xs;
   f32 ys;
-  f32 z;
+  f32 max_width;
   f32 fade;
 };
 
-// STUB: LEGOBATMAN 0x0061cca0
+// FUNCTION: LEGOBATMAN 0x0061cca0
 void CS_DrawSubtitles(void) {
-  char *c = (char *)g_unk00acb71c;
-  if (c != 0) {
-    CSSubEntry *e = *(CSSubEntry **)(c + 0x194);
-    if (e != 0) {
-      u16 i = 0;
-      if (i < *(u16 *)(c + 0x192)) {
-        do {
-          f32 f = 1.0f;
-          if (*(f32 *)(c + 0x5c) >= e->start && *(f32 *)(c + 0x5c) <= e->end) {
-            f = 1.0f;
-            if (e->fade > 0.0f) {
-              f32 a = e->start + e->fade;
-              if (*(f32 *)(c + 0x5c) < a) {
-                f = (*(f32 *)(c + 0x5c) - e->start) / (a - e->start);
-              } else {
-                a = e->end - e->fade;
-                if (*(f32 *)(c + 0x5c) > a) {
-                  f = 1.0f - (*(f32 *)(c + 0x5c) - a) / (e->end - a);
-                }
-              }
-            }
-            SmartTextEx(TTab[e->text], e->x, e->y, e->z, e->xs, e->ys, e->z,
-                        e->align, e->red, e->green, e->blue, e->z, 1, 0, 0,
-                        (i32)((f32)e->alpha * f));
-            c = (char *)g_unk00acb71c;
+  if ((CUTINFO_s *)g_unk00acb71c == NULL) {
+    return;
+  }
+  CSSubEntry *subtitle =
+      (CSSubEntry *)((CUTINFO_s *)g_unk00acb71c)->subtitle_data;
+  if (subtitle == NULL) {
+    return;
+  }
+  for (i32 i = 0; i < ((CUTINFO_s *)g_unk00acb71c)->subtitle_count;
+       ++i, ++subtitle) {
+    if (((CUTINFO_s *)g_unk00acb71c)->current_frame >= subtitle->start &&
+        ((CUTINFO_s *)g_unk00acb71c)->current_frame <= subtitle->end) {
+      f32 alpha = 1.0f;
+      if (subtitle->fade > 0.0f) {
+        f32 fade = subtitle->start + subtitle->fade;
+        if (((CUTINFO_s *)g_unk00acb71c)->current_frame < fade) {
+          alpha =
+              (((CUTINFO_s *)g_unk00acb71c)->current_frame - subtitle->start) /
+              (fade - subtitle->start);
+        } else {
+          fade = subtitle->end - subtitle->fade;
+          if (((CUTINFO_s *)g_unk00acb71c)->current_frame > fade) {
+            alpha =
+                1.0f - (((CUTINFO_s *)g_unk00acb71c)->current_frame - fade) /
+                           (subtitle->end - fade);
           }
-          i++, e++;
-        } while (*(u16 *)(c + 0x192) > i);
+        }
       }
+      SmartTextEx(TTab[subtitle->text], subtitle->x, subtitle->y, 1.0f,
+                  subtitle->xs, subtitle->ys, 1.0f, subtitle->align,
+                  subtitle->red, subtitle->green, subtitle->blue,
+                  subtitle->max_width, 1, NULL, 0,
+                  (i32)((f32)subtitle->alpha * alpha));
     }
   }
 }
