@@ -1699,6 +1699,159 @@ f32 *NuAnimCurveExtractAllNodeCurves_3(void *anim, i32 node, f32 frame,
   return values;
 }
 
+f32 NuAnimCurveCalcVal2(NUANIM_LEGACY_CURVE *curve, NUANIM_TIME2 *time);
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// STUB: LEGOBATMAN 0x0070e0a0
+void NuAnimCurveSetApplyBlendToJoint2(NUANIM_LEGACY_SET *first,
+                                      NUANIM_TIME2 *first_time,
+                                      NUANIM_LEGACY_SET *second,
+                                      NUANIM_TIME2 *second_time, f32 blend,
+                                      NUHGOBJ_EVAL_JOINT *joint, NUVEC *scale,
+                                      NUVEC *parent_scale, NUMTX *matrix,
+                                      NUHGOBJ_JOINT_OVERRIDE *override_anim) {
+  f32 inverse_blend = 1.0f - blend;
+  u8 flags = override_anim != NULL ? override_anim->flags : 0;
+  NUANGVEC angles;
+  NUVEC r0;
+  NUVEC r1;
+  NUVEC s0;
+  NUVEC s1;
+  NUVEC translation;
+  NUVEC temporary;
+  i32 component;
+
+  if ((first->flags & ANI3_NODE_ROTATION) ||
+      (second->flags & ANI3_NODE_ROTATION) || (flags & 1)) {
+    for (component = 0; component <= 2; ++component) {
+      if (first->curves[component + 3] != NULL) {
+        (&r0.x)[component] =
+            NuAnimCurveCalcVal2(first->curves[component + 3], first_time);
+      } else {
+        (&r0.x)[component] = first->constants[component + 3];
+      }
+      if (second->curves[component + 3] != NULL) {
+        (&r1.x)[component] =
+            NuAnimCurveCalcVal2(second->curves[component + 3], second_time);
+      } else {
+        (&r1.x)[component] = second->constants[component + 3];
+      }
+    }
+    r0.x -= ((f64)r0.x - r1.x > 3.1415927410125732) * 6.2831854820251465;
+    r1.x -= ((f64)r1.x - r0.x > 3.1415927410125732) * 6.2831854820251465;
+    r0.y -= ((f64)r0.y - r1.y > 3.1415927410125732) * 6.2831854820251465;
+    r1.y -= ((f64)r1.y - r0.y > 3.1415927410125732) * 6.2831854820251465;
+    r0.z -= ((f64)r0.z - r1.z > 3.1415927410125732) * 6.2831854820251465;
+    r1.z -= ((f64)r1.z - r0.z > 3.1415927410125732) * 6.2831854820251465;
+    r0.x = r0.x * inverse_blend + r1.x * blend;
+    r0.y = r0.y * inverse_blend + r1.y * blend;
+    r0.z = r0.z * inverse_blend + r1.z * blend;
+    if (flags & 1) {
+      r0.x += override_anim->rotation.x;
+      r0.y += override_anim->rotation.y;
+      r0.z += override_anim->rotation.z;
+      angles.x = (i32)(r0.x * PC_NUANG_PER_RADIAN);
+      angles.y = (i32)(r0.y * PC_NUANG_PER_RADIAN);
+      angles.z = (i32)(r0.z * PC_NUANG_PER_RADIAN);
+      if (flags & 8) {
+        PC_LEGACY_LIMIT_ANGLE(angles.x, override_anim->rotation_max[0],
+                              override_anim->rotation_min[0]);
+      }
+      if (flags & 0x10) {
+        PC_LEGACY_LIMIT_ANGLE(angles.y, override_anim->rotation_max[1],
+                              override_anim->rotation_min[1]);
+      }
+      if (flags & 0x20) {
+        PC_LEGACY_LIMIT_ANGLE(angles.z, override_anim->rotation_max[2],
+                              override_anim->rotation_min[2]);
+      }
+    } else {
+      angles.x = (i32)(r0.x * PC_NUANG_PER_RADIAN);
+      angles.y = (i32)(r0.y * PC_NUANG_PER_RADIAN);
+      angles.z = (i32)(r0.z * PC_NUANG_PER_RADIAN);
+    }
+    NuMtxSetRotateXYZVU0(matrix, &angles);
+  } else {
+    NuMtxSetIdentity(matrix);
+  }
+  if ((first->flags & ANI3_NODE_BIND_ROTATION) ||
+      (second->flags & ANI3_NODE_BIND_ROTATION)) {
+    NuMtxMulRVU0(matrix, matrix, &joint->bind_matrix);
+  }
+  if ((first->flags & ANI3_NODE_SCALE) || (second->flags & ANI3_NODE_SCALE) ||
+      (flags & 4)) {
+    for (component = 0; component <= 2; ++component) {
+      if (first->curves[component + 6] != NULL) {
+        (&s0.x)[component] =
+            NuAnimCurveCalcVal2(first->curves[component + 6], first_time);
+      } else {
+        (&s0.x)[component] = first->constants[component + 6];
+      }
+      if (second->curves[component + 6] != NULL) {
+        (&s1.x)[component] =
+            NuAnimCurveCalcVal2(second->curves[component + 6], second_time);
+      } else {
+        (&s1.x)[component] = second->constants[component + 6];
+      }
+    }
+    scale->x = blend * s0.x + inverse_blend * s1.x;
+    scale->y = blend * s0.y + inverse_blend * s1.y;
+    scale->z = blend * s0.z + inverse_blend * s1.z;
+    if (flags & 4) {
+      scale->x += override_anim->scale.x;
+      scale->y += override_anim->scale.y;
+      scale->z += override_anim->scale.z;
+    }
+    NuMtxPreScaleVU0(matrix, scale);
+    scale->x *= parent_scale->x;
+    scale->y *= parent_scale->y;
+    scale->z *= parent_scale->z;
+  } else {
+    *scale = *parent_scale;
+  }
+  if ((first->flags | second->flags) & ANI3_NODE_SCALE_COMPENSATE) {
+    if (parent_scale->x != 0.0f && parent_scale->y != 0.0f &&
+        parent_scale->z != 0.0f) {
+      temporary.x = 1.0f / parent_scale->x;
+      temporary.y = 1.0f / parent_scale->y;
+      temporary.z = 1.0f / parent_scale->z;
+    } else {
+      temporary.x = temporary.y = temporary.z = 0.0f;
+    }
+    NuMtxScaleVU0(matrix, &temporary);
+    scale->x *= temporary.z;
+    scale->y *= temporary.y;
+    scale->z *= temporary.z;
+  }
+  for (component = 0; component <= 2; ++component) {
+    (&translation.x)[component] =
+        (first->curves[component] != NULL
+             ? NuAnimCurveCalcVal2(first->curves[component], first_time)
+             : first->constants[component]) *
+        inverse_blend;
+    (&translation.x)[component] +=
+        (second->curves[component] != NULL
+             ? NuAnimCurveCalcVal2(second->curves[component], second_time)
+             : second->constants[component]) *
+        blend;
+  }
+  if (flags & 2) {
+    translation.x += override_anim->translation.x;
+    translation.y += override_anim->translation.y;
+    translation.z += override_anim->translation.z;
+  }
+  NuMtxTranslate(matrix, &translation);
+  if (joint->flags & 8) {
+    NUVEC negative_pivot;
+    NuMtxPreTranslate(matrix, &joint->pivot);
+    negative_pivot.x = -joint->pivot.x;
+    negative_pivot.y = -joint->pivot.y;
+    negative_pivot.z = -joint->pivot.z;
+    NuMtxTranslate(matrix, &negative_pivot);
+  }
+  Nu3dIncludesMtxFlipZ(matrix);
+}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc nu2api/nu3d_includes.cpp
 // FUNCTION: LEGOBATMAN 0x0070e760
