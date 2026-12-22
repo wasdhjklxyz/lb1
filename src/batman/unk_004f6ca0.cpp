@@ -613,12 +613,10 @@ static void LoadPermData(u32 *p, i32 end) {
   }
 }
 
-// STUB: LEGOBATMAN 0x004f6080
+// FUNCTION: LEGOBATMAN 0x004f6080
 static int FUN_004f6080(SpecialMtx *mtx, SpecialSlot *out) {
   char name[0x40];
-  out->v[0] = 0;
-  out->v[1] = 0;
-  out->v[2] = 0;
+  memset(out, 0, sizeof(*out));
   if (g_unk009cd0c0 != 0) {
     Legal_GetName(name);
     if (NuSpecialFind(g_unk009cd0c0, out, name, 1) != 0) {
@@ -1157,19 +1155,17 @@ struct Unk4f6ad0 {
   int f484;
   void FUN_004f6ad0(int *cursor, int unused, int size);
 };
-// STUB: LEGOBATMAN 0x004f6ad0
+// FUNCTION: LEGOBATMAN 0x004f6ad0
 void Unk4f6ad0::FUN_004f6ad0(int *cursor, int unused, int size) {
   *cursor = (*cursor + 0xf) & ~0xf;
   f238 = *cursor;
   *cursor += size;
+  f23c = *cursor;
   int *a = &f238;
-  int *b = &f23c;
-  int v = *cursor;
   f240 = (int)a;
-  *b = v;
-  f244 = (int)b;
+  f244 = (int)&f23c;
   f24c = 0;
-  f250 = v - *a;
+  f250 = f23c - *a;
   f4 = 0;
   f8 = 0;
   f254 = 0;
@@ -1330,6 +1326,17 @@ public:
 // GetClassNameA, GetUsesWhiteNoise, GetUsesInterlacePattern,
 // GetUsesOverlayTexture, (GetHighlightedMenuItemId), RenderWhenPaused,
 // IsCameraTransitioning.
+// Seven of these from 0x390; one plus six is what the ctor's code needs.
+struct ShopSlot_004f7210 {
+  i32 a;
+  u8 pad04[0x20 - 4];
+  i32 b;
+  u8 pad24[4];
+  ShopSlot_004f7210() {
+    a = 0;
+    b = 0;
+  }
+};
 class ShopComputer : public InteractiveDisplay {
 public:
   ShopComputer();
@@ -1345,33 +1352,8 @@ public:
   u8 pad33c[0x340 - 0x33c];
   i32 villain_mode; // 0x340
   u8 pad344[0x390 - 0x344];
-  i32 f390;
-  u8 pad394[0x3b0 - 0x394];
-  i32 f3b0;
-  u8 pad3b4[0x3b8 - 0x3b4];
-  i32 f3b8;
-  u8 pad3bc[0x3d8 - 0x3bc];
-  i32 f3d8;
-  u8 pad3dc[0x3e0 - 0x3dc];
-  i32 f3e0;
-  u8 pad3e4[0x400 - 0x3e4];
-  i32 f400;
-  u8 pad404[0x408 - 0x404];
-  i32 f408;
-  u8 pad40c[0x428 - 0x40c];
-  i32 f428;
-  u8 pad42c[0x430 - 0x42c];
-  i32 f430;
-  u8 pad434[0x450 - 0x434];
-  i32 f450;
-  u8 pad454[0x458 - 0x454];
-  i32 f458;
-  u8 pad45c[0x478 - 0x45c];
-  i32 f478;
-  u8 pad47c[0x480 - 0x47c];
-  i32 f480;
-  u8 pad484[0x4a0 - 0x484];
-  i32 f4a0;
+  ShopSlot_004f7210 s0;
+  ShopSlot_004f7210 slot[6];
 };
 
 i32 GetMenuID();
@@ -1591,23 +1573,8 @@ i32 WorldMap::IsVisible() const {
   return 0;
 }
 
-// STUB: LEGOBATMAN 0x004f7210
-ShopComputer::ShopComputer() : InteractiveDisplay() {
-  f390 = 0;
-  f3b0 = 0;
-  f3b8 = 0;
-  f3d8 = 0;
-  f3e0 = 0;
-  f400 = 0;
-  f408 = 0;
-  f428 = 0;
-  f430 = 0;
-  f450 = 0;
-  f458 = 0;
-  f478 = 0;
-  f480 = 0;
-  f4a0 = 0;
-}
+// FUNCTION: LEGOBATMAN 0x004f7210
+ShopComputer::ShopComputer() : InteractiveDisplay() {}
 
 // FUNCTION: LEGOBATMAN 0x004f72e0
 i32 ShopComputer::IsVillainMode() const { return villain_mode; }
