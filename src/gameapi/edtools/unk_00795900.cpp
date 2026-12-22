@@ -1281,6 +1281,79 @@ void EdDrawLineCube(NUMTX *transform, f32 size, i32 colour) {
   }
 }
 
+static inline VuVec VuVecMake(f32 x, f32 y, f32 z, f32 w) {
+  VuVec v;
+  v.x = x;
+  v.y = y;
+  v.z = z;
+  v.w = w;
+  return v;
+}
+
+// from saga-pc editor/edlevelall.cpp _EdDrawLineSphere
+// STUB: LEGOBATMAN 0x00797690
+void EdDrawLineSphere(NUVEC *center, f32 radius, f32 scale, i32 colour) {
+  VuVec first;
+  __declspec(align(16)) VuVec second;
+  f64 radius_squared;
+  f32 first_radius;
+  f32 second_radius;
+  f32 first_height;
+  f32 second_height;
+  i32 latitude;
+  i32 angle;
+  f32 cosine;
+  f32 sine;
+  if (Unk796a50(center)) {
+    radius_squared = radius * radius;
+    for (latitude = 0; latitude < 8; latitude++) {
+      if (latitude < 4) {
+        first_radius = NuSinApprox(latitude * 0x1000) * radius;
+      } else {
+        first_radius = NuSinApprox((8 - latitude) * 0x1000) * radius;
+      }
+      if (latitude < 3) {
+        second_radius = NuSinApprox((latitude + 1) * 0x1000) * radius;
+      } else {
+        second_radius = NuSinApprox((7 - latitude) * 0x1000) * radius;
+      }
+      first_height =
+          NuFsqrt((f32)(radius_squared - first_radius * first_radius)) * scale;
+      second_height =
+          NuFsqrt((f32)(radius_squared - second_radius * second_radius)) *
+          scale;
+      if (latitude > 4) {
+        first_height = -first_height;
+      }
+      if (latitude > 3) {
+        second_height = -second_height;
+      }
+      first_height += center->y;
+      second_height += center->y;
+      for (angle = 0; angle < 0x10000; angle += 0x2000) {
+        cosine = NuCosApprox(angle);
+        sine = NuSinApprox(angle);
+        VuVecCopy(first,
+                  VuVecMake(center->x + first_radius * cosine, first_height,
+                            center->z + first_radius * sine, 1.0f));
+        VuVecCopy(second,
+                  VuVecMake(center->x + second_radius * cosine, second_height,
+                            center->z + second_radius * sine, 1.0f));
+        Unk00796d40(&first.xyz, &second.xyz, colour);
+        if (latitude != 0) {
+          VuVecCopy(
+              second,
+              VuVecMake(center->x + first_radius * NuCosApprox(angle + 0x2000),
+                        first_height,
+                        center->z + first_radius * NuSinApprox(angle + 0x2000),
+                        1.0f));
+          Unk00796d40(&first.xyz, &second.xyz, colour);
+        }
+      }
+    }
+  }
+}
+
 static inline i32 VuAngleDifference(i32 from, i32 to) {
   i32 difference = (from - to) & 0xffff;
   if (difference >= 0x8000) {
@@ -1359,15 +1432,6 @@ void EdDrawPolySector(NUVEC *center, f32 radius, i32 axis, i32 first_angle,
     EdDrawPolyTri(center, (nuvec_s *)&first, (nuvec_s *)&second, colour);
     angle = next_angle;
   } while (remaining > 0);
-}
-
-static inline VuVec VuVecMake(f32 x, f32 y, f32 z, f32 w) {
-  VuVec v;
-  v.x = x;
-  v.y = y;
-  v.z = z;
-  v.w = w;
-  return v;
 }
 
 void NuPrimFlushCount2(void);
