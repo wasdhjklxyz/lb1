@@ -8286,7 +8286,7 @@ void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 // GLOBAL: LEGOBATMAN 0x0099e294
 extern f32 ai_moveradius;
 
-// STUB: LEGOBATMAN 0x00474550
+// FUNCTION: LEGOBATMAN 0x00474550
 i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                        AIPACKET_s *packet, char **params, i32 param_count,
                        i32 first_time, f32 elapsed) {
@@ -8304,11 +8304,13 @@ i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   GoToLocatorLoc_s *locator_2;
   char *value;
   GoToLocatorLoc_s *locator_3;
+  GameObject_s *obj;
 
   if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL ||
       packet->path_set == NULL || packet->path_node == NULL)
     return 1;
 
+  obj = packet->pd0->obj;
   if (first_time != 0) {
     process->action_data_1 = 0;
     process->action_data_3 = process->locator;
@@ -8359,32 +8361,32 @@ i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *process,
 
         value = NuStrIStr(params[index], "random");
         if (value != NULL) {
-          random_locator_count = (i32)AIParamToFloatEx(
-              packet, process, value + NuStrLen("random") + 1);
+          value += NuStrLen("random") + 1;
+          random_locator_count = AIParamToFloatEx(packet, process, value);
           continue;
         }
         value = NuStrIStr(params[index], "waittime");
         if (value != NULL) {
-          process->action_timer = AIParamToFloatEx(
-              packet, process, value + NuStrLen("waittime") + 1);
+          value += NuStrLen("waittime") + 1;
+          process->action_timer = AIParamToFloatEx(packet, process, value);
           continue;
         }
         value = NuStrIStr(params[index], "mintime");
         if (value != NULL) {
-          minimum_time = AIParamToFloatEx(packet, process,
-                                          value + NuStrLen("mintime") + 1);
+          value += NuStrLen("mintime") + 1;
+          minimum_time = AIParamToFloatEx(packet, process, value);
           continue;
         }
         value = NuStrIStr(params[index], "maxtime");
         if (value != NULL) {
-          maximum_time = AIParamToFloatEx(packet, process,
-                                          value + NuStrLen("maxtime") + 1);
+          value += NuStrLen("maxtime") + 1;
+          maximum_time = AIParamToFloatEx(packet, process, value);
           continue;
         }
         value = NuStrIStr(params[index], "goalrange");
         if (value != NULL) {
-          packet->movement_param = AIParamToFloatEx(
-              packet, process, value + NuStrLen("goalrange") + 1);
+          value += NuStrLen("goalrange") + 1;
+          packet->movement_param = AIParamToFloatEx(packet, process, value);
           continue;
         }
 
@@ -8443,7 +8445,7 @@ i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *process,
     return 1;
 
   if ((process->action_data_1 & 0x20) != 0)
-    packet->pd0->obj->p112c->buttons8 |= g_unk0095f728;
+    obj->p112c->buttons8 |= g_unk0095f728;
 
   if ((process->action_data_1 & 8) != 0) {
     AIMoveInstruction(packet, &locator->position, 0.0f,
@@ -8457,34 +8459,33 @@ i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *process,
 
   if ((process->action_data_1 & 4) != 0 && packet->pe4 != NULL)
     packet->look_target = &packet->pe4->pos5c;
-  if ((process->action_data_1 & 1) != 0 &&
-      ((GameObject_s *)packet->pd0)->b24d == 0)
-    return 0;
-
-  distance_squared =
-      (process->action_data_1 & 2) != 0
-          ? NuVecXZDistSqr(&packet->pos14c, &locator->position,
-                           &distance_vector)
-          : NuVecDistSqr(&packet->pos14c, &locator->position, &distance_vector);
-  reach_distance = packet->movement_param + ai_moveradius;
-  reach_distance =
-      elapsed * ((GameObject_s *)packet->pd0)->horizontal_velocity_magnitude +
-      reach_distance;
-  if (distance_squared < reach_distance * reach_distance) {
-    if ((process->action_data_1 & 4) == 0 || packet->pe4 == NULL)
-      packet->look_target = &process->action_pos;
-    if (process->action_timer > 0.0f) {
-      process->action_timer -= elapsed;
-      if (process->action_timer < 0.0f)
-        process->action_timer = 0.0f;
-    } else {
+  if ((process->action_data_1 & 1) == 0 ||
+      ((GameObject_s *)packet->pd0)->b24d != 0) {
+    distance_squared = (process->action_data_1 & 2) != 0
+                           ? NuVecXZDistSqr(&packet->pos14c, &locator->position,
+                                            &distance_vector)
+                           : NuVecDistSqr(&packet->pos14c, &locator->position,
+                                          &distance_vector);
+    reach_distance = packet->movement_param + ai_moveradius;
+    reach_distance =
+        elapsed * ((GameObject_s *)packet->pd0)->horizontal_velocity_magnitude +
+        reach_distance;
+    if (distance_squared < reach_distance * reach_distance) {
+      if ((process->action_data_1 & 4) == 0 || packet->pe4 == NULL)
+        packet->look_target = &process->action_pos;
+      if (process->action_timer > 0.0f) {
+        process->action_timer -= elapsed;
+        if (process->action_timer < 0.0f)
+          process->action_timer = 0.0f;
+      } else {
+        return 1;
+      }
+    } else if ((packet->movement_event_flags & 0x400000) != 0 &&
+               (process->action_data_1 & 0x10) != 0 &&
+               AIBigJumpToDestinationFn != NULL &&
+               AIBigJumpToDestinationFn(packet->pd0, &locator->position) != 0) {
       return 1;
     }
-  } else if ((packet->movement_event_flags & 0x400000) != 0 &&
-             (process->action_data_1 & 0x10) != 0 &&
-             AIBigJumpToDestinationFn != NULL &&
-             AIBigJumpToDestinationFn(packet->pd0, &locator->position) != 0) {
-    return 1;
   }
   return 0;
 }
