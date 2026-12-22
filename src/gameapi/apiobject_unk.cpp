@@ -1203,6 +1203,363 @@ void SetAPIObjPlaySfxByIdFn(void (*play_sfx)(i32, nuvec_s *)) {
   APIObjPlaySfxByIdFn = play_sfx;
 }
 
+struct Unk598240Effect {
+  i16 character_id;      // 0x00
+  i16 debris_id;         // 0x02
+  i16 action_id;         // 0x04
+  u8 bits_on;            // 0x06
+  u8 bits_off;           // 0x07
+  f32 frame[2];          // 0x08
+  u8 particle_rate;      // 0x10
+  u8 flags_0x11;         // 0x11
+  u8 pad12[2];           // 0x12
+  u32 flags;             // 0x14
+  u32 locators;          // 0x18
+  u8 pad1c[0x20 - 0x1c]; // 0x1c
+  u8 random;             // 0x20
+  u8 particle_count;     // 0x21
+  i16 sound_id;          // 0x22
+  f32 minimum;           // 0x24
+  f32 maximum;           // 0x28
+};
+
+struct Unk598240Object {
+  u8 pad000[0x50];
+  APICHARACTERMODEL *character_model; // 0x50
+  u8 pad054[0x5c - 0x54];
+  NUVEC position; // 0x5c
+  NUVEC velocity; // 0x68
+  u8 pad074[0x80 - 0x74];
+  NUVEC collision_position; // 0x80
+  NUVEC start_position;     // 0x8c
+  u8 pad098[0x17c - 0x98];
+  f32 bottom; // 0x17c
+  u8 pad180[0x21c - 0x180];
+  f32 floor_height; // 0x21c
+  f32 water_height; // 0x220
+  u8 pad224[0x228 - 0x224];
+  f32 velocity_magnitude;            // 0x228
+  f32 horizontal_velocity_magnitude; // 0x22c
+  u8 pad230[0x246 - 0x230];
+  u16 y_rotation; // 0x246
+  u8 pad248[0x24c - 0x248];
+  u8 player_slot;       // 0x24c
+  u8 ground_flags;      // 0x24d
+  u8 pad24e[4];         // 0x24e
+  u8 is_underwater;     // 0x252
+  u8 water_intersects;  // 0x253
+  u8 model_draw_result; // 0x254
+  u8 effect_flags;      // 0x255
+};
+
+void Unk_00528a10(void);
+
+// from saga-pc gameapi/apiobject.c (AddAnimEffects)
+// STUB: LEGOBATMAN 0x00598240
+void FUN_00598240(APICHARACTERMODEL *layers, void *character_data,
+                  ANIMPACKET_s *packet, NUMTX *locator_matrices,
+                  Unk598240Object *obj, Unk598240Effect *effect, i32 paused,
+                  f32 frametime, void (*footprint)(void *, void *, i32, i32),
+                  APIDEBRISSYS_s *debris_sys) {
+  i32 animation_id;
+  f32 animation_time;
+
+  if (paused != 0 || effect == 0) {
+    return;
+  }
+
+  if (packet->blending != 0 && packet->blend_animation_b >= 0 &&
+      packet->blend_animation_b < apicharsys->model_id_capacity &&
+      layers->model_data_b[packet->blend_animation_b] != 0) {
+    animation_id = packet->blend_animation_b;
+    animation_time = packet->blend_target_time;
+  } else if (packet->blending != 0 && packet->blend_animation_a >= 0 &&
+             packet->blend_animation_a < apicharsys->model_id_capacity &&
+             layers->model_data_b[packet->blend_animation_a] != 0) {
+    animation_id = packet->blend_animation_a;
+    animation_time = packet->blend_source_time;
+  } else if (packet->blending == 0 && packet->animation_index >= 0 &&
+             packet->animation_index < apicharsys->model_id_capacity &&
+             layers->model_data_b[packet->animation_index] != 0) {
+    animation_id = packet->animation_index;
+    animation_time = packet->current_time;
+  } else {
+    return;
+  }
+
+  for (; effect->character_id != -1; ++effect) {
+    i32 active;
+    i32 i;
+    i32 locator_count;
+    i32 position_count;
+    NUVEC position;
+    NUVEC locator_positions[20];
+    i32 locator_indices[20];
+
+    if (animation_id != effect->action_id) {
+      continue;
+    }
+
+    if (obj != 0) {
+      if ((effect->flags & 0x400) != 0 && obj->player_slot == 255) {
+        continue;
+      }
+      if ((effect->flags & 0x10) != 0 && (obj->ground_flags & 2) == 0) {
+        continue;
+      }
+      if ((effect->flags & 0x40) != 0 && obj->is_underwater != 0) {
+        continue;
+      }
+      if ((effect->flags & 0x20) != 0 && obj->is_underwater == 0) {
+        continue;
+      }
+      if ((effect->flags & 0x80) != 0 && obj->water_intersects == 0) {
+        continue;
+      }
+      if ((effect->flags & 0x3000000) != 0 &&
+          (obj->model_draw_result == 0 || (obj->ground_flags & 2) == 0)) {
+        continue;
+      }
+    } else if ((effect->flags & 0x3000000) != 0) {
+      continue;
+    }
+
+    active = 0;
+    if ((effect->flags & 4) != 0) {
+      if ((effect->flags_0x11 & 0x10) == 0 || packet->blending == 0) {
+        active = 1;
+      }
+    } else if ((effect->flags & 8) != 0) {
+      if (effect->frame[1] > 1.0f && effect->frame[1] < effect->frame[0]) {
+        active = animation_time >= effect->frame[0] ||
+                 animation_time <= effect->frame[1];
+      } else {
+        active =
+            animation_time >= effect->frame[0] &&
+            (effect->frame[1] <= 1.0f || (effect->frame[1] > effect->frame[0] &&
+                                          animation_time <= effect->frame[1]));
+      }
+    } else {
+      i32 event;
+      for (event = 0; event < 2; ++event) {
+        if (effect->frame[event] <= 1.0f) {
+          continue;
+        }
+        if ((packet->flags & 8) == 0) {
+          if (animation_time > effect->frame[event]) {
+            if (packet->previous_time <= effect->frame[event] ||
+                ((packet->flags & 2) != 0 &&
+                 packet->previous_time > animation_time)) {
+              active = 1;
+            }
+          } else if ((packet->flags & 2) != 0 &&
+                     packet->previous_time > animation_time &&
+                     packet->previous_time <= effect->frame[event]) {
+            active = 1;
+          }
+        } else if (animation_time < effect->frame[event]) {
+          if (packet->previous_time >= effect->frame[event]) {
+            active = 1;
+          }
+        } else if ((packet->flags & 2) != 0 &&
+                   packet->previous_time < animation_time &&
+                   packet->previous_time >= effect->frame[event]) {
+          active = 1;
+        }
+      }
+    }
+    if (active == 0) {
+      continue;
+    }
+
+    position.z = position.y = position.x = 0.0f;
+    locator_count = 0;
+    for (i = 0; i < 20; ++i) {
+      if ((effect->locators & (1 << i)) == 0 ||
+          ((void **)layers->points_of_interest)[i] == 0) {
+        continue;
+      }
+      locator_indices[locator_count] = i;
+      locator_positions[locator_count] = *(NUVEC *)&locator_matrices[i].m30;
+      if (locator_count == 0 || (effect->flags & 0x800) != 0) {
+        NuVecAdd(&position, &position, (NUVEC *)&locator_matrices[i].m30);
+      }
+      ++locator_count;
+    }
+    if (locator_count > 0 && (effect->flags & 0x800) != 0) {
+      NuVecScale(&position, &position, 1.0f / (f32)locator_count);
+    }
+    position_count = locator_count;
+    if ((effect->flags & 0x1000) != 0 && obj != 0) {
+      position.x = obj->position.x;
+      position.y = obj->bottom;
+      position.z = obj->position.z;
+      position_count = 1;
+      locator_count = 0;
+    }
+    if (obj != 0) {
+      if (position_count == 0) {
+        locator_positions[0] = obj->position;
+        position = obj->position;
+        position_count = 1;
+        if ((effect->flags & 0x2000) != 0 && obj->floor_height != 2000000.0) {
+          position.y = obj->floor_height + 0.005f;
+        } else if ((effect->flags & 0x4000) != 0 &&
+                   obj->water_height != 2000000.0) {
+          position.y = obj->water_height + 0.005f;
+        }
+      } else if ((effect->flags & 0x2000) != 0 &&
+                 obj->floor_height != 2000000.0) {
+        for (i = 0; i < locator_count; ++i) {
+          locator_positions[i].y = obj->floor_height + 0.005f;
+        }
+      } else if ((effect->flags & 0x4000) != 0 &&
+                 obj->water_height != 2000000.0) {
+        for (i = 0; i < locator_count; ++i) {
+          locator_positions[i].y = obj->water_height + 0.005f;
+        }
+      }
+    }
+
+    if (footprint != 0 && locator_count == 0 &&
+        (effect->flags & 0x3000000) != 0) {
+      footprint(&obj->position, obj, effect->flags & 0x1000000, 1);
+    } else if (footprint != 0 && position_count > 0 &&
+               (effect->flags & 0x3000000) != 0) {
+      for (i = 0; i < locator_count; ++i) {
+        i32 locator_index = locator_indices[i];
+        if (((void **)obj->character_model
+                 ->points_of_interest)[locator_index] != 0) {
+          footprint(&locator_matrices[locator_index], obj,
+                    effect->flags & 0x1000000, 0);
+        }
+      }
+    }
+
+    if (obj != 0) {
+      if (effect->bits_on != 0) {
+        obj->effect_flags |= effect->bits_on;
+      }
+      if (effect->bits_off != 0) {
+        obj->effect_flags &= ~effect->bits_off;
+      }
+    }
+    if (position_count > 0 && obj != 0 &&
+        (((effect->flags & 0x40) != 0 && obj->is_underwater != 0) ||
+         ((effect->flags & 0x20) != 0 && obj->is_underwater == 0))) {
+      continue;
+    }
+
+    if (obj != 0) {
+      if ((effect->flags & 0x100000) != 0) {
+        if (obj->velocity_magnitude < effect->minimum) {
+          goto checkpoint;
+        }
+      } else if ((effect->flags & 0x40000) != 0) {
+        if (obj->horizontal_velocity_magnitude < effect->minimum) {
+          goto checkpoint;
+        }
+      }
+      if ((effect->flags & 0x200000) != 0) {
+        if (obj->velocity_magnitude > effect->maximum) {
+          goto checkpoint;
+        }
+      } else if ((effect->flags & 0x80000) != 0) {
+        if (obj->horizontal_velocity_magnitude > effect->maximum) {
+          goto checkpoint;
+        }
+      }
+    }
+
+    if (position_count != 0 && debris_sys != 0 && effect->debris_id != -1 &&
+        effect->debris_id < debris_sys->capacity) {
+      if ((effect->flags & 1) != 0) {
+        i32 count =
+            effect->particle_rate > 0
+                ? ((effect->flags & 0x800000) != 0
+                       ? ParticlesPerSecond(effect->particle_rate, frametime)
+                       : ParticlesPerFrame(effect->particle_rate, frametime))
+                : effect->particle_count;
+        if (count < 0) {
+          count = 1;
+        }
+        if (count > 0 && (effect->random == 0 ||
+                          (i32)(NuRandInt() >> 16) <= (effect->random << 8))) {
+          if ((effect->flags & 0x1000) != 0) {
+            if ((effect->flags & 0x400000) != 0 && obj != 0) {
+              AddGameDebrisMom(debris_sys, effect->debris_id, &position, count,
+                               &obj->velocity);
+            } else {
+              AddGameDebrisRot(debris_sys, effect->debris_id, &position, count,
+                               0, 0);
+            }
+          } else {
+            u16 y_rotation = 0;
+            u16 z_rotation = 0;
+            if (obj != 0 && (effect->flags & 0x8000000) != 0 &&
+                (effect->flags_0x11 & 8) == 0) {
+              z_rotation = 0x4000;
+              y_rotation = obj->y_rotation + 0x4000;
+            }
+            if ((effect->flags & 0x800) != 0) {
+              if ((effect->flags & 0x400000) != 0 && obj != 0) {
+                AddGameDebrisMom(debris_sys, effect->debris_id, &position,
+                                 count, &obj->velocity);
+              } else {
+                AddGameDebrisRot(debris_sys, effect->debris_id, &position,
+                                 count, z_rotation, y_rotation);
+              }
+            } else if (locator_count != 0) {
+              for (i = 0; i < locator_count; ++i) {
+                if ((effect->flags & 0x400000) != 0 && obj != 0) {
+                  NUVEC velocity;
+                  NuVecSub(&velocity, &obj->position, &obj->start_position);
+                  NuVecScale(&velocity, &velocity, 1.0f / frametime);
+                  AddGameDebrisMom(debris_sys, effect->debris_id,
+                                   &locator_positions[i], count, &velocity);
+                } else if ((effect->flags & 0x4000000) != 0) {
+                  AddGameDebrisMtx(debris_sys, effect->debris_id,
+                                   &locator_positions[i], count,
+                                   &locator_matrices[i]);
+                } else {
+                  AddGameDebrisRot(debris_sys, effect->debris_id,
+                                   &locator_positions[i], count, z_rotation,
+                                   y_rotation);
+                }
+              }
+            } else {
+              if ((effect->flags & 0x400000) != 0 && obj != 0) {
+                AddGameDebrisMom(debris_sys, effect->debris_id, &position,
+                                 count, &obj->velocity);
+              } else {
+                AddGameDebrisRot(debris_sys, effect->debris_id, &position,
+                                 count, z_rotation, y_rotation);
+              }
+            }
+          }
+        }
+      } else if ((effect->flags & 0x1000) != 0) {
+        AddGameDebris(debris_sys, effect->debris_id, &position);
+      } else if ((effect->flags & 0x800) != 0) {
+        AddGameDebris(debris_sys, effect->debris_id, &position);
+      } else if (locator_count != 0) {
+        for (i = 0; i < position_count; ++i) {
+          AddGameDebris(debris_sys, effect->debris_id, &locator_positions[i]);
+        }
+      } else {
+        AddGameDebris(debris_sys, effect->debris_id, &position);
+      }
+    }
+  checkpoint:
+    Unk_00528a10();
+    if (APIObjPlaySfxByIdFn != 0 && obj != 0 && effect->sound_id != -1) {
+      APIObjPlaySfxByIdFn(effect->sound_id, (effect->flags & 0x8000) != 0
+                                                ? &obj->collision_position
+                                                : 0);
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00598d80
 void APICharacterModelReset(APICHARACTERMODEL *model) {
   model->flags &= 0xfe;
@@ -2472,10 +2829,6 @@ extern i32 g_unk029f3f60;
 
 i32 NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *world, f32 far_clip,
                             i32 clip_screen);
-void FUN_00598240(CHARACTER_MODEL_LAYERS *model, void *character_data,
-                  ANIMPACKET_s *animation, NUMTX *locator_matrices,
-                  void *object, void *effects, i32 a7, f32 frametime,
-                  void *callback, void *debris);
 i32 FUN_007143f0(NUHGOBJ_EVAL *object, NUMTX *world, NUMTX *joints, i32 count,
                  NUVEC *positions, i32 exclusion_mask);
 extern "C" void NuRndrStartReflectionRender(i32 value);
@@ -2688,10 +3041,13 @@ i32 FUN_0059b990(void *model_ptr, void *character_data, void *animation_ptr,
 
     if (locator_matrices != NULL && paused == 0 && character_data != NULL &&
         ((CHARACTERDATA *)character_data)->effects != NULL) {
-      FUN_00598240(
-          model, character_data, animation, locator_matrices, object,
-          ((CHARACTERDATA *)apicharsys->char_data)[model->model_id].effects, 0,
-          frametime, callback, debris);
+      FUN_00598240((APICHARACTERMODEL *)model, character_data, animation,
+                   locator_matrices, (Unk598240Object *)object,
+                   (Unk598240Effect *)((CHARACTERDATA *)apicharsys
+                                           ->char_data)[model->model_id]
+                       .effects,
+                   0, frametime, (void (*)(void *, void *, i32, i32))callback,
+                   (APIDEBRISSYS_s *)debris);
     }
 
     i32 render_flags = object == NULL || (object->flags_1f8 & 0x200) == 0;
