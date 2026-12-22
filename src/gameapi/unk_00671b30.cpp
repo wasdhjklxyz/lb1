@@ -1003,31 +1003,30 @@ void Cls00673370::FUN_00673130(i32 a, i32 b) {
     return;
   }
   Slot00673130 *s = (Slot00673130 *)((char *)this + a * 0x60);
-  if (b == 0) {
-    s->timer = g_unk0086ed4c;
-  } else {
+  if (b != 0) {
     s->timer = 0.0f;
     nuvec_s *v = &((Pl00673130 *)Player[idx])->pos;
     NuVec4Set(s->pos, v->x, v->y, v->z, 1.0f);
     NuVec4Copy(s->tgt, s->pos);
-    i32 n = 0;
     i32 g = g_unk00acaea4[a * 3];
     i32 cur = ((Pl00673130 *)Player[idx])->a58 - 0x8000;
-    i32 step = g <= cur ? -0x10000 : 0x10000;
-    i32 d = -cur;
+    i32 step = g > cur ? 0x10000 : -0x10000;
+    i32 n = 0;
     do {
-      i32 nd = d - step;
-      n++;
       i32 nc = cur + step;
-      if (NuFabs((f32)(d + g)) <= NuFabs((f32)(nd + g))) {
+      n++;
+      f32 dn = NuFabs((f32)(g - nc));
+      f32 dc = NuFabs((f32)(g - cur));
+      if (dn >= dc) {
         break;
       }
       cur = nc;
-      d = nd;
     } while (n < 100);
     i32 r = NuRandFloat() > 0.5f ? 0x10000 : -0x10000;
     *(i32 *)((char *)this + (a * 3 + 0xf) * 0x20) = cur + r;
     s->val = cur + r;
+  } else {
+    s->timer = g_unk0086ed4c;
   }
   FUN_00427de0(Player[idx], s->f190, ((Pl00673130 *)Player[idx])->f15b0, 0);
   ((Pl00673130 *)Player[idx])->pos = s->v1a0;
