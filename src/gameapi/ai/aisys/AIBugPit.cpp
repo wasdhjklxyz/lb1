@@ -8526,7 +8526,15 @@ struct BugPitCrawly {
 int NuSpecialFind(struct nugscn_s *scene, struct nuhspecial_s *dest, char *name,
                   int flags);
 
-// STUB: LEGOBATMAN 0x006b1220
+static __forceinline i32 BugPitBoxHas(Unk6b15b0 *box, AIVec *p) {
+  if (p->x > box->f[0] && p->x < box->f[4] && p->y > box->f[1] &&
+      p->y < box->f[5] && p->z > box->f[2] && p->z < box->f[6]) {
+    return FUN_006b00e0((BugPitPoly4 *)box->d[0], box->b, (BugPitLerpVec *)p);
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x006b1220
 void BugPitData::InitCreepyCrawlies(struct biospline_s *sp, char *name,
                                     struct nugscn_s **scenes, i32 count) {
   cellCount = count;
@@ -8539,6 +8547,7 @@ void BugPitData::InitCreepyCrawlies(struct biospline_s *sp, char *name,
     NuSpecialFind(scenes[i], (struct nuhspecial_s *)((char *)aux + i * 12),
                   name, 0);
   }
+  i32 idx = 0;
   failed = 0;
   placed = 0;
   rejected = 0;
@@ -8550,39 +8559,35 @@ void BugPitData::InitCreepyCrawlies(struct biospline_s *sp, char *name,
                         "c:\\tt\\legobatman1_clean\\batman_resub2\\gameapi\\"
                         "ai\\aisys\\AIBugPit.cpp",
                         0x1f2);
-    i32 idx = 0;
     for (i32 j = 0; j < density->height; j++) {
-      f32 z0 = j * density->cellSize + density->originZ;
-      f32 z1 = (j + 1) * density->cellSize + density->originZ;
+      AIVec mn;
+      AIVec mx;
+      mn.z = j * density->cellSize + density->originZ;
+      mx.z = (j + 1) * density->cellSize + density->originZ;
       for (i32 k = 0; k < density->width; k++) {
-        f32 x0 = k * density->cellSize + density->originX;
-        f32 x1 = (k + 1) * density->cellSize + density->originX;
+        mn.x = k * density->cellSize + density->originX;
+        mx.x = (k + 1) * density->cellSize + density->originX;
         for (i32 m = 0; m < f_fc; m++) {
-          f32 dz = (z1 - z0) + (f64)0.1f;
-          f32 dx = (x1 - x0) + (f64)0.1f;
-          f32 pz = NuRandFloat() * dz + z0;
-          if (pz < z0) {
-            pz = z0;
+          f32 pz = NuRandFloat() * (f32)((mx.z - mn.z) + (f64)0.1f) + mn.z;
+          if (pz < mn.z) {
+            pz = mn.z;
           }
-          if (pz > z1) {
-            pz = z1;
+          if (pz > mx.z) {
+            pz = mx.z;
           }
-          f32 px = NuRandFloat() * dx + x0;
-          if (px < x0) {
-            px = x0;
+          f32 px = NuRandFloat() * (f32)((mx.x - mn.x) + (f64)0.1f) + mn.x;
+          if (px < mn.x) {
+            px = mn.x;
           }
-          if (px > x1) {
-            px = x1;
+          if (px > mx.x) {
+            px = mx.x;
           }
           AIVec p;
           p.w = 1.0f;
           p.x = px;
           p.y = level;
           p.z = pz;
-          if (box->f[0] < p.x && p.x < box->f[4] && box->f[1] < p.y &&
-              p.y < box->f[5] && box->f[2] < p.z && p.z < box->f[6] &&
-              FUN_006b00e0((BugPitPoly4 *)box->d[0], box->b,
-                           (BugPitLerpVec *)&p)) {
+          if (BugPitBoxHas(box, &p)) {
             BugPitCrawly *c = (BugPitCrawly *)((BugPitPoolAlloc *)g_memPool)
                                   ->Alloc(0x20, 1, "CreepyCrawly", 0);
             if (c) {
@@ -8591,9 +8596,9 @@ void BugPitData::InitCreepyCrawlies(struct biospline_s *sp, char *name,
               idx++;
               c->y = p.y;
               c->z = pz;
-              c->range = 3.4028234e38f;
-              c->pz = pz;
               c->px = px;
+              c->pz = pz;
+              c->range = 3.4028234e38f;
               c->next = (BugPitCrawly *)cells[idx - 1];
               cells[idx - 1] = c;
               placed++;
@@ -8609,9 +8614,9 @@ void BugPitData::InitCreepyCrawlies(struct biospline_s *sp, char *name,
         }
       }
     }
-  }
-  if (failed != 0) {
-    Unk_006a10b0();
+    if (failed != 0) {
+      Unk_006a10b0();
+    }
   }
 }
 
