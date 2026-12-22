@@ -2974,57 +2974,51 @@ i32 FUN_004ee0a0(void) {
 extern f32 g_unk00943d64, g_unk00943d68, g_unk00943d6c, g_unk00943d70;
 extern i32 g_unk00ad6974;
 
-// STUB: LEGOBATMAN 0x004eebe0
+// FUNCTION: LEGOBATMAN 0x004eebe0
 void FUN_004eebe0(void) {
   char *s = *(char **)(WORLD + 0x53b0);
   if (s != 0 && *(i32 *)(s + 0xfc) != 0) {
-    f32 *pf = (f32 *)(s + 0x110c);
-    i32 i = 0;
-    i32 off = 0;
+    i32 i;
     i32 idx[6];
-    do {
-      char c = ((char *)&g_unk00943d74)[i];
+    for (i = 0; i < 6; i++) {
       f32 f;
       V3 pos;
-      V3 pos2;
-      f32 w;
-      if (c < '[' && '@' < c) {
-        idx[i] = c - 'A';
-      } else if (c < ':' && '/' < c) {
-        idx[i] = c - 0x16;
+      if (((char *)&g_unk00943d74)[i] <= 'Z' &&
+          ((char *)&g_unk00943d74)[i] >= 'A') {
+        idx[i] = ((char *)&g_unk00943d74)[i] - 'A';
+      } else if (((char *)&g_unk00943d74)[i] <= '9' &&
+                 ((char *)&g_unk00943d74)[i] >= '0') {
+        idx[i] = ((char *)&g_unk00943d74)[i] - 0x16;
       } else {
         idx[i] = 0;
       }
-      f = g_unk00943d64 + *pf * (g_unk00943d68 - g_unk00943d64);
-      pos = *(V3 *)(*(char **)(*(char **)(s + 0xfc) + 8) + off);
-      pos.y = *pf * g_unk00943d70 + pos.y;
+      f = g_unk00943d64 +
+          ((f32 *)(s + 0x110c))[i] * (g_unk00943d68 - g_unk00943d64);
+      pos = ((V3 *)*(char **)(*(char **)(s + 0xfc) + 8))[i];
+      f32 p = ((f32 *)(s + 0x110c))[i];
+      pos.y = p * g_unk00943d70 + pos.y;
       FUN_004e6c90(s + 0x54, &pos.x, f, 0.0f, 0, *(u16 *)(s + 0x2b4), 0, 0.0f);
       FUN_004e6c90(s + 0x104 + idx[i] * 12, &pos.x, f, 0.0f, 0,
                    *(u16 *)(s + 0x2b4), 0, 0.0f);
       if (g_unk009ccd14 != 0 && i == g_unk009ccd2c &&
           g_unk009ccc38 == (Unk4ecaa0Fn)0x4ee0a0 && *(i32 *)(s + 0x13ec) == 0) {
-        f32 t;
-        pos2 = pos;
-        if (*(f32 *)(s + 0x132c) == 0.0f) {
-          t = 1.0f;
-        } else {
-          t = 1.0f - *(f32 *)(s + 0x1328) / *(f32 *)(s + 0x132c);
-        }
-        if (0.0f <= t && (1.0f < t || 0.0f < t)) {
-          w = g_unk00ad6974 != 0 ? 0.005f : 0.0f;
-          pos.y = (f32)(pos.y + (f64)0.1f + w);
+        V3 pos2 = pos;
+        f32 t = *(f32 *)(s + 0x132c) == 0.0f
+                    ? 1.0f
+                    : 1.0f - *(f32 *)(s + 0x1328) / *(f32 *)(s + 0x132c);
+        t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+        if (t > 0.0f) {
+          pos.y =
+              (f32)(pos.y + (f64)0.1f + (g_unk00ad6974 != 0 ? 0.005f : 0.0f));
           FUN_004e6c90(s + 0x6c, &pos.x, g_unk00943d6c, 0.0f, 0,
                        *(u16 *)(s + 0x2b4), 0, 0.0f);
-          w = g_unk00ad6974 != 0 ? 0.005f : 0.0f;
-          pos.y = (f32)(pos2.y - (f64)0.12f - w);
+          pos.y =
+              (f32)(pos2.y - (f64)0.12f - (g_unk00ad6974 != 0 ? 0.005f : 0.0f));
           FUN_004e6c90(s + 0x6c, &pos.x, g_unk00943d6c, 0.0f, 0,
                        (u16)(*(u16 *)(s + 0x2b4) + 0x8000), 0x8000, 0.0f);
         }
       }
-      i++;
-      pf++;
-      off += 12;
-    } while (off < 0x48);
+    }
   }
 }
 
