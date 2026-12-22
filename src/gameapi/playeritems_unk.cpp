@@ -4029,6 +4029,10 @@ extern i16 g_unk00961ab8;
 // GLOBAL: LEGOBATMAN 0x00961abc
 extern i16 g_unk00961abc;
 
+static __forceinline f32 Unk5f5350Dur(Unk5f5350Obj *o) {
+  return AnimDuration(o->f15b0, o->f9d0, 0.0f, 0.0f, 1);
+}
+
 // STUB: LEGOBATMAN 0x005f5350
 i32 FUN_005f5350(GameObject_s *obj, Unk5f5350TgtA *a, Unk5f5350TgtB *b) {
   Unk5f5350Obj *o = (Unk5f5350Obj *)obj;
@@ -4050,20 +4054,17 @@ i32 FUN_005f5350(GameObject_s *obj, Unk5f5350TgtA *a, Unk5f5350TgtB *b) {
         (t->flags & 0x200000) != 0)
       return 0;
     if ((t->flags & 0x8000) != 0) {
-      o->f9e4 &= 0xf7ffffff;
       o->f9db = g_unk00960584b;
+      o->f9e4 &= 0xf7ffffff;
       o->f9d9 = 0;
       o->f9bc = a;
       o->f9e1 = 0;
       if (g_unk00963238 != -1 && t->fc8 == g_unk00963238)
         o->f9e1 = 1;
       o->f9d0 = t->fd0;
-      u16 ang = NuAtan2D(pos->x - o->f5c, a->pos.z - o->f64);
-      i32 anim = o->f9d0;
-      i32 chr = o->f15b0;
+      o->ang = NuAtan2D(pos->x - o->f5c, a->pos.z - o->f64);
       o->f9e4 &= 0xffffffbf;
-      o->ang = ang;
-      dur = AnimDuration(chr, anim, 0.0f, 0.0f, 1);
+      dur = Unk5f5350Dur(o);
       o->f98c = dur;
       if (dur <= 0.0f)
         o->f98c = 0.5f;
@@ -4091,7 +4092,7 @@ i32 FUN_005f5350(GameObject_s *obj, Unk5f5350TgtA *a, Unk5f5350TgtB *b) {
   }
   if ((t->flags & 0x8000) != 0) {
     o->f9d0 = t->fd0;
-  } else if (pos != 0 && o->f84 < pos->y) {
+  } else if (pos && pos->y > o->f84) {
     if ((t->flags & 0x400) != 0)
       o->f9d0 = g_unk00961ab8;
     else
@@ -4103,9 +4104,8 @@ i32 FUN_005f5350(GameObject_s *obj, Unk5f5350TgtA *a, Unk5f5350TgtB *b) {
       o->f9d0 = g_unk00961ab4;
   }
   o->f9e4 &= 0xffffffbf;
-  dur = AnimDuration(o->f15b0, o->f9d0, 0.0f, 0.0f, 1);
-  o->f98c = dur;
-  if (dur <= 0.0f)
+  o->f98c = AnimDuration(o->f15b0, o->f9d0, 0.0f, 0.0f, 1);
+  if (o->f98c <= 0.0f)
     o->f98c = 0.5f;
   return 1;
 }
