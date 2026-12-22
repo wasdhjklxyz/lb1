@@ -103,6 +103,7 @@ struct nulnkhdr_s *NuLstGetByIdx(struct nulsthdr_s *list, int index);
 void NuLstFree(struct nulnkhdr_s *node);
 
 #include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec4.h"
 
 // TCS layout, from saga-pc nu2api/numath/nuvec.h
 typedef struct BURN_OUT { // size 0x24
@@ -1890,14 +1891,16 @@ void NuTimeBarSlotReset(i32 a, i32 b);
 
 static __inline void NuVecClear(NUVEC *v) { v->x = v->y = v->z = 0.0f; }
 
-struct NUVEC4;
 extern i32 NuRndrSetSpecularLightPS(const NUVEC *direction,
                                     const NUVEC4 *intensity);
-extern i32 dat_029f1bdc;
-extern i32 dat_029f1be0;
-extern i32 dat_029f1be4;
-extern i32 dat_029f1be8;
-extern i32 dat_029f1bfc;
+// GLOBAL: LEGOBATMAN 0x029f1bdc
+extern NUVEC g_unk029f1bdc;
+// GLOBAL: LEGOBATMAN 0x029f1be8
+extern i32 g_unk029f1be8;
+// GLOBAL: LEGOBATMAN 0x029f1bec
+extern NUVEC4 g_unk029f1bec;
+// GLOBAL: LEGOBATMAN 0x029f1bfc
+extern i32 g_unk029f1bfc;
 
 extern "C" i32 dat_029f1b40;
 extern "C" i32 dat_029f1b44;
@@ -1920,23 +1923,26 @@ void FUN_0058c4b0(char *obj) {
                (V3 *)(obj + 0xbc), (V3 *)(obj + 0xec), (V3 *)(obj + 0xc8));
 }
 
-// STUB: LEGOBATMAN 0x0058c4f0
+static void RtlSpecularState(const NUVEC *direction, const NUVEC4 *intensity) {
+  if (direction != NULL) {
+    g_unk029f1bdc = *direction;
+    g_unk029f1be8 = 0;
+  } else {
+    g_unk029f1be8 = 1;
+  }
+  if (intensity != NULL) {
+    g_unk029f1bec = *intensity;
+    g_unk029f1bfc = 1;
+  } else {
+    g_unk029f1bfc = 0;
+  }
+  NuRndrSetSpecularLightPS(direction, intensity);
+}
+
+// FUNCTION: LEGOBATMAN 0x0058c4f0
 void FUN_0058c4f0(char *obj) {
   if (*(f32 *)(obj + 0x2e8) > 0.0f) {
-    i32 *dir = (i32 *)(obj + 0x2dc);
-    const NUVEC4 *z = 0;
-    if ((const NUVEC4 *)dir != z) {
-      dat_029f1bdc = dir[0];
-      dat_029f1be0 = dir[1];
-      dat_029f1be4 = dir[2];
-      dat_029f1be8 = 0;
-      dat_029f1bfc = 0;
-      NuRndrSetSpecularLightPS((const NUVEC *)dir, z);
-    } else {
-      dat_029f1be8 = 1;
-      dat_029f1bfc = 0;
-      NuRndrSetSpecularLightPS((const NUVEC *)dir, z);
-    }
+    RtlSpecularState((NUVEC *)(obj + 0x2dc), NULL);
   }
 }
 
