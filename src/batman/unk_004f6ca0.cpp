@@ -246,6 +246,8 @@ struct SpecialMtx {
   u32 v[16];
 };
 extern void *g_unk009cd0c8;
+// GLOBAL: LEGOBATMAN 0x00944058
+extern char g_unk00944058[];
 extern char g_unk00944078[];
 extern "C" SpecialMtx *NuSpecialGetDrawMtx(SpecialSlot *sp);
 
@@ -845,7 +847,7 @@ void Unk_004f5e40(void) {
     NuStrCpy(path, "stuff\\legal\\");
     NuStrCat(path, "PC");
     NuStrCat(path, "\\");
-    NuStrCat(path, "esrb_ten");
+    NuStrCat(path, g_unk00944058);
     NuStrCat(path, ".gsc");
     cur = (cur + 3) & ~3u;
     g_unk009cd0c8 = _NuGScnRead(&cur, end, path);
