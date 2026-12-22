@@ -1337,7 +1337,7 @@ arrived:
   packet->movement_destination = packet->fallback_destination;
 }
 
-// STUB: LEGOBATMAN 0x006adc10
+// FUNCTION: LEGOBATMAN 0x006adc10
 void FUN_006adc10(i32 index) {
   __int64 hdr;
   Unk6ad660Dst dst;
@@ -1361,22 +1361,12 @@ void FUN_006adc10(i32 index) {
   if (((Unk6adc10Obj *)g_ad4394[index])->f21c > 15) {
     ((Unk6adc10Obj *)g_ad4394[index])->f21c = 15;
   }
-  Unk6ad660Vec *p;
-  i32 last;
   if (steps == -1) {
-    p = &((Unk6adc10Obj *)g_ad4394[index])->v104;
-    p->x = dst.v14.x;
-    p->y = dst.v14.y;
-    last = dst.v14.z;
+    ((Unk6adc10Obj *)g_ad4394[index])->v104 = dst.v14;
   } else {
-    Unk6ad660Vec *src =
-        (Unk6ad660Vec *)&((AIPathInfoW *)dst.p0)->path->nodes[steps].position;
-    p = &((Unk6adc10Obj *)g_ad4394[index])->v104;
-    p->x = src->x;
-    p->y = src->y;
-    last = src->z;
+    ((Unk6adc10Obj *)g_ad4394[index])->v104 =
+        *(Unk6ad660Vec *)&((AIPathInfoW *)dst.p0)->path->nodes[steps].position;
   }
-  p->z = last;
   g_ad4394[index] = 0;
   NuThreadCriticalSectionEnd(g_ad4364);
 }
