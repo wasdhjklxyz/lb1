@@ -119,8 +119,8 @@ struct AIPathInfoW {     // size 0x1c
 };
 struct AILOCATOR {
   char pad0[0x10];
-  nuvec_s position; // 0x10
-  char pad1c[4];
+  nuvec_s position;      // 0x10
+  i32 rotation;          // 0x1c
   AIPathInfoW path_info; // 0x20
 };
 struct AICREATURE { // size 0xa8
@@ -6886,15 +6886,32 @@ void FUN_006b7360(Unk6ac700 *packet) {
 // GLOBAL: LEGOBATMAN 0x00ad6920
 extern i32 (*AIBigJumpToDestinationFn)(APIOBJECT *, nuvec_s *);
 
-#define GTL_OWNER(p) ((u8 *)(p)->pd0)
-#define GTL_ACTION_DATA_1(p) ((p)->action_data_1)
-#define GTL_LOCATOR(p) (*(AILOCATOR **)&(p)->action_data_3)
-#define GTL_OPPONENT(p) (*(u8 **)((u8 *)(p) + 0xe4))
+struct GTLCharacterData_s {
+  u8 pad0[0xc];
+  char *name; // 0x0c
+};
+
+// Action_GoToLocator's view of the object behind packet->pd0 / pe4.
+struct GTLOwner_s {
+  void *objptr; // 0x00
+  u8 pad4[0x54 - 4];
+  GTLCharacterData_s *character_data; // 0x54
+  u8 pad58[0x5c - 0x58];
+  nuvec_s position; // 0x5c
+  u8 pad68[0x22c - 0x68];
+  f32 horizontal_velocity_magnitude; // 0x22c
+  u8 pad230[0x24c - 0x230];
+  i8 locator_name_index; // 0x24c
+  u8 grounded;           // 0x24d
+};
+
+#define GTL_OWNER(p) ((GTLOwner_s *)(p)->pd0)
+#define GTL_OPPONENT(p) ((GTLOwner_s *)(p)->pe4)
 
 // STUB: LEGOBATMAN 0x006bb680
 i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
                        AIPACKET_s *packet, char **params, i32 param_count,
-                       i32 first_time, f32 elapsed) {
+                       i32 is_first_time, f32 elapsed) {
   AILOCATOR *locator;
   nuvec_s distance_vector;
   f32 distance_squared;
@@ -6906,18 +6923,17 @@ i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
   f32 maximum_time = 0.0f;
   char locator_name[64];
   i32 index;
-  AILOCATOR *locator_2;
   char *value;
-  AILOCATOR *locator_3;
 
-  if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL ||
-      packet->path_set == NULL || packet->path_node == NULL) {
+  if (packet == NULL || GTL_OWNER(packet) == NULL ||
+      GTL_OWNER(packet)->objptr == NULL || packet->path_set == NULL ||
+      packet->path_node == NULL) {
     return 1;
   }
 
-  if (first_time != 0) {
-    GTL_ACTION_DATA_1(processor) = 0;
-    GTL_LOCATOR(processor) = (AILOCATOR *)processor->locator;
+  if (is_first_time != 0) {
+    processor->action_data_1 = 0;
+    processor->action_data_3 = processor->locator;
 
     if (param_count != 0) {
       for (index = 0; index < param_count; ++index) {
@@ -6932,13 +6948,13 @@ i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
           ++index;
           if (index < param_count) {
             if (use_indexed_name != 0 &&
-                *(i8 *)(GTL_OWNER(packet) + 0x24c) != -1) {
+                GTL_OWNER(packet)->locator_name_index != -1) {
               sprintf(locator_name, "%s_%d", params[index],
-                      *(i8 *)(GTL_OWNER(packet) + 0x24c));
+                      GTL_OWNER(packet)->locator_name_index);
             } else if (use_personal_name != 0 &&
-                       *(u8 **)(GTL_OWNER(packet) + 0x54) != NULL) {
+                       GTL_OWNER(packet)->character_data != NULL) {
               sprintf(locator_name, "%s_%s", params[index],
-                      *(char **)(*(u8 **)(GTL_OWNER(packet) + 0x54) + 0xc));
+                      GTL_OWNER(packet)->character_data->name);
             } else if (random_locator_count != 0) {
               sprintf(locator_name, "%s_%d", params[index],
                       NuRand(NULL) % random_locator_count);
@@ -6946,15 +6962,14 @@ i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
               sprintf(locator_name, params[index]);
             }
 
-            GTL_LOCATOR(processor) =
+            processor->action_data_3 =
                 (AILOCATOR *)AIPathFindLocator(sys, locator_name);
           }
           if (NuStrIStr(params[index - 1], "teleport") != NULL) {
-            locator_2 = GTL_LOCATOR(processor);
-            if (locator_2 == NULL) {
-              return 1;
+            locator = (AILOCATOR *)processor->action_data_3;
+            if (locator != NULL) {
+              GTL_OWNER(packet)->position = locator->position;
             }
-            *(nuvec_s *)(GTL_OWNER(packet) + 0x5c) = locator_2->position;
             return 1;
           }
           continue;
@@ -6971,45 +6986,45 @@ i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
 
         value = NuStrIStr(params[index], "random");
         if (value != NULL) {
-          random_locator_count = (i32)AIParamToFloatEx(
-              packet, processor, value + NuStrLen("random") + 1);
+          value += NuStrLen("random") + 1;
+          random_locator_count = AIParamToFloatEx(packet, processor, value);
           continue;
         }
         value = NuStrIStr(params[index], "waittime");
         if (value != NULL) {
-          GTO_TIMER(processor) = AIParamToFloatEx(
-              packet, processor, value + NuStrLen("waittime") + 1);
+          value += NuStrLen("waittime") + 1;
+          GTO_TIMER(processor) = AIParamToFloatEx(packet, processor, value);
           continue;
         }
         value = NuStrIStr(params[index], "mintime");
         if (value != NULL) {
-          minimum_time = AIParamToFloatEx(packet, processor,
-                                          value + NuStrLen("mintime") + 1);
+          value += NuStrLen("mintime") + 1;
+          minimum_time = AIParamToFloatEx(packet, processor, value);
           continue;
         }
         value = NuStrIStr(params[index], "maxtime");
         if (value != NULL) {
-          maximum_time = AIParamToFloatEx(packet, processor,
-                                          value + NuStrLen("maxtime") + 1);
+          value += NuStrLen("maxtime") + 1;
+          maximum_time = AIParamToFloatEx(packet, processor, value);
           continue;
         }
         value = NuStrIStr(params[index], "goalrange");
         if (value != NULL) {
-          packet->movement_param = AIParamToFloatEx(
-              packet, processor, value + NuStrLen("goalrange") + 1);
+          value += NuStrLen("goalrange") + 1;
+          packet->movement_param = AIParamToFloatEx(packet, processor, value);
           continue;
         }
 
         if (NuStrICmp(params[index], "on_ground") == 0) {
-          GTL_ACTION_DATA_1(processor) |= 1;
+          processor->action_data_1 |= 1;
         } else if (NuStrICmp(params[index], "xz_rangecheck") == 0) {
-          GTL_ACTION_DATA_1(processor) |= 2;
+          processor->action_data_1 |= 2;
         } else if (NuStrICmp(params[index], "face_opponent") == 0) {
-          GTL_ACTION_DATA_1(processor) |= 4;
+          processor->action_data_1 |= 4;
         } else if (NuStrICmp(params[index], "ignore_path") == 0) {
-          GTL_ACTION_DATA_1(processor) |= 8;
+          processor->action_data_1 |= 8;
         } else if (NuStrICmp(params[index], "must_reach_destination") == 0) {
-          GTL_ACTION_DATA_1(processor) |= 0x10;
+          processor->action_data_1 |= 0x10;
         } else {
           packet->movement_param =
               AIParamToFloatEx(packet, processor, params[index]);
@@ -7026,18 +7041,18 @@ i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
       }
     }
 
-    locator_3 = GTL_LOCATOR(processor);
-    if (locator_3 == NULL) {
+    locator = (AILOCATOR *)processor->action_data_3;
+    if (locator == NULL) {
       return 1;
     }
 
-    if ((GTL_ACTION_DATA_1(processor) & 8) != 0) {
-      AIMoveInstructionInline(packet, &locator_3->position, 0.0f,
-                              (AIPATHINFO *)&locator_3->path_info, 3,
-                              packet->movement_param);
+    if ((processor->action_data_1 & 8) != 0) {
+      AIMoveInstruction(packet, &locator->position, 0.0f,
+                        (AIPATHINFO *)&locator->path_info, 7,
+                        packet->movement_param);
     } else {
-      AIMoveInstruction(packet, &locator_3->position, 0.0f,
-                        (AIPATHINFO *)&locator_3->path_info, 1,
+      AIMoveInstruction(packet, &locator->position, 0.0f,
+                        (AIPATHINFO *)&locator->path_info, 1,
                         packet->movement_param);
     }
 
@@ -7045,61 +7060,59 @@ i32 Action_GoToLocator(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
     processor->action_pos.y = 0.0f;
     processor->action_pos.z = 1.0f;
     NuVecRotateY(&processor->action_pos, &processor->action_pos,
-                 *(i32 *)((u8 *)locator_3 + 0x1c));
+                 locator->rotation);
     NuVecAdd(&processor->action_pos, &processor->action_pos,
-             &locator_3->position);
+             &locator->position);
     return 0;
   }
-  locator = GTL_LOCATOR(processor);
+  locator = (AILOCATOR *)processor->action_data_3;
   if (locator == NULL) {
     return 1;
   }
 
-  if ((GTL_ACTION_DATA_1(processor) & 8) != 0) {
-    AIMoveInstructionInline(packet, &locator->position, 0.0f,
-                            (AIPATHINFO *)&locator->path_info, 3,
-                            packet->movement_param);
+  if ((processor->action_data_1 & 8) != 0) {
+    AIMoveInstruction(packet, &locator->position, 0.0f,
+                      (AIPATHINFO *)&locator->path_info, 7,
+                      packet->movement_param);
   } else {
     AIMoveInstruction(packet, &locator->position, 0.0f,
                       (AIPATHINFO *)&locator->path_info, 1,
                       packet->movement_param);
   }
 
-  if ((GTL_ACTION_DATA_1(processor) & 4) != 0 && GTL_OPPONENT(packet) != NULL) {
-    packet->look_target = (nuvec_s *)(GTL_OPPONENT(packet) + 0x5c);
+  if ((processor->action_data_1 & 4) != 0 && packet->pe4 != NULL) {
+    packet->look_target = &GTL_OPPONENT(packet)->position;
   }
-  if ((GTL_ACTION_DATA_1(processor) & 1) != 0 &&
-      *(u8 *)(GTL_OWNER(packet) + 0x24d) == 0) {
-    return 0;
-  }
-
-  distance_squared = (GTL_ACTION_DATA_1(processor) & 2) != 0
-                         ? NuVecXZDistSqr((nuvec_s *)((u8 *)packet + 0x14c),
-                                          &locator->position, &distance_vector)
-                         : NuVecDistSqr((nuvec_s *)((u8 *)packet + 0x14c),
-                                        &locator->position, &distance_vector);
-  reach_distance = packet->movement_param + ai_moveradius;
-  reach_distance =
-      elapsed * *(f32 *)(GTL_OWNER(packet) + 0x22c) + reach_distance;
-  if (distance_squared < reach_distance * reach_distance) {
-    if ((GTL_ACTION_DATA_1(processor) & 4) == 0 ||
-        GTL_OPPONENT(packet) == NULL) {
-      packet->look_target = &processor->action_pos;
-    }
-    if (GTO_TIMER(processor) > 0.0f) {
-      GTO_TIMER(processor) -= elapsed;
-      if (GTO_TIMER(processor) < 0.0f) {
-        GTO_TIMER(processor) = 0.0f;
+  if ((processor->action_data_1 & 1) == 0 || GTL_OWNER(packet)->grounded != 0) {
+    distance_squared =
+        (processor->action_data_1 & 2) != 0
+            ? NuVecXZDistSqr((nuvec_s *)((u8 *)packet + 0x14c),
+                             &locator->position, &distance_vector)
+            : NuVecDistSqr((nuvec_s *)((u8 *)packet + 0x14c),
+                           &locator->position, &distance_vector);
+    reach_distance = packet->movement_param + ai_moveradius;
+    reach_distance =
+        elapsed * GTL_OWNER(packet)->horizontal_velocity_magnitude +
+        reach_distance;
+    if (distance_squared < reach_distance * reach_distance) {
+      if ((processor->action_data_1 & 4) == 0 || packet->pe4 == NULL) {
+        packet->look_target = &processor->action_pos;
       }
-    } else {
+      if (GTO_TIMER(processor) > 0.0f) {
+        GTO_TIMER(processor) -= elapsed;
+        if (GTO_TIMER(processor) < 0.0f) {
+          GTO_TIMER(processor) = 0.0f;
+        }
+        return 0;
+      }
+      return 1;
+    } else if ((*(u32 *)((u8 *)packet + 0x1f0) & 0x400000) != 0 &&
+               (processor->action_data_1 & 0x10) != 0 &&
+               AIBigJumpToDestinationFn != NULL &&
+               AIBigJumpToDestinationFn((APIOBJECT *)GTL_OWNER(packet),
+                                        &locator->position) != 0) {
       return 1;
     }
-  } else if ((*(u32 *)((u8 *)packet + 0x1f0) & 0x400000) != 0 &&
-             (GTL_ACTION_DATA_1(processor) & 0x10) != 0 &&
-             AIBigJumpToDestinationFn != NULL &&
-             AIBigJumpToDestinationFn((APIOBJECT *)GTL_OWNER(packet),
-                                      &locator->position) != 0) {
-    return 1;
   }
   return 0;
 }
