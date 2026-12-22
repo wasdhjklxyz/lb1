@@ -2027,7 +2027,7 @@ void FUN_0065c530(Obj0065c530 *obj);
 // GLOBAL: LEGOBATMAN 0x00acd80c
 extern i32 g_unk00acd80c;
 
-// STUB: LEGOBATMAN 0x004bdc20
+// FUNCTION: LEGOBATMAN 0x004bdc20
 void FUN_004bdc20(JObj *object, i32 mode, JPad *pad) {
   if (object->character_context == 0x2a) {
     f32 half = object->context_duration * 0.5f;
@@ -2119,17 +2119,21 @@ void FUN_004bdc20(JObj *object, i32 mode, JPad *pad) {
         return;
       }
       u16 input_angle = GamePad_InputAngle((GameObject_s *)object, pad);
-      if (object->in_narrow_socket && object->f11e4 <= 0.0f) {
-        u16 heading = object->sock_heading;
-        if (abs(RotDiff(heading, object->facing_angle)) <= 0x4000) {
-          if (abs(RotDiff(heading, input_angle)) > 0x6000) {
+      if (object->in_narrow_socket) {
+        if (object->f11e4 <= 0.0f) {
+          u16 heading = object->sock_heading;
+          if (abs(RotDiff(heading, object->facing_angle)) <= 0x4000) {
+            if (abs(RotDiff(heading, input_angle)) > 0x6000) {
+              turn = 1;
+            }
+          } else if (abs(RotDiff(heading, input_angle)) < 0x2000) {
             turn = 1;
           }
-        } else if (abs(RotDiff(heading, input_angle)) < 0x2000) {
-          turn = 1;
         }
+        IsTurnRequested(object, input_angle, &turn, finish_turn);
+      } else {
+        IsTurnRequested(object, input_angle, &turn, finish_turn);
       }
-      IsTurnRequested(object, input_angle, &turn, finish_turn);
       if (turn == 0) {
         return;
       }
@@ -5757,7 +5761,6 @@ void AiSetAlert(void *obj, nuvec_s *pos, int flag);
 u16 GizForces_AngleToForce(nuvec_s *position, void *force);
 void FUN_00489c60(void *a, void *b);
 void NewRumble(struct nupad_s *pad, f32 strength, i32 frames);
-extern f32 g_851108;
 extern f64 g_851558;
 extern f64 g_852380;
 #define JF(T, o) (*(T *)(obj + (o)))
@@ -5796,13 +5799,14 @@ static void FUN_004c6ae0(char *obj, i32 a, i32 c) {
           AiSetAlert(obj, (nuvec_s *)(obj + 0x80), 0);
           FUN_004c69f0((JObj *)obj, (u8 *)JF(u32, 0x1624),
                        (JForce *)JF(char *, 0x1618));
-          return;
+          goto check;
         }
       }
       JF(char *, 0x1618) = 0;
     }
     JF(u8, 0x9db) = none;
-    if (JF(u8, 0x9db) == none) {
+  check:
+    if (JF(i8, 0x9db) == none) {
       GameCam_Blend(GameCam, 0.5f, 0.0f, 1);
     }
     return;
@@ -5829,8 +5833,8 @@ static void FUN_004c6ae0(char *obj, i32 a, i32 c) {
           }
           if (JF(char *, 0x1618) != 0) {
             JF(f32, 0x98c) = 0.5f;
-            NewRumble(*(struct nupad_s **)JF(char *, 0x112c), g_851108, 0);
             JF(u8, 0x9db) = 8;
+            NewRumble(*(struct nupad_s **)JF(char *, 0x112c), 0.6f, 0);
             *(char **)(JF(char *, 0x1618) + 0x38) = obj;
             GameCam_Blend(GameCam, 0.5f, 0.0f, 1);
             JF(u16, 0x12f6) = GizForces_AngleToForce((nuvec_s *)(obj + 0x5c),
