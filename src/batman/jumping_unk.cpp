@@ -5121,26 +5121,37 @@ void FUN_005a0300(i32 sfx_id, char *obj, nuvec_s *position, i32 unused);
 
 void FUN_004c0900(f32 a, i32 b, i32 c);
 
+// Mac: class VuVec.
+struct __declspec(align(16)) VuVec {
+  VuVec() {}
+  VuVec(const nuvec_s &v, f32 w) : x(v.x), y(v.y), z(v.z), w(w) {}
+  VuVec &operator=(const VuVec &v) {
+    x = v.x;
+    y = v.y;
+    z = v.z;
+    w = v.w;
+    return *this;
+  }
+  f32 x, y, z, w;
+};
 struct Unk4c5300Fx {
   i32 kind;
   u8 b4;
   u8 b5;
   u8 pad6[0xa];
-  nuvec_s pos10;
-  f32 f1c;
-  nuvec_s dir20;
-  f32 f2c;
+  VuVec pos10;
+  VuVec dir20;
   f32 f30;
   f32 f34;
   f32 f38;
   u32 pad3c;
   f32 f40;
   u32 pad44;
-  u32 v48[3];
+  nuvec_s v48;
 };
 struct Unk4c5300Slot {
   Unk4c5300Fx *fx; // 0x00
-  u32 v[3];        // 0x04
+  nuvec_s v;       // 0x04
   f32 f10;         // 0x10, asin argument
   f32 a;           // 0x14
   f32 b;           // 0x18
@@ -5176,12 +5187,30 @@ extern f32 g_943444;
 Unk4c5300Fx *FUN_0072afd0(void);
 extern "C" void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 
-// STUB: LEGOBATMAN 0x004c5300
+static __inline void Unk4c5300_SetCone(Unk4c5300Fx *fx, f32 sin) {
+  fx->f38 = Jumping_AcosFromSin(sin) * 0.0054931640625;
+  fx->f40 = 1.0f;
+}
+static __inline void Unk4c5300_SetRange(Unk4c5300Fx *fx) {
+  fx->f30 = g_943444;
+  fx->f34 = g_943440;
+}
+static __inline void Unk4c5300_SetPos(Unk4c5300Fx *fx, nuvec_s *pos) {
+  fx->pos10 = VuVec(*pos, 1.0f);
+}
+static __inline void Unk4c5300_SetColour(Unk4c5300Fx *fx, nuvec_s *colour) {
+  fx->v48 = *colour;
+}
+static __inline void Unk4c5300_SetDir(Unk4c5300Fx *fx, nuvec_s *dir) {
+  fx->dir20 = VuVec(*dir, 1.0f);
+}
+
+// FUNCTION: LEGOBATMAN 0x004c5300
 void FUN_004c5300(Unk4c5300Obj *obj) {
   WorldInfo_CurrentlyActive();
   for (i32 i = 0; i < 2; i++) {
     Unk4c5300Slot *s = &obj->slots[i];
-    __declspec(align(16)) nuvec_s dir = v001;
+    nuvec_s dir = v001;
     if (s->idx == -1) {
       s->target = 0;
       continue;
@@ -5189,11 +5218,13 @@ void FUN_004c5300(Unk4c5300Obj *obj) {
     i32 idx = s->idx;
     if (s->fx == 0) {
       s->fx = FUN_0072afd0();
-      if (s->fx == 0) {
-        continue;
+      if (s->fx != 0) {
+        s->fx->b5 = 1;
+        s->fx->kind = 2;
       }
-      s->fx->b5 = 1;
-      s->fx->kind = 2;
+    }
+    if (s->fx == 0) {
+      continue;
     }
     if (obj->b9db == 0x17) {
       s->fx->b4 = 0;
@@ -5202,8 +5233,9 @@ void FUN_004c5300(Unk4c5300Obj *obj) {
     } else {
       f32 t = s->a + s->b;
       i32 k = ((char *)obj - (char *)Obj) / 0x1648 * (i + 1);
-      f32 r = NuFmod(g_a96020 + (f32)(k * 0.666), t);
-      if (s->a > r) {
+      f32 o = k * 0.666f;
+      f32 r = NuFmod(g_a96020 + o, t);
+      if (r < s->a) {
         s->fx->b4 = 1;
       } else {
         s->fx->b4 = 0;
@@ -5212,7 +5244,7 @@ void FUN_004c5300(Unk4c5300Obj *obj) {
     NuVecRotateX(&dir, &dir, s->rotx);
     nuvec_s *src;
     if (obj->p50[idx + 5] != 0) {
-      NuVecMtxRotate(&dir, &dir, obj->joints[idx].m - 0 + 0);
+      NuVecMtxRotate(&dir, &dir, obj->joints[idx].m);
       src = &obj->joints[idx].pos;
     } else {
       NuVecRotateY(&dir, &dir, obj->s246);
@@ -5226,18 +5258,11 @@ void FUN_004c5300(Unk4c5300Obj *obj) {
       s->ang = (u16)(s->spin * FRAMETIME + s->ang);
       NuVecRotateY(&dir, &dir, s->ang);
     }
-    Unk4c5300Fx *fx = s->fx;
-    fx->f38 = (i16)(0x4000 - NuASin(s->f10)) * 0.0054931640625;
-    fx->f40 = 1.0f;
-    fx->f30 = g_943444;
-    fx->f34 = g_943440;
-    fx->pos10 = *src;
-    fx->f1c = 1.0f;
-    fx->v48[0] = s->v[0];
-    fx->v48[1] = s->v[1];
-    fx->v48[2] = s->v[2];
-    fx->dir20 = dir;
-    fx->f2c = 1.0f;
+    Unk4c5300_SetCone(s->fx, s->f10);
+    Unk4c5300_SetRange(s->fx);
+    Unk4c5300_SetPos(s->fx, src);
+    Unk4c5300_SetColour(s->fx, &s->v);
+    Unk4c5300_SetDir(s->fx, &dir);
     s->target = 0;
   }
 }
