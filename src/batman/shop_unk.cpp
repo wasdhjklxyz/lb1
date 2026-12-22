@@ -2717,6 +2717,167 @@ void FUN_004eebe0(void) {
   }
 }
 
+extern i32 g_unk009ccdb0, g_unk009ccdb4, g_unk009ccc2c, g_unk009ccd20;
+
+// STUB: LEGOBATMAN 0x004eef50
+i32 FUN_004eef50(i32 x) {
+  char *s = *(char **)(WORLD + 0x53b0);
+  i32 entry = g_unk009ccce8;
+  i32 picked = entry;
+  i32 selection = -1;
+  i32 cancel = 0;
+  if (s == 0) {
+    return 0;
+  }
+  ShopStickEdges in;
+  ShopStickEdges_Get(&in);
+  if (*(f32 *)(s + 0x1328) >= 0.0f) {
+    *(f32 *)(s + 0x1328) -= FRAMETIME;
+    g_unk009ccbe4 = 0.0f;
+  }
+  if (*(i32 *)(s + 0x13ec) != 0) {
+    g_unk009ccbe4 = 0.0f;
+  }
+  g_unk009ccdb4 = 0;
+  Hint_CancelCurrent();
+  *(f32 *)(s + 0xfbc) = 0.2f;
+  if (*(f32 *)(s + 0x1328) < 0.0f) {
+    if (in.pressed[0]) {
+      picked = g_unk009ccce8 - 1;
+      if (picked < 0) {
+        picked = 5;
+      }
+    } else if (in.pressed[1]) {
+      picked = g_unk009ccce8 + 1;
+      if (picked >= 6) {
+        picked = 0;
+      }
+    } else if (in.menu_a) {
+      selection = g_unk009ccce8;
+    } else if (in.menu_b) {
+      cancel = 1;
+    }
+  }
+  if (picked != entry) {
+    g_unk009ccdb0 = 0;
+    g_unk009ccd20 = g_unk009ccce8;
+    g_unk009ccce8 = picked;
+    if (picked < 0) {
+      g_unk009ccce8 = 0;
+    } else if (picked > 5) {
+      g_unk009ccce8 = 5;
+    }
+    *(f32 *)(s + 0x132c) = 0.001f;
+    *(f32 *)(s + 0x1328) = 0.001f;
+    *(i32 *)(s + 0x1330) = 0;
+    GameAudio_PlaySfx(0x42, 0, 0, 0);
+    g_unk009ccbe4 = 0.0f;
+    GameCam_Blend(g_unk0095f624, 0.3f, 0.0f, 1);
+  }
+  if (selection != -1) {
+    if (selection != g_unk009ccce8) {
+      g_unk009ccce8 = selection;
+      GameAudio_PlaySfx(0x42, 0, 0, 0);
+      g_unk009ccbe4 = 0.0f;
+    }
+    *(f32 *)(s + 0x132c) = 0.001f;
+    *(f32 *)(s + 0x1328) = 0.001f;
+    *(i32 *)(s + 0x1330) = 0;
+    g_unk009ccd20 = g_unk009ccce8;
+    g_unk009ccce8 = -1;
+    g_unk009ccdb0 = 1;
+    GameAudio_PlaySfx(0x43, 0, 0, 0);
+    GameCam_Blend(g_unk0095f624, 0.6f, 0.0f, 1);
+    g_unk009ccbe4 = 0.0f;
+  }
+  if (cancel != 0) {
+    *(f32 *)(s + 0x132c) = 0.001f;
+    *(i32 *)(s + 0x13ec) = 1;
+    *(f32 *)(s + 0x1328) = 0.001f;
+    *(i32 *)(s + 0x1330) = 0;
+    g_unk009ccd20 = g_unk009ccce8;
+    g_unk009ccce8 = -1;
+    GameAudio_PlaySfx(0x44, 0, 0, 0);
+  }
+  if (*(f32 *)(s + 0x1328) >= 0.0f) {
+    i32 last = g_unk009ccd20;
+    if ((last != g_unk009ccce8 || g_unk009ccc2c != 0) && g_unk009ccdb0 == 0) {
+      f32 phase = *(f32 *)(s + 0x1328) / *(f32 *)(s + 0x132c);
+      f32 factor = 1.0f - phase;
+      factor = (f32)(1.0 -
+                     ((f64)NuSinApprox(0x4000 - (i32)((f64)factor * -32768.0)) +
+                      1.0) *
+                         0.5);
+      f32 forward =
+          (f32)(1.0 - ((f64)NuSinApprox(0x4000 - (i32)((f64)phase * -32768.0)) +
+                       1.0) *
+                          0.5);
+      if (last != -1 && last <= 6) {
+        factor = MAX(0.0f, MIN(factor, 1.0f));
+        *(f32 *)(s + 0x10f4 + last * 4) = (*(f32 *)(s + 0x10c4 + last * 4) -
+                                           *(f32 *)(s + 0x10dc + last * 4)) *
+                                              factor +
+                                          *(f32 *)(s + 0x10dc + last * 4);
+        forward = MAX(0.0f, MIN(forward, 1.0f));
+        *(f32 *)(s + 0x10ac + last * 4) = (*(f32 *)(s + 0x107c + last * 4) -
+                                           *(f32 *)(s + 0x1094 + last * 4)) *
+                                              forward +
+                                          *(f32 *)(s + 0x1094 + last * 4);
+      }
+      if (g_unk009ccce8 != -1 && last != -1) {
+        factor = MAX(0.0f, MIN(factor, 1.0f));
+        *(f32 *)(s + 0x10f4 + g_unk009ccce8 * 4) =
+            (*(f32 *)(s + 0x10dc + g_unk009ccce8 * 4) -
+             *(f32 *)(s + 0x10c4 + g_unk009ccce8 * 4)) *
+                factor +
+            *(f32 *)(s + 0x10c4 + g_unk009ccce8 * 4);
+        forward = MAX(0.0f, MIN(forward, 1.0f));
+        *(f32 *)(s + 0x10ac + g_unk009ccce8 * 4) =
+            (*(f32 *)(s + 0x1094 + g_unk009ccce8 * 4) -
+             *(f32 *)(s + 0x107c + g_unk009ccce8 * 4)) *
+                forward +
+            *(f32 *)(s + 0x107c + g_unk009ccce8 * 4);
+      }
+    }
+  } else {
+    g_unk009ccc2c = 0;
+  }
+  if (g_unk009ccdb0 != 0 && *(f32 *)(s + 0x1328) <= 0.0f) {
+    g_unk009ccbe0 = 0.0f;
+    g_unk009ccce8 = g_unk009ccd20;
+    g_unk009ccdb0 = 0;
+    g_unk009ccc90++;
+    if (*(u8 *)(s + g_unk009ccce8 * 0x74 + 0xa1e) == 3) {
+      g_unk009ccd00[g_unk009ccc90] = g_unk009ccc38;
+      *(f32 *)(s + 0x132c) = 0.001f;
+      *(f32 *)(s + 0x1328) = 0.001f;
+      *(i32 *)(s + 0x13e8) = 1;
+      *(i32 *)(s + 0x1330) = 0;
+      *(i32 *)(s + 0x1320) = 0;
+      g_unk009ccd20 = -1;
+      g_unk009ccc38 = (Unk4ecaa0Fn)0x4ee0a0;
+      g_unk009ccc18[++g_unk009ccca4] = g_unk009ccc88;
+      g_unk009ccc88 = (void (*)())0x4e68c0;
+      g_unk009ccc10 = (i32)FUN_004eebe0;
+    } else {
+      *(f32 *)(s + 0x132c) = 0.001f;
+      *(i32 *)(s + 0x13e8) = 1;
+      *(f32 *)(s + 0x1328) = 0.001f;
+      *(i32 *)(s + 0x1330) = 0;
+      g_unk009ccd00[g_unk009ccc90] = g_unk009ccc38;
+      g_unk009ccc38 = (Unk4ecaa0Fn)0x4ed2d0;
+      g_unk009ccc18[++g_unk009ccca4] = g_unk009ccc88;
+      g_unk009ccc88 = (void (*)())0x4e8f50;
+      g_unk009ccc10 = 0x4ec990;
+    }
+  }
+  if (*(i32 *)(s + 0x13ec) != 0 && *(f32 *)(s + 0x1328) < 0.0f) {
+    g_unk009ccc38 = 0;
+    return 0;
+  }
+  return 2;
+}
+
 // STUB: LEGOBATMAN 0x004ef7a0
 i32 FUN_004ef7a0(i32 a) {
   char *p = *(char **)(WORLD + 0x53b0);
@@ -2804,7 +2965,7 @@ i32 FUN_004ef8e0(i32 x) {
       *(i32 *)(s + 0x13ec) = 0;
       *(f32 *)(s + 0x1328) = 0.001f;
       *(i32 *)(s + 0x1330) = 0;
-      g_unk009ccc38 = (Unk4ecaa0Fn)0x4eef50;
+      g_unk009ccc38 = FUN_004eef50;
       g_unk009ccc2c = 1;
       g_unk009ccce8 = picked;
       g_unk009ccd20 = 0;
