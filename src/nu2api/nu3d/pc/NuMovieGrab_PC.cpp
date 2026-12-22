@@ -83,32 +83,31 @@ struct MovieGrabThreads {
 // GLOBAL: LEGOBATMAN 0x029f1ab0
 extern MovieGrabThreads g_movieGrabThreads;
 extern i32(__stdcall *g_unk02a17948)(i32, i32, void *, void *, i32, i32);
-i32 FUN_006e8f40(i32 *handles, i32 n);
+i32 FUN_006e8f40(i32 n, i32 *handles);
 
-// GLOBAL: LEGOBATMAN 0x02a179c4
-extern i32(__stdcall *g_unk02a179c4)(i32, i32 *, i32, i32, i32);
-// GLOBAL: LEGOBATMAN 0x02a179c0
-extern i32(__stdcall *const g_unk02a179c0)(i32, i32 *);
-// GLOBAL: LEGOBATMAN 0x02a17954
-extern i32(__stdcall *g_unk02a17954)(i32);
 void Unk_006e40d0(void);
+extern "C" __declspec(dllimport) unsigned long __stdcall
+WaitForMultipleObjectsEx(unsigned long, void *const *, int, unsigned long, int);
+extern "C" __declspec(dllimport) int __stdcall
+GetExitCodeThread(void *, unsigned long *);
+extern "C" __declspec(dllimport) int __stdcall CloseHandle(void *);
 
-// Waits for the worker thread handles (MsgWaitForMultipleObjects, then
-// GetExitCodeThread/CloseHandle style checks); 0 on failure.
-// STUB: LEGOBATMAN 0x006e8f40
-i32 FUN_006e8f40(i32 *handles, i32 n) {
+// Waits for the worker threads and closes their handles; 0 on failure.
+// FUNCTION: LEGOBATMAN 0x006e8f40
+i32 FUN_006e8f40(i32 n, i32 *handles) {
   if (n > 1) {
-    if (g_unk02a179c4(n, handles, 1, -1, 1)) {
+    if (WaitForMultipleObjectsEx(n, (void *const *)handles, 1, 0xffffffff, 1)) {
       Unk_006e40d0();
       return 0;
     }
-  }
-  for (i32 i = 0; i < n; i++) {
-    i32 code;
-    if (g_unk02a179c0(handles[i], &code) == 0x103 ||
-        !g_unk02a17954(handles[i])) {
-      Unk_006e40d0();
-      return 0;
+    for (i32 i = 0; i < n; i++) {
+      i32 code;
+      if (GetExitCodeThread((void *)handles[i], (unsigned long *)&code) ==
+              0x103 ||
+          !CloseHandle((void *)handles[i])) {
+        Unk_006e40d0();
+        return 0;
+      }
     }
   }
   return 1;
@@ -147,7 +146,7 @@ i32 NuMovieGrabRunThreads(i32 start, i32 end, i32 minsz,
         g_unk02a17948(0, 0, (void *)fn, &g_movieGrabThreads.chunks[i], 0, 0);
   }
   fn(&g_movieGrabThreads.chunks[0]);
-  return FUN_006e8f40(&g_movieGrabThreads.handles[1], count - 1) != 0;
+  return FUN_006e8f40(count - 1, &g_movieGrabThreads.handles[1]) != 0;
 }
 
 // name is a pairing hint (saga-pc-guess): verify
@@ -1485,37 +1484,42 @@ void FUN_006eb4c0(char *o) {
   out->t[2] = *(u32 *)(o + 0x1c8);
 }
 
-// STUB: LEGOBATMAN 0x006eb5c0
-void FUN_006eb5c0(char *o) {
+// FUNCTION: LEGOBATMAN 0x006eb5c0
+void *FUN_006eb5c0(char *o) {
+  NuDisplayListStreamCursor->addr =
+      (NuDisplayListStreamCursor->addr + 0xf) & ~0xfU;
   DLVertexGroupCursor *cursor = NuDisplayListStreamCursor;
-  cursor->addr = (cursor->addr + 0xf) & ~0xfU;
-  cursor = NuDisplayListStreamCursor;
+  void *packet = cursor->void_ptr;
   *cursor->u32_ptr = *(u8 *)(o + 0x1d9);
   cursor->addr += sizeof(u32);
+  f32 *&p = cursor->f32_ptr;
+  f32 **c = &p;
   if (*(u8 *)(o + 0x1d9) != 0) {
-    *cursor->f32_ptr = *(f32 *)(o + 0x1dc);
+    *(*c)++ = *(f32 *)(o + 0x1dc);
   } else {
-    *cursor->f32_ptr = 1.0f;
+    *(*c)++ = 1.0f;
   }
-  cursor->f32_ptr++;
   if (*(u8 *)(o + 0x1da) != 0) {
-    *cursor->f32_ptr++ = *(f32 *)(o + 0x1e4);
-    *cursor->f32_ptr++ = *(f32 *)(o + 0x1e8);
-    *cursor->f32_ptr++ = *(f32 *)(o + 0x1ec);
+    *(*c)++ = *(f32 *)(o + 0x1e4);
+    *(*c)++ = *(f32 *)(o + 0x1e8);
+    *(*c)++ = *(f32 *)(o + 0x1ec);
   } else {
-    *cursor->f32_ptr++ = 1.0f;
-    *cursor->f32_ptr++ = 1.0f;
-    *cursor->f32_ptr++ = 1.0f;
+    *(*c)++ = 1.0f;
+    *(*c)++ = 1.0f;
+    *(*c)++ = 1.0f;
   }
+  return packet;
 }
 
-// STUB: LEGOBATMAN 0x006eb650
-void FUN_006eb650(char *o) {
+// FUNCTION: LEGOBATMAN 0x006eb650
+void *FUN_006eb650(char *o) {
+  NuDisplayListStreamCursor->addr =
+      (NuDisplayListStreamCursor->addr + 0xf) & ~0xfU;
   DLVertexGroupCursor *cursor = NuDisplayListStreamCursor;
-  cursor->addr = (cursor->addr + 0xf) & ~0xfU;
-  cursor = NuDisplayListStreamCursor;
+  void *packet = cursor->void_ptr;
   *cursor->u32_ptr = *(u32 *)(o + 0x280);
   cursor->addr += sizeof(u32);
+  return packet;
 }
 
 // FUNCTION: LEGOBATMAN 0x006eb680
