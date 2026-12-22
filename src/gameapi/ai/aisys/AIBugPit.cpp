@@ -3008,7 +3008,7 @@ void AIScriptOpenPakFileParse(AISCRIPT_s **script, void *pak, char *name,
 
 // also annotated in gameapi/ai/aiscript_unk.cpp (same TU: 0x6a19a0..0x6b3370)
 // GLOBAL: LEGOBATMAN 0x00ad44f0
-extern VARIPTR *load_buff;
+static VARIPTR *load_buff = 0;
 // GLOBAL: LEGOBATMAN 0x00ad44f4
 extern VARIPTR *load_endbuff;
 // GLOBAL: LEGOBATMAN 0x00ad44f8
@@ -3498,7 +3498,7 @@ static char *XRefCopyString(char *str, VARIPTR *buf, VARIPTR *buf_end) {
   return dst;
 }
 
-// STUB: LEGOBATMAN 0x006b3370
+// FUNCTION: LEGOBATMAN 0x006b3370
 void xRefScript(struct nufpar_s *parser) {
   XRefScript *reference;
   VARIPTR saved_buffer;

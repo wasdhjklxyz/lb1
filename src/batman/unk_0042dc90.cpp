@@ -651,7 +651,6 @@ struct Unk42ddb0 {
   char pad4[0x9db - 0x9d2];
   u8 f9db;
 };
-extern f32 g_unk008510a4;
 i32 CurrentAnim(void *packet);
 
 // STUB: LEGOBATMAN 0x0042ddb0
@@ -661,19 +660,19 @@ static __declspec(noinline) void FUN_0042ddb0(Unk42ddb0 *o) {
   o->f9db = 0x23;
   i16 t = (i16)(fl->f4 >> 11);
   o->f98c = 0.0f;
-  o->f998 = g_unk008510a4;
+  o->f998 = 0.5f;
   t = ~t;
   t &= 4;
   t |= 1;
   o->f9d0 = t;
 }
 
-// STUB: LEGOBATMAN 0x0042de00
+// FUNCTION: LEGOBATMAN 0x0042de00
 static void FUN_0042de00(Unk42ddb0 *o) {
   o->f9db = 0x24;
   i32 anim = CurrentAnim(&o->f8);
   o->f98c = 0.0f;
-  o->f998 = g_unk008510a4;
+  o->f998 = 0.5f;
   o->f9d0 = (u16)anim;
 }
 
@@ -894,7 +893,7 @@ void FUN_0042e280(i32 player, i32 resume, i32 quiet, i32 unused) {
     }
     o->f1278 = 0.0f;
     if (VehicleArea != 0 && g_unk00ab0938 != 0) {
-      GameCam_Blend(g_unk0095f624, g_unk008510a4, 0.0f, 1);
+      GameCam_Blend(g_unk0095f624, 0.5f, 0.0f, 1);
     } else {
       GameCam_Blend(g_unk0095f624, 1.0f, 0.0f, 1);
     }

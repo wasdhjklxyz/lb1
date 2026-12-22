@@ -666,17 +666,16 @@ struct Unk4a7890A {
   char *p134;
 };
 
-extern const f32 g_unk00852224;
 void GizmoSysClearLevelProgress(void *world, i32 progress_index);
 void GameAnimSys_ClearProgressUnk00603b40(i32 index);
 
-// STUB: LEGOBATMAN 0x004a77e0
+// FUNCTION: LEGOBATMAN 0x004a77e0
 void FUN_004a77e0(i32 index, char *src) {
   if (index >= 0) {
     memset(*(char **)&LevelProgressData + index * 0x2e90, 0, 0x2e90);
     *(i32 *)(*(char **)&LevelProgressData + index * 0x2e90 + 0x2824) = 0;
     *(f32 *)(*(char **)&LevelProgressData + index * 0x2e90 + 0x2814) =
-        g_unk00852224;
+        2000000.0f;
     if (src) {
       memcpy(*(char **)&LevelProgressData + index * 0x2e90, src + 0x164,
              0x2800);
@@ -3165,7 +3164,7 @@ struct Unk12 {
   i32 a, b, c;
 };
 
-// STUB: LEGOBATMAN 0x004abac0
+// FUNCTION: LEGOBATMAN 0x004abac0
 void FUN_004abac0(i32 area, i32 flag) {
   FUN_005edc80();
   i32 i;

@@ -349,7 +349,7 @@ extern u8 g_shadowsEnabled;
 struct nulight_s;
 
 // GLOBAL: LEGOBATMAN 0x00ad0bcc
-extern nulight_s *PCShadowCurrentLight;
+static nulight_s *PCShadowCurrentLight = 0;
 
 void NuSpecialAddShadowLight(nulight_s *light);
 
@@ -733,6 +733,7 @@ i32 Players_AveragePos(nuvec_s *position, void *socket_position);
 f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
 extern "C" f32 FUN_00716f20(f32 x);
 extern "C" f32 NuCameraCalcAperture(f32 focal, f32 root);
+nuvec_s *NuCameraGetAxes(void);
 nuvec_s *NuCameraGetAxes2(void);
 void NuVecInvMtxRotateTranslate_00692400(nuvec_s *out, nuvec_s *v, nuvec_s *m);
 void Unk_007149e0(Unk63f0f0Block *src);
@@ -922,7 +923,7 @@ extern "C" void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 // GLOBAL: LEGOBATMAN 0x0096592c
 extern nuvec_s g_unk0096592c;
 // GLOBAL: LEGOBATMAN 0x00965938
-extern f32 g_unk00965938;
+static f32 g_unk00965938 = 5.0f;
 // GLOBAL: LEGOBATMAN 0x0096593c
 extern f32 g_unk0096593c;
 // GLOBAL: LEGOBATMAN 0x00965940
@@ -939,7 +940,7 @@ extern void *g_unk00a96128;
 extern i32 g_unk00ad0bd0;
 
 // from saga-pc legoapi/lighting.cpp SetShadowLight
-// STUB: LEGOBATMAN 0x0063f580
+// FUNCTION: LEGOBATMAN 0x0063f580
 void SetShadowLight(void) {
   nuvec_s center;
   nuvec_s target;
@@ -950,7 +951,7 @@ void SetShadowLight(void) {
   f32 secondary_strength;
   void *camera;
   if (g_unk00acb71c != 0) {
-    NUMTX *current = (NUMTX *)NuCameraGetAxes2();
+    NUMTX *current = (NUMTX *)NuCameraGetAxes();
     center.x = (f64)current->m20 * 2.0 + current->m30;
     center.y = (f64)current->m21 * 2.0 + current->m31;
     center.z = (f64)current->m22 * 2.0 + current->m32;

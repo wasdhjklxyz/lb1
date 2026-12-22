@@ -142,7 +142,7 @@ i32 NuFParGetInt(NUFPAR *parser);
 // GLOBAL: LEGOBATMAN 0x00ad44f0
 extern VARIPTR *load_buff;
 // GLOBAL: LEGOBATMAN 0x00ad44f4
-extern VARIPTR *load_endbuff;
+static VARIPTR *load_endbuff = 0;
 // GLOBAL: LEGOBATMAN 0x00ad44f8
 extern AISCRIPT *load_aiscript;
 // GLOBAL: LEGOBATMAN 0x00ad450c
@@ -2284,8 +2284,7 @@ i32 FUN_006a5c40(AISYS_s *sys, char *name) {
 }
 
 // keyword "CONDITIONMACRO" in table 0x0099dce0
-// STUB: LEGOBATMAN 0x006b3160
-// blocked on AIScriptCopyString's convention (buf_end in ebx).
+// FUNCTION: LEGOBATMAN 0x006b3160
 void xConditionMacro(NUFPAR *parser) {
   AICONDITIONMACRO *macro;
 
@@ -2308,8 +2307,7 @@ void xConditionMacro(NUFPAR *parser) {
 }
 
 // keyword "ACTIONMACRO" in table 0x0099dce0
-// STUB: LEGOBATMAN 0x006b3230
-// blocked on AIScriptCopyString's convention (buf_end in ebx).
+// FUNCTION: LEGOBATMAN 0x006b3230
 void xActionMacro(NUFPAR *parser) {
   AIACTIONMACRO *macro;
 

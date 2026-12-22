@@ -229,7 +229,8 @@ static void FUN_0043d9d0(Unk43d9d0Obj *o, f32 f) {
                                     FRAMETIME, 0, 0, 0);
 }
 
-extern i32 g_unk0093ae68;
+// GLOBAL: LEGOBATMAN 0x0093ae68
+static i32 g_unk0093ae68 = 200000;
 extern f32 g_unk0093af4c;
 extern f32 g_unk0093af50[];
 void NuMtxPreTranslate(void *m, void *t);
@@ -237,7 +238,7 @@ extern "C" void AddVariableShotDebrisEffectTimed3(i32 effect, void *pos,
                                                   f32 *vec, i32 count, f32 time,
                                                   i32 a, i32 b);
 
-// STUB: LEGOBATMAN 0x0043da90
+// FUNCTION: LEGOBATMAN 0x0043da90
 void FUN_0043da90(Unk43d9d0Obj *o, f32 f) {
   f32 v[3];
   *(i32 *)((char *)o + 0x134) = g_unk0093ae68;
