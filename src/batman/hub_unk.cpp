@@ -3476,8 +3476,8 @@ extern i32 EpisodeGoldBrickForSuperStory;
 i32 FUN_00648d80(char *o, u32 mask, u32 value);
 void Text_MakeScore(u32 score, char *text);
 
-// STUB: LEGOBATMAN 0x0049a030
-void HubDrawBonusStats(f32 alpha, i32 area, i32 episode, i32 mode) {
+// FUNCTION: LEGOBATMAN 0x0049a030
+static void HubDrawBonusStats(f32 alpha, i32 area, i32 episode, i32 mode) {
   char text[64];
   char score[64];
   if (episode == -1) {
