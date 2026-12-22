@@ -8037,7 +8037,7 @@ i32 Action_SetHeadlights(AISYS_s *sys, AISCRIPTPROCESS_s *process,
 i16 DefinedLocators_FindIX(char *name);
 void NuStrCat(char *dst, const char *src);
 
-// STUB: LEGOBATMAN 0x00473140
+// FUNCTION: LEGOBATMAN 0x00473140
 i32 Action_CoupleVehicles(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                           AIPACKET_s *packet, char **args, int argc, int flags,
                           f32 time) {
@@ -8096,7 +8096,10 @@ i32 Action_CoupleVehicles(AISYS_s *sys, AISCRIPTPROCESS_s *process,
     }
   }
   if (body != NULL && trailer != NULL && locator != -1) {
-    FUN_004bd190(body, trailer, locator, couple_point > -1 ? couple_point : -1);
+    if (couple_point > -1)
+      FUN_004bd190(body, trailer, locator, couple_point);
+    else
+      FUN_004bd190(body, trailer, locator, -1);
     if (dont_rotate != 0)
       *(u32 *)((u8 *)trailer + 0x1310) |= 0x10000000;
   }
@@ -10717,7 +10720,7 @@ i32 Action_UseTechno(AISYS_s *sys, AISCRIPTPROCESS_s *process,
 extern u32 g_unk00ab083c;
 f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
-// STUB: LEGOBATMAN 0x0046a920
+// FUNCTION: LEGOBATMAN 0x0046a920
 // Walks to a grapple gizmo (name=) or a locator (locator=) and uses it.
 i32 Action_UseGrapple(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                       AIPACKET_s *packet, char **args, int argc, int flags,
@@ -10764,34 +10767,31 @@ i32 Action_UseGrapple(AISYS_s *sys, AISCRIPTPROCESS_s *process,
     if ((state == 0x46 || state == 0x6b || state == 0x6c) &&
         *(void **)((u8 *)obj + 0x9bc) == use) {
       GameObjectSetCanUse(obj, use, 1, 0, 1.0f);
-      return 0;
-    }
-    AIMoveInstruction(packet, &process->action_pos, 0.0f, &process->path_info,
-                      1, 0.0f);
-    if ((*(u32 *)((u8 *)obj + 0x48c) & g_unk00ab083c) == 0) {
-      if (FreePlay != 0) {
-        f32 left = process->action_timer - time;
-        process->action_timer = left;
-        if (left < 0.0f) {
-          process->action_timer = 0.5f;
-          *(u32 *)((u8 *)obj->p112c + 8) |= g_unk0095f73c;
-          return 0;
-        }
-      }
     } else {
-      if (process->action_data_1 != 0) {
-        if (obj->b9db != 0) {
-          process->action_data_1 = 0;
-        } else {
-          AIMoveInstruction(packet, (nuvec_s *)((u8 *)use + 0x24), 0.0f,
-                            &process->path_info, 7,
-                            *(f32 *)((u8 *)packet + 0x184));
-          GameObjectSetCanUse(obj, use, 1, 0, 1.0f);
+      AIMoveInstruction(packet, &process->action_pos, 0.0f, &process->path_info,
+                        1, 0.0f);
+      if ((*(u32 *)((u8 *)obj + 0x48c) & g_unk00ab083c) == 0) {
+        if (FreePlay != 0) {
+          f32 left = process->action_timer - time;
+          process->action_timer = left;
+          if (left < 0.0f) {
+            process->action_timer = 0.5f;
+            *(u32 *)((u8 *)obj->p112c + 8) |= g_unk0095f73c;
+          }
         }
-        if (process->action_data_1 != 0)
-          return 0;
-      }
-      {
+      } else {
+        if (process->action_data_1 != 0) {
+          if (obj->b9db != 0) {
+            process->action_data_1 = 0;
+          } else {
+            AIMoveInstruction(packet, (nuvec_s *)((u8 *)use + 0x24), 0.0f,
+                              &process->path_info, 7,
+                              *(f32 *)((u8 *)packet + 0x184));
+            GameObjectSetCanUse(obj, use, 1, 0, 1.0f);
+          }
+          if (process->action_data_1 != 0)
+            return 0;
+        }
         f32 dist = NuVecXZDistSqr((nuvec_s *)((u8 *)packet + 0x14c),
                                   &process->action_pos, 0);
         if (dist < ai_moveradius) {
@@ -10801,7 +10801,6 @@ i32 Action_UseGrapple(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                             &process->path_info, 7,
                             *(f32 *)((u8 *)packet + 0x184));
           GameObjectSetCanUse(obj, use, 1, 0, 1.0f);
-          return 0;
         }
       }
     }
