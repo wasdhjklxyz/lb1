@@ -844,6 +844,11 @@ struct MemoryBuffer { // size 0x10
   u32 used;           // 0x8
   u32 remaining;      // 0xc
 
+  MemoryBuffer() {
+    position = NULL;
+    end = NULL;
+  }
+
   void *Allocate(u32 size) {
     void *allocation = NULL;
     if (size < end->addr - position->addr) {
@@ -861,7 +866,7 @@ struct MemoryBuffer { // size 0x10
     position = start;
     end = limit;
     used = 0;
-    remaining = limit->addr - start->addr;
+    remaining = end->addr - position->addr;
   }
 };
 
@@ -3205,17 +3210,16 @@ i32 LevelEditor::Load(char *filename, VARIPTR *buffer, VARIPTR *buffer_end_in,
   return -1;
 }
 
-// STUB: LEGOBATMAN 0x007a33b0
+// FUNCTION: LEGOBATMAN 0x007a33b0
 i32 LevelEditor::LoadState(VARIPTR *buffer, VARIPTR *buffer_end_in,
                            VARIPTR *scratch_begin, VARIPTR *scratch_end,
                            VARIPTR *file_begin, VARIPTR *file_end) {
-  i32 result = 0;
+  i32 result;
   loading = 1;
   MemoryBuffer source;
-  source.position = NULL;
-  source.end = NULL;
   MemoryBuffer scratch;
   scratch.Set(scratch_begin, scratch_end);
+  result = 0;
   if (multi_load_active == 0) {
     theClassEditor.Unk796910(&source, &scratch);
   }
