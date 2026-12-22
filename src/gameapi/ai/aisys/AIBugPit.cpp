@@ -1273,27 +1273,24 @@ void FUN_006ad960(void *unused, AIPACKET *packet, APIOBJECT *object) {
   __int64 hdr;
   Unk6ad660Dst dst;
   Unk6ad900Buf buf;
-  if (!(NuVecDist(&object->position,
-                  &path->nodes[connection->node_indices[0]].position,
-                  &tmp) > first->radius)) {
-  check_second:
-    second = &path->nodes[connection->node_indices[1]];
-    if (!(NuVecDist(&object->position, &first->position, &tmp) >
-          second->radius)) {
-      goto arrived;
-    }
-    if (!(NuVecDist(&object->position, &second->position, &tmp) >
-          path->nodes[connection->node_indices[1]].radius)) {
-      goto arrived;
-    }
-  } else {
+  if (NuVecDist(&object->position,
+                &path->nodes[connection->node_indices[0]].position,
+                &tmp) > first->radius) {
     first = &path->nodes[connection->node_indices[0]];
-    if (!(NuVecDist(&object->position,
-                    &nodes[connection->node_indices[1]].position,
-                    &tmp) > first->radius)) {
-      goto check_second;
+    if (NuVecDist(&object->position,
+                  &nodes[connection->node_indices[1]].position,
+                  &tmp) > path->nodes[connection->node_indices[0]].radius) {
+      goto rebuild;
     }
   }
+  second = &path->nodes[connection->node_indices[1]];
+  if (!(NuVecDist(&object->position, &first->position, &tmp) >
+        second->radius) ||
+      !(NuVecDist(&object->position, &second->position, &tmp) >
+        path->nodes[connection->node_indices[1]].radius)) {
+    goto arrived;
+  }
+rebuild:
   if (packet->path_info.connection != packet->fallback_path_info.connection) {
     packet->movement_stopping_distance = packet->fallback_stopping_distance;
     FUN_006ad660((Unk6ad660Src *)packet, &dst);
@@ -1326,8 +1323,8 @@ arrived:
   if (packet->fallback_path_info.connection != 0) {
     packet->path_info.connection = packet->fallback_path_info.connection;
   }
-  packet->movement_stopping_distance = packet->fallback_stopping_distance;
   packet->movement_destination = packet->fallback_destination;
+  packet->movement_stopping_distance = packet->fallback_stopping_distance;
 }
 
 // FUNCTION: LEGOBATMAN 0x006adc10
@@ -7558,6 +7555,7 @@ struct BugPitProcNode {
 struct BugPitProcCell {
   char pad0[0x14];
   float *pos;
+  char pad18[0x18];
 };
 struct BugPitProcOwner {
   char pad0[0x10];
@@ -7570,8 +7568,6 @@ struct BugPitProcOwner {
   char pad94[0x20];
   Unk006b93a0Grid *grid;
 };
-f32 FUN_006afa10(void *o, AIVec *p, i32 a, AIVec *out, i32 b);
-i32 BugPitSeqEval(void *o, f32 t);
 extern const f64 g_unk00851018;
 
 // GLOBAL: LEGOBATMAN 0x00851130
@@ -7731,6 +7727,29 @@ static i32 NuVecInBoxInline(f32 *p, f32 *min, f32 *max) {
   return 0;
 }
 
+struct BugPitProcBox {
+  BugPitPoly4 lo;
+  BugPitPoly4 hi;
+  char pad20[0x14];
+  i32 count;
+  char pad38[0x48];
+  BugPitPoly4 *points;
+};
+
+static __forceinline i32 BugPitNoTarget(short flag) {
+  if (flag == 0) {
+    return 1;
+  }
+  return 0;
+}
+
+static __forceinline void BugPitCopyVec(AIVec &d, const AIVec &s) {
+  d.x = s.x;
+  d.y = s.y;
+  d.z = s.z;
+  d.w = s.w;
+}
+
 // STUB: LEGOBATMAN 0x006bd010
 float *BugPitProcNode::FUN_006bd010(void *owner) {
   BugPitProcOwner *o = (BugPitProcOwner *)owner;
@@ -7739,15 +7758,15 @@ float *BugPitProcNode::FUN_006bd010(void *owner) {
   if (i < 0 || i >= g->cellCount) {
     return 0;
   }
-  BugPitProcCell *cell = (BugPitProcCell *)((char *)g->cells + i * 0x30);
+  BugPitProcCell *cell = &((BugPitProcCell *)g->cells)[i];
   if (cell == 0 || cell->pos == 0) {
     return (float *)cell;
   }
-  if (flag != 0) {
-    int iz = g->IndexOf((int)((tz - g->originZ) * g->invCellSize),
-                        (int)((tx - g->originX) * g->invCellSize));
+  if (!BugPitNoTarget(flag)) {
+    int iz = g->IndexOf((int)((tx - g->originX) * g->invCellSize),
+                        (int)((tz - g->originZ) * g->invCellSize));
     if (iz >= 0 && iz < g->cellCount) {
-      BugPitProcCell *c2 = (BugPitProcCell *)((char *)g->cells + iz * 0x30);
+      BugPitProcCell *c2 = &((BugPitProcCell *)g->cells)[iz];
       if (c2 != 0 && c2->pos == 0) {
         return (float *)cell;
       }
@@ -7755,40 +7774,50 @@ float *BugPitProcNode::FUN_006bd010(void *owner) {
   }
   int tries = 3;
   f32 r = g->cellSize + g->cellSize;
-  bool ok;
+  BugPitProcBox *box = (BugPitProcBox *)&o->lo;
+  int bad;
   AIVec p;
   do {
-    f32 rx = FUN_006af920(-r, r);
-    f32 rz = FUN_006af920(-r, r);
-    p.x = rx + cell->pos[0];
-    p.z = cell->pos[2] + rz;
+    f32 hi = r;
+    r = (f32)(r * g_unk00851018);
+    AIVec rnd;
+    rnd.x = FUN_006af920(-hi, hi);
+    rnd.z = FUN_006af920(-hi, hi);
+    AIVec t;
+    t.x = rnd.x + cell->pos[0];
+    t.z = cell->pos[2] + rnd.x;
+    p = t;
     p.y = y;
-    AIVec q = p;
-    if (!NuVecInBoxInline(&p.x, &o->lo.x, &o->hi.x) ||
-        FUN_006b00e0(o->f90, o->f44, (BugPitLerpVec *)&p) == 0) {
-      ok = true;
-      if (tries < 2) {
+    if (box != 0 &&
+        (!NuVecInBoxInline(&p.x, &box->lo.x, &box->hi.x) ||
+         FUN_006b00e0(box->points, box->count, (BugPitLerpVec *)&p) == 0)) {
+      bad = 1;
+      if (tries <= 1) {
         AIVec out;
-        f32 t = FUN_006afa10(o, &q, 1, &out, 1);
-        if (BugPitSeqEval(o, t) != 0) {
-          p = out;
+        if (BugPitSeqEval((BugPitSeq *)box, FUN_006afa10(box, &p, 1), (int)&out,
+                          1)) {
+          BugPitCopyVec(p, out);
         }
       }
     } else {
-      ok = false;
+      bad = 0;
     }
     Unk006b93a0Grid *g2 = o->grid;
-    int k = g2->IndexOf((int)((p.x - g2->originX) * g2->invCellSize),
-                        (int)((p.z - g2->originZ) * g2->invCellSize));
+    AIVec d;
+    d.x = p.x - g2->originX;
+    d.z = p.z - g2->originZ;
+    f32 s = g2->invCellSize;
+    d.x *= s;
+    d.z *= s;
+    int k = g2->IndexOf((int)d.x, (int)d.z);
     if (k >= 0 && k < g2->cellCount) {
-      BugPitProcCell *c3 = (BugPitProcCell *)((char *)g2->cells + k * 0x30);
+      BugPitProcCell *c3 = &((BugPitProcCell *)g2->cells)[k];
       if (c3 != 0 && c3->pos != 0) {
-        ok = true;
+        bad = 1;
       }
     }
     tries--;
-    r = (f32)(r * g_unk00851018);
-  } while (tries > 0 && ok);
+  } while (tries > 0 && bad);
   tx = p.x;
   flag = 1;
   tz = p.z;
