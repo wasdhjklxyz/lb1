@@ -303,6 +303,7 @@ extern u32 **g_unk029f3d18;
 extern volatile i32 g_unk00adf6fc;
 // GLOBAL: LEGOBATMAN 0x029f4528
 extern i32 g_unk029f4528;
+// GLOBAL: LEGOBATMAN 0x029f452c
 extern int g_unk029f452c;
 // GLOBAL: LEGOBATMAN 0x029f4530
 extern i32 g_unk029f4530;
@@ -668,6 +669,350 @@ extern Unk007213d0 *g_unk029f401c[];
 extern char g_unk029f441c[];
 // GLOBAL: LEGOBATMAN 0x029f4534
 extern void *g_unk029f4534[24];
+
+struct numtl_s;
+extern "C" void NuMtlUpdatePS(numtl_s *material);
+void NuMemSet128(void *dst, u8 value, i32 count);
+void NuDisplaySceneAddPS(struct NuDisplayScene *scene);
+i32 Unk006f1b70(struct Unk006f1b70Obj *a, struct Unk006f1b70Obj *b, u32 *cursor,
+                u32 limit);
+// GLOBAL: LEGOBATMAN 0x029f4640
+extern i32 g_unk029f4640;
+// GLOBAL: LEGOBATMAN 0x029f45f8
+extern int g_unk029f45f8;
+
+// The display scene and its parts (saga NUDISPLAY_LIST).
+struct Item733170 { // size 0x10
+  u8 type;          // 0x00
+  u8 id;            // 0x01
+  u8 pad2[2];
+  void *next; // 0x04
+  u32 pad8[2];
+};
+struct Scene733170;
+struct State733170 {
+  u8 pad0[0x24];
+};
+struct List733170 {     // size 0x44
+  Scene733170 *scene;   // 0x00
+  i32 material_id;      // 0x04
+  State733170 *state;   // 0x08
+  Item733170 *mtl_item; // 0x0c
+  Item733170 *first;    // 0x10
+  Item733170 *mtl_last; // 0x14
+  Item733170 *dynamic;  // 0x18
+  u32 pad1c[3];
+  Item733170 *scene_first[2]; // 0x28
+  Item733170 *scene_next;     // 0x30
+  i32 scene_buffer;           // 0x34
+  i32 scene_item_count;       // 0x38
+  u32 pad3c[2];
+};
+struct Mtl733170 { // size 0x2c4
+  u8 pad0[0x3c];
+  List733170 *display_list; // 0x3c
+  u8 pad40[0x2c0 - 0x40];
+  u16 version; // 0x2c0
+  u16 pad2c2;
+};
+struct SortPri733170 { // size 0x24
+  i32 sort_pri;        // 0x00
+  Item733170 *items;   // 0x04
+  SortPri733170 *next; // 0x08
+  u32 padc;
+  SortPri733170 *self; // 0x10
+  u32 pad14[2];
+  Scene733170 *scene; // 0x1c
+  u32 pad20;
+};
+struct Anim733170 { // size 0x10
+  Scene733170 *scene;
+  u32 pad4[2];
+  i32 next;
+};
+struct Unk78_733170 {
+  u8 pad0[0x12c];
+  u32 addr12c;
+};
+struct Scene733170 { // size 0x90
+  u32 pad0;
+  i32 item_count;    // 0x04
+  Item733170 *items; // 0x08
+  u32 padc;
+  i32 clip_count; // 0x10
+  u32 pad14[7];
+  void *clip_used[2]; // 0x30
+  u32 pad38[5];
+  u32 material_count;          // 0x4c
+  Mtl733170 **materials;       // 0x50
+  List733170 **material_lists; // 0x54
+  void *material_used[2];      // 0x58
+  i32 sort_count;              // 0x60
+  SortPri733170 *sort_pris;    // 0x64
+  u32 pad68[3];                // 0x68
+  u32 render_flags;            // 0x74
+  Unk78_733170 *p78;           // 0x78
+  u32 pad7c;                   // 0x7c
+  void *local_state;           // 0x80
+  u32 pad84[2];                // 0x84
+  Anim733170 *material_anims;  // 0x8c
+};
+
+// The scene registry: the count at 0x029f4018, the scenes right after it.
+struct SceneList733170 {
+  i32 count;
+  Scene733170 *scenes[1];
+};
+
+#define ALIGN_UP(a, n) (((a) + ((n) - 1)) & ~((n) - 1))
+
+// Stand-in for 0x0071f990 (lives in ../nulgt_unk.cpp): gives
+// NuDisplaySceneClone its register convention (scene in esi).
+static void ResetSceneBeforeFramePC(Scene733170 *scene, i32 force) {
+  i32 blocks;
+  u32 i;
+  if (force == 0 && (scene->render_flags & 6) == 0) {
+    return;
+  }
+  if (scene->material_count != 0) {
+    NuMemSet128(scene->material_used[(scene->render_flags >> 15) & 1], 0,
+                (static_cast<i32>((scene->material_count + 7) >> 3) >> 4) + 1);
+  }
+  if (scene->clip_count != 0) {
+    blocks = (((static_cast<i32>(scene->clip_count) + 7) / 8) * 2) / 16 + 1;
+    NuMemSet128(scene->clip_used[(scene->render_flags >> 15) & 1], 0, blocks);
+    if (force != 0) {
+      NuMemSet128(scene->clip_used[((scene->render_flags >> 15) ^ 1) & 1], 255,
+                  blocks);
+    }
+  }
+  for (i = 0; i < scene->material_count; ++i) {
+    List733170 *list = scene->material_lists[i];
+    list->mtl_last = list->first;
+    if (force != 0) {
+      list->scene_buffer = 0;
+    } else {
+      list->scene_buffer = list->scene_buffer == 0;
+    }
+    list->scene_next = list->scene_first[list->scene_buffer];
+    FUN_006eaf10((Unk6eaf10 *)list->state);
+  }
+  scene->render_flags &= ~14u;
+}
+
+// The inlined copy of DisplayInsertSortPC (0x0071fce0).
+static __forceinline void InsertSort733170(SortPri733170 *node) {
+  SortPri733170 *prev = NULL;
+  SortPri733170 *cur = (SortPri733170 *)g_unk029f452c;
+
+  if (cur == NULL) {
+    g_unk029f452c = (int)node;
+    node->next = NULL;
+  } else {
+    do {
+      if (cur->sort_pri >= node->sort_pri) {
+        break;
+      }
+      prev = cur;
+      cur = cur->next;
+    } while (cur != NULL);
+    if (prev == NULL) {
+      node->next = (SortPri733170 *)g_unk029f452c;
+      g_unk029f452c = (int)node;
+    } else {
+      node->next = cur;
+      prev->next = node;
+    }
+  }
+  g_unk029f4528++;
+}
+
+// from saga-pc nu2api/nu3d_includes.cpp (NuDisplaySceneClone)
+// STUB: LEGOBATMAN 0x00733170
+Scene733170 *NuDisplaySceneClone(Scene733170 *source, VARIPTR *buffer,
+                                 VARIPTR buffer_end) {
+  u32 original;
+  Scene733170 *scene;
+  List733170 *first_list;
+  State733170 *states;
+  Item733170 *heads;
+  Mtl733170 *materials;
+  i32 i;
+  i32 j;
+  i32 clip_bytes;
+  i32 material_bytes;
+
+  NuThreadCriticalSectionBegin(g_unk029f45f4);
+  original = buffer->addr;
+  scene = (Scene733170 *)ALIGN_UP(buffer->addr, 4);
+  buffer->addr = ALIGN_UP(buffer->addr, 4) + sizeof(*scene);
+  if (buffer->addr > buffer_end.addr) {
+    buffer->addr = original;
+    NuThreadCriticalSectionEnd(g_unk029f45f4);
+    return NULL;
+  }
+  *scene = *source;
+  scene->items = (Item733170 *)ALIGN_UP(buffer->addr, 4);
+  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  buffer->addr += source->item_count * sizeof(Item733170);
+  clip_bytes = (((source->clip_count + 7) / 8) * 2 / 16 + 1) * 16;
+  scene->clip_used[0] = (void *)ALIGN_UP(buffer->addr, 16);
+  buffer->addr = ALIGN_UP(buffer->addr, 16) + clip_bytes;
+  scene->clip_used[1] = (void *)ALIGN_UP(buffer->addr, 16);
+  buffer->addr = ALIGN_UP(buffer->addr, 16) + clip_bytes;
+  material_bytes = (((i32)((source->material_count + 7) >> 3) >> 4) + 1) * 16;
+  scene->material_used[0] = (void *)ALIGN_UP(buffer->addr, 16);
+  buffer->addr = ALIGN_UP(buffer->addr, 16) + material_bytes;
+  scene->material_used[1] = (void *)ALIGN_UP(buffer->addr, 16);
+  buffer->addr = ALIGN_UP(buffer->addr, 16) + material_bytes;
+  first_list = (List733170 *)ALIGN_UP(buffer->addr, 4);
+  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  buffer->addr += source->material_count * sizeof(*first_list);
+  scene->material_lists = (List733170 **)ALIGN_UP(buffer->addr, 4);
+  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  buffer->addr += source->material_count * sizeof(*scene->material_lists);
+  states = (State733170 *)ALIGN_UP(buffer->addr, 4);
+  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  buffer->addr += source->material_count * sizeof(*states);
+  heads = (Item733170 *)ALIGN_UP(buffer->addr, 4);
+  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  buffer->addr += source->material_count * sizeof(*heads);
+  materials = (Mtl733170 *)ALIGN_UP(buffer->addr, 4);
+  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  buffer->addr += source->material_count * sizeof(*materials);
+  scene->materials = (Mtl733170 **)ALIGN_UP(buffer->addr, 4);
+  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  buffer->addr += source->material_count * sizeof(*scene->materials);
+  if (source->material_anims != NULL) {
+    scene->material_anims = (Anim733170 *)ALIGN_UP(buffer->addr, 4);
+  }
+  buffer->addr = ALIGN_UP(buffer->addr, 4) + sizeof(Anim733170);
+  scene->local_state = (void *)ALIGN_UP(buffer->addr, 4);
+  buffer->addr = ALIGN_UP(buffer->addr, 4) + 0x29c;
+  if (buffer->addr > buffer_end.addr) {
+    goto fail;
+  }
+  memcpy(scene->items, source->items, source->item_count * sizeof(Item733170));
+  scene->sort_pris = (SortPri733170 *)ALIGN_UP(buffer->addr, 4);
+  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  buffer->addr += source->sort_count * sizeof(SortPri733170);
+  memset(scene->clip_used[0], 0, clip_bytes);
+  memset(scene->clip_used[1], 0, clip_bytes);
+  memset(scene->material_used[0], 0, material_bytes);
+  memset(scene->material_used[1], 0, material_bytes);
+  memset(states, 0, source->material_count * sizeof(*states));
+  memset(heads, 0, source->material_count * sizeof(*heads));
+  for (i = 0; i < (i32)source->material_count; ++i) {
+    scene->material_lists[i] = &first_list[i];
+    *scene->material_lists[i] = *source->material_lists[i];
+    scene->material_lists[i]->scene = scene;
+    scene->material_lists[i]->state = &states[i];
+    scene->material_lists[i]->mtl_item =
+        scene->items + (source->material_lists[i]->mtl_item - source->items);
+    scene->material_lists[i]->dynamic =
+        scene->items + (source->material_lists[i]->dynamic - source->items);
+    scene->material_lists[i]->first = &heads[i];
+    scene->material_lists[i]->mtl_last = scene->material_lists[i]->first;
+    scene->material_lists[i]->scene_first[0] =
+        (Item733170 *)ALIGN_UP(buffer->addr, 16);
+    buffer->addr = ALIGN_UP(buffer->addr, 16);
+    buffer->addr +=
+        source->material_lists[i]->scene_item_count * sizeof(Item733170);
+    scene->material_lists[i]->scene_first[1] =
+        (Item733170 *)ALIGN_UP(buffer->addr, 16);
+    buffer->addr = ALIGN_UP(buffer->addr, 16);
+    buffer->addr +=
+        source->material_lists[i]->scene_item_count * sizeof(Item733170);
+    {
+      Item733170 *head = scene->material_lists[i]->first;
+      head->type = 0x8d;
+      head->next = NULL;
+      head->id = 1;
+    }
+  }
+  for (i = 0; i < (i32)source->material_count; ++i) {
+    scene->materials[i] = &materials[i];
+    *scene->materials[i] = *source->materials[i];
+    scene->materials[i]->display_list =
+        &first_list[source->materials[i]->display_list -
+                    source->material_lists[0]];
+    {
+      Mtl733170 *material = scene->materials[i];
+      NuMtlUpdatePS((numtl_s *)material);
+      ++material->version;
+    }
+  }
+  memcpy(scene->sort_pris, source->sort_pris,
+         source->sort_count * sizeof(SortPri733170));
+  for (i = 0; i < source->sort_count; ++i) {
+    scene->sort_pris[i].items =
+        scene->items + (source->sort_pris[i].items - source->items);
+    scene->sort_pris[i].scene = scene;
+    scene->sort_pris[i].self = &scene->sort_pris[i];
+  }
+  for (i = 0; i < source->item_count; ++i) {
+    switch (scene->items[i].type) {
+    case 0x80: {
+      void *next = source->items[i].next;
+      for (j = 0; j < (i32)source->material_count; ++j) {
+        if (next == source->materials[j]) {
+          scene->items[i].next = scene->materials[j];
+          break;
+        }
+      }
+      break;
+    }
+    case 0x85:
+      scene->items[i].next =
+          scene->items + ((Item733170 *)source->items[i].next - source->items);
+      break;
+    }
+  }
+  if (scene->material_anims != NULL) {
+    *scene->material_anims = *source->material_anims;
+    scene->material_anims->scene = scene;
+    scene->material_anims->next = g_unk029f45f8;
+    g_unk029f45f8 = (int)scene->material_anims;
+  }
+  memset(scene->local_state, 0, 0x29c);
+  if (!Unk006f1b70((Unk006f1b70Obj *)source, (Unk006f1b70Obj *)scene,
+                   &buffer->addr, buffer_end.addr)) {
+    goto fail;
+  }
+  {
+    SceneList733170 *list = (SceneList733170 *)&g_unk029f4018;
+    list->scenes[list->count] = scene;
+    list->count++;
+  }
+  ResetSceneBeforeFramePC(scene, 1);
+  for (i = 0; i < scene->sort_count; ++i) {
+    scene->sort_pris[i].sort_pri &= 0x1ffff;
+    if (g_unk029f4640 != 0) {
+      scene->sort_pris[i].sort_pri += g_unk029f4640 << 17;
+    }
+    InsertSort733170(&scene->sort_pris[i]);
+  }
+  scene->render_flags = (scene->render_flags & ~0x10u) | 0x2000;
+  {
+    i32 bytes = (source->clip_count + 7) / 8;
+    source->p78->addr12c = ALIGN_UP(buffer->addr, 128);
+    buffer->addr = ALIGN_UP(buffer->addr, 128) + bytes;
+  }
+  NuDisplaySceneAddPS((NuDisplayScene *)scene);
+  NuThreadCriticalSectionEnd(g_unk029f45f4);
+  if (buffer->addr > buffer_end.addr) {
+    buffer->addr = original;
+    return NULL;
+  }
+  return scene;
+
+fail:
+  buffer->addr = original;
+  NuThreadCriticalSectionEnd(g_unk029f45f4);
+  return NULL;
+}
+
+#undef ALIGN_UP
 
 // Display scene as the clip walkers see it (saga NUDISPLAY_LIST).
 struct ClipObjects7338b0 {
