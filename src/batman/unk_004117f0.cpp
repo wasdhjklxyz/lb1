@@ -550,82 +550,77 @@ i32 FUN_004121f0(void *self, void *p2, void *p3) {
   return 0;
 }
 
+static __inline i32 Stop413470(Packet00411d90 *packet, void *p2) {
+  packet->movement_stopping_distance = 0.0f;
+  UAT(p2, 0x25e, u16) |= 0x2000;
+  return 1;
+}
+
 // STUB: LEGOBATMAN 0x00413470
-i32 FUN_00413470(void *self, void *p2, void *p3) {
+i32 FUN_00413470(Packet00411d90 *packet, void *p2, void *p3) {
   char *go = UAT(p2, 0, char *);
   if (UAT(go, 0x15d4, f32) <= g_unk00935990) {
-    u8 idx = UAT(self, 0x160, u8);
-    char *tbl = UAT(self, 0x15c, char *);
-    char *base = UAT(UAT(self, 0x158, char *), 0x7c, char *);
-    char *a = base + UAT(tbl, idx + 0x10, u8) * 0x5c;
-    char *b = base + UAT(tbl, (idx == 0) + 0x10, u8) * 0x5c;
-    if (UAT(tbl, idx * 4, u32) & 0x800) {
-      u32 *s = (u32 *)(a + 4);
-      UAT(self, 0x104, u32) = s[0];
-      UAT(self, 0x108, u32) = s[1];
-      UAT(self, 0x1f0, u32) |= 0x800000;
-      UAT(self, 0x10c, u32) = s[2];
-      goto done;
+    Connection00411d90 *connection = packet->connection;
+    u8 dir = packet->direction;
+    PathNode00411d90 *source =
+        &packet->path->nodes[connection->node_indices[dir]];
+    PathNode00411d90 *destination =
+        &packet->path->nodes[connection->node_indices[dir == 0]];
+    if (connection->traversal_flags[dir] & 0x800) {
+      packet->movement_destination = source->position;
+      packet->flags |= 0x800000;
+      return Stop413470(packet, p2);
     }
-    if (FUN_0044c150((GameObject_s *)go, (TeleportNodeView *)b, 0,
+    if (FUN_0044c150((GameObject_s *)go, (TeleportNodeView *)destination, 0,
                      FUN_00411890))
       return 1;
     if (UAT(go, 0x15d0, i32) != 0) {
       if (FUN_005e22c0((Unk5e22c0 *)go, 2) == 0)
         UAT(go, 0x15d0, i32) = 0;
     }
-    if (UAT(go, 0x15d0, i32) == 0) {
+    if (UAT(go, 0x15d0, i32) == 0)
       UAT(go, 0x15d0, void *) =
           FUN_005e2220(UAT(WORLD_, 0x4784, Unk5e2220Table *), (Unk5e22c0 *)go,
                        UAT(go, 0x3ec, i32), UAT(go, 0x3f0, u8), 2, 0);
-    }
-    if (UAT(go, 0x15d0, i32) == 0)
-      return FUN_004121f0(self, p2, p3);
-    {
+    if (UAT(go, 0x15d0, i32) != 0) {
       void *other = UAT(UAT(go, 0x15d0, char *),
-                        4 + (UAT(self, 0x160, u8) == 0) * 4, void *);
-      BugPitPos pos;
+                        4 + (packet->direction == 0) * 4, void *);
+      nuvec_s pos;
       if (UAT(go, 0x9db, i8) == g_unk0096048c &&
           (other == UAT(go, 0x9bc, void *) || other == 0)) {
         pos.x = UAT(go, 0x5c, f32);
         pos.y = UAT(go, 0x950, f32);
         pos.z = UAT(go, 0x64, f32);
-        if (BugPitPosInCylinder(&pos, (BugPitCyl *)b) != 0)
+        if (BugPitPosInCylinder((BugPitPos *)&pos, (BugPitCyl *)destination) !=
+            0)
           return 0;
       }
-      pos = *(BugPitPos *)(b + 4);
+      pos = destination->position;
       pos.y = pos.y - (UAT(go, 0x194, f32) - UAT(go, 0x60, f32));
-      StartBigJump((GameObject_s *)go, (nuvec_s *)&pos, 0, g_unk00935980, 1.0f,
-                   0, 0);
+      StartBigJump((GameObject_s *)go, &pos, 0, g_unk00935980, 1.0f, 0, 0);
       if (UAT(go, 0x9db, i8) == 0x1f) {
         if (other != 0) {
-          i16 h = UAT(other, 0x44, i16) + (i16)0x8000;
-          UAT(go, 0x5a, i16) = h;
-          UAT(go, 0x58, i16) = h;
-          UAT(go, 0x246, i16) = h;
+          UAT(go, 0x246, i16) = UAT(go, 0x58, i16) = UAT(go, 0x5a, i16) =
+              UAT(other, 0x44, i16) + (i16)0x8000;
         }
-        UnkAISet((UnkAIResetView *)go, (u32)b, 0, 9);
-        f32 d = NuVecDist(g_unk0093598c == 0 ? (nuvec_s *)(go + 0x80)
-                                             : (nuvec_s *)(a + 4),
-                          (nuvec_s *)&pos, 0);
-        if (0.0f < g_unk00935984) {
+        UnkAISet((UnkAIResetView *)go, (u32)destination, 0, 9);
+        f32 d = g_unk0093598c != 0 ? NuVecDist(&source->position, &pos, 0)
+                                   : NuVecDist((nuvec_s *)(go + 0x80), &pos, 0);
+        if (g_unk00935984 > 0.0f) {
           d = NuFdiv(
               d, g_unk00935984 *
                      UAT(UAT(UAT(go, 0x54, char *), 0x24, char *), 0xb0, f32));
           UAT(go, 0x998, f32) = d;
-          if (d < g_unk00935988)
+          if (UAT(go, 0x998, f32) < g_unk00935988)
             UAT(go, 0x998, f32) = g_unk00935988;
         }
       }
+    } else {
+      return FUN_004121f0(packet, p2, p3);
     }
   }
-  UAT(self, 0x104, i32) = UAT(p2, 0x5c, i32);
-  UAT(self, 0x108, i32) = UAT(p2, 0x60, i32);
-  UAT(self, 0x10c, i32) = UAT(p2, 0x64, i32);
-done:
-  UAT(self, 0x110, f32) = 0.0f;
-  UAT(p2, 0x25e, u16) |= 0x2000;
-  return 1;
+  packet->movement_destination = *(nuvec_s *)((char *)p2 + 0x5c);
+  return Stop413470(packet, p2);
 }
 
 // FUNCTION: LEGOBATMAN 0x00413cf0
