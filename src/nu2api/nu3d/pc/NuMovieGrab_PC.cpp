@@ -113,7 +113,7 @@ i32 FUN_006e8f40(i32 n, i32 *handles) {
   return 1;
 }
 
-// STUB: LEGOBATMAN 0x006e8fc0
+// FUNCTION: LEGOBATMAN 0x006e8fc0
 i32 NuMovieGrabRunThreads(i32 start, i32 end, i32 minsz,
                           u32(__stdcall *fn)(void *)) {
   i32 n = g_movieGrabThreads.count;
@@ -127,9 +127,11 @@ i32 NuMovieGrabRunThreads(i32 start, i32 end, i32 minsz,
   i32 count = 0;
   i32 pos = 0;
   for (i32 i = 0; i < g_movieGrabThreads.count; i++) {
-    g_movieGrabThreads.chunks[i].f4 = pos;
-    pos += chunk;
+
     g_movieGrabThreads.chunks[i].fc = -1;
+    g_movieGrabThreads.chunks[i].f4 = pos;
+    pos = pos += chunk;
+
     if (pos > end) {
       g_movieGrabThreads.chunks[i].f0 = -1;
       g_movieGrabThreads.chunks[i].f4 = 0;

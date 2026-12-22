@@ -653,7 +653,7 @@ void FUN_004f5d40() {
 }
 
 extern f32 g_unk00944148, g_unk0094414c, g_unk0094419c, g_unk00944198;
-extern void *g_unk009cced8;
+extern volatile i32 g_unk009cced8; // set by the loading thread
 extern char *g_unk00944154;
 extern i32 g_unk009ccf04;
 extern i32 g_unk00a28b4c, g_unk00a28b50;
@@ -669,7 +669,7 @@ extern void FUN_006d1e40(i32 a, i32 b, f32 c);
 extern i32 instNuGCutSceneIsFinished(void *cutscene);
 extern void FUN_006d1200(void *cutscene);
 
-// STUB: LEGOBATMAN 0x004f5740
+// FUNCTION: LEGOBATMAN 0x004f5740
 void Unk_004f5740(f32 a, f32 b) {
   f32 p;
   if (g_unk00944150 == 0) {
@@ -2111,7 +2111,7 @@ void Unk_004f7d80(i32 show_legal) {
   g_unk00a958fc = ConfigureMusic("audio\\music.txt", THINGS_BUF, THINGS_END);
   SfxSetFileTable((SFX_FILE_INFO *)g_unk00a958fc);
   InitSfx(THINGS_BUF, things_buffer_end, "Audio\\Audio.cfg");
-  g_unk009cced8 = (void *)1;
+  g_unk009cced8 = 1;
   FUN_005a5470((i32)THINGS_BUF, *(i32 *)THINGS_END);
   g_unk009cb1ec = GameBufferAlloc(THINGS_BUF, THINGS_END, 0x80);
   g_unk009cb1e4 = GameBufferAlloc(THINGS_BUF, THINGS_END, 0x80);
