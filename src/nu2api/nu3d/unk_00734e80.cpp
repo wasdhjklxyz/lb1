@@ -407,23 +407,15 @@ i32 FUN_00732d50(void) {
   return g_unk029f4530 - 1;
 }
 
-struct RefEntry734e20 {
-  i32 a;
-  i32 b;
-  i32 cnt;
-};
-
+// A filter's destructor: the four data ports of NuMotionFilterGen's layout,
+// then the base vtable.
 struct Obj734e20 {
   void *vtbl;
   i32 pad4;
-  i32 i8;
-  RefEntry734e20 *a8;
-  i32 i10;
-  RefEntry734e20 *a10;
-  i32 i18;
-  RefEntry734e20 *a18;
-  i32 i20;
-  RefEntry734e20 *a20;
+  NuDataPort<NuFramebuffer *> out_framebuffer;
+  NuDataPort<NuProxyAttachment *> color_buffer;
+  NuDataPort<NuProxyAttachment *> velocity_buffer;
+  NuDataPort<NuProxyAttachment *> depth_buffer;
   void Release();
 };
 
@@ -1754,26 +1746,12 @@ void *Pool00734d00::Alloc() {
   return 0;
 }
 
-// STUB: LEGOBATMAN 0x00734e20
+// FUNCTION: LEGOBATMAN 0x00734e20
 void Obj734e20::Release() {
-  RefEntry734e20 *p;
-  i32 d = -1;
-  if (i20 >= 0) {
-    a20[i20].cnt += d;
-    p = &a20[i20];
-  }
-  if (i18 >= 0) {
-    a18[i18].cnt += d;
-    p = &a18[i18];
-  }
-  if (i10 >= 0) {
-    a10[i10].cnt += d;
-    p = &a10[i10];
-  }
-  if (i8 >= 0) {
-    a8[i8].cnt += d;
-    p = &a8[i8];
-  }
+  depth_buffer.~NuDataPort();
+  velocity_buffer.~NuDataPort();
+  color_buffer.~NuDataPort();
+  out_framebuffer.~NuDataPort();
   vtbl = &DAT_0089766c;
 }
 
@@ -3325,27 +3303,31 @@ struct DynLight738df0 {
   char pad[0x12e4 - 5];
   int f12e4;
   char pad2[0x12f0 - 0x12e8];
-  void FUN_00737020();
 };
 extern DynLight738df0 g_dynamicLights[20];
 extern char g_dynamicLightUsed[20];
 extern DynLight738df0 *nuspecial_shadow_manager;
-extern int g_unk029e6384[];
-extern int g_unk029e6404;
+// The array at 0x029e6384 and the count after it, one object: the count is
+// read again after each store into the array.
+struct DynList738df0 {
+  int items[32];
+  int count;
+};
+extern DynList738df0 g_unk029e6384;
 
-// STUB: LEGOBATMAN 0x00738df0
+// FUNCTION: LEGOBATMAN 0x00738df0
 void FUN_00738df0() {
-  for (int i = 0; i < 20; i++) {
+  for (int i = 0; i != 20; i++) {
     DynLight738df0 *l = &g_dynamicLights[i];
     if (g_dynamicLightUsed[i] && l->f4 && l->f12e4 == 0) {
       if (l->f0 == 0) {
         nuspecial_shadow_manager = l;
       } else {
-        g_unk029e6384[g_unk029e6404] = (int)l;
-        g_unk029e6404 += 1;
+        g_unk029e6384.items[g_unk029e6384.count] = (int)l;
+        g_unk029e6384.count++;
       }
       l->f12e4 = 1;
-      l->FUN_00737020();
+      ((Frustum00736e20 *)l)->FUN_00737020();
     }
   }
 }
@@ -3907,15 +3889,21 @@ void FUN_007395c0(Src007395c0 *src, char **cursor, int arg, void **arr,
   } while (i != src->count);
 }
 
-// STUB: LEGOBATMAN 0x007396f0
+inline void *operator new[](size_t sz, VARIPTR *cur) {
+  cur->addr = (cur->addr + 15) & ~15;
+  void *p = cur->void_ptr;
+  cur->addr += sz;
+  return p;
+}
+
+// FUNCTION: LEGOBATMAN 0x007396f0
 static void FUN_007396f0(Dst007396f0 *self, Src007396f0 *src, char **cursor,
                          int arg) {
   self->count = src->count;
-  self->arr = new (cursor) void *[self->count];
-  char *item = src->items;
+  self->arr = new ((VARIPTR *)cursor) void *[self->count];
   for (int i = 0; i < self->count; i++) {
-    self->arr[i] = FUN_00737320(src, item, cursor, arg);
-    item += 0x2d0;
+    void *p = FUN_00737320(src, src->items + i * 0x2d0, cursor, arg);
+    self->arr[i] = p;
   }
 }
 
