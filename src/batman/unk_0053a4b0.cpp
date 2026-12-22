@@ -297,7 +297,7 @@ struct SoundQueue {
   i32 read_index;                // 0x1bc
   i32 write_index;               // 0x1c0
   i32 unk1c4;                    // 0x1c4
-  i32 decoded_bytes;             // 0x1c8
+  volatile i32 decoded_bytes;    // 0x1c8
   i32 buffer_write_position;     // 0x1cc
   i32 loop_flags;                // 0x1d0
   i32 unk1d4;                    // 0x1d4
@@ -366,23 +366,20 @@ i32 SoundQueue::FillBuffer(i32 bytes, u32 flags) {
   u32 play_cursor;
   HRESULT result = volume_sink->GetCurrentPosition(&play_cursor, NULL);
   if (result >= 0) {
-    i32 total = buffer_seconds * wave_format.avg_bytes_per_sec;
+    i32 total = wave_format.avg_bytes_per_sec * buffer_seconds;
     i32 available = (i32)play_cursor - buffer_write_position;
     if (available < 0) {
       available += total;
     }
     if ((flags & 2) == 0) {
-      bytes = 2 * wave_format.avg_bytes_per_sec;
-      if (available < bytes) {
-        bytes = available;
-      }
-      if (buffer_write_position + bytes > total) {
+      bytes = MIN(available, 2 * (i32)wave_format.avg_bytes_per_sec);
+      if (bytes + buffer_write_position > total) {
         bytes = total - buffer_write_position;
       }
     }
   }
   if ((flags & 2) == 0 && (i32)play_cursor >= buffer_write_position &&
-      (i32)play_cursor < buffer_write_position + bytes) {
+      (i32)play_cursor < bytes + buffer_write_position) {
     return 0;
   }
   i32 amount = decoder->GetSize() - decoded_bytes;
