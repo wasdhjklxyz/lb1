@@ -1420,8 +1420,15 @@ static __forceinline void Grabber_PlayNamedSfx(char *name, nuvec_s *position) {
   }
 }
 
+static __forceinline i32 Grabber_SwitchIsOn(GRVObstacle *obstacle) {
+  if (obstacle != NULL) {
+    return obstacle->visible && obstacle->anim_set->state == 2;
+  }
+  return 0;
+}
+
 // from saga-pc legogame/grabber.cpp Grabber_Update
-// STUB: LEGOBATMAN 0x00602830
+// FUNCTION: LEGOBATMAN 0x00602830
 void Grabber_Update(GRVWorld *world) {
   GRV *grabber;
   GameObject_s *control;
@@ -1512,10 +1519,8 @@ void Grabber_Update(GRVWorld *world) {
       }
     }
   } else {
-    minus = grabber->dir[0] != NULL && grabber->dir[0]->visible &&
-            grabber->dir[0]->anim_set->state == 2;
-    plus = grabber->dir[1] != NULL && grabber->dir[1]->visible &&
-           grabber->dir[1]->anim_set->state == 2;
+    minus = Grabber_SwitchIsOn(grabber->dir[0]);
+    plus = Grabber_SwitchIsOn(grabber->dir[1]);
     if (minus != 0) {
       if (plus == 0) {
         grabber->tx = -grabber->speed;
@@ -1523,10 +1528,8 @@ void Grabber_Update(GRVWorld *world) {
     } else if (plus != 0) {
       grabber->tx = grabber->speed;
     }
-    plus = grabber->dir[2] != NULL && grabber->dir[2]->visible &&
-           grabber->dir[2]->anim_set->state == 2;
-    minus = grabber->dir[3] != NULL && grabber->dir[3]->visible &&
-            grabber->dir[3]->anim_set->state == 2;
+    plus = Grabber_SwitchIsOn(grabber->dir[2]);
+    minus = Grabber_SwitchIsOn(grabber->dir[3]);
     if (plus != 0) {
       if (minus == 0) {
         grabber->tz = grabber->speed;
