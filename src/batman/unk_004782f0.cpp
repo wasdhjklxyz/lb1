@@ -1948,14 +1948,14 @@ void FUN_0047e300(Unk47e300State *ctx, Unk47e300Player *player, f32 x) {
       x = NuSinApprox((i32)(ctx->time * 2.0f * 16384.0));
       FUN_0064f500(player, 0, x);
     } else {
+      FUN_0064f500(player, 1, 1.0f);
       x = 1.0f;
-      FUN_0064f500(player, 1, x);
       DrawPlayerIconPrompts(player->prompt0, g_unk009cd8bc, 1.0f, -1, -1, -1,
                             -1, player->prompt1, g_unk009cd8bc, 1.0f, -1, -1,
                             -1, -1);
     }
     y = NuSinApprox((i32)(x * 16384.0));
-    if (x > 0.0f) {
+    if (x > 0.0f ? 1 : 0) {
       g_unk00ad1280 = 0.0f;
       y = (f32)(y * (f64)0.2f);
       g_unk00ad1274 = ((u8 *)g_unk009c59cc)[player->chr->index * 12 + 0x77dd];
@@ -1965,9 +1965,9 @@ void FUN_0047e300(Unk47e300State *ctx, Unk47e300Player *player, f32 x) {
       FUN_00650790(0.65f, -0.65f, 1.1f, y, y,
                    ((u8 *)g_unk009c59cc)[g_unk00ad12b4 + 0x7bdc], player, 0.0f,
                    g_unk00ad12b4);
-      x = (g_unk00943808 - g_unk0094380c) + g_unk0094380c;
-      FUN_00635e30(*player->total, x, 1.0f, 1, x, g_unk00966b58, g_unk00966b5c,
-                   g_unk00ad1a08);
+      FUN_00635e30(*player->total,
+                   (g_unk00943808 - g_unk0094380c) + g_unk0094380c, 1.0f, 1, x,
+                   g_unk00966b58, g_unk00966b5c, g_unk00ad1a08);
     }
     break;
   case 1:
@@ -1975,8 +1975,7 @@ void FUN_0047e300(Unk47e300State *ctx, Unk47e300Player *player, f32 x) {
     x = 1.0f - NuSinApprox((i32)(ctx->time / ctx->duration * 16384.0));
     FUN_0064f500(player, 0, x);
     y = NuSinApprox((i32)(x * 16384.0));
-    if (x > 0.0f) {
-      g_unk00ad1280 = 0.0f;
+    if (x > 0.0f ? 1 : 0) {
       y = (f32)(y * (f64)0.2f);
       g_unk00ad1274 = ((u8 *)g_unk009c59cc)[player->chr->index * 12 + 0x77dd];
       FUN_0064e8a0(-0.62f, -0.65f, 1.1f, y, y,
@@ -1985,9 +1984,9 @@ void FUN_0047e300(Unk47e300State *ctx, Unk47e300Player *player, f32 x) {
       FUN_00650790(0.65f, -0.65f, 1.1f, y, y,
                    ((u8 *)g_unk009c59cc)[g_unk00ad12b4 + 0x7bdc], player, 0.0f,
                    g_unk00ad12b4);
-      x = (g_unk00943808 - g_unk0094380c) + g_unk0094380c;
-      FUN_00635e30(*player->total, x, 1.0f, 1, x, g_unk00966b58, g_unk00966b5c,
-                   g_unk00ad1a08);
+      FUN_00635e30(*player->total,
+                   (g_unk00943808 - g_unk0094380c) + g_unk0094380c, 1.0f, 1, x,
+                   g_unk00966b58, g_unk00966b5c, g_unk00ad1a08);
     }
     break;
   default:
