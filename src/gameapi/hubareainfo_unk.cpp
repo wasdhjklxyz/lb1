@@ -92,39 +92,36 @@ void HubAreaInfo_Set(HUBAREAINFO *info) { g_unk00acb6e4 = info; }
 // FUNCTION: LEGOBATMAN 0x006180b0
 HUBAREAINFO *HubAreaInfo_Get() { return g_unk00acb6e4; }
 
-// STUB: LEGOBATMAN 0x006180c0
-// the original walks the list with a pointer to +4 (esi = info + 4)
+// FUNCTION: LEGOBATMAN 0x006180c0
 void HubAreaInfo_Init(WORLDINFO_s *world) {
   HUBAREAINFO *info = g_unk00acb6e4;
   if (info != NULL && info->area != NULL) {
+    HUBAREAINFO *e = info;
     do {
-      info->gizmo_ptr =
-          info->gizmo != NULL
-              ? GizmoFindByName(world->gizmoSys2b0c, -1, info->gizmo)
-              : NULL;
-      info->gizmo2_ptr =
-          info->gizmo2 != NULL
-              ? GizmoFindByName(world->gizmoSys2b0c, -1, info->gizmo2)
-              : NULL;
-      info->camera_gizmo = NULL;
-      info->camera_spline = NULL;
-      if (info->camera != NULL) {
+      e->gizmo_ptr = e->gizmo != NULL
+                         ? GizmoFindByName(world->gizmoSys2b0c, -1, e->gizmo)
+                         : NULL;
+      e->gizmo2_ptr = e->gizmo2 != NULL
+                          ? GizmoFindByName(world->gizmoSys2b0c, -1, e->gizmo2)
+                          : NULL;
+      e->camera_gizmo = NULL;
+      e->camera_spline = NULL;
+      if (e->camera != NULL) {
         char name[32];
-        info->camera_gizmo =
-            GizmoFindByName(world->gizmoSys2b0c, -1, info->camera);
-        NuSPrintf(name, "cam_%s", info->camera);
-        info->camera_spline = NuSplineFind(world->scn140, name);
-        if (info->camera_spline != NULL && info->camera_spline->len < 2)
-          info->camera_spline = NULL;
+        e->camera_gizmo = GizmoFindByName(world->gizmoSys2b0c, -1, e->camera);
+        NuSPrintf(name, "cam_%s", e->camera);
+        e->camera_spline = NuSplineFind(world->scn140, name);
+        if (e->camera_spline != NULL && e->camera_spline->len < 2)
+          e->camera_spline = NULL;
       }
-      info->areadata = Area_FindByName(info->area, NULL);
-      if (info->special != NULL)
-        NuSpecialFind(world->scn140, (nuhspecial_s *)info->sp_dummy,
-                      info->special, 1);
+      e->areadata = Area_FindByName(e->area, NULL);
+      if (e->special != NULL)
+        NuSpecialFind(world->scn140, (nuhspecial_s *)e->sp_dummy, e->special,
+                      1);
       else
-        memset(info->sp_dummy, 0, sizeof(info->sp_dummy));
-      info++;
-    } while (info->area != NULL);
+        memset(e->sp_dummy, 0, sizeof(e->sp_dummy));
+      e++;
+    } while (e->area != NULL);
   }
 }
 
