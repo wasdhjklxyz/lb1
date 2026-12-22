@@ -1217,10 +1217,13 @@ void NuVecMtxTransformBlock(NUVEC *out, NUVEC *vectors, NUMTX *matrix,
   for (index = 0; index < count; ++index) {
     out->x = vectors->x * matrix->m00 + vectors->y * matrix->m10 +
              vectors->z * matrix->m20 + matrix->m30;
-    out->y = vectors->x * matrix->m01 + vectors->y * matrix->m11 +
-             vectors->z * matrix->m21 + matrix->m31;
-    out->z = vectors->x * matrix->m02 + vectors->y * matrix->m12 +
-             vectors->z * matrix->m22 + matrix->m32;
+    out->y =
+        matrix->m31 + (vectors->x * matrix->m01 + vectors->y * matrix->m11 +
+                       vectors->z * matrix->m21);
+    f32 zt = matrix->m32;
+    f32 zy = vectors->y;
+    out->z = zy * matrix->m12 + vectors->x * matrix->m02 +
+             vectors->z * matrix->m22 + zt;
     out++;
     vectors++;
   }
@@ -1315,7 +1318,7 @@ void PCVecMtxTransformClipBlocks(NUVEC4BLOCK *destination, NUVEC4BLOCK *source,
       (code) |= 4;                                                             \
   }
 
-// STUB: LEGOBATMAN 0x006f2490
+// FUNCTION: LEGOBATMAN 0x006f2490
 i32 NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *world, f32 far_clip,
                             i32 clip_screen) {
   NUVEC corners[8];
@@ -1373,11 +1376,8 @@ i32 NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *world, f32 far_clip,
     corners[7].z = max->z;
     NuVecMtxTransformBlock(transformed, corners, &clip_test_mtx, 8);
     memset(codes, 0, sizeof(codes));
-    for (i = 0; i < 8; i += 4) {
+    for (i = 0; i < 8; i++) {
       CLIP_CODE(codes[i], transformed[i], far_clip);
-      CLIP_CODE(codes[i + 1], transformed[i + 1], far_clip);
-      CLIP_CODE(codes[i + 2], transformed[i + 2], far_clip);
-      CLIP_CODE(codes[i + 3], transformed[i + 3], far_clip);
     }
     if ((codes[0] & codes[1] & codes[2] & codes[3] & codes[4] & codes[5] &
          codes[6] & codes[7]) != 0) {
@@ -2459,7 +2459,8 @@ static inline void Unk006f3fe0Scale(NUVEC &out, const NUVEC &a, f32 scale) {
 
 static inline void Unk006f3fe0Rotate(const NUMTX *m, NUVEC &out,
                                      const NUVEC &v) {
-  f32 x = v.x * m->m00 + v.y * m->m10 + v.z * m->m20;
+  f32 t = v.x;
+  f32 x = t * m->m00 + v.y * m->m10 + v.z * m->m20;
   f32 y = v.x * m->m01 + v.y * m->m11 + v.z * m->m21;
   out.z = v.x * m->m02 + v.y * m->m12 + v.z * m->m22;
   out.x = x;
