@@ -36,7 +36,12 @@ extern i32 g_unk009629c4;
 extern AREADATA *ADataList;
 
 // FUNCTION: LEGOBATMAN 0x005ed9a0
-void Unk_005ed9a0(void) {}
+// Report function, compiled out. The dead store keeps the callers' calls: VC8
+// drops calls to a function with no side effect at all.
+void Unk_005ed9a0(char *fmt, ...) {
+  if (0)
+    *fmt = 0;
+}
 // GLOBAL: LEGOBATMAN 0x00aca8f8
 extern i32 g_unk00aca8f8;
 
@@ -421,25 +426,17 @@ i32 NuFParGetInt(NUFPAR *parser);
 i16 DefinedLocators_FindIX(char *name);
 
 static __forceinline void Unk5ee210Init(Unk5ee210Loc *l) {
-  u32 *w = (u32 *)l;
-  w[0] = 0;
-  w[1] = 0;
-  w[2] = 0;
-  w[3] = 0;
-  w[4] = 0;
-  w[5] = 0;
-  w[6] = 0;
-  w[8] = 0;
+  memset(l, 0, sizeof(*l));
   l->scale = 1.0f;
   l->id = -1;
 }
 
-// STUB: LEGOBATMAN 0x005ee210
+// FUNCTION: LEGOBATMAN 0x005ee210
 i16 PlayerItemTypeSys_ParseLocator(NUFPAR *par, PLAYERITEMTYPE_s *type,
                                    i32 mode) {
   Unk5ee210Loc local;
-  Unk5ee210Init(&local);
   Unk5ee210Loc *loc = &local;
+  Unk5ee210Init(loc);
   if (NuFParGetLine(par) != 0) {
     do {
       if (NuFParGetWord(par) == 0)
@@ -462,10 +459,11 @@ i16 PlayerItemTypeSys_ParseLocator(NUFPAR *par, PLAYERITEMTYPE_s *type,
           Unk5ee210Loc *a = (Unk5ee210Loc *)((u8 *)type + 0x80);
           Unk5ee210Loc *b = (Unk5ee210Loc *)((u8 *)type + 0xa4);
           loc = 0;
-          if (a->id == ix)
-            loc = a;
-          if (b->id == ix)
-            loc = b;
+          for (i32 j = 0; j < 2; j++) {
+            Unk5ee210Loc *s = (Unk5ee210Loc *)((u8 *)type + 0x80) + j;
+            if (s->id == ix)
+              loc = s;
+          }
           if (loc != 0)
             goto set;
           i8 *cnt = (i8 *)type + 0xfd;
@@ -483,7 +481,7 @@ i16 PlayerItemTypeSys_ParseLocator(NUFPAR *par, PLAYERITEMTYPE_s *type,
         loc->id = ix;
       } else if (NuStrICmp(par->word_buf, "maya_offset") == 0) {
         for (i32 i = 0; i < 3; i++) {
-          f32 f = NuFParGetFloat(par) * 0.1;
+          f32 f = NuFParGetFloat(par) * 0.1f;
           (&loc->off0)[i] = f;
           if (f != 0.0f)
             loc->flags |= 1;
@@ -516,9 +514,9 @@ i16 PlayerItemTypeSys_ParseLocator(NUFPAR *par, PLAYERITEMTYPE_s *type,
         if (NuFParGetWord(par) != 0) {
           i32 ix = DefinedLocators_FindIX(par->word_buf);
           if (ix < 0) {
-            ((void (*)(char *))Unk_005ed9a0)(par->word_buf);
+            Unk_005ed9a0(par->word_buf);
           } else if (ix > 0x10) {
-            ((void (*)(char *))Unk_005ed9a0)(par->word_buf);
+            Unk_005ed9a0(par->word_buf);
           } else {
             loc->mask |= (u16)(1 << ix);
           }
