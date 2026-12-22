@@ -213,13 +213,39 @@ void NuVecScale(NUVEC *out, NUVEC *v, f32 s);
 void AddChunkControlToStack(DEBRIS_CHUNK_CONTROL *control,
                             DEBRIS_CHUNK_CONTROL **stack);
 
-i32 SolveQuadratic(f32 a, f32 b, f32 c, f32 *first, f32 *second);
+// Stand-in for 0x0055ba40 (lives in nu2api/numusic/sfx_unk.cpp): its visible
+// body gives GenDebIndexBounceY its stack slots.
+i32 SolveQuadratic(f32 a, f32 b, f32 c, f32 *first, f32 *second) {
+  f64 four_ac;
+  f64 b_squared;
+  f32 root;
+  if (a == 0.0f) {
+    if (b == 0.0f) {
+      return 0;
+    }
+    *first = *second = -c / b;
+    return 1;
+  }
+  four_ac = 4.0 * a * c;
+  b_squared = (f64)b * b;
+  if (four_ac > b_squared) {
+    return 0;
+  }
+  if (four_ac == b_squared) {
+    *first = *second = -b / (a * 2.0f);
+    return 1;
+  }
+  root = NuFsqrt(b_squared - four_ac);
+  *first = (-b - root) / (a * 2.0f);
+  *second = (root - b) / (a * 2.0f);
+  return 1;
+}
 
-// STUB: LEGOBATMAN 0x00579bf0
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+
+// FUNCTION: LEGOBATMAN 0x00579bf0
 DEBRISPARTICLE *GenDebIndexBounceY(DEBRISKEY *key, DEBRIS_INFO *effect,
                                    float time) {
-  f32 second;
-  f32 first;
   if (key->particle_cursor >= key->particle_count) {
     key->particle_cursor = 0;
   }
@@ -262,16 +288,18 @@ DEBRISPARTICLE *GenDebIndexBounceY(DEBRISKEY *key, DEBRIS_INFO *effect,
   particle->momentum.y = vector.y;
   particle->momentum.z = vector.z;
 
+  f32 first;
+  f32 second;
   if (SolveQuadratic(effect->gravity, particle->momentum.y,
                      particle->position.y - key->collision_plane, &first,
                      &second)) {
-    if ((first > second ? first : second) > 0.0f &&
-        (first > second ? first : second) < effect->particle_lifetime) {
+    if (MAX(first, second) > 0.0f &&
+        MAX(first, second) < effect->particle_lifetime) {
       FUN_0055bb40();
       if (freechunkcontrolsptr < debrischunks + debrischunksglass) {
         freechunkcontrols[freechunkcontrolsptr]->particle_chunk = chunk;
         freechunkcontrols[freechunkcontrolsptr]->expiry_time =
-            (first > second ? first : second) + time;
+            MAX(first, second) + time;
         freechunkcontrols[freechunkcontrolsptr]->active = 5;
         freechunkcontrols[freechunkcontrolsptr]->owner = NULL;
         freechunkcontrols[freechunkcontrolsptr]->effect_index =
@@ -285,7 +313,7 @@ DEBRISPARTICLE *GenDebIndexBounceY(DEBRISKEY *key, DEBRIS_INFO *effect,
         freechunkcontrols[freechunkcontrolsptr]->particle_index =
             key->particle_cursor % 32;
         freechunkcontrols[freechunkcontrolsptr]->collision_time =
-            (first > second ? first : second);
+            MAX(first, second);
         AddChunkControlToStack(freechunkcontrols[freechunkcontrolsptr],
                                &debris_chunk_control_stack[0]);
         ++freechunkcontrolsptr;
