@@ -1266,14 +1266,14 @@ extern i32 AREACOUNT;
 extern void *g_unk009ca7a8;
 extern void *g_unk009ca7ac;
 extern i32 g_unk00ab39d0;
-extern i32 g_unk00ab39dc;
+extern volatile i32 g_unk00ab39dc;
 extern "C" void *bgGetProcActive(void);
 void MiniKit_Load(MINIKIT *minikit, i32 id, variptr_u *buf, variptr_u *end,
                   i32 unused);
 void MiniKit_InitPieces(MINIKIT *minikit, i32 count, variptr_u *buf,
                         variptr_u *end);
 
-// STUB: LEGOBATMAN 0x00495d30
+// FUNCTION: LEGOBATMAN 0x00495d30
 void Unk_00495d30(HubMkWorld *w, variptr_u *buf, variptr_u *end) {
   i32 i;
   u32 mask;
@@ -2061,7 +2061,7 @@ extern f32 g_unk009c96e8;
 // GLOBAL: LEGOBATMAN 0x009c975c
 extern i32 g_unk009c975c;
 
-// STUB: LEGOBATMAN 0x00497f00
+// FUNCTION: LEGOBATMAN 0x00497f00
 void Hub_Reset(WORLDINFO_s *wi) {
   HubResetArea *info = (HubResetArea *)HubAreaInfo_Get();
   HubResetEpisode *episodes = (HubResetEpisode *)HubEpisodeInfo_Get();
@@ -2087,7 +2087,8 @@ void Hub_Reset(WORLDINFO_s *wi) {
     if (data && !*(save + data->area * 12 + 0x77db)) {
       NuSpecialSetVisibility(&on, 0);
       NuSpecialSetVisibility(&off, 1);
-    } else if (data && *(save + data->area * 12 + 0x77db)) {
+    } else if (h->areadata &&
+               *(g_unk009c59cc + h->areadata->area * 12 + 0x77db)) {
       NuSpecialSetVisibility(&on, 1);
       NuSpecialSetVisibility(&off, 0);
     }
@@ -2176,9 +2177,15 @@ void Hub_Reset(WORLDINFO_s *wi) {
     if (h->gizmo) {
       HubResetGizObj *obj = h->gizmo->obj;
       i32 visible;
-      if (h->areadata->episode != -1
-              ? Episode_CountOpenAreas(h->areadata->episode, h->areadata->area)
-              : *(g_unk009c59cc + h->areadata->area * 12 + 0x77da)) {
+      if (h->areadata->episode != -1) {
+        if (Episode_CountOpenAreas(h->areadata->episode, h->areadata->area)) {
+          obj->flags &= ~0x4000;
+          visible = 1;
+        } else {
+          obj->flags |= 0x4000;
+          visible = 0;
+        }
+      } else if (*(g_unk009c59cc + h->areadata->area * 12 + 0x77da)) {
         obj->flags &= ~0x4000;
         visible = 1;
       } else {
@@ -2189,11 +2196,13 @@ void Hub_Reset(WORLDINFO_s *wi) {
         NuSpecialSetVisibility(&h->sp, visible);
     }
   }
+  i = 0;
   if (episodes) {
-    for (i = 0; episodes[i].episode != -1; i++) {
+    i32 episode;
+    for (; (episode = episodes[i].episode) != -1; i++) {
       HubResetEpisode *e = &episodes[i];
       if (e->gizmo && e->gizmo->obj) {
-        if (!Episode_CountOpenAreas(e->episode, -1) && !e->b14) {
+        if (!Episode_CountOpenAreas(episode, -1) && !e->b14) {
           e->gizmo->obj->flags |= 0x4000;
           NuSpecialSetVisibility(&e->sp, 0);
         } else {
