@@ -1072,67 +1072,30 @@ i32 NuRndrStrip3d(void *vertices, i32 count, void *matrix, void *material) {
 }
 
 extern "C" f32 NuFsqrt(f32 f);
-// The sphere drawers below match better with an opaque sine.
-f32 FUN_006fd120(i32 angle);
-static f32 Unk71d800Cos(i32 angle) { return FUN_006fd120(angle + 0x4000); }
-
-// STUB: LEGOBATMAN 0x0071d800
+// FUNCTION: LEGOBATMAN 0x0071d800
 void NuRndrSphere(NUVEC *centre, f32 radius, i32 colour, f32 vertical_scale) {
-  f64 radius_squared = (f64)radius * radius;
+  f64 radius_squared = radius * radius;
   i32 band;
   i32 angle;
   for (band = 0; band < 8; ++band) {
-    f32 lower_radius =
-        radius * FUN_006fd120((band < 4 ? band : 8 - band) * 4096);
-    f32 upper_radius =
-        radius * FUN_006fd120((band < 3 ? band + 1 : 7 - band) * 4096);
-    f32 lower_y =
-        NuFsqrt((f32)(radius_squared - (f64)lower_radius * lower_radius)) *
-        vertical_scale;
-    f32 upper_y =
-        NuFsqrt((f32)(radius_squared - (f64)upper_radius * upper_radius)) *
-        vertical_scale;
-    if (band > 4) {
-      lower_y = -lower_y;
+    f32 lower_radius;
+    f32 upper_radius;
+    f32 lower_y;
+    f32 upper_y;
+    if (band < 4) {
+      lower_radius = NuSinApprox(band * 4096) * radius;
+    } else {
+      lower_radius = NuSinApprox((8 - band) * 4096) * radius;
     }
-    if (band > 3) {
-      upper_y = -upper_y;
+    if (band < 3) {
+      upper_radius = NuSinApprox((band + 1) * 4096) * radius;
+    } else {
+      upper_radius = NuSinApprox((7 - band) * 4096) * radius;
     }
-    lower_y = lower_y + centre->y;
-    upper_y = upper_y + centre->y;
-    for (angle = 0; angle < 65536;) {
-      f32 s = FUN_006fd120(angle);
-      f32 c = Unk71d800Cos(angle);
-      NuRndrLine3dDbg(centre->x + lower_radius * c, lower_y,
-                      centre->z + lower_radius * s,
-                      centre->x + upper_radius * c, upper_y,
-                      centre->z + upper_radius * s, colour);
-      angle += 2048;
-      NuRndrLine3dDbg(centre->x + lower_radius * c, lower_y,
-                      centre->z + lower_radius * s,
-                      centre->x + lower_radius * Unk71d800Cos(angle), lower_y,
-                      centre->z + lower_radius * FUN_006fd120(angle), colour);
-    }
-  }
-}
-
-// STUB: LEGOBATMAN 0x0071da70
-void NuRndrSphereEx(NUVEC *centre, f32 radius, i32 colour, f32 vertical_scale,
-                    i32 angle_step) {
-  f64 radius_squared = (f64)radius * radius;
-  i32 band;
-  i32 angle;
-  for (band = 0; band < 8; ++band) {
-    f32 lower_radius =
-        radius * FUN_006fd120((band < 4 ? band : 8 - band) * 4096);
-    f32 upper_radius =
-        radius * FUN_006fd120((band < 3 ? band + 1 : 7 - band) * 4096);
-    f32 lower_y =
-        NuFsqrt((f32)(radius_squared - (f64)lower_radius * lower_radius)) *
-        vertical_scale;
-    f32 upper_y =
-        NuFsqrt((f32)(radius_squared - (f64)upper_radius * upper_radius)) *
-        vertical_scale;
+    lower_y = NuFsqrt((f32)(radius_squared - lower_radius * lower_radius)) *
+              vertical_scale;
+    upper_y = NuFsqrt((f32)(radius_squared - upper_radius * upper_radius)) *
+              vertical_scale;
     if (band > 4) {
       lower_y = -lower_y;
     }
@@ -1141,18 +1104,63 @@ void NuRndrSphereEx(NUVEC *centre, f32 radius, i32 colour, f32 vertical_scale,
     }
     lower_y += centre->y;
     upper_y += centre->y;
-    for (angle = 0; angle < 65536;) {
-      f32 s = FUN_006fd120(angle);
-      f32 c = Unk71d800Cos(angle);
-      NuRndrLine3dDbg(centre->x + lower_radius * c, lower_y,
-                      centre->z + lower_radius * s,
-                      centre->x + upper_radius * c, upper_y,
-                      centre->z + upper_radius * s, colour);
-      angle += angle_step;
-      NuRndrLine3dDbg(centre->x + lower_radius * c, lower_y,
-                      centre->z + lower_radius * s,
-                      centre->x + lower_radius * Unk71d800Cos(angle), lower_y,
-                      centre->z + lower_radius * FUN_006fd120(angle), colour);
+    for (angle = 0; angle < 65536; angle += 2048) {
+      NuRndrLine3dDbg(centre->x + lower_radius * NuCosApprox(angle), lower_y,
+                      centre->z + lower_radius * NuSinApprox(angle),
+                      centre->x + upper_radius * NuCosApprox(angle), upper_y,
+                      centre->z + upper_radius * NuSinApprox(angle), colour);
+      NuRndrLine3dDbg(
+          centre->x + lower_radius * NuCosApprox(angle), lower_y,
+          centre->z + lower_radius * NuSinApprox(angle),
+          centre->x + lower_radius * NuCosApprox(angle + 2048), lower_y,
+          centre->z + lower_radius * NuSinApprox(angle + 2048), colour);
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0071da70
+void NuRndrSphereEx(NUVEC *centre, f32 radius, i32 colour, f32 vertical_scale,
+                    i32 angle_step) {
+  f64 radius_squared = radius * radius;
+  i32 band;
+  i32 angle;
+  for (band = 0; band < 8; ++band) {
+    f32 lower_radius;
+    f32 upper_radius;
+    f32 lower_y;
+    f32 upper_y;
+    if (band < 4) {
+      lower_radius = NuSinApprox(band * 4096) * radius;
+    } else {
+      lower_radius = NuSinApprox((8 - band) * 4096) * radius;
+    }
+    if (band < 3) {
+      upper_radius = NuSinApprox((band + 1) * 4096) * radius;
+    } else {
+      upper_radius = NuSinApprox((7 - band) * 4096) * radius;
+    }
+    lower_y = NuFsqrt((f32)(radius_squared - lower_radius * lower_radius)) *
+              vertical_scale;
+    upper_y = NuFsqrt((f32)(radius_squared - upper_radius * upper_radius)) *
+              vertical_scale;
+    if (band > 4) {
+      lower_y = -lower_y;
+    }
+    if (band > 3) {
+      upper_y = -upper_y;
+    }
+    lower_y += centre->y;
+    upper_y += centre->y;
+    for (angle = 0; angle < 65536; angle += angle_step) {
+      NuRndrLine3dDbg(centre->x + lower_radius * NuCosApprox(angle), lower_y,
+                      centre->z + lower_radius * NuSinApprox(angle),
+                      centre->x + upper_radius * NuCosApprox(angle), upper_y,
+                      centre->z + upper_radius * NuSinApprox(angle), colour);
+      NuRndrLine3dDbg(
+          centre->x + lower_radius * NuCosApprox(angle), lower_y,
+          centre->z + lower_radius * NuSinApprox(angle),
+          centre->x + lower_radius * NuCosApprox(angle + angle_step), lower_y,
+          centre->z + lower_radius * NuSinApprox(angle + angle_step), colour);
     }
   }
 }
