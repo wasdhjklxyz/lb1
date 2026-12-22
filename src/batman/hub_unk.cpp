@@ -3578,7 +3578,7 @@ extern f32 MainRenderTime;
 void FUN_00496b60(f32 alpha, i32 area, i32 flag);
 i32 GetPrevMenuID(void);
 
-// STUB: LEGOBATMAN 0x0049a810
+// FUNCTION: LEGOBATMAN 0x0049a810
 void HubDrawSelectMode(void) {
   const i32 state = g_unk009c90ac;
   if ((state == 2 || state == 1 || state == 3) && g_unk00a97d70 > 0.0f) {
@@ -3597,10 +3597,10 @@ void HubDrawSelectMode(void) {
       return;
     }
   }
-  char *area = ADataList + last_hub_area * 0xbc;
-  if (*(u32 *)(area + 0x7c) & 0x100) {
-    HubDrawSuperBonusStats((HubStatsArea *)area, alpha);
-  } else if (*(u32 *)(area + 0x7c) & 4) {
+  if (((HubFreeArea *)ADataList)[last_hub_area].flags & 0x100) {
+    HubDrawSuperBonusStats(
+        (HubStatsArea *)&((HubFreeArea *)ADataList)[last_hub_area], alpha);
+  } else if (((HubFreeArea *)ADataList)[last_hub_area].flags & 4) {
     HubDrawBonusStats(alpha, -1, g_unk009c9088, -1);
   } else {
     FUN_00496b60(alpha, last_hub_area, g_unk009c90b8);
@@ -3623,15 +3623,20 @@ void HubDrawSelectMode(void) {
 
   if (GetPrevMenuID() == 0x10) {
     HubDrawSelectModeMenu(1, g_unk00ad7300 * alpha);
-  } else if (MainRenderTime <= 0.0f) {
-    HubDrawSelectModeMenu(1, alpha);
-  } else if (MainRenderTime < 1.0f) {
-    HubDrawSelectModeMenu(
-        0, (1.0f -
-            NuSinApprox(0x4000 - (i32)((1.0f - MainRenderTime) * -16384.0))) *
-               alpha);
+  } else {
+    if (MainRenderTime <= 0.0f) {
+      HubDrawSelectModeMenu(1, alpha);
+    } else if (MainRenderTime < 1.0f) {
+      HubDrawSelectModeMenu(
+          0, (1.0f -
+              NuSinApprox(0x4000 - (i32)((1.0f - MainRenderTime) * -16384.0))) *
+                 alpha);
+    }
+    if (MainRenderTime > 0.0f) {
+      return;
+    }
   }
-  if (!(MainRenderTime > 0.0f) && g_unk009c90ac == 0 && alpha == 1.0f) {
+  if (g_unk009c90ac == 0 && alpha == 1.0f) {
     DrawPlayerIconPrompts(HubMissionActive0, g_unk009cd8bc, 1.0f, -1,
                           g_unk009cd8c0, -1, g_unk009cda70, HubMissionActive1,
                           g_unk009cd8bc, 1.0f, -1, g_unk009cd8c0, -1,
@@ -3797,26 +3802,30 @@ extern f32 g_unk009c90a0;
 extern i32 g_unk009c9120;
 extern i32 g_unk009c96b0;
 
-// STUB: LEGOBATMAN 0x0049b2e0
+// FUNCTION: LEGOBATMAN 0x0049b2e0
 void FUN_0049b2e0(i32 area, i32 a, i32 b) {
-  Unk49b2e0Area *p = (Unk49b2e0Area *)(g_unk00aca554 + area * 0xbc);
-  if (*(u8 *)((char *)p + 0x7c) & 1)
-    p = FUN_00401023((char *)p);
+  Unk49b2e0Area *p;
+  if (((HubFreeArea *)ADataList)[area].flags & 1)
+    p = (Unk49b2e0Area *)VehicleArea_GetCollection(
+        (AREADATA_s *)&((HubFreeArea *)ADataList)[area]);
   else
     p = &g_unk009c58b8;
+  i32 first;
+  i32 second;
   if (p->f16 & 1) {
-    if (a == -1)
-      a = p->f0->f0;
-    if (b == -1)
-      b = p->f0->f1c;
+    first = a;
+    if (first == -1)
+      first = p->f0->f0;
+    second = b;
+    if (second == -1)
+      second = p->f0->f1c;
   } else {
-    b = -1;
-    a |= b;
+    first = second = -1;
   }
-  Hub_MakeFreePlayList(a, b);
-  if (a != -1 && b != -1) {
-    g_unk00aca814 = (u16)a;
-    g_unk00aca816 = (u16)b;
+  Hub_MakeFreePlayList(first, second);
+  if (first != -1 && second != -1) {
+    g_unk00aca814 = (u16)first;
+    g_unk00aca816 = (u16)second;
   } else {
     g_unk00aca814 = (u16)g_unk0096067c;
     g_unk00aca816 = (u16)g_unk00960680;
