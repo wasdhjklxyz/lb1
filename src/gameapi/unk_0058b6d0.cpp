@@ -1680,7 +1680,7 @@ struct Unk58bf70Vec {
 };
 extern Unk58bf70Vec g_unk009695f8;
 
-// STUB: LEGOBATMAN 0x0058bf70
+// FUNCTION: LEGOBATMAN 0x0058bf70
 void FUN_0058bf70(char *o, i32 flag) {
   Unk58bf70Vec zero;
   zero.x = 0.0f;
@@ -1688,41 +1688,31 @@ void FUN_0058bf70(char *o, i32 flag) {
   zero.z = 0.0f;
 #define F(off) (*(f32 *)(o + (off)))
 #define I(off) (*(i32 *)(o + (off)))
-  I(0x0) = 0;
-  F(0xc) = 0.0f;
-  I(0x4) = 0;
-  F(0x10) = 0.0f;
-  I(0x8) = 0;
-  F(0x14) = 0.0f;
-  F(0x24) = 0.0f;
-  I(0x18) = 0;
-  F(0x28) = 0.0f;
-  I(0x1c) = 0;
-  F(0x2c) = 0.0f;
-  I(0x20) = 0;
+  for (i32 i = 0; i < 3; i++) {
+    ((void **)o)[i] = 0;
+    ((f32 *)(o + 0xc))[i] = 0.0f;
+  }
+  for (i32 j = 0; j < 3; j++) {
+    ((f32 *)(o + 0x24))[j] = 0.0f;
+    ((void **)(o + 0x18))[j] = 0;
+  }
   I(0x48) = 0;
-  F(0x60) = 0.0f;
-  F(0x64) = 0.0f;
-  I(0x4c) = 0;
-  F(0x68) = 0.0f;
-  I(0x50) = 0;
-  F(0x6c) = 0.0f;
-  I(0x54) = 0;
-  F(0x70) = 0.0f;
-  I(0x58) = 0;
-  I(0x5c) = 0;
+  for (i32 k = 0; k < 5; k++) {
+    F(0x60 + k * 4) = 0.0f;
+    I(0x4c + k * 4) = 0;
+  }
   I(0x74) = 0;
-  F(0x7c) = 0.0f;
-  I(0x78) = 0;
+  for (i32 n = 0; n < 1; n++) {
+    F(0x7c + n * 4) = 0.0f;
+    I(0x78 + n * 4) = 0;
+  }
   (*(Unk58bf70Vec *)(o + 0xf8)) = zero;
   F(0x2c8) = 1.0f;
   I(0x80) = 0;
-  (*(Unk58bf70Vec *)(o + 0xb0)) = zero;
-  (*(Unk58bf70Vec *)(o + 0xd4)) = g_unk009695f8;
-  (*(Unk58bf70Vec *)(o + 0xbc)) = zero;
-  (*(Unk58bf70Vec *)(o + 0xe0)) = g_unk009695f8;
-  (*(Unk58bf70Vec *)(o + 0xc8)) = zero;
-  (*(Unk58bf70Vec *)(o + 0xec)) = g_unk009695f8;
+  for (i32 q = 0; q < 3; q++) {
+    ((Unk58bf70Vec *)(o + 0xb0))[q] = zero;
+    ((Unk58bf70Vec *)(o + 0xd4))[q] = g_unk009695f8;
+  }
   F(0x2dc) = 1.0f;
   F(0x2e0) = 0.0f;
   F(0x2e4) = 0.0f;
