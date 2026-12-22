@@ -498,7 +498,13 @@ struct RotationGameCharacter {
   u8 pad30[0xbc - 0x30];
   f32 hover_height; // 0xbc
   u8 padc0[0x13c - 0xc0];
-  u32 flags13c; // 0x13c
+  union {
+    u32 flags13c; // 0x13c
+    struct {
+      u32 pad13c_0 : 21;
+      u32 four_point_suspension : 1; // 0x200000
+    };
+  };
   u8 pad140[0x14c - 0x140];
   u32 flags14c; // 0x14c
 };
@@ -634,7 +640,7 @@ extern i16 temp_zrot;
 extern nuvec_s v000;
 
 // from saga legoapi/items/base/game_object.cpp
-// STUB: LEGOBATMAN 0x005bf600
+// FUNCTION: LEGOBATMAN 0x005bf600
 void GameObjectRotation(RotationObject *object, i32 mode) {
   RotationGameCharacter *game;
   u16 x;
@@ -643,15 +649,15 @@ void GameObjectRotation(RotationObject *object, i32 mode) {
   u16 target_z;
   u32 flags;
   i32 vehicle;
-  i32 surface_slide = 0;
   i32 magnet = 0;
+  i32 surface_slide = 0;
   i32 sliding;
   i32 grapple;
   i32 alignment;
   i32 reflection;
   nuvec_s direction;
 
-  if ((object->character_data->game_character->flags13c & 0x200000) != 0) {
+  if (object->character_data->game_character->four_point_suspension) {
     nuvec_s normal;
     nuvec_s corner[3];
     nuvec_s first_edge;
@@ -690,13 +696,10 @@ void GameObjectRotation(RotationObject *object, i32 mode) {
         suspension->height = base.y;
         suspension->velocity = drop / (const f32 &)FRAMETIME;
       } else {
-        f32 new_height = suspension->height + drop;
-        suspension->height = new_height;
-        f32 new_velocity = suspension->velocity + gravity;
-        suspension->velocity = new_velocity;
-        new_height += new_velocity * (const f32 &)FRAMETIME;
-        suspension->height = new_height;
-        if (new_height < height) {
+        suspension->height = suspension->height + drop;
+        suspension->velocity = suspension->velocity + gravity;
+        suspension->height += suspension->velocity * (const f32 &)FRAMETIME;
+        if (suspension->height < height) {
           suspension->height = height;
           suspension->velocity = rate;
         }
@@ -763,7 +766,7 @@ void GameObjectRotation(RotationObject *object, i32 mode) {
   }
 
   if ((object->flags_1fc & 4) == 0) {
-    if ((object->character_data->game_character->flags13c & 0x200000) != 0 &&
+    if (object->character_data->game_character->four_point_suspension &&
         !vehicle) {
       FindAnglesZX(&object->suspension_normal, &object->surface_pitch,
                    &object->surface_roll);
@@ -797,9 +800,12 @@ void GameObjectRotation(RotationObject *object, i32 mode) {
        object->character_context == g_unk009604f4) &&
       (g_unk00961a88 == -1 || object->context_animation != g_unk00961a88) &&
       (LEGOACT_FALL == -1 || object->context_animation != LEGOACT_FALL) &&
-      object->techno != NULL &&
-      ((object->techno->b5e & 4) != 0 || (flags & 0x10000000) != 0))
-    magnet = 1;
+      object->techno != NULL) {
+    if ((object->techno->b5e & 4) != 0)
+      magnet = 1;
+    else if ((flags & 0x10000000) != 0)
+      magnet = 1;
+  }
 
   alignment = 0;
   if (object->movement_mode == 2 &&
@@ -811,12 +817,11 @@ void GameObjectRotation(RotationObject *object, i32 mode) {
     if (hover > 0.0f) {
       if (object->floor_height != 2000000.0f) {
         f32 limit = 2.5 * hover;
-        f32 height = object->collision_min.y - object->floor_height;
-        f32 fraction;
-        if (height < hover) {
+        f32 fraction = object->collision_min.y - object->floor_height;
+        if (fraction < hover) {
           fraction = 1.0f;
-        } else if (limit > height) {
-          fraction = 1.0f - (height - hover) / (limit - hover);
+        } else if (limit > fraction) {
+          fraction = 1.0f - (fraction - hover) / (limit - hover);
         } else {
           fraction = 0.0f;
         }
@@ -827,12 +832,11 @@ void GameObjectRotation(RotationObject *object, i32 mode) {
       }
       alignment = 2;
     } else if (object->ground_flags != 0 ||
-               ((object->character_data->game_character->flags13c & 0x200000) !=
-                    0 &&
+               (object->character_data->game_character->four_point_suspension &&
                 !vehicle) ||
                surface_slide || sliding) {
       alignment = 1;
-      if ((object->character_data->game_character->flags13c & 0x200000) != 0 &&
+      if (object->character_data->game_character->four_point_suspension &&
           GameObjectNearFloor((GameObject_s *)object, 3.0f, NULL))
         alignment = 2;
     } else if ((object->character_data->model_flags & 0x100) != 0 &&
