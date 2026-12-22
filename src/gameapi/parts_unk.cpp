@@ -1169,7 +1169,7 @@ static __inline i32 LpFindPlat(i32 instance) {
   return found;
 }
 
-// STUB: LEGOBATMAN 0x0057f450
+// FUNCTION: LEGOBATMAN 0x0057f450
 i32 edanimLoadPage(char *path, struct NUGSCN_s *scene, void *terrain) {
   i32 page;
   i32 version;
@@ -1321,17 +1321,14 @@ i32 edanimLoadPage(char *path, struct NUGSCN_s *scene, void *terrain) {
       }
       EdFileSetReadWrongEndianess(0);
       EdFileClose();
+      edanim_page_on[page] = 1;
       g_unk009f78a0[page] = (i32)terrain;
-      edanim_particle_mode = 0;
-      g_unk009f78a0[page] = (i32)terrain;
-      g_unk009f78a0[page] = (i32)terrain;
-      edanim_next_param = count;
       edanim_page_scene[page] = (RiaScene *)scene;
+      edbits_anim_page = page;
+      edanim_next_param = count;
+      edanim_particle_mode = 0;
       edanim_nearest = -1;
       edanim_nearest_param_id = -1;
-      edanim_page_on[page] = 1;
-      edbits_anim_page = page;
-      edanim_particle_mode = 0;
       return page;
     }
   }
@@ -1866,7 +1863,17 @@ static inline EdgraIndividualView *GetIndGrassClumpInline(i32 clump,
                          element];
 }
 
-// STUB: LEGOBATMAN 0x00580690
+static __inline i32 EdVersionOk(i32 version) {
+  if (version > 9) {
+    return 0;
+  }
+  if (version < 1) {
+    return 0;
+  }
+  return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x00580690
 i32 edgraLoadPage(char *path, struct nugscn_s *scene, void *terrain,
                   VARIPTR *buffer) {
   i32 page;
@@ -1896,7 +1903,7 @@ i32 edgraLoadPage(char *path, struct nugscn_s *scene, void *terrain,
   if (EdFileOpen(path, 0)) {
     EdFileSetReadWrongEndianess(1);
     version = EdFileReadInt();
-    if (version <= 9 && version >= 1) {
+    if (EdVersionOk(version)) {
       if (version >= 9) {
         edgra_global_fadein = EdFileReadFloat();
         edgra_global_fadeout = EdFileReadFloat();
@@ -2012,20 +2019,20 @@ i32 edgraLoadPage(char *path, struct nugscn_s *scene, void *terrain,
                   clump->element_count - EDGRA_MAX_UNITS_PER_INDIVIDUAL_CLUMP;
               clump->element_count = EDGRA_MAX_UNITS_PER_INDIVIDUAL_CLUMP;
             }
-            for (element = 0; element < clump->element_count; ++element) {
-              GetIndGrassClumpInline(individual, element)->position.x =
-                  EdFileReadFloat();
-              GetIndGrassClumpInline(individual, element)->position.y =
-                  EdFileReadFloat();
-              GetIndGrassClumpInline(individual, element)->position.z =
-                  EdFileReadFloat();
-              GetIndGrassClumpInline(individual, element)->scale =
-                  EdFileReadFloat();
-              GetIndGrassClumpInline(individual, element)->rotation_z =
-                  EdFileReadShort();
-              GetIndGrassClumpInline(individual, element)->rotation_y =
-                  EdFileReadShort();
-            }
+          }
+          for (element = 0; element < clump->element_count; ++element) {
+            GetIndGrassClumpInline(individual, element)->position.x =
+                EdFileReadFloat();
+            GetIndGrassClumpInline(individual, element)->position.y =
+                EdFileReadFloat();
+            GetIndGrassClumpInline(individual, element)->position.z =
+                EdFileReadFloat();
+            GetIndGrassClumpInline(individual, element)->scale =
+                EdFileReadFloat();
+            GetIndGrassClumpInline(individual, element)->rotation_z =
+                EdFileReadShort();
+            GetIndGrassClumpInline(individual, element)->rotation_y =
+                EdFileReadShort();
           }
           for (element = 0; element < skipped_individuals; ++element) {
             EdFileReadFloat();
