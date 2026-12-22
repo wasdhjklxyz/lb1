@@ -680,35 +680,37 @@ struct Unk596f10Obj {
   f32 f208;
 };
 
-// STUB: LEGOBATMAN 0x00596f10
+// FUNCTION: LEGOBATMAN 0x00596f10
 static void FUN_00596f10(Unk596f10Obj *a, Unk596f10Obj *b) {
+  // The equal-speed case uses the pair the other way round (stack slots).
+  f32 u, v;
   u16 angle = (u16)(i32)(NuRandFloat() * 65536.0);
   if (a->bit1 && !b->bit1) {
-    f32 s = NuSinApprox(angle) * 4.0;
-    b->f68 = s;
-    f32 c = NuSinApprox(angle + 0x4000) * 4.0;
-    b->f70 = c;
-    b->f200 = s;
-    b->f208 = c;
+    u = NuSinApprox(angle) * 4.0;
+    b->f68 = u;
+    v = NuSinApprox(angle + 0x4000) * 4.0;
+    b->f70 = v;
+    b->f200 = u;
+    b->f208 = v;
     a->f200 = a->f68;
     a->f208 = a->f70;
   } else if (!a->bit1 && b->bit1) {
-    f32 s = NuSinApprox(angle) * 4.0;
-    a->f68 = s;
-    f32 c = NuSinApprox(angle + 0x4000) * 4.0;
-    a->f70 = c;
-    a->f200 = s;
-    a->f208 = c;
+    u = NuSinApprox(angle) * 4.0;
+    a->f68 = u;
+    v = NuSinApprox(angle + 0x4000) * 4.0;
+    a->f70 = v;
+    a->f200 = u;
+    a->f208 = v;
     b->f200 = b->f68;
     b->f208 = b->f70;
   } else {
-    f32 s = NuSinApprox(angle) * 2.0f;
-    a->f68 = s;
-    f32 c = NuSinApprox(angle + 0x4000) * 2.0f;
-    a->f70 = c;
-    a->f200 = s;
-    a->f208 = c;
-    b->f68 = -s;
+    v = NuSinApprox(angle) * 2.0f;
+    a->f68 = v;
+    u = NuSinApprox(angle + 0x4000) * 2.0f;
+    a->f70 = u;
+    a->f200 = v;
+    a->f208 = u;
+    b->f68 = -v;
     b->f70 = -a->f70;
     b->f200 = b->f68;
     b->f208 = b->f70;
@@ -1498,8 +1500,8 @@ void FUN_00598240(APICHARACTERMODEL *layers, void *character_data,
             u16 z_rotation = 0;
             if (obj != 0 && (effect->flags & 0x8000000) != 0 &&
                 (effect->flags_0x11 & 8) == 0) {
-              z_rotation = 0x4000;
               y_rotation = obj->y_rotation + 0x4000;
+              z_rotation = 0x4000;
             }
             if ((effect->flags & 0x800) != 0) {
               if ((effect->flags & 0x400000) != 0 && obj != 0) {
