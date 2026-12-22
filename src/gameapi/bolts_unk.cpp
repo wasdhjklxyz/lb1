@@ -1445,40 +1445,44 @@ NETMESSAGE::~NETMESSAGE() {
   }
 }
 
-// STUB: LEGOBATMAN 0x005eabf0
-// orig keeps reading_type and the parser in stack slots; ours uses edi
+// FUNCTION: LEGOBATMAN 0x005eabf0
 void BoltTypes_Configure(BTWorld_s *world, char *config) {
   memset(world->bolt_types, 0, sizeof(world->bolt_types));
-  struct {
-    i32 reading_type;
-    BoltTypeKw_s type;
-  } s;
   NUFPAR *parser = NuFParCreateMem("bolttypes", config, 0xffff);
-  if (parser == 0)
+  if (parser == NULL) {
     return;
+  }
+
   NuFParPushCom(parser, BoltType_ConfigKeywords);
-  s.reading_type = 0;
-  while (NuFParGetLine(parser)) {
-    if (NuFParGetWord(parser) == 0)
+  BoltTypeKw_s type;
+  i32 reading_type = 0;
+  while (NuFParGetLine(parser) != 0) {
+    if (NuFParGetWord(parser) == 0) {
       continue;
-    if (s.reading_type) {
+    }
+
+    if (reading_type != 0) {
       if (NuStrICmp(parser->word_buf, "bolttype_end") == 0) {
-        s.reading_type = 0;
-        if (s.type.name[0] != 0)
-          Unk005e8700(&s.type, world);
+        reading_type = 0;
+        if (type.name[0] != '\0') {
+          Unk005e8700(&type, world);
+        }
       } else {
         NuFParInterpretWord(parser);
       }
-    } else if (NuStrICmp(parser->word_buf, "bolttype_start") == 0) {
-      BT_scene = things_scene;
-      BT_bolttype = &s.type;
-      s.type = GlobalBoltType_Default;
-      s.reading_type = 1;
+      continue;
+    }
+
+    if (NuStrICmp(parser->word_buf, "bolttype_start") == 0) {
+      reading_type = 1;
       BT_worldinfo = world;
+      BT_bolttype = &type;
+      BT_scene = things_scene;
       g_unk00ac75ac = world->i138;
-      s.type.name[0] = 0;
-      s.type.debris_moving[0] = -1;
-      s.type.debris_moving[1] = -1;
+      memcpy(&type, &GlobalBoltType_Default, sizeof(type));
+      type.name[0] = '\0';
+      type.debris_moving[0] = -1;
+      type.debris_moving[1] = -1;
       BT_gdeb_moving_count = 0;
     }
   }
@@ -2173,14 +2177,14 @@ BOLT *Bolt_Add(BoltObj_s *owner, NUVEC *position, NUMTX *matrix, i32 type_id,
       NETMESSAGE message(32);
       message.Write16(&owner_index);
       if (message.data != NULL) {
-        char *d = message.data;
+        u8 *d = (u8 *)message.data;
         u32 w = message.write;
-        u8 *p = (u8 *)d + w;
+        u8 *p = d + w;
         NuMemCpy(p, position, 12);
         for (i32 i = 0; i < 3; ++i, p += 4)
           EdFileSwapEndianess32(p);
         w += 12;
-        p = (u8 *)d + w;
+        p = d + w;
         NuMemCpy(p, matrix, 64);
         for (i32 i = 0; i < 16; ++i, p += 4)
           EdFileSwapEndianess32(p);
