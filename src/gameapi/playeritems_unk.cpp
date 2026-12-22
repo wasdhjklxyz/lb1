@@ -708,7 +708,7 @@ i32 FUN_005f04d0(Unk5f04d0Obj *p, i32 v) {
 }
 
 // FUNCTION: LEGOBATMAN 0x005f06a0
-void SetUnk5f06a0Field238(Unk5f06a0View *p, i32 v) {
+__declspec(noinline) void SetUnk5f06a0Field238(Unk5f06a0View *p, i32 v) {
   if (p != 0)
     p->field238 = v;
 }
@@ -3043,6 +3043,7 @@ int PlayerItems_CanAddItem_005f3e70(GameObject_s *obj, Unk5f3e70Type *type,
 
 // STUB: LEGOBATMAN 0x005f3f00
 u8 *Unk_005f3f00(u8 *obj, u8 *item, i32 c, i32 b) {
+  bool held = c != 0;
   if (obj == 0 || item == 0)
     return 0;
   if (g_playeritem_962148 > 0.0f &&
@@ -3056,7 +3057,6 @@ u8 *Unk_005f3f00(u8 *obj, u8 *item, i32 c, i32 b) {
   if (*(i16 *)(*(u8 **)(item + 8) + 0x5c) == -1)
     return 0;
   FUN_005f3bf0(obj);
-  i32 held = c;
   if (item[0x26] == 2) {
     *(f32 *)(item + 0x18) = *(f32 *)(*(u8 **)(item + 8) + 0x38);
   } else {
@@ -3069,7 +3069,7 @@ u8 *Unk_005f3f00(u8 *obj, u8 *item, i32 c, i32 b) {
         obj[0x9db] = g_unk00960550;
         obj[0x9d9] = 5;
         *(u8 **)(obj + 0x9bc) = item;
-        obj[0x9e1] = (u8)held;
+        obj[0x9e1] = (u8)c;
         u16 anim = *(u16 *)(*(u8 **)(item + 8) + 0xd2);
         if (anim != 0xffff)
           *(u16 *)(obj + 0x9d0) = anim;
@@ -3095,7 +3095,7 @@ u8 *Unk_005f3f00(u8 *obj, u8 *item, i32 c, i32 b) {
     }
   }
   if (item[0x26] == 2) {
-    if (held != 0)
+    if (held)
       *(u8 **)(obj + 0xb20) = item;
     return item;
   }
@@ -3321,9 +3321,8 @@ struct Unk5f4550Obj {
   char fbc8[1];
 };
 
-// STUB: LEGOBATMAN 0x005f4550
-u32 FUN_005f4550(Unk5f4550Obj *a, u8 *b, i32 c) {
-  u32 r = 0;
+// FUNCTION: LEGOBATMAN 0x005f4550
+i32 FUN_005f4550(Unk5f4550Obj *a, u8 *b, i32 c) {
   if (a != 0 && b != 0) {
     nuvec_s v;
     nuvec_s *pv = 0;
@@ -3332,57 +3331,54 @@ u32 FUN_005f4550(Unk5f4550Obj *a, u8 *b, i32 c) {
       NULISTHDR *list = (NULISTHDR *)(b + 0xb18);
       Unk5f4550Item *node = (Unk5f4550Item *)NuListGetHead(list);
       Unk5f4550Item *next;
-      if (node != 0) {
-        do {
-          next = (Unk5f4550Item *)NuListGetNext(list, &node->link);
-          if (node->state == 2 && (node->type->flags & 0x8000000000ull) == 0 &&
-              PlayerItems_DontPickUpItemType(
-                  (GameObject_s *)a, (PLAYERITEMTYPE_s *)node->type) == 0) {
-            if (c != -1) {
-              u64 m = (u64)(i64)c;
-              if ((node->type->flags & m) != m)
-                goto skip;
-            }
-            if (best == 0 || (node->type->flags & 1) != 0)
-              best = node;
+      for (; node != 0; node = next) {
+        next = (Unk5f4550Item *)NuListGetNext(list, &node->link);
+        if (node->state == 2 && (node->type->flags & 0x8000000000ull) == 0 &&
+            PlayerItems_DontPickUpItemType(
+                (GameObject_s *)a, (PLAYERITEMTYPE_s *)node->type) == 0) {
+          if (c != -1) {
+            u64 m = (u64)(i64)c;
+            if ((node->type->flags & m) != m)
+              continue;
           }
-        skip:
-          node = next;
-        } while (next != 0);
-        if (best != 0) {
-          Unk5f4550Obj *ob = (Unk5f4550Obj *)b;
-          Unk5f4550Anim *an = best->f14;
-          i32 i1;
-          if (an == 0)
-            i1 = ob->f54->f24->f208;
-          else
-            i1 = ob->f54->f24->f1dc[an->id];
-          nuvec_s *p1;
-          if (i1 == -1 || ob->f50->f14[i1] == 0)
-            p1 = &ob->f80;
-          else
-            p1 = (nuvec_s *)(ob->fbc8 + i1 * 0x40);
-          i32 i2;
-          if (an == 0)
-            i2 = a->f54->f24->f208;
-          else
-            i2 = a->f54->f24->f1dc[an->id];
-          nuvec_s *p2;
-          if (i2 == -1 || a->f50->f14[i2] == 0)
-            p2 = &a->f80;
-          else
-            p2 = (nuvec_s *)(a->fbc8 + i2 * 0x40);
-          if (FUN_005f14c0(p1, p2, &v) != 0)
-            pv = &v;
-          i32 d = PlayerItems_DropItem((GameObject_s *)b, (PLAYERITEM_s *)best,
-                                       1, pv);
-          if (d != 0)
-            SetUnk5f06a0Field238((Unk5f06a0View *)d, (i32)a);
+          if (best == 0 || (node->type->flags & 1) != 0)
+            best = node;
         }
+      }
+      if (best != 0) {
+        Unk5f4550Anim *an = best->f14;
+        Unk5f4550Obj *ob = (Unk5f4550Obj *)b;
+        i32 i1;
+        if (an != 0)
+          i1 = ob->f54->f24->f1dc[an->id];
+        else
+          i1 = ob->f54->f24->f208;
+        nuvec_s *p1;
+        if (i1 != -1 && ob->f50->f14[i1] != 0)
+          p1 = (nuvec_s *)(ob->fbc8 + i1 * 0x40);
+        else
+          p1 = &ob->f80;
+        i32 i2;
+        if (an != 0)
+          i2 = a->f54->f24->f1dc[an->id];
+        else
+          i2 = a->f54->f24->f208;
+        nuvec_s *p2;
+        if (i2 != -1 && a->f50->f14[i2] != 0)
+          p2 = (nuvec_s *)(a->fbc8 + i2 * 0x40);
+        else
+          p2 = &a->f80;
+        if (FUN_005f14c0(p1, p2, &v) != 0)
+          pv = &v;
+        i32 d = PlayerItems_DropItem((GameObject_s *)b, (PLAYERITEM_s *)best, 1,
+                                     pv);
+        if (d != 0)
+          SetUnk5f06a0Field238((Unk5f06a0View *)d, (i32)a);
+        return d;
       }
     }
   }
-  return r;
+  return 0;
 }
 
 // GLOBAL: LEGOBATMAN 0x00960584
@@ -3620,11 +3616,10 @@ extern Unk5f4b50Slot g_unk00ac9cec[32];
 
 // STUB: LEGOBATMAN 0x005f4b50
 void FUN_005f4b50(Unk5edc20World *world) {
-  u32 *idp = &g_unk00ac9cec[0].id;
-  for (i32 n = 32; n != 0; n--, idp += 6) {
-    Unk5f4b50Slot *slot = (Unk5f4b50Slot *)idp;
+  Unk5f4b50Slot *slot = g_unk00ac9cec;
+  for (i32 i = 0; i < 32; i++, slot++) {
     if (slot->flags & 1) {
-      char *item = FUN_005edc20(world, idp);
+      char *item = FUN_005edc20(world, &slot->id);
       if (g_unk00aca008 != 0 && slot->player != -1) {
         Unk5f4b50Res *r = (Unk5f4b50Res *)PlayerItems_AddItem(
             (GameObject_s *)Player[slot->player],
