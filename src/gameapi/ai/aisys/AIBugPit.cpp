@@ -1365,55 +1365,47 @@ void FUN_006adc10(i32 index) {
 }
 
 // STUB: LEGOBATMAN 0x006addf0
-void FUN_006addf0(Unk6addf0Obj *self, Unk6addf0Obj *other, nuvec_s *p) {
+void FUN_006addf0(Unk6addf0Obj *unused, Unk6addf0Obj *self, nuvec_s *p) {
   nuvec_s *pos = (nuvec_s *)((char *)p + 0x5c);
-  Unk6addf0Sel *sel = other->sel;
-  Unk6addf0Set *set = other->set;
+  Unk6addf0Sel *sel = self->sel;
+  Unk6addf0Set *set = self->set;
   Unk6addf0Ent *base = set->ents;
   Unk6addf0Ent *e = &set->ents[sel->a];
+  Unk6addf0Ent *f;
   nuvec_s tmp;
-  if (!(NuVecDistSqr(pos, &set->ents[sel->a].pos, &tmp) > e->radius) ||
-      !(NuVecDistSqr(pos, &base[sel->b].pos, &tmp) > e->radius)) {
-    goto B;
-  }
-  goto L;
-B: {
-  Unk6addf0Ent *f = &set->ents[sel->b];
-  if (!(NuVecDistSqr(pos, &e->pos, &tmp) > f->radius))
-    goto C;
-  if (!(NuVecDistSqr(pos, &f->pos, &tmp) > f->radius))
-    goto C;
-}
-L:
-  if (self->cur != self->sel) {
-    i32 i;
-    i32 free = -1;
-    for (i = 0; i < 8; i += 1) {
-      Unk6addf0Obj *o = g_ad4394[i];
-      if (o == 0 && free == -1)
-        free = i;
-      if (o == self)
-        goto done;
-    }
-    if (free != -1) {
-      g_ad4394[free] = self;
-    } else {
-      for (i = 0; i < 8; i += 1) {
-        if (g_ad4394[i] == 0) {
-          g_ad4394[i] = self;
-          break;
+  if ((NuVecDistSqr(pos, &set->ents[sel->a].pos, &tmp) > e->radius &&
+       NuVecDistSqr(pos, &base[sel->b].pos, &tmp) >
+           (e = &set->ents[sel->a])->radius) ||
+      (NuVecDistSqr(pos, &e->pos, &tmp) > (f = &set->ents[sel->b])->radius &&
+       NuVecDistSqr(pos, &f->pos, &tmp) > set->ents[sel->b].radius)) {
+    if (self->cur != self->sel) {
+      i32 i;
+      i32 free = -1;
+      for (i = 0; i < 8; i++) {
+        Unk6addf0Obj *o = g_ad4394[i];
+        if (o == 0 && free == -1)
+          free = i;
+        if (o == self)
+          goto done;
+      }
+      if (free != -1) {
+        g_ad4394[free] = self;
+        g_ad4380++;
+      } else {
+        for (i = 0; i < 8; i++) {
+          if (g_ad4394[i] == 0) {
+            g_ad4394[i] = self;
+            g_ad4380++;
+            break;
+          }
         }
       }
-      if (i >= 8)
-        goto done;
+    done:
+      if (g_ad4380 > 0)
+        NuThreadSignalSend(g_ad437c);
+      return;
     }
-    g_ad4380 += 1;
-  done:
-    if (g_ad4380 > 0)
-      NuThreadSignalSend(g_ad437c);
-    return;
   }
-C:
   if (self->sel)
     self->cur = self->sel;
   self->f104 = self->f1b8;
@@ -5233,59 +5225,36 @@ struct BugPitCallee : AIBugPitGrid48 {
   void FUN_006b8ed0(int a, float b, float c);
 };
 
+static __forceinline f32 BugPitDistSqr(f32 x, f32 y, f32 z) {
+  return x * x + y * y + z * z;
+}
+
 // STUB: LEGOBATMAN 0x006b8ed0
 void BugPitCallee::FUN_006b8ed0(int a, float b, float c) {
+  float r2 = b * b;
   AIVec ctr = *(AIVec *)a;
   AIVec lo;
-  AIVec hi;
-  AIVec d0;
-  AIVec d1;
-  AIVec p;
-  AIVec dd;
-  float r2;
-  float s;
-  float d2;
-  int x0;
-  int z0;
-  int x1;
-  int z1;
-  int ix;
-  int iz;
-  int idx;
-  float *cell;
-  r2 = b * b;
   lo.x = ctr.x - b;
   lo.z = ctr.z - b;
+  AIVec hi;
   hi.x = ctr.x + b;
   hi.z = ctr.z + b;
-  d0.x = lo.x - originX;
-  d0.z = lo.z - originZ;
-  s = invCellSize;
-  d0.x *= s;
-  d0.z *= s;
-  d1.x = hi.x - originX;
-  d1.z = hi.z - originZ;
-  s = invCellSize;
-  d1.x *= s;
-  d1.z *= s;
-  z0 = (int)d0.z;
-  x1 = (int)d1.x;
-  z1 = (int)d1.z;
-  x0 = (int)d0.x;
+  int x0, z0, x1, z1, ix, iz;
+  WorldToCell(&lo, &x0, &z0);
+  WorldToCell(&hi, &x1, &z1);
   for (ix = x0; ix <= x1; ix++) {
     for (iz = z0; iz <= z1; iz++) {
-      idx = IndexOf(ix, iz);
-      if (idx >= 0 && idx < cellCount) {
-        cell = (float *)(cells + idx);
-        if (cell != 0) {
-          p.x = cell[0];
-          p.z = cell[2];
-          dd.x = ctr.x - p.x;
-          dd.z = ctr.z - p.z;
-          d2 = dd.z * dd.z + dd.x * dd.x + 0.0;
-          if (d2 < r2) {
-            cell[4] = c + 0.1;
-          }
+      int idx = IndexOf(ix, iz);
+      AIBugPitCell48 *cell = (idx >= 0 && idx < cellCount) ? cells + idx : 0;
+      if (cell) {
+        AIVec p;
+        p.x = ((float *)cell)[0];
+        p.z = ((float *)cell)[2];
+        AIVec dd;
+        dd.x = ctr.x - p.x;
+        dd.z = ctr.z - p.z;
+        if (BugPitDistSqr(dd.x, 0.0f, dd.z) < r2) {
+          ((float *)cell)[4] = c + 0.1f;
         }
       }
     }
@@ -7467,13 +7436,20 @@ static __forceinline AIBugPitCell32 *BugPitCellUnder(Unk006b94c0Grid *g,
   return BugPitCellAt(g, g->IndexOfPos(pos));
 }
 
-// STUB: LEGOBATMAN 0x006bd510
+static __forceinline i32 BugPitCellFlags(AIBugPitCell32 *cell) {
+  if (cell != 0) {
+    return *(i32 *)((char *)cell + 0x18);
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x006bd510
 void BugPitFlowNode::FUN_006bd510(void *owner, float x, void *sp, float p5,
                                   float scale) {
   BugPitDrawPos *pos = (BugPitDrawPos *)this;
   AIBugPitCell32 *cell =
       BugPitCellUnder(((BugPitDrawOwner *)owner)->grid, (const AIVec *)pos);
-  if (cell != 0 && *(i32 *)((char *)cell + 0x18) == -2) {
+  if (BugPitCellFlags(cell) == -2) {
     return;
   }
   if (scale > 0.0f) {
@@ -7511,13 +7487,11 @@ void BugPitFlowNode::FUN_006bd510(void *owner, float x, void *sp, float p5,
   mtx.m[7] = 0.0f;
   mtx.m[11] = 0.0f;
   mtx.m[15] = 1.0f;
-  if (cell != 0) {
-    if ((*(u32 *)((char *)cell + 0x18) & (u32)pos) == 0) {
-      NuSpecialDrawAt(sp, &mtx);
-    }
-    return;
+  if (cell == 0) {
+    NuSpecialDrawAt(sp, &mtx);
+  } else if ((*(u32 *)((char *)cell + 0x18) & (u32)pos) == 0) {
+    NuSpecialDrawAt(sp, &mtx);
   }
-  NuSpecialDrawAt(sp, &mtx);
 }
 
 // FUNCTION: LEGOBATMAN 0x006bd6c0
