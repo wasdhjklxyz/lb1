@@ -1953,6 +1953,12 @@ GameObject_s *AddDynamicCreature(i32 type, nuvec_s *pos, i32 angle,
 i32 RailSys_CreateRailCreature(void *sys, char *obj, i32 arg);
 void FUN_00632630(void *list, i32 index, void *special);
 
+inline u16 Unk_TypeByName_0045c1d0(char *name) {
+  if (g_unk00ad68ec)
+    return g_unk00ad68ec(name);
+  return 0;
+}
+
 // STUB: LEGOBATMAN 0x0045c1d0
 i32 Action_CreateRailCreature(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                               AIPACKET_s *packet, char **args, int argc,
@@ -1970,30 +1976,28 @@ i32 Action_CreateRailCreature(AISYS_s *sys, AISCRIPTPROCESS_s *process,
       if ((value = NuStrIStr(args[i], "driver_type")) != NULL) {
         value += NuStrLen("driver_type") + 1;
         if (g_unk00ad68ec != NULL && g_unk00ad68fc != NULL) {
-          u16 t = g_unk00ad68ec(value);
-          driver = t;
+          driver = Unk_TypeByName_0045c1d0(value);
           if ((u16)driver != 0xff)
             driver = (u16)g_unk00ad68fc(driver);
         }
       } else if ((value = NuStrIStr(args[i], "passenger_type")) != NULL) {
         value += NuStrLen("passenger_type") + 1;
         if (g_unk00ad68ec != NULL && g_unk00ad68fc != NULL) {
-          u16 t = g_unk00ad68ec(value);
-          passenger = t;
-          if (t != 0xff)
-            passenger = (u16)g_unk00ad68fc(t);
+          passenger = Unk_TypeByName_0045c1d0(value);
+          if ((u16)passenger != 0xff)
+            passenger = (u16)g_unk00ad68fc(passenger);
         }
       } else if ((value = NuStrIStr(args[i], "obj")) != NULL) {
         NuSpecialFind(world->scn140, &special, value + 4, 0);
       } else if ((value = NuStrIStr(args[i], "scriptname")) != NULL) {
-        char *src = value + NuStrLen("scriptname") + 1;
-        NuStrNCpy(name, src, 0x40);
+        value += NuStrLen("scriptname") + 1;
+        NuStrNCpy(name, value, 0x40);
       } else if ((value = NuStrIStr(args[i], "addtoset=")) != NULL) {
         set = (i32)AIParamToFloat(process, value + 9);
       }
       i++;
     } while (i < argc);
-    if ((u16)driver != 0xffff && NuSpecialExistsFn(&special)) {
+    if ((i16)driver != -1 && NuSpecialExistsFn(&special)) {
       GameObject_s *obj = AddDynamicCreature((i16)driver, &v000, 0, name, NULL,
                                              NULL, 0, NULL, NULL, 0, set, NULL);
       i32 idx = RailSys_CreateRailCreature(*(void **)((u8 *)world + 0x528c),
@@ -7972,14 +7976,14 @@ i32 Action_SetHeadlights(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   GameObject_s *obj;
   i32 i;
   if (flags != 0 && packet != NULL && packet->pd0 != NULL &&
-      packet->pd0->obj != NULL && (obj = packet->pd0->obj) != NULL &&
-      (i = 0, 0 < argc)) {
-    do {
+      packet->pd0->obj != NULL && (obj = packet->pd0->obj) != NULL) {
+    for (i = 0; i < argc; i++) {
+      char *arg = args[i];
       char *s;
-      if ((s = NuStrIStr(args[i], "headlight_ix")) != NULL) {
-        u32 ix = (u32)(i64)AIParamToFloatEx(packet, process,
-                                            NuStrLen("headlight_ix") + s + 1);
-        if (ix < 2)
+      if ((s = NuStrIStr(arg, "headlight_ix")) != NULL) {
+        s += NuStrLen("headlight_ix") + 1;
+        u32 ix = (u32)(i64)AIParamToFloatEx(packet, process, s);
+        if (ix <= 1)
           light = &((HeadlightCfg *)((u8 *)obj + 0x129c))[ix];
       }
       if (light != NULL) {
@@ -7993,11 +7997,15 @@ i32 Action_SetHeadlights(AISYS_s *sys, AISCRIPTPROCESS_s *process,
           light->blue =
               AIParamToFloatEx(packet, process, s + NuStrLen("blue") + 1);
         } else if ((s = NuStrIStr(args[i], "arc")) != NULL) {
-          f32 v = AIParamToFloatEx(packet, process, NuStrLen("arc") + s + 1);
           light->arc =
-              FUN_0044c5d0(((i32)(u16)(i32)v * 0x10000) / 0x168 + 0x4000);
+              FUN_0044c5d0(((i32)(u16)AIParamToFloatEx(
+                                packet, process, NuStrLen("arc") + s + 1) *
+                            0x10000) /
+                               0x168 +
+                           0x4000);
         } else if ((s = NuStrIStr(args[i], "x_ang")) != NULL) {
-          f32 v = AIParamToFloatEx(packet, process, NuStrLen("x_ang") + s + 1);
+          s += NuStrLen("x_ang") + 1;
+          f32 v = AIParamToFloatEx(packet, process, s);
           light->x_ang = (i16)(i32)v;
         } else if ((s = NuStrIStr(args[i], "flash_on_time")) != NULL) {
           light->flash_on = AIParamToFloatEx(packet, process,
@@ -8008,8 +8016,7 @@ i32 Action_SetHeadlights(AISYS_s *sys, AISCRIPTPROCESS_s *process,
           light->x_ang = (i16)(i32)v;
         }
       }
-      i++;
-    } while (i < argc);
+    }
   }
   return 1;
 }

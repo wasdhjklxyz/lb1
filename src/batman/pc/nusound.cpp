@@ -357,7 +357,14 @@ struct Unk534180Obj {
   int FUN_00534180(char *name, int index);
 };
 struct Unk534180Guid {
-  unsigned a, b, c, d;
+  unsigned long a;
+  unsigned short b, c;
+  unsigned char d[8];
+};
+struct Unk534180Desc {
+  unsigned size, flags, bytes, reserved;
+  void *wfx;
+  Unk534180Guid guid;
 };
 // GLOBAL: LEGOBATMAN 0x0094eae0
 extern int g_unk0094eae0;
@@ -371,14 +378,14 @@ void Unk_00533c60(void);
 
 // STUB: LEGOBATMAN 0x00534180
 int Unk534180Obj::FUN_00534180(char *name, int index) {
-  NuSoundBufDesc desc;
+  WavReader reader;
+  WAVEFORMATEX format;
+  Unk534180Desc desc;
   void *first;
   void *second;
   unsigned first_bytes;
   unsigned second_bytes;
   unsigned read_bytes;
-  WavReader reader;
-  WAVEFORMATEX format;
   char path[0x104];
   char directory[0x104];
   if (g_unk0094eae0 == 0) {
@@ -398,7 +405,7 @@ int Unk534180Obj::FUN_00534180(char *name, int index) {
       memset(&desc, 0, sizeof(desc));
       desc.size = sizeof(desc);
       desc.flags = 0xb8;
-      *(Unk534180Guid *)desc.guid3d = g_unk0090ac54;
+      desc.guid = g_unk0090ac54;
       desc.bytes = reader.GetSize();
       desc.wfx = &format;
       if (desc.bytes > 0x0fffffff) {
@@ -421,17 +428,18 @@ int Unk534180Obj::FUN_00534180(char *name, int index) {
       if (result < 0) {
         ((void (*)(char *))Unk_00533c60)(path);
         reader.Close();
-      } else {
-        result = reader.Read((unsigned char *)first, first_bytes, &read_bytes);
-        if (result < 0 || read_bytes != desc.bytes) {
-          ((void (*)(char *))Unk_00533c60)(path);
-          slots[index].failed = 1;
-        }
-        slots[index].buffer->Unlock(first, first_bytes, second, second_bytes);
-        reader.Close();
-        slots[index].valid = 1;
-        return 1;
+        slots[index].failed = 1;
+        return 0;
       }
+      result = reader.Read((unsigned char *)first, first_bytes, &read_bytes);
+      if (result < 0 || read_bytes != desc.bytes) {
+        ((void (*)(char *))Unk_00533c60)(path);
+        slots[index].failed = 1;
+      }
+      slots[index].buffer->Unlock(first, first_bytes, second, second_bytes);
+      reader.Close();
+      slots[index].valid = 1;
+      return 1;
     }
   }
   slots[index].failed = 1;
