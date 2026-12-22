@@ -547,7 +547,7 @@ i32 GameAnimSet_StopUnk00604a80(GAMEANIMSET_s *set);
 void GameAnimSet_JumpToPosUnk00604b80(void *set, f32 pos);
 i32 GameAnimSet_Play(GAMEANIMSET_s *set, f32 speed, i32 evaluate_state);
 
-// STUB: LEGOBATMAN 0x005b4270
+// FUNCTION: LEGOBATMAN 0x005b4270
 static void SpinnerSeekOutput(SPINNER *spinner, i32 output) {
   SPINNERANIMOBJ *obj;
   SPINNERANIM *anim;
@@ -557,36 +557,39 @@ static void SpinnerSeekOutput(SPINNER *spinner, i32 output) {
     return;
   f32 rate = anim->rate;
   u32 flags = spinner->flags84;
-  i32 direction =
-      ((flags & 2) && !(flags & 4)) || (!(flags & 2) && (flags & 4)) ? 1 : -1;
+  i32 direction = ((flags & 2) != 0 && (flags & 4) == 0) ||
+                          ((flags & 2) == 0 && (flags & 4) != 0)
+                      ? 1
+                      : -1;
   f32 hi = obj->f18 > obj->f1c ? obj->f18 : obj->f1c;
   f32 lo = obj->f18 < obj->f18 ? obj->f18 : obj->f18;
-  f32 length = (f32)(hi - lo + 1.0);
+  f32 length = (f64)hi - lo + 1.0;
   f32 target;
-  if (spinner->num_outputs == 1)
+  if (spinner->num_outputs == 1) {
     target = 1.0f;
-  else
+  } else {
     target =
-        (f32)((spinner->output_frames[output] - obj->f18) / (length - 1.0));
+        ((f64)spinner->output_frames[output] - obj->f18) / ((f64)length - 1.0);
+  }
   target = target < 0.0f ? 0.0f : (target > 100.0 ? 100.0f : target);
-  f32 duration = NuFabs((f32)(length / (spinner->f78 * rate * 60.0)));
-  f32 frequency = NuFabs((f32)(60.0 * spinner->f78 * rate / length));
-  f32 difference = NuFabs(target - spinner->f70);
+  f32 duration = NuFabs(length / ((f64)spinner->f78 * rate * 60.0));
+  f32 frequency = NuFabs(60.0 * spinner->f78 * rate / length);
+  f32 difference = NuFabs((f64)target - spinner->f70);
   if (difference < 0.001f) {
     GameAnimSet_StopUnk00604a80((GAMEANIMSET_s *)spinner->parts);
     GameAnimSet_JumpToPosUnk00604b80(spinner->parts, target);
-    f32 rotation = (f32)(duration * 30.0);
-    rotation /= length;
-    rotation *= length / 100.0;
-    spinner->s7c =
-        (u16)((i32)(target * 100.0 * rotation * 65536.0 / 360.0 * direction) +
-              spinner->s82);
+    f32 rotation = (f64)duration * 30.0;
+    rotation = rotation / length;
+    rotation = rotation * (length / 100.0);
+    spinner->s7c = (u16)((i32)(direction * ((f64)target * 100.0 * rotation *
+                                            65536.0 / 360.0)) +
+                         spinner->s82);
   } else if (spinner->f70 > target) {
     GameAnimSet_Play((GAMEANIMSET_s *)spinner->parts, -0.25f, 1);
-    spinner->s7c -= (i32)(frequency * difference * 5461.0 * direction);
-  } else if (spinner->f70 < target) {
+    spinner->s7c -= (i32)(direction * ((f64)frequency * difference * 5461.0));
+  } else if (target > spinner->f70) {
     GameAnimSet_Play((GAMEANIMSET_s *)spinner->parts, 0.25f, 1);
-    spinner->s7c += (i32)(frequency * difference * 5461.0 * direction);
+    spinner->s7c += (i32)(direction * ((f64)frequency * difference * 5461.0));
   }
 }
 
