@@ -4127,19 +4127,17 @@ char *FUN_0049d190(i32 area, i32 mode) {
   if (count > 1)
     for (i = 0; i < count - 1; i++) {
       for (j = 0; j < count - 1; j++) {
-        char *p = list[j];
-        char *q = list[j + 1];
-        if (*(u8 *)(p + 0x7a) > *(u8 *)(q + 0x7a)) {
-          u8 t = *(u8 *)(p + 0x7a);
-          *(u8 *)(p + 0x7a) = *(u8 *)(q + 0x7a);
-          *(u8 *)(q + 0x7a) = t;
+        if (*(u8 *)(list[j] + 0x7a) > *(u8 *)(list[j + 1] + 0x7a)) {
+          i32 t = *(u8 *)(list[j] + 0x7a);
+          *(u8 *)(list[j] + 0x7a) = *(u8 *)(list[j + 1] + 0x7a);
+          *(u8 *)(list[j + 1] + 0x7a) = t;
         }
       }
     }
-  u8 v = *(u8 *)(g_unk009c59cc + area * 12 + 0x77dc);
   for (i = 0; i < count; i++) {
-    if (v < *(u8 *)(list[i] + 0x7a) &&
-        (i == 0 || v >= *(u8 *)(list[i - 1] + 0x7a))) {
+    u8 *v = (u8 *)(g_unk009c59cc + area * 12 + 0x77dc);
+    if (*v < *(u8 *)(list[i] + 0x7a) &&
+        (i == 0 || *v >= *(u8 *)(list[i - 1] + 0x7a))) {
       if (mode == 0) {
         if (i == 0)
           return g_unk009ca3c0;
@@ -4164,11 +4162,11 @@ char *FUN_0049d190(i32 area, i32 mode) {
   return 0;
 }
 
-// STUB: LEGOBATMAN 0x0049e300
+// FUNCTION: LEGOBATMAN 0x0049e300
 void Hub_UpdateKit(void) {
-  i32 cancel = 0;
-  i32 right = 0;
   i32 left = 0;
+  i32 right = 0;
+  i32 cancel = 0;
   if (g_unk009c9704 != 0) {
     g_unk009c9700 = 0;
     g_unk009c9704 = 0;
@@ -4180,13 +4178,14 @@ void Hub_UpdateKit(void) {
       if (g_unk00aca818[i] == 0) {
         continue;
       }
-      HubPadView *pad = &g_unk00a9638c[i];
-      u32 held = pad->held;
-      if ((held & g_unk0095f738) != 0 && (g_unk0095f73c & held) == 0) {
+      if ((g_unk00a9638c[i].held & g_unk0095f738) != 0 &&
+          (g_unk00a9638c[i].held & g_unk0095f73c) == 0) {
         left++;
-      } else if ((g_unk0095f73c & held) != 0 && (held & g_unk0095f738) == 0) {
+      } else if ((g_unk00a9638c[i].held & g_unk0095f73c) != 0 &&
+                 (g_unk00a9638c[i].held & g_unk0095f738) == 0) {
         right++;
       }
+      HubPadView *pad = &g_unk00a9638c[i];
       if ((pad->pressed & g_unk0095f77c) != 0) {
         if ((g_unk00aca594[g_unk009c910c * 12 + 7] & 4) != 0 &&
             g_unk009c9708 != 0) {
@@ -4214,8 +4213,8 @@ void Hub_UpdateKit(void) {
       }
     }
   }
-  i32 prev = g_unk009c96ec;
-  i32 idx = prev;
+  i32 idx = g_unk009c96ec;
+  i32 prev = idx;
   if (left != 0 && right == 0) {
     g_unk009c96f8 = -1.0f;
     i32 n = 0;
