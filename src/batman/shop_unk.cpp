@@ -228,8 +228,8 @@ static __declspec(noinline) void FUN_004e5b70(char *name) {
   s->angle = (u16)NuAtan2D(d.x, d.z);
 }
 
-// STUB: LEGOBATMAN 0x004e5d80
-void FUN_004e5d80(ShopObj *o) {
+// FUNCTION: LEGOBATMAN 0x004e5d80
+static void FUN_004e5d80(ShopObj *o) {
   i32 i = 0;
   for (; i < g_unk009c58f2; i++) {
     ShopSrc *s = g_unk009c58ec;

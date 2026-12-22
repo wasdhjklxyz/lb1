@@ -1521,7 +1521,6 @@ f32 SeekLinearF(f32 current, f32 target, f32 step);
 void APIObjectVelocities(GameObject_s *object);
 void GameObjectOrigin(GameObject_s *object);
 extern f32 g_942e18;
-extern f32 g_8514d0;
 extern f32 FRAMETIME;
 extern nuvec_s v000;
 
@@ -1618,8 +1617,8 @@ i32 FUN_004bcae0(char *o) {
     }
     i32 rd = RotDiff(OF(u16, 0x58), diff);
     f32 q = (f32)rd * g_942e18 / 2730.0;
-    if (q < g_8514d0) {
-      q = g_8514d0;
+    if (q < (-1.0f)) {
+      q = (-1.0f);
     } else if (q > 1.0f) {
       q = 1.0f;
     }
@@ -2148,9 +2147,6 @@ void FUN_004bdc20(JObj *object, i32 mode, JPad *pad) {
   }
 }
 
-// GLOBAL: LEGOBATMAN 0x008514d0
-extern f32 g_8514d0;
-
 struct JHeld {
   u32 pad0[5];
   u32 flags_14; // 0x14
@@ -2167,7 +2163,7 @@ void FUN_004be180(JObj *object, numtx_s *m) {
     if (object->context_flags & 0x200) {
       sign = 1.0f;
     } else {
-      sign = g_8514d0;
+      sign = (-1.0f);
     }
     f32 s = NuSinApprox(0x4000 - (i32)((1.0f - object->context_timer /
                                                    object->context_duration) *
@@ -3862,7 +3858,6 @@ struct Unk4c1a90Obj {
 };
 struct Unk63a200Obj;
 i32 FUN_0063a200(Unk63a200Obj *obj);
-extern f32 g_unk008514cc;
 
 // STUB: LEGOBATMAN 0x004c1a90
 i32 FUN_004c1a90(JObj *o) {
@@ -3884,14 +3879,14 @@ i32 FUN_004c1a90(JObj *o) {
         if (p != NULL) {
           o->blocked_part = NULL;
           o->flags_130c |= 0x80000000;
-          o->context_timer = g_unk008514cc;
+          o->context_timer = 0.1f;
           o->block_attacker = p;
           o->blocked_attack_stage = (u8)p->context_animation;
           return 1;
         }
         p = o->incoming_melee;
         if (p != NULL) {
-          o->context_timer = g_unk008514cc;
+          o->context_timer = 0.1f;
           o->block_attacker = p;
           o->blocked_part = NULL;
           o->blocked_attack_stage = p->combo_stage + 1;

@@ -845,9 +845,9 @@ struct DETTHROWER_s {
   } *p54;
 };
 
-// STUB: LEGOBATMAN 0x005d59d0
+// FUNCTION: LEGOBATMAN 0x005d59d0
 // close: orig loads obj into ebx before the Detonator test; ours after it.
-DETONATOR_s *Detonator_FindFreeSlot(GameObject_s *obj) {
+static DETONATOR_s *Detonator_FindFreeSlot(GameObject_s *obj) {
   if (Detonator != 0) {
     i32 type = ((DETTHROWER_s *)obj)->p54->p24->detonator_type;
     i16 max;

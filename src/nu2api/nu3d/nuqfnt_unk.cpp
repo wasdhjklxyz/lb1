@@ -797,17 +797,19 @@ void drawInitialFrustum(void) {
   }
 }
 
-// STUB: LEGOBATMAN 0x00730e70
-static void drawPartialPortal(NUVEC *maximum, NUPORTAL *portal,
-                              NUGSCNROOM *room, NUVEC *minimum) {
+// FUNCTION: LEGOBATMAN 0x00730e70
+static void drawPartialPortal(NUPORTAL *portal, NUGSCNROOM *room,
+                              NUVEC *minimum, NUVEC *maximum) {
   NUVEC rays[4];
   NUVEC corners[4];
   NUVEC nearest;
   i32 i;
+  f32 temp3;
   if (NuPortalDebugEnabled == 0) {
     return;
   }
-  rays[0].x = minimum->x * zx;
+  temp3 = minimum->x;
+  rays[0].x = temp3 * zx;
   rays[0].y = zy * minimum->y;
   rays[0].z = 1.0f;
   NuVecMtxRotate(&rays[0], &rays[0], &global_camera.mtx);
@@ -1031,7 +1033,7 @@ static i32 clipPartialPortal(NUPORTAL *portal, NUGSCNROOM *room, i32 room_id,
                               &portal_maximum)) {
     return 0;
   }
-  drawPartialPortal(&portal_maximum, portal, room, &portal_minimum);
+  drawPartialPortal(portal, room, &portal_minimum, &portal_maximum);
   *result = buildFrustrum(&portal_minimum, &portal_maximum, room_id);
   return 1;
 }

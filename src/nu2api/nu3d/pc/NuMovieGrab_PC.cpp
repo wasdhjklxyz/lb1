@@ -83,7 +83,7 @@ struct MovieGrabThreads {
 // GLOBAL: LEGOBATMAN 0x029f1ab0
 extern MovieGrabThreads g_movieGrabThreads;
 extern i32(__stdcall *g_unk02a17948)(i32, i32, void *, void *, i32, i32);
-i32 FUN_006e8f40(i32 n, i32 *handles);
+i32 FUN_006e8f40(i32 *handles, i32 n);
 
 // GLOBAL: LEGOBATMAN 0x02a179c4
 extern i32(__stdcall *g_unk02a179c4)(i32, i32 *, i32, i32, i32);
@@ -96,7 +96,7 @@ void Unk_006e40d0(void);
 // Waits for the worker thread handles (MsgWaitForMultipleObjects, then
 // GetExitCodeThread/CloseHandle style checks); 0 on failure.
 // STUB: LEGOBATMAN 0x006e8f40
-i32 FUN_006e8f40(i32 n, i32 *handles) {
+i32 FUN_006e8f40(i32 *handles, i32 n) {
   if (n > 1) {
     if (g_unk02a179c4(n, handles, 1, -1, 1)) {
       Unk_006e40d0();
@@ -147,7 +147,7 @@ i32 NuMovieGrabRunThreads(i32 start, i32 end, i32 minsz,
         g_unk02a17948(0, 0, (void *)fn, &g_movieGrabThreads.chunks[i], 0, 0);
   }
   fn(&g_movieGrabThreads.chunks[0]);
-  return FUN_006e8f40(count - 1, &g_movieGrabThreads.handles[1]) != 0;
+  return FUN_006e8f40(&g_movieGrabThreads.handles[1], count - 1) != 0;
 }
 
 // name is a pairing hint (saga-pc-guess): verify

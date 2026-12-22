@@ -1318,8 +1318,9 @@ extern const f32 g_unk00859ad0[3];
 // The original takes `a` in eax and `acc` in edi (LTCG-style register
 // convention) so the stub only approximates the real signature.
 // STUB: LEGOBATMAN 0x0071e2d0
-u8 _AddCurvePoint(f32 *a, f32 *acc, u8 draw, f32 *c, f32 w, f32 h, i32 flag,
-                  f32 s, u32 colour, f32 v0, f32 v1, PrimVtx_s **out) {
+static u8 _AddCurvePoint(f32 *a, f32 *acc, u8 draw, f32 *c, f32 w, f32 h,
+                         i32 flag, f32 s, u32 colour, f32 v0, f32 v1,
+                         PrimVtx_s **out) {
   f32 asp;
   switch (NuVideoGetAspect()) {
   case 1:

@@ -790,7 +790,7 @@ extern f32 g_unk00851120;
 // STUB: LEGOBATMAN 0x0064aed0
 // Walks the player along a tightrope for one frame; flag != 0 is the
 // non-input (auto-walk) variant that releases the rope when blocked.
-i32 FUN_0064aed0(char *o, i32 flag) {
+static i32 FUN_0064aed0(char *o, i32 flag) {
   i32 ret = 1;
   if ((*(f32 *)(*(char **)(o + 0x112c) + 0x28) <= 0.0f &&
        !(*(TIGHTROPE **)(o + 0x9bc))->steep) ||

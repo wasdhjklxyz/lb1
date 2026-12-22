@@ -836,13 +836,13 @@ struct MouseSmoothView {
   f32 smoothed[3];
 };
 
-extern u8 g_unk009cff58;
-extern i8 g_unk009cff51;
+static u8 g_unk009cff58;
+static i8 g_unk009cff51;
 extern i32 g_unk009cff5c;
 extern i32 g_unk009cff60;
 extern i32 g_unk009cff90;
 extern i32 g_unk009cff94;
-extern i32 g_unk009d08b4; // key count
+static i32 g_unk009d08b4; // key count
 
 struct RsKeyboardVt {
   char p0[0x1c];
