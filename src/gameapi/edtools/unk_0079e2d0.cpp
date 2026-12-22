@@ -920,7 +920,9 @@ public:
 // keep registers across the call only when they see the body is empty. Not
 // static, or the arguments are dropped.
 void Unk007958f0(char *a, ...) {}
-void Unk007958e0(...);
+// Stand-in for 0x007958e0 (lives in batman/job_occlusion.cpp), same reason.
+static void Unk007958e0(...) {}
+void Unk_HookUser_007958e0(void *p) { Unk007958e0(p); }
 
 template <class T, i32 N> class EdStack {
 public:
@@ -1978,7 +1980,7 @@ void EdFileInputStream::Open(i32 handle) {
   }
 }
 
-// STUB: LEGOBATMAN 0x007a0290
+// FUNCTION: LEGOBATMAN 0x007a0290
 char const *EdFileInputStream::BeginBlock(char const *name) {
   i32 position = NuFilePos(file);
   char *block_name;
