@@ -862,6 +862,364 @@ void HubUpdateIconWibble(void) {
   }
 }
 
+struct HubFreePlayEntry {
+  i16 id;
+  u8 pad2[0x1c - 2];
+};
+struct HubFreePlayCollection {
+  HubFreePlayEntry *list;
+  u16 columns;
+  u16 count;
+};
+// The pad and its menu button state, one per player.
+struct HubPadSlot {
+  char *pad;
+  u32 held;
+  u32 pressed;
+  u32 left_held;
+  u32 left_pressed;
+  u8 pad14[0x60 - 0x14];
+};
+struct AREADATA_s;
+struct COLLECTION_s;
+struct LEVELDATA;
+COLLECTION_s *VehicleArea_GetCollection(AREADATA_s *area);
+LEVELDATA *Area_FindNextPlayLevel(i32 levelIdx);
+int DivCeil(int a, int b);
+void MenuRepeat(i32 *held, i32 *repeat, f32 *repeat_time, u8 *repeat_count,
+                f32 interval, f32 elapsed);
+void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
+void InitChallenge(i32 area);
+float SeekLinearF(float current, float target, float step);
+void BackupMenu(void);
+extern i32 hub_new_level;
+extern char *LDataList;
+extern char *ADataList;
+extern i32 g_unk009c96b0;
+struct Unk49b2e0Inner {
+  i16 f0;
+  char pad2[0x1c - 2];
+  i16 f1c;
+};
+struct Unk49b2e0Area {
+  Unk49b2e0Inner *f0;
+  char pad4[0x16 - 4];
+  u8 f16;
+};
+// GLOBAL: LEGOBATMAN 0x009c58b8
+extern Unk49b2e0Area g_unk009c58b8;
+// GLOBAL: LEGOBATMAN 0x009c9124
+extern i32 g_unk009c9124;
+// GLOBAL: LEGOBATMAN 0x009c90bc
+extern f32 g_unk009c90bc;
+// GLOBAL: LEGOBATMAN 0x009c90a0
+extern f32 g_unk009c90a0;
+// GLOBAL: LEGOBATMAN 0x009c96b8
+extern f32 g_unk009c96b8[2];
+// GLOBAL: LEGOBATMAN 0x009c9104
+extern f32 g_unk009c9104[2];
+// GLOBAL: LEGOBATMAN 0x009c9174
+extern i32 g_unk009c9174[2];
+// GLOBAL: LEGOBATMAN 0x009c911c
+extern i32 g_unk009c911c[2];
+extern i16 HubFreePlayModel[2];
+extern u8 g_unk00aca818[];
+// GLOBAL: LEGOBATMAN 0x00a96388
+extern HubPadSlot g_unk00a96388[2];
+extern u32 g_unk0095f740;
+extern u32 g_unk0095f744;
+extern u32 g_unk0095f748;
+extern u32 g_unk0095f74c;
+extern u32 g_unk0095f778;
+extern u32 g_unk0095f77c;
+// GLOBAL: LEGOBATMAN 0x009cacb0
+extern f32 g_unk009cacb0[2];
+// GLOBAL: LEGOBATMAN 0x009caca8
+extern f32 g_unk009caca8[2];
+// GLOBAL: LEGOBATMAN 0x009cacdc
+extern f32 g_unk009cacdc[2];
+// GLOBAL: LEGOBATMAN 0x009cac94
+extern f32 g_unk009cac94[2];
+// GLOBAL: LEGOBATMAN 0x009cacd8
+extern u8 g_unk009cacd8[2];
+// GLOBAL: LEGOBATMAN 0x009cade8
+extern u8 g_unk009cade8[2];
+// GLOBAL: LEGOBATMAN 0x009cacc8
+extern u8 g_unk009cacc8[2];
+// GLOBAL: LEGOBATMAN 0x009cac8c
+extern u8 g_unk009cac8c[2];
+extern f32 g_unk0093f584;
+// GLOBAL: LEGOBATMAN 0x009cb33c
+extern i32 netclient;
+extern i32 g_unk009c9180;
+extern i32 g_unk009c96ac;
+extern i32 g_unk009c90b8;
+extern i32 g_unk009c90a4;
+extern char *g_unk00aca89c;
+extern i32 g_unk009c5974;
+extern i32 NextArea_FreePlay;
+extern i32 FreePlay;
+extern i32 Arcade;
+// GLOBAL: LEGOBATMAN 0x00ad1168
+extern i32 g_unk00ad1168[2];
+
+// from saga-pc legogame/hub.cpp
+// STUB: LEGOBATMAN 0x00494f30
+void Unk_00494f30(void) {
+  HubFreePlayCollection *collection;
+  if (*(u8 *)(ADataList + g_unk009c96b0 * 0xbc + 0x7c) & 1) {
+    collection = (HubFreePlayCollection *)VehicleArea_GetCollection(
+        (AREADATA_s *)(ADataList + g_unk009c96b0 * 0xbc));
+  } else {
+    collection = (HubFreePlayCollection *)&g_unk009c58b8;
+  }
+  const i32 count = collection->count;
+  const i32 columns = collection->columns;
+  i32 player;
+  if (g_unk009c96b8[0] > 0.0f) {
+    g_unk009c96b8[0] -= FRAMETIME;
+  }
+  if (g_unk009c96b8[1] > 0.0f) {
+    g_unk009c96b8[1] -= FRAMETIME;
+  }
+  HubUpdateIconWibble();
+  switch (g_unk009c9124) {
+  case 0:
+    g_unk009c90bc += FRAMETIME;
+    if (g_unk009c90bc >= g_unk009c90a0) {
+      g_unk009c90bc = 0.0f;
+      g_unk009c9124 = 1;
+      g_unk009c90a0 = 0.0f;
+      for (player = 0; player < 2; ++player) {
+        g_unk009c9174[player] = Collection_FindIndex(
+            HubFreePlayModel[player], collection->list, collection->count);
+        if (g_unk009c9174[player] == -1) {
+          g_unk009c9174[player] = player;
+          if (player == 1 && g_unk009c9174[0] == 1) {
+            g_unk009c9174[1] = 0;
+          }
+        }
+        g_unk009c911c[player] = 0;
+      }
+    }
+    break;
+  case 1: {
+    i32 exit = 0;
+    const i32 rows = DivCeil(count, columns);
+    i32 confirmed = 0;
+    i32 active = 0;
+    for (player = 0; player < 2; ++player) {
+      const i32 other = (player - 1) & 1;
+      const i32 previous = g_unk009c9174[player];
+      i32 index = previous;
+      i32 select = 0;
+      i32 cancel = 0;
+      if (g_unk00aca818[player] == 0) {
+        continue;
+      }
+      const u32 digital = *(u32 *)(g_unk00a96388[player].pad + 0x78);
+      if (g_unk0095f778 & digital) {
+        select = 1;
+      } else if (g_unk0095f77c & digital) {
+        cancel = 1;
+      } else if (g_unk009c911c[player] == 0) {
+        const u32 held =
+            g_unk00a96388[player].held | g_unk00a96388[player].left_held;
+        const u32 pressed =
+            g_unk00a96388[player].pressed | g_unk00a96388[player].left_pressed;
+        i32 up_held = g_unk0095f740 & held;
+        i32 down_held = g_unk0095f744 & held;
+        i32 left_held = g_unk0095f748 & held;
+        i32 right_held = g_unk0095f74c & held;
+        i32 up = g_unk0095f740 & pressed;
+        i32 down = g_unk0095f744 & pressed;
+        i32 left = g_unk0095f748 & pressed;
+        i32 right = g_unk0095f74c & pressed;
+        if (up && down) {
+          up = down = 0;
+        }
+        if (left && right) {
+          left = right = 0;
+        }
+        if (up_held && down_held) {
+          up_held = down_held = 0;
+        }
+        if (left_held && right_held) {
+          left_held = right_held = 0;
+        }
+        MenuRepeat(&up_held, &up, &g_unk009cacb0[player],
+                   &g_unk009cacd8[player], 0.1f, FRAMETIME);
+        MenuRepeat(&down_held, &down, &g_unk009caca8[player],
+                   &g_unk009cade8[player], 0.1f, FRAMETIME);
+        MenuRepeat(&left_held, &left, &g_unk009cacdc[player],
+                   &g_unk009cacc8[player], 0.1f, FRAMETIME);
+        MenuRepeat(&right_held, &right, &g_unk009cac94[player],
+                   &g_unk009cac8c[player], 0.1f, FRAMETIME);
+        if (up) {
+          do {
+            index -= columns;
+            if (index < 0) {
+              index += rows * columns;
+              if (index >= count) {
+                index -= columns;
+              }
+            }
+          } while (collection->list[index].id == HubFreePlayModel[other]);
+        } else if (down) {
+          do {
+            index += columns;
+            if (index >= count) {
+              if (index < rows * columns) {
+                index += columns;
+              }
+              index -= rows * columns;
+            }
+          } while (collection->list[index].id == HubFreePlayModel[other]);
+        } else if (left) {
+          do {
+            i32 column = index % columns - 1;
+            if (column < 0) {
+              column += columns;
+            }
+            index = index / columns * columns + column;
+            if (index >= count) {
+              index = count - 1;
+            }
+          } while (collection->list[index].id == HubFreePlayModel[other]);
+        } else if (right) {
+          do {
+            i32 column = index % columns + 1;
+            if (column >= columns) {
+              column -= columns;
+            }
+            const i32 start = index / columns * columns;
+            index = start + column;
+            if (index >= count) {
+              index = start;
+            }
+          } while (collection->list[index].id == HubFreePlayModel[other]);
+        }
+      }
+      ++active;
+      i32 &selected = g_unk009c911c[player];
+      if (selected >= 2) {
+        ++confirmed;
+      }
+      if (select) {
+        switch (selected) {
+        case 1:
+          if (g_unk009c96b8[player] <= 0.0f) {
+            selected = 2;
+            GameAudio_PlaySfx(0x43, NULL, 0, 0);
+          }
+          break;
+        case 0:
+          if (g_unk009c96b8[player] <= 0.0f && selected == 0) {
+            if (Collection_Got(collection->list[g_unk009c9174[player]].id) !=
+                0) {
+              selected = 1;
+              g_unk009c96b8[player] = g_unk0093f584;
+              GameAudio_PlaySfx(0x43, NULL, 0, 0);
+            } else {
+              GameAudio_PlaySfx(0x45, NULL, 0, 0);
+            }
+          }
+          break;
+        }
+      }
+      if (cancel) {
+        switch (selected) {
+        case 2:
+          if (g_unk00aca818[other] != 0 && g_unk009c911c[other] < selected) {
+            selected = 1;
+            GameAudio_PlaySfx(0x44, NULL, 0, 0);
+          }
+          break;
+        case 1:
+          if (g_unk009c96b8[player] <= 0.0f) {
+            g_unk009c9104[player] = 0.0f;
+            selected = 0;
+            g_unk009c96b8[player] = g_unk0093f584;
+            GameAudio_PlaySfx(0x44, NULL, 0, 0);
+          }
+          break;
+        case 0:
+          if (g_unk009c96b8[player] <= 0.0f) {
+            exit = 1;
+          }
+          break;
+        }
+      }
+      if (index != previous) {
+        g_unk009c9174[player] = index;
+        HubFreePlayModel[player] = collection->list[index].id;
+        GameAudio_PlaySfx(0x42, NULL, 0, 0);
+        g_unk009c9104[player] = 0.0f;
+      }
+    }
+    if (confirmed == active) {
+      if (netclient == 0) {
+        Hub_MakeFreePlayList(HubFreePlayModel[0], HubFreePlayModel[1]);
+      } else if (HubCopyNetworkFreePlayList() == 0) {
+        break;
+      }
+      g_unk009c90bc = 0.0f;
+      g_unk009c9124 = 3;
+      g_unk009c90a0 = 1.0f;
+    } else if (exit) {
+      g_unk009c90bc = 0.0f;
+      g_unk009c90a0 = 0.6f;
+      g_unk009c9124 = 2;
+      g_unk009c9180 = 0;
+      GameAudio_PlaySfx(0x44, NULL, 0, 0);
+      BackupMenu();
+    }
+    break;
+  }
+  case 3:
+    g_unk009c90bc += FRAMETIME;
+    if (g_unk009c90bc >= g_unk009c90a0) {
+      g_unk009c9124 = 4;
+      g_unk009c90bc = 0.0f;
+      g_unk009c90a0 = 1.5f;
+    }
+    break;
+  case 4:
+    g_unk009c90bc += FRAMETIME;
+    if (g_unk009c90bc >= g_unk009c90a0) {
+      g_unk009c5974 = 1;
+      NextArea_FreePlay = 1;
+      FreePlay = 1;
+      if (g_unk009c96ac == 0) {
+        if (g_unk009c90b8 == 2) {
+          InitChallenge(*(i8 *)(g_unk00aca89c + 0xab));
+        }
+      } else if (g_unk009c96ac == 1 && g_unk009c90a4 != 0) {
+        Arcade = 1;
+        g_unk00ad1168[0] = 0;
+        g_unk00ad1168[1] = 0;
+      }
+      Hub_StartLevelEntry((char *)Area_FindNextPlayLevel(
+          *(i16 *)(LDataList + hub_new_level * 0x150 + 0x62)));
+    }
+    break;
+  case 2:
+    g_unk009c90bc += FRAMETIME;
+    if (g_unk009c90bc >= g_unk009c90a0) {
+      FUN_004935c0();
+    }
+    break;
+  }
+  for (player = 0; player < 2; ++player) {
+    if (g_unk009c9124 == 1) {
+      g_unk009c9104[player] =
+          SeekLinearF(g_unk009c9104[player], 1.0f, FRAMETIME + FRAMETIME);
+    } else {
+      g_unk009c9104[player] = 0.0f;
+    }
+  }
+}
+
 // STUB: LEGOBATMAN 0x00495d20
 void FUN_00495d20(WORLDINFO_s *wi) { Customiser::LoadAll(wi); }
 
@@ -3372,18 +3730,7 @@ i32 TriggerAutoSave(void);
 void PlaySfx(char *name, struct nuvec_s *position);
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
 
-struct Unk49b2e0Inner {
-  i16 f0;
-  char pad2[0x1c - 2];
-  i16 f1c;
-};
-struct Unk49b2e0Area {
-  Unk49b2e0Inner *f0;
-  char pad4[0x16 - 4];
-  u8 f16;
-};
 Unk49b2e0Area *FUN_00401023(char *area);
-extern Unk49b2e0Area g_unk009c58b8;
 extern i32 g_unk0096067c;
 extern i32 g_unk00960680;
 extern u16 g_unk00aca814;
@@ -3392,14 +3739,6 @@ extern f32 g_unk009c90bc;
 extern i32 g_unk009c9124;
 extern f32 g_unk009c90a0;
 extern i32 g_unk009c9120;
-extern f32 g_unk009cacb0;
-extern f32 g_unk009caca8;
-extern f32 g_unk009cacdc;
-extern f32 g_unk009cac94;
-extern f32 g_unk009cacb4;
-extern f32 g_unk009cacac;
-extern f32 g_unk009cace0;
-extern f32 g_unk009cac98;
 extern i32 g_unk009c96b0;
 
 // STUB: LEGOBATMAN 0x0049b2e0
@@ -3431,14 +3770,14 @@ void FUN_0049b2e0(i32 area, i32 a, i32 b) {
   g_unk009c911c[0] = 0;
   g_unk009c90a0 = 1.0f;
   g_unk009c9120 = 0;
-  g_unk009cacb0 = 0.0f;
-  g_unk009caca8 = 0.0f;
-  g_unk009cacdc = 0.0f;
-  g_unk009cac94 = 0.0f;
-  g_unk009cacb4 = 0.0f;
-  g_unk009cacac = 0.0f;
-  g_unk009cace0 = 0.0f;
-  g_unk009cac98 = 0.0f;
+  g_unk009cacb0[0] = 0.0f;
+  g_unk009caca8[0] = 0.0f;
+  g_unk009cacdc[0] = 0.0f;
+  g_unk009cac94[0] = 0.0f;
+  g_unk009cacb0[1] = 0.0f;
+  g_unk009caca8[1] = 0.0f;
+  g_unk009cacdc[1] = 0.0f;
+  g_unk009cac94[1] = 0.0f;
   for (i32 i = 0; i < 4; i++) {
     g_unk009c9734[i] = qrand();
     g_unk009c973c[i] = 0.0f;

@@ -2670,31 +2670,31 @@ extern u32 *g_unk029dcc28;
 extern void *g_unk029dcc2c;
 extern "C" void NuVpSubmit(const void *viewport);
 
-// STUB: LEGOBATMAN 0x006f4a80
-void FUN_006f4a80(Unk006f4a80Tex *color, Unk006f4a80Tex *depth, u32 level) {
+// Also inlined into NuPostFilter::blurSM1.
+static __forceinline void SetTargets6f4a80(Unk006f4a80Tex *color,
+                                           Unk006f4a80Tex *depth, u32 level) {
   Unk006f4a80Core *core = (Unk006f4a80Core *)&g_d3dCoreGrab;
-  void *zero = 0;
   if (color) {
     color->f30 = g_unkadf68c;
-    g_unk029dddd0.Set(color, level, (char)(u32)zero);
-    core->FUN_0052d130(&g_unk029dddd0, (i32)zero);
+    g_unk029dddd0.Set(color, level, 0);
+    core->FUN_0052d130(&g_unk029dddd0, 0);
   } else {
-    core->FUN_0052d130(zero, (i32)zero);
+    core->FUN_0052d130(0, 0);
   }
   if (depth) {
     if (depth->kind == 2) {
       core->FUN_0052b020();
     } else {
-      g_unk029ddd94.Set(depth, level, (char)(u32)zero);
+      g_unk029ddd94.Set(depth, level, 0);
       core->SetDepthSurfaceFrom(&g_unk029ddd94);
     }
   } else {
-    core->SetDepthSurfaceFrom(zero);
+    core->SetDepthSurfaceFrom(0);
   }
   if (g_unk029dcc24 != 4) {
-    core->FUN_0052d130(zero, 1);
-    core->FUN_0052d130(zero, 2);
-    core->FUN_0052d130(zero, 3);
+    core->FUN_0052d130(0, 1);
+    core->FUN_0052d130(0, 2);
+    core->FUN_0052d130(0, 3);
   }
   g_unk029dcc28 = (u32 *)color;
   g_unk029dcc2c = depth;
@@ -2711,6 +2711,11 @@ void FUN_006f4a80(Unk006f4a80Tex *color, Unk006f4a80Tex *depth, u32 level) {
     NuVpSubmit(&g_nutex_viewport);
   }
   g_unk029dcc24 = 4;
+}
+
+// STUB: LEGOBATMAN 0x006f4a80
+void FUN_006f4a80(Unk006f4a80Tex *color, Unk006f4a80Tex *depth, u32 level) {
+  SetTargets6f4a80(color, depth, level);
 }
 
 // STUB: LEGOBATMAN 0x006f4b90
@@ -4291,18 +4296,6 @@ void FUN_006f6f50(u32 a, u32 b) {
   g_unk029dcc0c = t;
 }
 
-// FUNCTION: LEGOBATMAN 0x006f7a40
-NuMainFilter::NuMainFilter() {
-  if (!g_unk0094c0bb)
-    program_scale = 0.25f;
-}
-
-// FUNCTION: LEGOBATMAN 0x006f7ab0
-bool NuMainFilterGen::isEnabled() { return active_filter_count != 0; }
-
-// STUB: LEGOBATMAN 0x006f7ac0
-NuMainFilter::~NuMainFilter() {}
-
 struct nushaderprogram_s;
 
 struct NuPostFilter {
@@ -4342,6 +4335,208 @@ static __forceinline void SetStageAddress6f87d0(StageTexView *texture, u32 u,
   ((Unk6f87d0Sampler *)&texture->flags)->address_u = u;
   ((Unk6f87d0AddressV *)&texture->flags)->address_v = v;
 }
+
+// PCGraphicsBindStageTexture (0x006f3b10) as the blur inlines it.
+static __forceinline void BindStage6f7080(u32 stage, StageTexView *texture) {
+  const u32 *tuple = &texture->flags;
+  if ((u32)PCDeviceSamplerInvalidation[stage][0] != tuple[0] ||
+      (u32)PCDeviceSamplerInvalidation[stage][1] != tuple[1]) {
+    PCGraphicsSetSamplerTuple(stage, tuple);
+  }
+  PCDeviceSetTexture(stage, texture->resource);
+}
+
+static __forceinline void BindStageChecked6f7080(u32 stage,
+                                                 StageTexView *texture) {
+  if (texture != 0) {
+    BindStage6f7080(stage, texture);
+  } else {
+    PCDeviceSetTexture(stage, 0);
+  }
+}
+
+// FUN_006e7020 as the blur's loop inlines it.
+static __forceinline void BindPrograms6f7080(void **pair) {
+  if (pair) {
+    if (g_nutex_029dcbec != pair[0]) {
+      PCDeviceSetVertexShader(pair[0]);
+      g_nutex_029dcbec = pair[0];
+    }
+    if (g_nutex_029dcbf0 != pair[1]) {
+      PCDeviceSetPixelShader(pair[1]);
+      g_nutex_029dcbf0 = pair[1];
+    }
+  } else {
+    PCDeviceSetVertexShader(0);
+    PCDeviceSetPixelShader(0);
+    g_nutex_029dcbec = 0;
+    g_nutex_029dcbf0 = 0;
+  }
+}
+
+static __forceinline void SetViewport6f7080(u32 x, u32 y, u32 width,
+                                            u32 height) {
+  g_nutex_viewport.MinZ = 0.0f;
+  g_nutex_viewport.MaxZ = 1.0f;
+  g_nutex_viewport.X = x;
+  g_nutex_viewport.Y = y;
+  g_nutex_viewport.Width = width;
+  g_nutex_viewport.Height = height;
+  NuVpSubmit(&g_nutex_viewport);
+}
+
+// GLOBAL: LEGOBATMAN 0x029f3e5c
+extern nueffecttex_s *g_unk029f3e5c; // the blur's work texture
+// GLOBAL: LEGOBATMAN 0x029dcbfc
+extern void **g_unk029dcbfc; // program that clears the work texture's border
+// GLOBAL: LEGOBATMAN 0x009a2290
+extern f32 g_unk009a2290;
+// GLOBAL: LEGOBATMAN 0x009a2294
+extern f32 g_unk009a2294;
+
+// STUB: LEGOBATMAN 0x006f7080
+void NuPostFilter::blurSM1(nueffecttex_s *src, i32 src_level,
+                           nueffecttex_s *dst, i32 dst_level, i32 a, i32 b,
+                           bool c, f32 scale, nushaderprogram_s *program) {
+  f32 weights[4] = {0.25f, 0.25f, 0.25f, 0.25f};
+  f32 radius = (f32)ceil((f64)scale);
+  i32 guard = (i32)radius * 3;
+  i32 work_width = ((Unk006f4a80Tex *)g_unk029f3e5c)->width;
+  i32 work_height = ((Unk006f4a80Tex *)g_unk029f3e5c)->height;
+  FUN_006e7020((void **)program);
+  for (i32 lod = 0; lod < b; ++lod) {
+    nueffecttex_s *input;
+    i32 input_lod;
+    if (lod == 0) {
+      input = src;
+      input_lod = src_level;
+    } else if (c) {
+      input = dst;
+      input_lod = dst_level + lod - 1;
+    } else {
+      input = dst + dst_level + lod - 1;
+      input_lod = 0;
+    }
+    nueffecttex_s *output;
+    i32 output_lod;
+    if (c) {
+      output = dst;
+      output_lod = dst_level + lod;
+    } else {
+      output = dst + dst_level + lod;
+      output_lod = 0;
+    }
+    for (i32 pass = 0; pass < a; ++pass) {
+      i32 width =
+          ((u32)((Unk006f4a80Tex *)input)->width >> (u16)input_lod) & ~1;
+      i32 height =
+          ((u32)((Unk006f4a80Tex *)input)->height >> (u16)input_lod) & ~1;
+      i32 output_width =
+          ((u32)((Unk006f4a80Tex *)output)->width >> (u16)output_lod) & ~1;
+      i32 output_height =
+          ((u32)((Unk006f4a80Tex *)output)->height >> (u16)output_lod) & ~1;
+      f32 dx = scale / (f32)width;
+      f32 dy = scale / (f32)height;
+      __declspec(align(16)) NUVEC4 horizontal[4];
+      __declspec(align(16)) NUVEC4 vertical[4];
+      horizontal[0].z = 0.0f;
+      horizontal[0].w = 0.0f;
+      horizontal[1].z = 0.0f;
+      horizontal[1].w = 0.0f;
+      horizontal[2].z = 0.0f;
+      horizontal[2].w = 0.0f;
+      horizontal[3].z = 0.0f;
+      horizontal[3].w = 0.0f;
+      vertical[0].z = 0.0f;
+      vertical[0].w = 0.0f;
+      vertical[1].z = 0.0f;
+      vertical[1].w = 0.0f;
+      vertical[2].z = 0.0f;
+      vertical[2].w = 0.0f;
+      vertical[3].z = 0.0f;
+      vertical[3].w = 0.0f;
+      horizontal[0].x = dx * -0.5;
+      horizontal[0].y = dy;
+      vertical[0].x = dx * 0.5;
+      vertical[0].y = dy;
+      horizontal[1].x = dx;
+      horizontal[1].y = dy * 0.5;
+      vertical[1].x = dx;
+      vertical[1].y = dy * -0.5;
+      horizontal[2].x = dx * 0.5;
+      horizontal[2].y = dy * -1.0;
+      vertical[2].x = dx * -0.5;
+      vertical[2].y = dy * -1.0;
+      horizontal[3].x = dx * -1.0;
+      horizontal[3].y = dy * 0.5;
+      vertical[3].x = dx * -1.0;
+      vertical[3].y = dy * -0.5;
+      f32 bias[4] = {1.0f, 1.0f, g_unk009a2294 / (f32)width,
+                     g_unk009a2294 / (f32)height};
+      f32 output_bias[4] = {(f32)output_width / (f32)work_width,
+                            (f32)output_height / (f32)work_height,
+                            g_unk009a2290 / (f32)work_width,
+                            g_unk009a2290 / (f32)work_height};
+      SetTargets6f4a80((Unk006f4a80Tex *)g_unk029f3e5c, 0, 0);
+      PCDeviceSetVertexShaderConstantsF(0, &horizontal[0].x, 4);
+      PCDeviceSetVertexShaderConstantsF(4, bias, 1);
+      PCDeviceSetPixelShaderConstantsF(0, weights, 1);
+      StageTexView *in = (StageTexView *)input;
+      u32 level = input_lod & 15;
+      in->flags = (((in->flags & 0xfca5dbf0) | level) & 0xffffff0f) |
+                  (level << 4) | 0xa41b00;
+      BindStage6f7080(0, in);
+      BindStage6f7080(1, in);
+      BindStage6f7080(2, in);
+      BindStage6f7080(3, in);
+      g_d3dCoreGrab.FUN_0052b200();
+      BindPrograms6f7080(g_unk029dcbfc);
+      BindStage6f7080(0, in);
+      if (output_height < work_height) {
+        f32 edge[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+        PCDeviceSetVertexShaderConstantsF(0, edge, 1);
+        SetViewport6f7080(0, output_height, output_width, guard);
+        g_d3dCoreGrab.FUN_0052b200();
+      }
+      if (output_width < work_width) {
+        f32 edge[4] = {0.0f, 1.0f, 1.0f, 0.0f};
+        SetViewport6f7080(output_width, 0, guard, output_height);
+        PCDeviceSetVertexShaderConstantsF(0, edge, 1);
+        g_d3dCoreGrab.FUN_0052b200();
+      }
+      SetTargets6f4a80((Unk006f4a80Tex *)output, 0, output_lod);
+      BindPrograms6f7080((void **)program);
+      PCDeviceSetVertexShaderConstantsF(0, &vertical[0].x, 4);
+      PCDeviceSetVertexShaderConstantsF(4, output_bias, 1);
+      PCDeviceSetPixelShaderConstantsF(0, weights, 1);
+      StageTexView *out = (StageTexView *)output;
+      u32 out_level = output_lod & 15;
+      out->flags = (((out->flags & 0xfca5dbf0) | out_level) & 0xffffff0f) |
+                   (out_level << 4) | 0xa41b00;
+      SetStageAddress6f87d0((StageTexView *)g_unk029f3e5c, 3, 3);
+      SetStageFilter6f87d0((StageTexView *)g_unk029f3e5c, 2, 2);
+      BindStageChecked6f7080(0, (StageTexView *)g_unk029f3e5c);
+      BindStageChecked6f7080(1, (StageTexView *)g_unk029f3e5c);
+      BindStageChecked6f7080(2, (StageTexView *)g_unk029f3e5c);
+      BindStageChecked6f7080(3, (StageTexView *)g_unk029f3e5c);
+      g_d3dCoreGrab.FUN_0052b200();
+      input = output;
+      input_lod = output_lod;
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x006f7a40
+NuMainFilter::NuMainFilter() {
+  if (!g_unk0094c0bb)
+    program_scale = 0.25f;
+}
+
+// FUNCTION: LEGOBATMAN 0x006f7ab0
+bool NuMainFilterGen::isEnabled() { return active_filter_count != 0; }
+
+// STUB: LEGOBATMAN 0x006f7ac0
+NuMainFilter::~NuMainFilter() {}
 
 struct Unk6f87d0Sampler3 {
   u32 low : 17;
