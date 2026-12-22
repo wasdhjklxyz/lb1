@@ -2671,9 +2671,7 @@ i32 Action_SetPath(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
 i32 NuRand(void *seed);
 int sprintf(char *buf, const char *fmt, ...);
 
-// STUB: LEGOBATMAN 0x00457460
-// one diff: orig loads argc into eax for the loop-entry test (mov eax, argc;
-// cmp eax, esi), ours compares memory directly. Same as Action_SetPath.
+// FUNCTION: LEGOBATMAN 0x00457460
 i32 Action_SetDoomedEscapeLocator(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                                   AIPACKET_s *packet, char **args, int argc,
                                   int flags, f32 time) {
@@ -2687,37 +2685,39 @@ i32 Action_SetDoomedEscapeLocator(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   if (flags) {
     if (packet && packet->pd0 && packet->pd0->obj)
       obj = packet->pd0->obj;
-    for (i32 i = 0; i < argc; i++) {
-      if ((s = NuStrIStr(args[i], "character=")))
-        obj = GetNamedGameObjectInl(sys, s + 10);
-      else if ((s = NuStrIStr(args[i], "name")))
-        name = s + 5;
-      else if (NuStrIStr(args[i], "personal"))
-        personal = 1;
-      else if (NuStrIStr(args[i], "indexed"))
-        indexed = 1;
-      else if (NuStrIStr(args[i], "take_damage"))
-        take_damage = 1;
-      else if ((s = NuStrIStr(args[i], "random")))
-        random_count = (i32)AIParamToFloat(process, s + 9);
-    }
-    if (obj) {
-      obj->doomed_take_damage = 0;
-      obj->doomed_escape_locator = 0;
-      if (name) {
-        char locator_name[64];
-        if (indexed && obj->b24c != -1)
-          sprintf(locator_name, "%s_%d", name, obj->b24c);
-        else if (personal && obj->p54 != 0)
-          sprintf(locator_name, "%s_%s", name, obj->p54->file);
-        else if (random_count != 0)
-          sprintf(locator_name, "%s_%d", name, NuRand(0) % random_count);
-        else
-          sprintf(locator_name, name);
-        obj->doomed_escape_locator = AIPathFindLocator(sys, locator_name);
-        if (obj->doomed_escape_locator)
-          obj->doomed_take_damage = take_damage;
+    if (argc > 0) {
+      for (i32 i = 0; i < argc; i++) {
+        if ((s = NuStrIStr(args[i], "character=")))
+          obj = GetNamedGameObjectInl(sys, s + 10);
+        else if ((s = NuStrIStr(args[i], "name")))
+          name = s + 5;
+        else if (NuStrIStr(args[i], "personal"))
+          personal = 1;
+        else if (NuStrIStr(args[i], "indexed"))
+          indexed = 1;
+        else if (NuStrIStr(args[i], "take_damage"))
+          take_damage = 1;
+        else if ((s = NuStrIStr(args[i], "random")))
+          random_count = (i32)AIParamToFloat(process, s + 9);
       }
+    }
+    if (!obj)
+      return 1;
+    obj->doomed_take_damage = 0;
+    obj->doomed_escape_locator = 0;
+    if (name) {
+      char locator_name[64];
+      if (indexed && obj->b24c != -1)
+        sprintf(locator_name, "%s_%d", name, obj->b24c);
+      else if (personal && obj->p54 != 0)
+        sprintf(locator_name, "%s_%s", name, obj->p54->file);
+      else if (random_count != 0)
+        sprintf(locator_name, "%s_%d", name, NuRand(0) % random_count);
+      else
+        sprintf(locator_name, name);
+      obj->doomed_escape_locator = AIPathFindLocator(sys, locator_name);
+      if (obj->doomed_escape_locator)
+        obj->doomed_take_damage = take_damage;
     }
   }
   return 1;
@@ -3385,7 +3385,7 @@ i32 Action_GameFollowPlayer(AISYS_s *sys, AISCRIPTPROCESS_s *processor_,
 
 i32 NuAngAdd(i32 a, i32 b);
 
-// STUB: LEGOBATMAN 0x004691f0
+// FUNCTION: LEGOBATMAN 0x004691f0
 i32 Action_MoveForward(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
                        AIPACKET_s *packet, char **params, i32 count,
                        i32 first_time, f32 elapsed) {
@@ -3397,63 +3397,61 @@ i32 Action_MoveForward(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
   i32 index;
   char *value;
   nuvec_s destination;
-  if (player != NULL) {
-    if (packet != NULL && packet->pd0 != NULL && packet->pd0->obj != NULL) {
-      object = packet->pd0->obj;
-      if (first_time != 0) {
+  if ((player != NULL) &&
+      (packet != NULL && packet->pd0 != NULL && packet->pd0->obj != NULL)) {
+    object = packet->pd0->obj;
+    if (first_time != 0) {
+      *(f32 *)((u8 *)processor + 0x70) = (f32) * (u16 *)((u8 *)object + 0x246);
+      turn = 0;
+      for (index = 0; index < count; index++) {
+        if (AIActionParseSpeedFn != NULL &&
+            AIActionParseSpeedFn(params[index], &packet->goal_speed_mode) !=
+                0) {
+          continue;
+        }
+        value = NuStrIStr(params[index], "min_turn");
+        if (value != NULL) {
+          minimum_turn = (i32)((i32)AIParamToFloat(processor, value + 9) *
+                               (f64)(65536.0f / 360.0f));
+          continue;
+        }
+        value = NuStrIStr(params[index], "max_turn");
+        if (value != NULL) {
+          maximum_turn = (i32)((i32)AIParamToFloat(processor, value + 9) *
+                               (f64)(65536.0f / 360.0f));
+          continue;
+        }
+        if (NuStrIStr(params[index], "rand_turn_dir") != NULL) {
+          random_direction = 1;
+          continue;
+        }
+        value = NuStrIStr(params[index], "turn");
+        if (value != NULL) {
+          turn = (i32)((i32)AIParamToFloat(processor, value + 5) *
+                       (f64)(65536.0f / 360.0f));
+        }
+      }
+      if (maximum_turn != 0) {
+        turn = (i32)((f32)(maximum_turn - minimum_turn) * NuRandFloat()) +
+               minimum_turn;
+      }
+      if (turn != 0) {
+        if (random_direction != 0 && (NuRand(NULL) & 1) != 0) {
+          turn = -turn;
+        }
         *(f32 *)((u8 *)processor + 0x70) =
-            (f32) * (u16 *)((u8 *)object + 0x246);
-        turn = 0;
-        for (index = 0; index < count; index++) {
-          if (AIActionParseSpeedFn != NULL &&
-              AIActionParseSpeedFn(params[index], &packet->goal_speed_mode) !=
-                  0) {
-            continue;
-          }
-          value = NuStrIStr(params[index], "min_turn");
-          if (value != NULL) {
-            minimum_turn = (i32)((i32)AIParamToFloat(processor, value + 9) *
-                                 (f64)(65536.0f / 360.0f));
-            continue;
-          }
-          value = NuStrIStr(params[index], "max_turn");
-          if (value != NULL) {
-            maximum_turn = (i32)((i32)AIParamToFloat(processor, value + 9) *
-                                 (f64)(65536.0f / 360.0f));
-            continue;
-          }
-          if (NuStrIStr(params[index], "rand_turn_dir") != NULL) {
-            random_direction = 1;
-            continue;
-          }
-          value = NuStrIStr(params[index], "turn");
-          if (value != NULL) {
-            turn = (i32)((i32)AIParamToFloat(processor, value + 5) *
-                         (f64)(65536.0f / 360.0f));
-          }
-        }
-        if (maximum_turn != 0) {
-          turn = (i32)((f32)(maximum_turn - minimum_turn) * NuRandFloat()) +
-                 minimum_turn;
-        }
-        if (turn != 0) {
-          if (random_direction != 0 && (NuRand(NULL) & 1) != 0) {
-            turn = -turn;
-          }
-          *(f32 *)((u8 *)processor + 0x70) =
-              (f32)NuAngAdd((i32) * (f32 *)((u8 *)processor + 0x70), turn);
-        }
+            (f32)NuAngAdd((i32) * (f32 *)((u8 *)processor + 0x70), turn);
       }
-      if ((*((u8 *)packet + 0x166) & 1) != 0) {
-        destination.x = 0.0f;
-        destination.y = 0.0f;
-        destination.z = 10.0f;
-        NuVecRotateY(&destination, &destination,
-                     (i32) * (f32 *)((u8 *)processor + 0x70));
-        NuVecAdd(&destination, &destination, (nuvec_s *)((u8 *)object + 0x5c));
-        AIMoveInstruction(packet, &destination, 0.0f,
-                          (AIPATHINFO *)((u8 *)packet + 0x158), 1, 0.01f);
-      }
+    }
+    if ((*((u8 *)packet + 0x166) & 1) != 0) {
+      destination.x = 0.0f;
+      destination.y = 0.0f;
+      destination.z = 10.0f;
+      NuVecRotateY(&destination, &destination,
+                   (i32) * (f32 *)((u8 *)processor + 0x70));
+      NuVecAdd(&destination, &destination, (nuvec_s *)((u8 *)object + 0x5c));
+      AIMoveInstruction(packet, &destination, 0.0f,
+                        (AIPATHINFO *)((u8 *)packet + 0x158), 1, 0.01f);
     }
   }
   return 0;
@@ -4212,9 +4210,7 @@ done:
   return 1;
 }
 
-// STUB: LEGOBATMAN 0x0046e4e0
-// Only diff: explode/targettable land in swapped stack slots (any
-// declaration order).
+// FUNCTION: LEGOBATMAN 0x0046e4e0
 i32 Action_ThrowDetonator(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                           AIPACKET_s *packet, char **params, i32 param_count,
                           i32 first_time, f32 dt) {
@@ -4255,9 +4251,9 @@ i32 Action_ThrowDetonator(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   else if (blowup != NULL)
     obj->blowup_target = blowup;
   obj->b9e1 = 0;
-  if (explode)
-    obj->b9e1 = 1;
   if (targettable)
+    obj->b9e1 = 1;
+  if (explode)
     obj->b9e1 |= 2;
   if (obj->b9db == 6) {
     FastWeaponIn(obj, 0);
@@ -11112,7 +11108,7 @@ extern const f64 g_unk008510a8;
 void ReleaseTakeOver(GameObject_s *obj, i32 a);
 void TakeOverGameObject(GameObject_s *obj, GameObject_s *target, i32 a, i32 b);
 
-// STUB: LEGOBATMAN 0x00475500
+// FUNCTION: LEGOBATMAN 0x00475500
 i32 Unk00475500(i32 a, i32 b, AIPACKET_s *packet) {
   GameObject_s *obj;
   f32 radius;
@@ -11149,9 +11145,11 @@ i32 Unk00475500(i32 a, i32 b, AIPACKET_s *packet) {
           }
         } else {
           ReleaseTakeOver(obj, 1);
+          return 0;
         }
       }
     }
+    return 0;
   }
   return 0;
 }
