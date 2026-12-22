@@ -285,21 +285,14 @@ ok:
   return 1;
 }
 
-// STUB: LEGOBATMAN 0x00672310
+// FUNCTION: LEGOBATMAN 0x00672310
 u32 Unk672310View::Mask(u16 *idx, i32 sel, i32 unused, i32 mode) {
   u32 r = 0;
-  u8 *id = inner->ids;
-  char **t = inner->tbl;
-  for (i32 i = 0; i < 11; i++, id++, t++) {
-    if (*id != 0xff && !((*t)[idx[i] * 0x2c + 0x12] & 0x40)) {
-      if (mode == 0) {
-        if (i != sel) {
-          r |= 1 << *id;
-        }
-      } else if (mode == 1) {
-        if (i == sel) {
-          r |= 1 << *id;
-        }
+  for (i32 i = 0; i < 11; i++) {
+    if (inner->ids[i] != 0xff &&
+        !(inner->tbl[i][idx[i] * 0x2c + 0x12] & 0x40)) {
+      if ((mode == 0 && i != sel) || (mode == 1 && i == sel)) {
+        r |= 1 << inner->ids[i];
       }
     }
   }
@@ -356,15 +349,13 @@ i32 Unk6723e0View::Select(i32 arg) {
   if (p1 && (q->flags1fc & 0x80)) {
     return arg;
   }
-  if (p1) {
-    v = f7c;
-    if ((v && arg == 1) || (!v && arg == 0)) {
+  if (p1 > 0) {
+    if ((f7c && arg == 1) || (!f7c && arg == 0)) {
       return 0;
     }
   }
-  if (q->flags1fc & 0x80) {
-    v = f7c;
-    if ((v && arg == 0) || (!v && arg == 1)) {
+  if (Player[1]->Bit7()) {
+    if ((f7c && arg == 0) || (!f7c && arg == 1)) {
       return 1;
     }
   }
@@ -841,30 +832,27 @@ i32 Cls00672e50::Fn(i32 start, i32 cat, i32 step) {
   return start;
 }
 
-// STUB: LEGOBATMAN 0x00672ed0
+// FUNCTION: LEGOBATMAN 0x00672ed0
 i32 Cls00672ed0::Fn(i32 x) {
   Ent00672ed0 *e = FUN_0060ff90(x, 0);
   i32 v = -1;
-  if (e->b3a != 0) {
-    Rec00672ed0 *r = &p4->t2c[e->w0];
-    if (!(r->f12 & 0x20) && !(p4->t34[e->w4].f12 & 1)) {
-      v = r->s6;
-      if (v == -1) {
-        v = r->s4;
-      }
+  if (e->b3a != 0 && !(p4->t2c[e->w0].f12 & 0x20) &&
+      !(p4->t34[e->w4].f12 & 1)) {
+    v = p4->t2c[e->w0].s6;
+    if (v == -1) {
+      v = p4->t2c[e->w0].s4;
     }
   }
   if (v == -1) {
-    Rec00672ed0 *q = &p4->t30[e->w2];
-    v = q->s6;
+    v = p4->t30[e->w2].s6;
     if (v == -1) {
-      v = q->s4;
-      if (v == -1) {
-        return g_unk009631b8;
-      }
+      v = p4->t30[e->w2].s4;
     }
   }
-  return CDataList[v].s16;
+  if (v != -1) {
+    return CDataList[v].s16;
+  }
+  return g_unk009631b8;
 }
 
 #include <stdlib.h>
