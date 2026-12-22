@@ -491,7 +491,10 @@ enum MenuItemType {
   MENUITEM_EXIT
 };
 
+struct Unk672870Vec;
+
 struct CustomiserInternal {
+  void FUN_00672980(Unk672870Vec *pos, f32 value, i32 count);
   static char *__stdcall MenuGetItemName(MenuItemType type);
   i32 FindSetFromName(char *name);
 };
@@ -590,7 +593,7 @@ void *AddGameMessage(char *text, nuvec_s *position, float scale,
 extern char *g_unk00936e6c;
 
 // STUB: LEGOBATMAN 0x00672980
-void __stdcall FUN_00672980(Unk672870Vec *pos, f32 value, i32 count) {
+void CustomiserInternal::FUN_00672980(Unk672870Vec *pos, f32 value, i32 count) {
   if (count <= 10) {
     Unk672870Al fwd, right, up;
     FUN_00672870(pos, (Unk672870Vec *)&fwd, (Unk672870Vec *)&right,
@@ -1299,61 +1302,45 @@ void Cls00673be0::Fn(i32 a) {
     return;
   }
   ((Cls00672540 *)this)->Fn(a);
-  i32 n = 0;
-  for (i32 k = 0; k < 16; k++) {
-    n += f80[k];
-  }
-  f32 p0[3];
-  p0[0] = ((f32 *)&g_unk00acae30[a])[0];
-  p0[1] = ((f32 *)&g_unk00acae30[a])[1];
-  p0[2] = ((f32 *)&g_unk00acae30[a])[2];
-  f32 camx = *(f32 *)(GameCam + 0x11c);
-  f32 camz = *(f32 *)(GameCam + 0x124);
-  f32 ang =
-      (f32)(NuAtan2(camx - p0[0], camz - p0[2]) * 180.0 / 3.1415927410125732);
+  i32 n = ((Unk6723b0View *)this)->Sum();
+  Unk672870Al p0;
+  Unk672870Al pos;
+  f32 *src = (f32 *)&g_unk00acae30[a];
+  p0.x = src[0];
+  p0.y = src[1];
+  p0.z = src[2];
+  pos.x = *(f32 *)(GameCam + 0x11c);
+  pos.z = *(f32 *)(GameCam + 0x124);
+  Unk672870Al dir;
+  dir.x = pos.x - p0.x;
+  dir.z = pos.z - p0.z;
+  f32 ang = (f32)(NuAtan2(dir.x, dir.z) * 180.0 / 3.1415927410125732);
   f32 base = (f32)(ang + f64[a] * 360.0 / n);
-  if (n <= 0) {
-    return;
-  }
-  i32 a1 = (i32)(base * 182.04444885253906);
-  i32 a2 = (i32)(ang * -182.04444885253906);
-  f32 y = (f32)(p0[1] + 0.2f);
-  i32 acc = 0;
   for (i32 j = 0; j < n; j++) {
-    i32 ang1 = a1 - acc / n;
-    f32 pos[3];
-    pos[0] = p0[0] + (f32)(NuSinApprox(ang1) * 0.225f);
-    pos[2] = p0[2] + (f32)(NuSinApprox(ang1 + 0x4000) * 0.225f);
-    pos[1] = y;
-    i32 idx = 0;
-    i32 seen = 0;
-    for (; idx < 16; idx++) {
-      if (f80[idx] != 0) {
-        if (seen == j) {
-          break;
-        }
-        seen++;
-      }
-    }
-    i32 d = -(a2 + ang1) & 0xffff;
+    i32 ang1 = (i32)(base * 182.04444885253906) - j * 0x10000 / n;
+    pos.x = NuSinApprox(ang1) * 0.225f;
+    pos.z = NuSinApprox(ang1 + 0x4000) * 0.225f;
+    pos.x = p0.x + pos.x;
+    pos.y = p0.y + 0.2f;
+    pos.z = p0.z + pos.z;
+    i32 idx = ((Unk6723b0View *)this)->FindNth(j);
+    i32 d = -((i32)(ang * -182.04444885253906) + ang1) & 0xffff;
     if (d >= 0x8000) {
       d -= 0x10000;
     }
-    f32 t = (f32)(d * 1.52587890625e-05 * 8.0 + 0.5);
-    if (t < 0.0f) {
-      t = 0.0f;
-    } else if (t > 1.0f) {
-      t = 1.0f;
-    }
-    f32 w = NuFabs(NuSinApprox(0x4000 - (i32)(t * -32768.0)));
-    f32 s = (f32)((1.0f - w) * 0.7f + 0.8f);
-    ((Cls00673420 *)this)
-        ->MenuDrawItem((nuvec_s *)pos, (f32)(s * 0.16f), idx, a);
+    f32 t = d * (1.0f / 65536.0f);
+    t = t * 8.0f;
+    t = t + 0.5f;
+    t = !(t > 0.0f) ? 0.0f : t < 1.0f ? t : 1.0f;
+    f32 w = NuFabs(NuSinApprox(0x4000 - (i32)(t * -32768.0f)));
+    f32 s = 1.0f - w;
+    s = s * 0.7f + 0.8f;
+    ((Cls00673420 *)this)->MenuDrawItem((nuvec_s *)&pos, s * 0.16f, idx, a);
     if (((Unk672520View *)this)->Get(a) == idx &&
         Customiser_GetSlotState_00610300(a) == 0) {
-      FUN_00672980((Unk672870Vec *)pos, (f32)(s * 0.034f), idx);
+      ((CustomiserInternal *)this)
+          ->FUN_00672980((Unk672870Vec *)&pos, s * 0.034f, idx);
     }
-    acc += 0x10000;
   }
 }
 
