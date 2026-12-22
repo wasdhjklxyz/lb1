@@ -671,8 +671,7 @@ void FUN_00609a00(void *world_ptr, void *block_ptr, i32 excluded,
                   nuvec_s *delta);
 
 // STUB: LEGOBATMAN 0x00609cc0
-// Logic matches; the matrix translation write keeps a pointer (add eax, 0x30)
-// in the original and the tail merges its stack cleanup differently. See
+// Only the operand load order of the translation's y add differs. See
 // brain/fn/00609cc0.md.
 void FUN_00609cc0(void *world_ptr, void *block_ptr, i32 index,
                   nuvec_s *velocity) {
@@ -687,12 +686,12 @@ void FUN_00609cc0(void *world_ptr, void *block_ptr, i32 index,
   block->position->z += delta.z;
   NuSpecialUpdate(&block->special);
   for (j = 0; j < block->num_parts; ++j) {
-    NUMTX *matrix = NuSpecialGetInstanceMtx(&block->parts[j]);
+    nuvec_s *translation =
+        (nuvec_s *)&NuSpecialGetInstanceMtx(&block->parts[j])->m30;
     nuvec_s position = *block->position;
-    matrix->m30 = block->origins[j].x + position.x;
-    f32 *m = &matrix->m30;
-    m[1] = block->origins[j].y + position.y;
-    m[2] = block->origins[j].z + position.z;
+    translation->x = block->origins[j].x + position.x;
+    translation->y = block->origins[j].y + position.y;
+    translation->z = block->origins[j].z + position.z;
     NuSpecialUpdate(&block->parts[j]);
   }
   if (FUN_006096c0(world_ptr, block_ptr, index, &block->supporting_block) !=
@@ -719,10 +718,9 @@ void FUN_00609cc0(void *world_ptr, void *block_ptr, i32 index,
       PUSHBLOCK *other = hit;
       block->settled_height = other->position->y + other->bounds.max.y;
       block->flags |= 0x800u;
-      NuSpecialUpdate(&block->special);
-      return;
+    } else {
+      FUN_00609a00(world_ptr, block_ptr, index, &delta);
     }
-    FUN_00609a00(world_ptr, block_ptr, index, &delta);
     NuSpecialUpdate(&block->special);
   }
 }
