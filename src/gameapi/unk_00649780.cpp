@@ -782,7 +782,7 @@ extern f32 g_unk00851120;
 // non-input (auto-walk) variant that releases the rope when blocked.
 static i32 FUN_0064aed0(char *o, i32 flag) {
   i32 ret = 1;
-  if ((*(f32 *)(*(char **)(o + 0x112c) + 0x28) <= 0.0f &&
+  if ((!(*(f32 *)(*(char **)(o + 0x112c) + 0x28) > 0.0f) &&
        !(*(TIGHTROPE **)(o + 0x9bc))->steep) ||
       (g_unk00961a7c != -1 && *(i16 *)(o + 0x9d0) == g_unk00961a7c)) {
     if (flag == 0 && !(*(TIGHTROPE **)(o + 0x9bc))->steep) {
@@ -794,7 +794,6 @@ static i32 FUN_0064aed0(char *o, i32 flag) {
     f32 *pos = (f32 *)(o + 0x958);
     f32 input;
     f32 mul;
-    i16 angle;
     nuvec_s step;
     if ((*(TIGHTROPE **)(o + 0x9bc))->steep) {
       step = (*(TIGHTROPE **)(o + 0x9bc))->dir;
@@ -810,10 +809,10 @@ static i32 FUN_0064aed0(char *o, i32 flag) {
     }
     f32 sine = NuSinApprox(g_unk00966a80 * 0x10000 / 0x168 + 0x4000);
     if (input > sine && g_unk00961a84 != -1) {
-      angle = (*(TIGHTROPE **)(o + 0x9bc))->angle;
+      *(u16 *)(o + 0x5a) = (*(TIGHTROPE **)(o + 0x9bc))->angle;
       mul = 1.0f;
     } else if (input < -sine && g_unk00961a84 != -1) {
-      angle = (*(TIGHTROPE **)(o + 0x9bc))->angle + 0x8000;
+      *(u16 *)(o + 0x5a) = (*(TIGHTROPE **)(o + 0x9bc))->angle + 0x8000;
       mul = -1.0f;
     } else {
       if (flag == 0 && !(*(TIGHTROPE **)(o + 0x9bc))->steep) {
@@ -821,12 +820,12 @@ static i32 FUN_0064aed0(char *o, i32 flag) {
       }
       return 1;
     }
-    *(i16 *)(o + 0x5a) = angle;
     f32 speed;
     if (flag == 0) {
       if (!(*(TIGHTROPE **)(o + 0x9bc))->steep) {
         *(i16 *)(o + 0x9d0) = g_unk00961a84;
-        speed = AnimSpeedZ(*(CHARACTERMODEL_s **)(o + 0x50), g_unk00961a84);
+        speed =
+            AnimSpeedZ(*(CHARACTERMODEL_s **)(o + 0x50), *(i16 *)(o + 0x9d0));
       } else {
         speed = g_unk00851120;
       }
@@ -847,7 +846,7 @@ static i32 FUN_0064aed0(char *o, i32 flag) {
     } else if (ret == 0) {
       TightRope_Release((GameObject_s *)o);
       *(u32 *)(o + 0x1310) |= 0x1000000;
-      i16 saved = *(i16 *)(o + 0x9d0);
+      i32 saved = *(i16 *)(o + 0x9d0);
       *(u8 *)(o + 0x9db) = 0xff;
       Unk005cf920(o);
       *(u32 *)(o + 0x9e4) &= 0xffff7fff;
