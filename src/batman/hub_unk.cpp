@@ -164,7 +164,8 @@ nuvec_s *Unk_00492c00(nuvec_s *out, nuvec_s *v, numtx_s *m) {
 // FUNCTION: LEGOBATMAN 0x00492ca0
 void Byte5Setter::Set(char c) { v = c; }
 
-extern i32 g_unk009c9130;
+// GLOBAL: LEGOBATMAN 0x009c9130
+static i32 g_unk009c9130;
 
 struct GAMECAMERA_s;
 extern GAMECAMERA_s *g_unk0095f624;
@@ -1363,7 +1364,7 @@ struct HubAreaInfo95f40 {
   HubPosHolder *holder; // 0x3c
 };
 
-// STUB: LEGOBATMAN 0x00495f40
+// FUNCTION: LEGOBATMAN 0x00495f40
 void Unk_00495f40(HubMkWorld *w) {
   HubAreaEnt *e = (HubAreaEnt *)w->area_entries;
   i32 i;
@@ -1567,12 +1568,6 @@ static i32 Unk_004961e0(i32 idx, HubMkWorld *w) {
     return 1;
   }
   return 0;
-}
-
-// Keeps Unk_004961e0 alive and static until its caller (0x0049c700) is in this
-// file.
-i32 Unk_InlineUser_004961e0(i32 idx, HubMkWorld *w) {
-  return Unk_004961e0(idx, w);
 }
 
 // FUNCTION: LEGOBATMAN 0x004963e0
@@ -3327,8 +3322,6 @@ void HubDrawBonusModeMenu(i32 selected, f32 alpha) {
 extern i16 g_unk009cd6c8;
 // GLOBAL: LEGOBATMAN 0x009cd728
 extern i16 g_unk009cd728;
-// GLOBAL: LEGOBATMAN 0x009c9130
-extern i32 g_unk009c9130;
 
 // FUNCTION: LEGOBATMAN 0x004974c0
 static void Hub_DrawMiniKitPanel(i32 index, f32 phase) {
@@ -3788,7 +3781,268 @@ void FUN_0049b2e0(i32 area, i32 a, i32 b) {
 extern char g_unk009ca3c0[], g_unk009ca3cc[], g_unk009ca3d8[], g_unk009ca3e4[],
     g_unk009ca3f0[], g_unk009ca3fc[], g_unk009ca408[], g_unk009ca414[],
     g_unk009ca420[];
+struct HubMkPiece {
+  nuhspecial_s special;
+  u8 pad8[0x66 - sizeof(nuhspecial_s)];
+  u8 enabled; // 0x66
+  u8 pad67;
+};
+struct MINIKIT {
+  u32 pad0;
+  HubMkPiece *pieces; // 4
+  u8 piece_count;     // 8
+};
+struct HubMiniKit {
+  u8 pad0[0xc];
+  f32 scale;             // 0x0c
+  f32 scale_target;      // 0x10
+  i32 phase_x;           // 0x14
+  i32 rate_x;            // 0x18
+  i32 phase_y;           // 0x1c
+  i32 rate_y;            // 0x20
+  i32 phase_z;           // 0x24
+  i32 rate_z;            // 0x28
+  i32 phase_rotation;    // 0x2c
+  i32 rate_rotation;     // 0x30
+  u16 rotation;          // 0x34
+  u16 rotation_velocity; // 0x36
+  u16 tilt;              // 0x38
+  u16 target_rotation;   // 0x3a
+  u8 displayed_count;    // 0x3c
+  u8 target_count;       // 0x3d
+  u8 pad3e[2];
+  nuvec_s center; // 0x40
+  nuvec_s min;    // 0x4c
+  nuvec_s max;    // 0x58
+  f32 radius;     // 0x64
+  f32 height;     // 0x68
+  f32 offset_x;   // 0x6c
+  f32 offset_z;   // 0x70
+  f32 velocity_x; // 0x74
+  f32 velocity_z; // 0x78
+  f32 glow;       // 0x7c
+};
+struct Unk009c96b4 {
+  u8 pad0[0x28];
+  f32 f28;
+};
+// GLOBAL: LEGOBATMAN 0x009c96b4
+extern Unk009c96b4 *g_unk009c96b4;
+// GLOBAL: LEGOBATMAN 0x00acb6b4
+extern f32 g_unk00acb6b4[2];
+// GLOBAL: LEGOBATMAN 0x00acb6a0
+extern u16 g_unk00acb6a0[2];
+extern u32 g_unk0095f728;
+extern u32 g_unk0095f72c;
+extern u8 HubMissionActive0;
+extern u8 HubMissionActive1;
+extern f32 g_unk00a96024;
+extern "C" int abs(int);
+i32 RotDiff(u16 current, u16 target);
+u16 SeekRot(u16 current, u16 target, f32 rate);
+u16 TurnRot(u16 current, u16 target, i32 rate, i32 *difference);
+f32 SeekValF(f32 current, f32 target, f32 rate);
+void NewRumbleAllPlayers(float strength, float duration, i32 frames, i32);
+void FUN_005c1d80(nuvec_s *position, f32 radius, i32 minimum, i32 maximum,
+                  i32 object_, i32 excluded, i32 excluded_count,
+                  f32 speed_multiplier, i32 flags);
+struct AIANTINODE *AIAntinodeCreateSingleFrame(nuvec_s *position, f32 radius);
 extern i32 AREACOUNT;
+
+// STUB: LEGOBATMAN 0x0049c700
+void Hub_UpdateMiniKits(WORLDINFO_s *wi) {
+  i32 count[72];
+  if (g_unk009c96b4 != 0) {
+    g_unk009c96b4->f28 = 0.0f;
+  }
+  f32 speed = 0.0f;
+  u16 angle = 0;
+  const i32 viewer = GetMenuID() == 0xe;
+  if (viewer && g_unk009c96fc <= 0.0f) {
+    if (g_unk00acb6b4[0] > 0.0f) {
+      if (g_unk00acb6b4[1] > 0.0f) {
+        speed = (g_unk00acb6b4[0] + g_unk00acb6b4[1]) * 0.5;
+        angle = (i32)((f64)RotDiff(g_unk00acb6a0[0], g_unk00acb6a0[1]) * 0.5 +
+                      g_unk00acb6a0[0] + *(i32 *)((u8 *)g_unk0095f624 + 0x1fc));
+      } else {
+        speed = g_unk00acb6b4[0];
+        angle = g_unk00acb6a0[0] + *(i32 *)((u8 *)g_unk0095f624 + 0x1fc);
+      }
+    } else if (g_unk00acb6b4[1] > 0.0f) {
+      speed = g_unk00acb6b4[1];
+      angle = g_unk00acb6a0[1] + *(i32 *)((u8 *)g_unk0095f624 + 0x1fc);
+    }
+  }
+  HubMkWorld *world = (HubMkWorld *)wi;
+  if (world->minikits == 0 || world->area_entries == 0) {
+    return;
+  }
+  if (viewer) {
+    if (g_unk009c96f0 < 1.0f) {
+      g_unk009c96f0 += FRAMETIME * 2.0f;
+      if (g_unk009c96f0 > 1.0f) {
+        g_unk009c96f0 = 1.0f;
+      }
+    }
+  } else {
+    g_unk009c96f0 = 0.0f;
+  }
+  if (g_unk009c96fc > 0.0f) {
+    g_unk009c96fc -= FRAMETIME;
+    if (g_unk009c96fc <= 0.0f) {
+      g_unk009c96f8 = 0.0f;
+    }
+  }
+  PlaySfx("ui_hover_lp", &g_unk0093ea38);
+  HubMiniKit *kit = (HubMiniKit *)world->area_entries;
+  for (i32 i = 0; i < AREACOUNT; i++, kit++) {
+    MINIKIT *pieces = world->minikits[i];
+    if (pieces == 0) {
+      continue;
+    }
+    count[i] = Hub_GetAreaValue(i);
+    if (count[i] > pieces->piece_count) {
+      count[i] = pieces->piece_count;
+    }
+    HUBAREAINFO *info = HubAreaInfo_FindFromAreaIndex(i);
+    const i32 visible = count[i];
+    if (visible == 0xf && info != 0 && *(i32 *)((char *)info + 0x38) != 0) {
+      g_unk00aca594[i * 12 + 2] = 1;
+      if (g_unk009c96b4 != 0) {
+        g_unk009c96b4->f28 = 1.0f;
+      }
+    }
+    i32 selected;
+    f32 target;
+    if (g_unk009c9130 != 0) {
+      selected = g_unk009c96ec;
+      kit->scale = 1.0f;
+    } else {
+      selected = g_unk009c910c;
+      target = kit->scale_target;
+      if (kit->scale == target) {
+        if (i == selected && visible == pieces->piece_count && viewer &&
+            g_unk009c96fc <= 0.0f) {
+          kit->scale_target = 1.0f;
+        } else {
+          kit->scale_target = 0.0f;
+        }
+        target = kit->scale_target;
+      }
+      kit->scale = SeekLinearF(kit->scale, target, (f32)(FRAMETIME / 1.5));
+    }
+    NUVEC target_velocity;
+    target_velocity.x = (0.0f - kit->offset_x) * 5.0;
+    target_velocity.z = (0.0f - kit->offset_z) * 5.0;
+    kit->velocity_x = SeekValF(kit->velocity_x, target_velocity.x, 10.0f);
+    kit->velocity_z = SeekValF(kit->velocity_z, target_velocity.z, 10.0f);
+    const u16 old_rotation = kit->rotation;
+    kit->offset_x += kit->velocity_x * FRAMETIME;
+    kit->offset_z += kit->velocity_z * FRAMETIME;
+    if (i == selected) {
+      if (speed > 0.0f) {
+        kit->target_rotation = TurnRot(kit->target_rotation, angle + 0x8000,
+                                       (u16)(i32)(kit->scale * 32768.0), 0);
+      }
+      kit->target_count = count[i];
+      if (viewer && visible >= pieces->piece_count) {
+        if ((HubMissionActive0 != 0 &&
+             (g_unk00a9638c[0].held & (g_unk0095f728 | g_unk0095f72c)) != 0) ||
+            (HubMissionActive1 != 0 &&
+             (g_unk00a9638c[1].held & (g_unk0095f728 | g_unk0095f72c)) != 0)) {
+          kit->target_count = 1;
+        }
+      }
+    } else if (visible == 0) {
+      kit->target_count = 0;
+      kit->displayed_count = 0;
+    } else {
+      kit->target_count = count[i];
+    }
+    kit->rotation = SeekRot(kit->rotation, kit->target_rotation, 3.0f);
+    i32 rate = (i32)(RotDiff(old_rotation, kit->rotation) / FRAMETIME);
+    if (rate < -0x10000) {
+      rate = -0x10000;
+    } else if (rate > 0x10000) {
+      rate = 0x10000;
+    }
+    rate /= 8;
+    if (rate < -4551) {
+      rate = -4551;
+    } else if (rate > 4551) {
+      rate = 4551;
+    }
+    kit->rotation_velocity = SeekRot(kit->rotation_velocity, rate, 8.0f);
+    i32 tilt = 0;
+    if (i == selected && speed > 0.0f) {
+      f32 angular_speed = abs(RotDiff(old_rotation, kit->rotation)) / FRAMETIME;
+      if (angular_speed < 32768.0f) {
+        tilt = (i32)((1.0 - angular_speed * (1.0 / 32768.0)) * 4551.0);
+      }
+    }
+    kit->tilt = SeekRot(kit->tilt, -tilt, 3.0f);
+    for (i32 j = 0; j < pieces->piece_count; j++) {
+      pieces->pieces[j].enabled = 0;
+      if (NuSpecialExistsFn(&pieces->pieces[j].special)) {
+        NuSpecialSetVisibility(&pieces->pieces[j].special, 0);
+        if (j < visible) {
+          pieces->pieces[j].enabled = 1;
+        }
+      }
+    }
+    kit->phase_x = (i32)(kit->rate_x * FRAMETIME + kit->phase_x);
+    if (kit->phase_x > 0x10000) {
+      kit->phase_x -= 0x10000;
+    }
+    kit->phase_y = (i32)(kit->rate_y * FRAMETIME + kit->phase_y);
+    if (kit->phase_y > 0x10000) {
+      kit->phase_y -= 0x10000;
+    }
+    kit->phase_z = (i32)(kit->rate_z * FRAMETIME + kit->phase_z);
+    if (kit->phase_z > 0x10000) {
+      kit->phase_z -= 0x10000;
+    }
+    kit->phase_rotation =
+        (i32)(kit->rate_rotation * FRAMETIME + kit->phase_rotation);
+    if (kit->phase_rotation > 0x10000) {
+      kit->phase_rotation -= 0x10000;
+    }
+    Unk_004961e0(i, world);
+    target = ((*(u8 *)(g_unk009c59cc + i * 12 + 0x77de) != 0 && !viewer &&
+               kit->displayed_count == kit->target_count) ||
+              ((g_unk00aca594[i * 12 + 7] & 4) != 0 && !viewer))
+                 ? 1.0f
+                 : 0.0f;
+    kit->glow = SeekLinearF(kit->glow, target, FRAMETIME);
+  }
+  kit = (HubMiniKit *)world->area_entries;
+  for (i32 i = 0; i < AREACOUNT; i++, kit++) {
+    if (((HubMkWorld *)wi)->minikits[i] == 0) {
+      continue;
+    }
+    if (kit->displayed_count != kit->target_count &&
+        (i32)(g_unk00a96020 / (f64)0.15f) !=
+            (i32)(g_unk00a96024 / (f64)0.15f)) {
+      if (kit->displayed_count < kit->target_count) {
+        kit->displayed_count++;
+      } else if (kit->displayed_count > kit->target_count) {
+        kit->displayed_count--;
+      }
+      if (i == g_unk009c910c) {
+        PlaySfx("LegoForm", (nuvec_s *)kit);
+      }
+      NewRumbleAllPlayers(0.0f, 0.0f, 1, 0);
+      if (i == g_unk009c910c) {
+        GameCam_Blend(0, 1.0f, 0.0f, 1);
+      }
+    }
+    if (count[i] > 0 && kit->displayed_count > 0) {
+      FUN_005c1d80(&kit->center, kit->radius, (i32)&kit->min, (i32)&kit->max, 0,
+                   0, 0, 2.5f, 5);
+      AIAntinodeCreateSingleFrame(&kit->center, kit->radius);
+    }
+  }
+}
 
 // STUB: LEGOBATMAN 0x0049d190
 char *FUN_0049d190(i32 area, i32 mode) {
