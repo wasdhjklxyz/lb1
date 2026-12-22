@@ -366,9 +366,7 @@ struct TorpObj {
   i8 player_index; // 0x24c
   char pad24d[0x257 - 0x24d];
   u8 dead; // 0x257
-};
-struct TorpObjTail {
-  char pad0[0x114c];
+  char pad258[0x114c - 0x258];
   TORPEDOPACKET *packet; // 0x114c
   char pad1150[0x1306 - 0x1150];
   i16 lean; // 0x1306
@@ -397,10 +395,13 @@ u16 SeekRot(u16 current, u16 target, f32 rate);
 void AddVariableShotDebrisEffectTimed1(i32 effect, NUVEC *position, i32 count,
                                        f32 time, u16 a, u16 b, void *c);
 
-// STUB: LEGOBATMAN 0x004fc590
-void Torpedo_UpdateJobbies(struct GameObject_s *object) {
-  TorpObjTail *o = (TorpObjTail *)object;
-  TorpObj *head = (TorpObj *)object;
+// The twin's object is the parameter itself (a local copy changes operand
+// order), but GameObject_s is the shared header's type: view it in place.
+#define object ((TorpObj *)obj)
+
+// FUNCTION: LEGOBATMAN 0x004fc590
+void Torpedo_UpdateJobbies(struct GameObject_s *obj) {
+  TorpObj *player;
   NUVEC position;
   NUVEC direction;
   f32 distance;
@@ -412,124 +413,124 @@ void Torpedo_UpdateJobbies(struct GameObject_s *object) {
   i32 index;
   i32 phase;
 
-  if (o->packet->steal_timer > 0.0f) {
-    o->packet->steal_timer -= FRAMETIME;
-    if (o->packet->steal_timer < 0.0f) {
-      o->packet->steal_timer = 0.0f;
+  if (object->packet->steal_timer > 0.0f) {
+    object->packet->steal_timer -= FRAMETIME;
+    if (object->packet->steal_timer < 0.0f) {
+      object->packet->steal_timer = 0.0f;
     }
   }
 
-  for (index = 0; index < o->packet->count; ++index) {
-    cos_y = NuCosApprox(o->packet->pickup_flags[index]);
-    if (o->model == g_unk009364fc &&
+  for (index = 0; index < object->packet->count; ++index) {
+    cos_y = NuCosApprox(object->packet->pickup_flags[index]);
+    if (object->model == g_unk009364fc &&
         *(u32 *)((char *)g_unk00960894 + 0x12c) == g_unk009ca8c0) {
-      i32 locator = *(i8 *)(*(char **)(head->f54 + 0x24) + o->f1323 + 0x1ee);
-      if (locator >= 0 && *(i32 *)(head->f50 + locator * 4 + 0x14) != 0) {
+      i32 locator =
+          *(i8 *)(*(char **)(object->f54 + 0x24) + object->f1323 + 0x1ee);
+      if (locator >= 0 && *(i32 *)(object->f50 + locator * 4 + 0x14) != 0) {
         position = *(NUVEC *)((char *)object + locator * 0x40 + 0xbc8);
       }
     } else {
-      if (o->model == g_unk00936474) {
-        i32 angle = head->angle + 0x8000;
-        distance = -(head->radius * (f64)1.2f);
-        f64 height = head->collision_position.y;
+      if (object->model == g_unk00936474) {
+        i32 angle = object->angle + 0x8000;
+        distance = -(object->radius * (f64)1.2f);
+        f64 height = object->collision_position.y;
         position.y =
             (f32)(height -
                   NuSinApprox((i32)(angle * (1.0 / 65536.0) * 360.0)) * 2.0f);
       } else {
-        distance = (f32)(index * head->radius * 1.25 + head->radius * 3.0);
+        distance = (f32)(index * object->radius * 1.25 + object->radius * 3.0);
         position.y =
-            (f32)(NuSinApprox(o->packet->pickup_flags[index]) * distance +
-                  head->collision_position.y - (f64)0.075f);
+            (f32)(NuSinApprox(object->packet->pickup_flags[index]) * distance +
+                  object->collision_position.y - (f64)0.075f);
       }
       position.x =
-          NuSinApprox(o->packet->pickup_data[index]) * cos_y * distance +
-          head->collision_position.x;
+          NuSinApprox(object->packet->pickup_data[index]) * cos_y * distance +
+          object->collision_position.x;
       position.z =
-          NuCosApprox(o->packet->pickup_data[index]) * cos_y * distance +
-          head->collision_position.z;
+          NuCosApprox(object->packet->pickup_data[index]) * cos_y * distance +
+          object->collision_position.z;
     }
 
-    if (o->packet->pickup_timer < (f64)0.4f && index + 1 == o->packet->count) {
-      NuVecSub(&direction, &position, &o->packet->pickup_positions[index]);
-      phase = (i32)(o->packet->pickup_timer / (f64)0.4f * -32768.0);
+    if (object->packet->pickup_timer < (f64)0.4f &&
+        index + 1 == object->packet->count) {
+      NuVecSub(&direction, &position, &object->packet->pickup_positions[index]);
+      phase = (i32)(-32768.0 * (object->packet->pickup_timer / (f64)0.4f));
       scale = (f32)(1.0 - (NuSinApprox(0x4000 - phase) + 1.0) * 0.5);
       NuVecScale(&direction, &direction, scale);
-      NuVecAdd(&o->packet->pickup_positions[index],
-               &o->packet->pickup_positions[index], &direction);
+      NuVecAdd(&object->packet->pickup_positions[index],
+               &object->packet->pickup_positions[index], &direction);
     } else {
-      o->packet->pickup_positions[index] = position;
+      object->packet->pickup_positions[index] = position;
     }
 
     if (index != 0) {
-      target_z = (u16)o->packet->pickup_data[index - 1];
-      target_y = (u16)o->packet->pickup_flags[index - 1];
+      target_z = (u16)object->packet->pickup_data[index - 1];
+      target_y = (u16)object->packet->pickup_flags[index - 1];
     } else {
-      target_z = (u16)NuAngAdd(head->angle, 0x8000);
-      target_y = (u16)-o->lean;
+      target_z = NuAngAdd(object->angle, 0x8000);
+      target_y = (u16)-object->lean;
     }
-    o->packet->pickup_data[index] =
-        SeekRot((u16)o->packet->pickup_data[index], target_z, 5.0f);
-    o->packet->pickup_flags[index] =
-        SeekRot((u16)o->packet->pickup_flags[index], target_y, 5.0f);
+    object->packet->pickup_data[index] =
+        SeekRot((u16)object->packet->pickup_data[index], target_z, 5.0f);
+    object->packet->pickup_flags[index] =
+        SeekRot((u16)object->packet->pickup_flags[index], target_y, 5.0f);
 
     if (index != 0) {
-      NuVecSub(&direction, &o->packet->pickup_positions[index],
-               &o->packet->pickup_positions[index - 1]);
+      NuVecSub(&direction, &object->packet->pickup_positions[index],
+               &object->packet->pickup_positions[index - 1]);
       GetRotationAngles(&direction, &target_y, &target_z);
       AddVariableShotDebrisEffectTimed1(
           *(i32 *)(*(char **)((char *)g_unk00960894->p138 + 8) + 0x53c),
-          &o->packet->pickup_positions[index - 1], 90, FRAMETIME, target_y,
+          &object->packet->pickup_positions[index - 1], 90, FRAMETIME, target_y,
           target_z, NULL);
     } else {
       AddVariableShotDebrisEffectTimed1(
           *(i32 *)(*(char **)((char *)g_unk00960894->p138 + 8) + 0x53c),
-          &head->position, 90, FRAMETIME,
-          (u16)(o->packet->pickup_flags[0] - 0x4000),
-          (u16)(o->packet->pickup_data[0] - 0x4000), NULL);
+          &object->position, 90, FRAMETIME,
+          (u16)(object->packet->pickup_flags[0] - 0x4000),
+          (u16)(object->packet->pickup_data[0] - 0x4000), NULL);
     }
   }
 
-  if ((o->packet->flags & 0x20) == 0 || o->packet->count == 0 ||
-      head->player_index != -1) {
+  if ((object->packet->flags & 0x20) == 0 || object->packet->count == 0 ||
+      object->player_index != -1) {
     return;
   }
 
   for (index = 0; index < 2; ++index) {
-    TorpObj *player = (TorpObj *)(&Player)[index];
+    player = ((TorpObj **)&Player)[index];
     if (player == NULL || (player->flags1fc & 0x1000) == 0 ||
         player->dead != 0 || (player->flags1fc & 0x80) == 0 ||
-        (((TorpObjTail *)player)->f130c & 0x20) != 0) {
+        (player->f130c & 0x20) != 0) {
       continue;
     }
-    if (((TorpObjTail *)player)->packet->count >= 5 ||
-        ((TorpObjTail *)player)->packet->steal_timer != 0.0f) {
+    if (player->packet->count >= 5 || player->packet->steal_timer != 0.0f) {
       continue;
     }
-    distance_squared =
-        NuVecXZDistSqr(&o->packet->pickup_positions[o->packet->count - 1],
-                       &player->collision_position, &direction);
+    distance_squared = NuVecXZDistSqr(
+        &object->packet->pickup_positions[object->packet->count - 1],
+        &player->collision_position, &direction);
     if (distance_squared < g_unk00945000 * g_unk00945000) {
-      ((TorpObjTail *)(&Player)[index])
+      ((TorpObj **)&Player)[index]
           ->packet
-          ->pickup_positions[((TorpObjTail *)(&Player)[index])->packet->count] =
-          o->packet->pickup_positions[o->packet->count - 1];
-      ((TorpObjTail *)(&Player)[index])
-          ->packet
-          ->pickup_data[((TorpObjTail *)(&Player)[index])->packet->count] =
-          o->packet->pickup_data[o->packet->count - 1];
-      ((TorpObjTail *)(&Player)[index])
-          ->packet
-          ->pickup_flags[((TorpObjTail *)(&Player)[index])->packet->count] =
-          o->packet->pickup_flags[o->packet->count - 1];
-      ++((TorpObjTail *)(&Player)[index])->packet->count;
-      ((TorpObjTail *)(&Player)[index])->packet->pickup_timer = 0.0f;
-      ((TorpObjTail *)(&Player)[index])->packet->pickup_state = 1;
-      --o->packet->count;
-      ((TorpObjTail *)(&Player)[index])->packet->steal_timer = g_unk00944ffc;
+          ->pickup_positions[((TorpObj **)&Player)[index]->packet->count] =
+          object->packet->pickup_positions[object->packet->count - 1];
+      ((TorpObj **)&Player)[index]
+          ->packet->pickup_data[((TorpObj **)&Player)[index]->packet->count] =
+          object->packet->pickup_data[object->packet->count - 1];
+      ((TorpObj **)&Player)[index]
+          ->packet->pickup_flags[((TorpObj **)&Player)[index]->packet->count] =
+          object->packet->pickup_flags[object->packet->count - 1];
+      ++((TorpObj **)&Player)[index]->packet->count;
+      ((TorpObj **)&Player)[index]->packet->pickup_timer = 0.0f;
+      ((TorpObj **)&Player)[index]->packet->pickup_state = 1;
+      --object->packet->count;
+      ((TorpObj **)&Player)[index]->packet->steal_timer = g_unk00944ffc;
       return;
     }
   }
 }
+#undef object
 
 // STUB: LEGOBATMAN 0x004fcca0
 void *Unk_004fcca0(Unk004fcca0World *world, nuvec_s *pos, f32 radius,
