@@ -128,7 +128,7 @@ struct AICREATURE { // size 0xa8
   nuvec_s position; // 0x20
   char pad2c[4];
   AIPathInfoW path_info; // 0x30
-  u32 flags;             // 0x4c
+  i32 flags;             // 0x4c
   char pad50[0x64 - 0x50];
   f32 script_params[4]; // 0x64
   char pad74[0xa8 - 0x74];
@@ -517,16 +517,17 @@ struct Unk6ac700 {
 
 struct BugRouteNode6ac580 {
   char pad0[4];
-  nuvec_s pos;
+  nuvec_s position;
   char pad10[4];
-  f32 f14;
+  f32 radius_squared;
   char pad18[0x30 - 0x18];
-  u8 b30;
+  u8 special_route_index;
+  char pad31[0x5c - 0x31];
 };
 struct BugRouteLink6ac580 {
-  u8 count;
+  u8 path_count;
   char pad1[3];
-  i32 **list;
+  i32 **paths;
 };
 struct BugRouteMap6ac580 {
   char pad0[0xc];
@@ -538,17 +539,19 @@ struct BugRouteCtx6ac580 {
 };
 struct BugRouteGraph6ac580 {
   char pad0[0x7a];
-  u8 count;
+  u8 special_route_count;
   char pad7b[0x7c - 0x7b];
-  char *nodes;
+  BugRouteNode6ac580 *nodes;
   char pad80[0x8c - 0x80];
   struct {
-    i16 a, link;
-  } *table;
+    u8 node_index;
+    u8 pad1;
+    i16 special_route_index;
+  } *special_routes;
 };
 struct BugRoutePair6ac580 {
   char pad0[0x10];
-  u8 a, b;
+  u8 node_indices[2];
 };
 struct BugRouteObj6ac580 {
   char pad0[0xd0];
@@ -566,46 +569,62 @@ struct BugRouteObj6ac580 {
 f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 void FUN_006a9670(void *o, i32 *p);
 
-// STUB: LEGOBATMAN 0x006ac580
-i32 FUN_006ac580(BugRouteCtx6ac580 *ctx, BugRouteObj6ac580 *o) {
-  BugRouteNode6ac580 *a =
-      (BugRouteNode6ac580 *)(o->graph->nodes + o->pair->a * 0x5c);
-  i32 *node = 0;
-  BugRouteNode6ac580 *b =
-      (BugRouteNode6ac580 *)(o->graph->nodes + o->pair->b * 0x5c);
-  i32 i;
-  f32 da = NuVecDistSqr(&o->inner->pos, &a->pos, 0) - a->f14;
-  f64 dd = da;
-  f32 db = NuVecDistSqr(&o->inner->pos, &b->pos, 0) - b->f14;
-  if (db > dd) {
-    a = b;
+// FUNCTION: LEGOBATMAN 0x006ac580
+static i32 AIMoveChooseExitNodePath(BugRouteCtx6ac580 *system,
+                                    BugRouteObj6ac580 *packet) {
+  BugRouteNode6ac580 *first;
+  BugRouteNode6ac580 *second;
+  f32 first_distance;
+  f32 second_distance;
+  BugRouteNode6ac580 *node;
+  BugRouteLink6ac580 *route;
+  i32 index;
+  f32 nearest;
+  i32 *selected = 0;
+  i32 nearest_node;
+
+  first = &packet->graph->nodes[packet->pair->node_indices[0]];
+  second = &packet->graph->nodes[packet->pair->node_indices[1]];
+  first_distance = NuVecDistSqr(&packet->inner->pos, &first->position, 0) -
+                   first->radius_squared;
+  second_distance = NuVecDistSqr(&packet->inner->pos, &second->position, 0) -
+                    second->radius_squared;
+  node = first_distance < second_distance ? first : second;
+
+  if (node->special_route_index >= packet->graph->special_route_count) {
+    return 0;
   }
-  if (a->b30 < o->graph->count) {
-    BugRouteLink6ac580 *l = &ctx->map->links[o->graph->table[a->b30].link];
-    i32 n = l->count;
-    for (i = 0; i < n; i++) {
-      if (l->list[i] == o->i1d0) {
-        FUN_006a9670(o, o->i1d0);
-        return 1;
-      }
-    }
-    f32 best = 3.4028234663852886e+38f;
-    for (i = 0; i < l->count; i++) {
-      i32 nearest;
-      f32 val;
-      AIMoveFindNearestSpecialRouteNode((AIRoutePath_c1a0 *)l->list[i],
-                                        (nuvec_s *)o->b1b8, &nearest, &val);
-      if (val < best) {
-        best = val;
-        node = l->list[i];
-      }
-    }
-    if (node != 0) {
-      FUN_006a9670(o, node);
+  route = &system->map
+               ->links[packet->graph->special_routes[node->special_route_index]
+                           .special_route_index];
+  for (index = 0; index < route->path_count; ++index) {
+    if (route->paths[index] == packet->i1d0) {
+      FUN_006a9670(packet, packet->i1d0);
       return 1;
     }
   }
+  nearest = FLT_MAX;
+  for (index = 0; index < route->path_count; ++index) {
+    AIMoveFindNearestSpecialRouteNode((AIRoutePath_c1a0 *)route->paths[index],
+                                      (nuvec_s *)packet->b1b8, &nearest_node,
+                                      &first_distance);
+    if (first_distance < nearest) {
+      nearest = first_distance;
+      selected = route->paths[index];
+    }
+  }
+  if (selected != 0) {
+    FUN_006a9670(packet, selected);
+    return 1;
+  }
   return 0;
+}
+
+// Keeps AIMoveChooseExitNodePath alive and static until its callers
+// (0x006b7880, 0x006b7a40) are in this file.
+void Unk_InlineUser_006ac580(BugRouteCtx6ac580 *system,
+                             BugRouteObj6ac580 *packet) {
+  AIMoveChooseExitNodePath(system, packet);
 }
 
 // FUNCTION: LEGOBATMAN 0x006ac700
@@ -5664,20 +5683,33 @@ void FUN_006b9720(BugPitScriptOwner *self, char *owner) {
 }
 
 AISTATE *AIStateFind(char *name, AISCRIPT *script);
+
+static i32 AIScriptSetStateByName(AISCRIPTPROCESS_s *processor, char *name) {
+  AISTATE *state;
+
+  if (name != NULL && processor != NULL && processor->script != NULL) {
+    state = AIStateFind(name, processor->script);
+    if (state != NULL) {
+      FUN_006b9720((BugPitScriptOwner *)processor, (char *)state);
+      return 1;
+    }
+  }
+  return 0;
+}
+
 AISCRIPT *AIScriptFind(AISYS_s *sys, char *name, i32 can_use_default,
                        i32 check_level_scripts, i32 check_global_scripts);
 void AIScriptRelinkGlobal(AISCRIPT **ref);
 
 #define BP_PROC_B5(p) (((u8 *)(p))[0xb5])
 
-// STUB: LEGOBATMAN 0x006b97b0
+// FUNCTION: LEGOBATMAN 0x006b97b0
 void AIScriptProcessorInit(AISYS_s *system, AIPACKET_s *packet,
                            AISCRIPTPROCESS_s *processor, AICREATURE *creature,
                            char *script_name, char *start_state_name,
                            i32 can_use_default, AISCRIPT *script,
                            AISTATE *start_state) {
   i32 i;
-  i32 j;
 
   if (processor == NULL) {
     return;
@@ -5695,55 +5727,26 @@ void AIScriptProcessorInit(AISYS_s *system, AIPACKET_s *packet,
       processor->base_script = script;
     }
     if (creature != NULL) {
-      f32 *source = creature->script_params;
-      f32 *dest = processor->params;
-      j = 4;
-      do {
-        *dest = *source;
-        source++;
-        dest++;
-        j--;
-      } while (j != 0);
-      AISCRIPTPARAMS *parameter = script->params;
-      dest = processor->params;
-      i = 0;
-      do {
+      for (i = 0; i < 4; i++) {
+        processor->params[i] = creature->script_params[i];
+      }
+      for (i = 0; i < 4; i++) {
         if ((creature->flags & ((i64)2 << i)) == 0) {
-          *dest = parameter->default_val;
+          processor->params[i] = script->params[i].default_val;
         }
-        i++;
-        parameter++;
-        dest++;
-      } while (i < 4);
+      }
     } else {
-      f32 *dest = processor->params;
-      AISCRIPTPARAMS *parameter = script->params;
-      j = 4;
-      do {
-        *dest++ = (parameter++)->default_val;
-        j--;
-      } while (j != 0);
+      for (i = 0; i < 4; i++) {
+        processor->params[i] = script->params[i].default_val;
+      }
     }
     if (start_state == NULL && start_state_name != NULL) {
       start_state = AIStateFind(start_state_name, script);
     }
     if (start_state != NULL) {
-      BugPitScriptOwner *self = (BugPitScriptOwner *)processor;
-      if ((self->flags50 & 4) == 0) {
-        self->fb6 = 0;
-      }
-      self->flagsb5 &= 0xfc;
-      self->flags50 &= ~4u;
-      self->list_owner = (char *)start_state;
-      self->cur = 0;
-      self->f10 = 0;
-      self->f38 = 1;
-      FUN_006b9670(self);
-    } else if (processor->script != NULL) {
-      AISTATE *base = AIStateFind("Base", processor->script);
-      if (base != NULL) {
-        FUN_006b9720((BugPitScriptOwner *)processor, (char *)base);
-      }
+      FUN_006b9720((BugPitScriptOwner *)processor, (char *)start_state);
+    } else {
+      AIScriptSetStateByName(processor, "Base");
     }
   }
   processor->interrupt_timer = 0.0f;
@@ -6119,6 +6122,8 @@ f32 NuVecXZDist(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 // 0x1698/0x169c: sys->player_1/player_2
 #define PLAYER(sys, n) (((Unk_AIPacketObj **)((u8 *)(sys) + 0x1698))[n])
+// A player's `ai` is read as its packet here.
+#define PLAYER_AI(sys, n) ((AIPACKET_s *)PLAYER(sys, n)->ai)
 
 struct AILOCATOR_s *AIPathFindLocator(AISYS_s *sys, char *name);
 extern nuvec_s *(*GetAICreatureOriginFn)(AISYS_s *sys, AIPACKET_s *packet);
@@ -6320,32 +6325,33 @@ i32 Action_MoveAwayFromOpponent(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
   return 0;
 }
 
-// STUB: LEGOBATMAN 0x006baab0
-// close: the original tests sys+0x1698 in memory and reloads it.
+// FUNCTION: LEGOBATMAN 0x006baab0
 i32 Action_MoveAwayFromPlayer(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
                               AIPACKET_s *packet, char **params,
                               i32 param_count, i32 first_time, f32 elapsed) {
   i32 i;
-  if (packet == NULL)
+
+  if (packet == NULL) {
     return 1;
+  }
   if (first_time != 0) {
     for (i = 0; i < param_count; i++) {
       if (AIActionParseSpeedFn != NULL &&
-          AIActionParseSpeedFn(params[i], &packet->goal_speed_mode) != 0)
+          AIActionParseSpeedFn(params[i], &packet->goal_speed_mode) != 0) {
         continue;
+      }
       if (NuStrICmp(params[i], "face") == 0) {
         processor->action_data_1 = 1;
       } else {
-        char *param = params[i];
-        packet->movement_param = AIParamToFloatEx(packet, processor, param);
+        packet->movement_param = AIParamToFloatEx(packet, processor, params[i]);
       }
     }
   }
   if (PLAYER(sys, 0) != NULL) {
-    u8 *target = (u8 *)PLAYER(sys, 0)->ai;
-    AIMoveInstructionInline(
-        packet, (nuvec_s *)(target + 0x174), *(f32 *)(target + 0x120),
-        (AIPATHINFO *)(target + 0x158), 2, packet->movement_param);
+    AIMoveInstructionInline(packet, &PLAYER_AI(sys, 0)->last_path_position,
+                            PLAYER_AI(sys, 0)->mover_height,
+                            (AIPATHINFO *)&PLAYER_AI(sys, 0)->path_set, 2,
+                            packet->movement_param);
     if (processor->action_data_1 != 0) {
       packet->look_target = &PLAYER(sys, 0)->pos5c;
     }
@@ -6353,32 +6359,33 @@ i32 Action_MoveAwayFromPlayer(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
   return 0;
 }
 
-// STUB: LEGOBATMAN 0x006babf0
-// close: same reload as MoveAwayFromPlayer.
+// FUNCTION: LEGOBATMAN 0x006babf0
 i32 Action_MoveAwayFromPlayer2(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
                                AIPACKET_s *packet, char **params,
                                i32 param_count, i32 first_time, f32 elapsed) {
   i32 i;
-  if (packet == NULL)
+
+  if (packet == NULL) {
     return 1;
+  }
   if (first_time != 0) {
     for (i = 0; i < param_count; i++) {
       if (AIActionParseSpeedFn != NULL &&
-          AIActionParseSpeedFn(params[i], &packet->goal_speed_mode) != 0)
+          AIActionParseSpeedFn(params[i], &packet->goal_speed_mode) != 0) {
         continue;
+      }
       if (NuStrICmp(params[i], "face") == 0) {
         processor->action_data_1 = 1;
       } else {
-        char *param = params[i];
-        packet->movement_param = AIParamToFloatEx(packet, processor, param);
+        packet->movement_param = AIParamToFloatEx(packet, processor, params[i]);
       }
     }
   }
   if (PLAYER(sys, 1) != NULL) {
-    u8 *target = (u8 *)PLAYER(sys, 1)->ai;
-    AIMoveInstructionInline(
-        packet, (nuvec_s *)(target + 0x174), *(f32 *)(target + 0x120),
-        (AIPATHINFO *)(target + 0x158), 2, packet->movement_param);
+    AIMoveInstructionInline(packet, &PLAYER_AI(sys, 1)->last_path_position,
+                            PLAYER_AI(sys, 1)->mover_height,
+                            (AIPATHINFO *)&PLAYER_AI(sys, 1)->path_set, 2,
+                            packet->movement_param);
     if (processor->action_data_1 != 0) {
       packet->look_target = &PLAYER(sys, 1)->pos5c;
     }
