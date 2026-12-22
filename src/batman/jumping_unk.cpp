@@ -3925,19 +3925,26 @@ bolt_s *FindIncomingBolt(BoltObj_s *object, i32 check_owner, i32 mark_hit);
 static JObj *BlockFindAttack(JObj *object);
 static JObj *BlockFindSpecialAttack(JObj *object);
 
-// STUB: LEGOBATMAN 0x004c1c60
+static JBolt *BlockFindBolt(JObj *object) {
+  void **animations = (void **)object->character_model->model_data_b;
+  if (animations[0x1a] != NULL || animations[0x1b] != NULL ||
+      animations[0x1c] != NULL) {
+    return (JBolt *)FindIncomingBolt((BoltObj_s *)object, 0, 0);
+  }
+  return NULL;
+}
+
+// FUNCTION: LEGOBATMAN 0x004c1c60
 static void FUN_004c1c60(JObj *object, i32 pressed, i32 held, i32 jump_pressed,
                          i32 allow_start) {
+  JObj *attacker;
+  f32 remaining;
   if ((object->flags_130c & 0x80000) != 0 && object->pad131d == 0) {
-    void **data = (void **)object->character_model->model_data_b;
     JBolt *bolt;
-    if (data[0x1a] == NULL && data[0x1b] == NULL && data[0x1c] == NULL) {
-      bolt = NULL;
-    } else {
-      bolt = (JBolt *)FindIncomingBolt((BoltObj_s *)object, 0, 0);
-    }
+    JObj *melee;
+    bolt = BlockFindBolt(object);
     object->incoming_bolt = bolt;
-    JObj *melee = BlockFindAttack(object);
+    melee = BlockFindAttack(object);
     object->incoming_melee = melee;
     object->incoming_special = BlockFindSpecialAttack(object);
     if (bolt == NULL && melee == NULL) {
@@ -3951,8 +3958,8 @@ static void FUN_004c1c60(JObj *object, i32 pressed, i32 held, i32 jump_pressed,
     }
   }
   if (object->character_context == 0xc) {
-    JObj *attacker = object->block_attacker;
-    if (attacker != NULL && jump_pressed &&
+    attacker = object->block_attacker;
+    if (attacker != NULL && jump_pressed != 0 &&
         ((void **)object->character_model->model_data_b)[0x12] != NULL) {
       FUN_004c0900(object, 1.0f, 0, 1);
       FUN_004c1990((GameObject_s *)object, 0);
@@ -3964,38 +3971,47 @@ static void FUN_004c1c60(JObj *object, i32 pressed, i32 held, i32 jump_pressed,
             *((u8 *)attacker + 0x257) == 0) {
           if ((object->flags_130c & 0x80000000) != 0) {
             if (attacker->character_context == 0x26 &&
-                attacker->context_animation == object->blocked_attack_stage) {
+                attacker->context_animation ==
+                    (i16)object->blocked_attack_stage) {
               return;
             }
-          } else if (attacker->character_context == 5 &&
-                     *((u8 *)attacker + 0x9d8) + 1 <=
-                         object->blocked_attack_stage) {
+            object->blocked_attack_stage = 0;
+            return;
+          } else {
+            if (attacker->character_context == 5 &&
+                *((u8 *)attacker + 0x9d8) + 1 <= object->blocked_attack_stage) {
+              return;
+            }
+            object->blocked_attack_stage = 0;
             return;
           }
         }
         object->blocked_attack_stage = 0;
         return;
       }
-      object->context_timer -= FRAMETIME;
-      if (object->context_timer <= 0.0f) {
+      remaining = object->context_timer - FRAMETIME;
+      object->context_timer = remaining;
+      if (remaining <= 0.0f) {
         object->block_latch = 1;
         object->context_timer = 0.2f;
       }
       return;
     }
-    if (pressed &&
+    if (pressed != 0 &&
         (object->incoming_bolt != NULL || object->incoming_melee != NULL ||
-         object->incoming_special != NULL || object->incoming_part != NULL) &&
-        FUN_004c1a90(object) != 0) {
-      return;
+         object->incoming_special != NULL || object->incoming_part != NULL)) {
+      if (FUN_004c1a90(object)) {
+        return;
+      }
     }
-    if (held && object->incoming_bolt != NULL) {
+    if (held != 0 && object->incoming_bolt != NULL) {
       object->context_timer = 0.2f;
       return;
     }
-    object->context_timer -= FRAMETIME;
-    if (object->context_timer <= 0.0f) {
-      if (held) {
+    remaining = object->context_timer - FRAMETIME;
+    object->context_timer = remaining;
+    if (remaining <= 0.0f) {
+      if (held != 0) {
         FUN_0063a620((char *)object);
         return;
       }
@@ -4007,7 +4023,7 @@ static void FUN_004c1c60(JObj *object, i32 pressed, i32 held, i32 jump_pressed,
     *(f32 *)((char *)object + 0x1264) -= FRAMETIME;
     return;
   }
-  if (!allow_start || !pressed || object->b24d == 0 ||
+  if (allow_start == 0 || pressed == 0 || object->b24d == 0 ||
       (CInfo[(i8)object->character_context].flags & 0x20) != 0 ||
       (object->flags_140c & 0x20) == 0 ||
       (object->incoming_bolt == NULL && object->incoming_melee == NULL &&
