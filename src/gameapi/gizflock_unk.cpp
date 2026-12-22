@@ -118,31 +118,26 @@ extern u8 g_unk00ad2590;
 
 extern "C" f64 FUN_00742510(f64 x);
 
-// STUB: LEGOBATMAN 0x00665c00
-static void NuVec3NormaliseUnk(const f32 *src, f32 *dst) {
+// FUNCTION: LEGOBATMAN 0x00665c00
+static f32 NuVec3NormaliseUnk(const f32 *src, f32 *dst) {
   f32 len2 = src[0] * src[0] + src[1] * src[1] + src[2] * src[2];
-  f32 len;
+  f32 len = NuSqrtSafe(len2);
   f32 scale;
-  if (!(len2 > 0.000001f)) {
-    len = 0.0f;
-    scale = 0.0f;
+  if (len > 0.000001f) {
+    scale = 1.0f / len;
   } else {
-    len = (f32)sqrt(len2);
-    if (!(len > 0.000001f)) {
-      scale = 0.0f;
-    } else {
-      scale = 1.0f / len;
-    }
+    scale = 0.0f;
   }
   dst[0] = src[0] * scale;
   dst[1] = src[1] * scale;
   dst[2] = src[2] * scale;
+  return len;
 }
 
 // Keeps NuVec3NormaliseUnk alive and static until its caller (0x00667c60) is in
 // this file.
-void Unk_InlineUser_00665c00(const f32 *src, f32 *dst) {
-  NuVec3NormaliseUnk(src, dst);
+f32 Unk_InlineUser_00665c00(const f32 *src, f32 *dst) {
+  return NuVec3NormaliseUnk(src, dst);
 }
 
 // FUNCTION: LEGOBATMAN 0x00665ee0
@@ -1234,6 +1229,16 @@ static f32 FlockRayBox3_006677c0(f32 *u, f32 *a, f32 *b, f32 *ext, f32 len,
   return d_b;
 }
 
+static __inline void FlockSetZ_00667aa0(FlockVecF *p, f32 z, const f32 *u) {
+  p->x = u[0] * (p->z = z) / u[2];
+}
+
+static __inline void FlockSetX_00667aa0(FlockVecF *p, f32 x, const f32 *u) {
+  p->x = x;
+  p->y = 0.0f;
+  p->z = x * u[2] / u[0];
+}
+
 // 669500 without the near-parallel early out. Original takes u/a/b in
 // ecx/edx/esi.
 // STUB: LEGOBATMAN 0x00667aa0
@@ -1245,16 +1250,19 @@ static f32 FlockRayBox2_00667aa0(f32 *ext, f32 *u, f32 *b, f32 *a, f32 margin) {
   FlockVecF d;
   d.x = a[0] - b[0];
   d.z = a[2] - b[2];
-  p.x = (u[0] < 0.0f ? -h.x : h.x) - d.x;
-  p.z = p.x * u[2] / u[0];
-  f32 d_a = p.x * p.x + p.z * p.z;
-  p.z = (u[2] < 0.0f ? -h.z : h.z) - d.z;
-  p.x = u[0] * p.z / u[2];
-  f32 d_b = p.x * p.x + p.z * p.z;
-  if (d_b > d_a) {
-    return d_a;
+  if (u[0] < 0.0f) {
+    FlockSetX_00667aa0(&p, -h.x - d.x, u);
+  } else {
+    FlockSetX_00667aa0(&p, h.x - d.x, u);
   }
-  return d_b;
+  f32 d_a = NuVecMagSqrInline(&p.x);
+  if (u[2] < 0.0f) {
+    FlockSetZ_00667aa0(&p, -h.z - d.z, u);
+  } else {
+    FlockSetZ_00667aa0(&p, h.z - d.z, u);
+  }
+  f32 d_b = NuVecMagSqrInline(&p.x);
+  return d_a < d_b ? d_a : d_b;
 }
 
 // Keeps FlockRayBox3_006677c0 alive and static until its caller (0x00667c60)
@@ -1939,15 +1947,17 @@ struct GizFlockAllocOwner {
   GizFlockAlloc *alloc;
 };
 
-// STUB: LEGOBATMAN 0x0066b8b0
+// FUNCTION: LEGOBATMAN 0x0066b8b0
 static GIZFLOCKCREATURE *FUN_0066b8b0(GizFlockAllocOwner *owner, u16 *out) {
   GizFlockAlloc *a;
   GIZFLOCKCREATURE *creature;
   i16 remaining;
   i32 i;
 
-  if (owner == NULL || (a = owner->alloc) == NULL ||
-      (creature = a->creatures) == NULL)
+  if (owner == NULL || (a = owner->alloc) == NULL)
+    return NULL;
+  creature = a->creatures;
+  if (creature == NULL)
     return NULL;
   remaining = a->max_creatures;
   i = a->next;
