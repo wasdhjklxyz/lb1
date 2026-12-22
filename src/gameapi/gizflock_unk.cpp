@@ -1328,74 +1328,77 @@ void Unk_InlineUser_006691c0(f32 *p, f32 *q, f32 a, f32 b) {
   FUN_006691c0(q, p, a, b);
 }
 
+static __inline void FlockSetX_00669500(FlockVecF *p, f64 x, const f32 *u) {
+  p->x = x;
+  p->z = x * u[2] / u[0];
+}
+static __inline void FlockSetZ_00669500(FlockVecF *p, f64 z, const f32 *u) {
+  p->x = u[0] * z / u[2];
+  p->z = z;
+}
+static __inline void FlockScale_00669280(FlockVecF *p, const f32 *u, f32 s) {
+  p->x = u[0] * s;
+  p->z = u[2] * s;
+}
+static __inline f32 FlockSqr_00669280(f32 a) {
+  f32 r = a * a;
+  return r;
+}
 // Squared distance along (u * len) from point a-b to the entry face of an
 // xz box of half extents ext[0..1] + margin; g_unk00851344 on a miss.
 // original takes u/a/b in ecx/edx/esi.
-// STUB: LEGOBATMAN 0x00669280
-static f32 FlockRayBox_00669280(f32 *u, f32 *a, f32 *b, f32 *ext, f32 len,
+// FUNCTION: LEGOBATMAN 0x00669280
+static f32 FlockRayBox_00669280(f32 *b, f32 *ext, f32 *u, f32 *a, f32 len,
                                 f32 margin) {
-  nuvec_s half = *(nuvec_s *)ext;
-  f32 hx = half.x + margin;
-  f32 hz = half.y + margin;
-  f32 dx = a[0] - b[0];
-  f32 dz = a[2] - b[2];
-  f32 d2 = dx * dx + dz * dz;
-  f32 m = hz < hx ? hx : hz;
+  FlockVecF p;
+  FlockVecF h = *(FlockVecF *)ext;
+  h.x += margin;
+  h.z += margin;
+  FlockVecF d;
+  d.x = a[0] - b[0];
+  d.z = a[2] - b[2];
+  f32 d2 = d.x * d.x + d.z * d.z;
+  f32 m = h.x > h.z ? h.x : h.z;
   f32 s = m * (f64)1.4142135f + len;
-  f32 e0, e1, d_a, d_b;
-  if (s * s <= d2) {
-    return g_unk00851344;
-  }
-  e0 = u[0] * len + dx;
-  e1 = u[2] * len + dz;
-  if (-hx > dx && e0 < -hx) {
-    return g_unk00851344;
-  }
-  if (dx > hx && e0 > hx) {
-    return g_unk00851344;
-  }
-  if (-hz > dz && e1 < -hz) {
-    return g_unk00851344;
-  }
-  if (dz > hz && e1 > hz) {
-    return g_unk00851344;
-  }
-  if (u[0] > 0.0f) {
-    if (dx < 0.0f) {
-      e0 = -hx - dx;
-      e1 = e0 * u[2] / u[0];
+  if (d2 < FlockSqr_00669280(s)) {
+    FlockScale_00669280(&p, u, len);
+    p.x += d.x;
+    p.z += d.z;
+    if ((-h.x > d.x && p.x < -h.x) || (d.x > h.x && p.x > h.x) ||
+        (-h.z > d.z && p.z < -h.z) || (d.z > h.z && p.z > h.z)) {
+      return g_unk00851344;
     }
-  } else if (dx > 0.0f) {
-    e0 = hx - dx;
-    e1 = e0 * u[2] / u[0];
-  }
-  d_a = e0 * e0 + e1 * e1;
-  if (u[2] > 0.0f) {
-    if (dz < 0.0f) {
-      e1 = -hz - dz;
-      e0 = u[0] * e1 / u[2];
+    if (u[0] > 0.0f) {
+      if (d.x < 0.0f) {
+        FlockSetX_00669500(&p, -h.x - d.x, u);
+      }
+    } else if (d.x > 0.0f) {
+      FlockSetX_00669500(&p, h.x - d.x, u);
     }
-  } else if (dz > 0.0f) {
-    e1 = hz - dz;
-    e0 = u[0] * e1 / u[2];
+    f32 d_a = p.x * p.x + p.z * p.z;
+    if (u[2] > 0.0f) {
+      if (d.z < 0.0f) {
+        FlockSetZ_00669500(&p, -h.z - d.z, u);
+      }
+    } else if (d.z > 0.0f) {
+      FlockSetZ_00669500(&p, h.z - d.z, u);
+    }
+    f32 d_b = p.x * p.x + p.z * p.z;
+    return d_a < d_b ? d_a : d_b;
   }
-  d_b = e0 * e0 + e1 * e1;
-  if (d_b > d_a) {
-    return d_a;
-  }
-  return d_b;
+  return g_unk00851344;
 }
 // Keeps FlockRayBox_00669280 alive and static until its caller (0x006696e0)
 // is in this file.
 f32 Unk_InlineUser_00669280(f32 *u, f32 *a, f32 *b, f32 *ext, f32 len,
                             f32 margin) {
-  return FlockRayBox_00669280(u, a, b, ext, len, margin) +
-         FlockRayBox_00669280(u + 3, a + 3, b + 3, ext + 3, margin, len);
+  return FlockRayBox_00669280(b, ext, u, a, len, margin) +
+         FlockRayBox_00669280(b + 3, ext + 3, u + 3, a + 3, len, margin);
 }
 
 // Like FlockRayBox_00669280 but with a single entry face pick per axis, and a
 // near-parallel early out. Original takes u/a/b in ecx/edx/esi.
-// STUB: LEGOBATMAN 0x00669500
+// FUNCTION: LEGOBATMAN 0x00669500
 static f32 FlockRayBox2_00669500(f32 *ext, f32 *u, f32 *b, f32 *a, f32 margin) {
   FlockVecF p;
   FlockVecF h = *(FlockVecF *)ext;
@@ -1407,16 +1410,19 @@ static f32 FlockRayBox2_00669500(f32 *ext, f32 *u, f32 *b, f32 *a, f32 margin) {
   if (NuFabs(u[2] + u[0]) < (f64)0.0001f) {
     return g_unk00851344;
   }
-  p.x = (u[0] < 0.0f ? -h.x : h.x) - d.x;
-  p.z = p.x * u[2] / u[0];
-  f32 d_a = p.x * p.x + p.z * p.z;
-  p.z = (u[2] < 0.0f ? -h.z : h.z) - d.z;
-  p.x = u[0] * p.z / u[2];
-  f32 d_b = p.x * p.x + p.z * p.z;
-  if (d_b > d_a) {
-    return d_a;
+  if (u[0] < 0.0f) {
+    FlockSetX_00669500(&p, -h.x - d.x, u);
+  } else {
+    FlockSetX_00669500(&p, h.x - d.x, u);
   }
-  return d_b;
+  f32 d_a = p.x * p.x + p.z * p.z;
+  if (u[2] < 0.0f) {
+    FlockSetZ_00669500(&p, -h.z - d.z, u);
+  } else {
+    FlockSetZ_00669500(&p, h.z - d.z, u);
+  }
+  f32 d_b = p.x * p.x + p.z * p.z;
+  return d_a < d_b ? d_a : d_b;
 }
 
 // Keeps FlockRayHit, FlockRayBox2_00667aa0 and FlockBounce_00667ba0 alive and
