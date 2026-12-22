@@ -937,33 +937,33 @@ void CC_hat_locator(NUFPAR *parser) {
   CC_set_locator(parser, &charconfig.runtime->hat_locator);
 }
 
-// STUB: LEGOBATMAN 0x00623690
-// close: orig keeps the GetWord loop unrotated (single call at the top);
-// ours duplicates the call at the bottom whatever the loop spelling.
+// MATCH-EXCEPTION: the original inlines this reader into both callers with no
+// out-of-line copy and without rotating the loop; a static inline function
+// leaves a COMDAT in the object, so it is written as a macro.
+#define CC_READ_LOCATOR_INDEX(parser, locator)                                 \
+  (NuFParGetWord(parser) == 0 ? 0                                              \
+                              : (*(locator) = NuAToI((parser)->word_buf), 1))
+
+// FUNCTION: LEGOBATMAN 0x00623690
 void CC_shadow_locators(NUFPAR *parser) {
-  charconfig.runtime->shadow_locators = 0;
   u32 locator;
-next:
-  if (NuFParGetWord(parser) == 0)
-    return;
-  locator = NuAToI(parser->word_buf);
-  if (locator <= 19)
-    charconfig.runtime->shadow_locators |= 1 << locator;
-  goto next;
+  charconfig.runtime->shadow_locators = 0;
+  while (CC_READ_LOCATOR_INDEX(parser, &locator)) {
+    if (locator <= 19) {
+      charconfig.runtime->shadow_locators |= 1u << locator;
+    }
+  }
 }
 
-// STUB: LEGOBATMAN 0x006236e0
-// close: same loop rotation difference as CC_shadow_locators.
+// FUNCTION: LEGOBATMAN 0x006236e0
 void CC_thrust_locators(NUFPAR *parser) {
-  charconfig.runtime->thrust_locators = 0;
   u32 locator;
-next:
-  if (NuFParGetWord(parser) == 0)
-    return;
-  locator = NuAToI(parser->word_buf);
-  if (locator <= 19)
-    charconfig.runtime->thrust_locators |= 1 << locator;
-  goto next;
+  charconfig.runtime->thrust_locators = 0;
+  while (CC_READ_LOCATOR_INDEX(parser, &locator)) {
+    if (locator <= 19) {
+      charconfig.runtime->thrust_locators |= 1u << locator;
+    }
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x00623730
