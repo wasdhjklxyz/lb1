@@ -2599,74 +2599,61 @@ extern i32 g_unk009c6000;
 // GLOBAL: LEGOBATMAN 0x00a95fe0
 extern f32 g_unk00a95fe0;
 
-// STUB: LEGOBATMAN 0x004ccc30
+// FUNCTION: LEGOBATMAN 0x004ccc30
 static void FUN_004ccc30(char *o) {
   i32 a = 0;
   i32 b = 0;
-  u32 flags;
-  nuvec_s d;
   if (*(i32 *)(*(char **)(*(char **)(o + 0x50) + 0xc) + 0x684) != 0 &&
-      *(char *)(o + 0x24c) == -1 &&
-      ((flags = *(u32 *)(o + 0x1f8)) & 0x10000) == 0) {
-    if (*(i16 *)(o + 0x15b0) == g_unk00936400 ||
-        *(char *)(*(char **)(*(char **)(o + 0x54) + 0x24) + 0x22b) == '\n') {
+      *(char *)(o + 0x24c) == -1 && (*(u32 *)(o + 0x1f8) & 0x10000) == 0) {
+    if (*(i16 *)(o + 0x15b0) == g_unk00936400)
       a = 1;
-    }
-    char *world = (char *)WORLD;
-    if (*(char **)(world + 0x130) == 0 ||
-        (*(u32 *)(*(char **)(world + 0x130) + 0x7c) & 0x8000) == 0) {
-      if ((flags & 1) != 0) {
+    else if (*(char *)(*(char **)(*(char **)(o + 0x54) + 0x24) + 0x22b) == '\n')
+      a = 1;
+    if (WORLD->area != 0 &&
+        (*(u32 *)((char *)WORLD->area + 0x7c) & 0x8000) != 0) {
+      if ((*(u32 *)(o + 0x1f8) & 5) == 0)
         a = 0;
-        goto after;
-      }
-    } else if ((flags & 5) == 0) {
+    } else if (*(u32 *)(o + 0x1f8) & 1) {
       a = 0;
-      goto after;
     }
-    if (a && g_unk009c6000 != 0 &&
-        *(char *)(*(char **)(world + 0x2ad8) + *(i16 *)(o + 0x15b6)) != 0) {
+    if (a && g_unk009c6000 != 0 && WORLD->p2ad8[*(i16 *)(o + 0x15b6)] != 0) {
+      nuvec_s d;
       d.x = g_unk009c5fd4 - *(f32 *)(o + 0x80);
       if (d.x < *(f32 *)(o + 0x234)) {
         d.z = g_unk009c5fdc - *(f32 *)(o + 0x88);
         if (d.z < *(f32 *)(o + 0x234)) {
           d.y = g_unk009c5fd8 - *(f32 *)(o + 0x84);
-          if (d.y < *(f32 *)(o + 0x238) && *(f32 *)(o + 0x23c) < d.y &&
-              d.z * d.z + d.x * d.x <
-                  *(f32 *)(o + 0x234) * *(f32 *)(o + 0x234)) {
-            b = 1;
+          if (d.y < *(f32 *)(o + 0x238) && d.y > *(f32 *)(o + 0x23c)) {
+            f32 dist = d.x * d.x + d.z * d.z;
+            if (dist < *(f32 *)(o + 0x234) * *(f32 *)(o + 0x234))
+              b = 1;
           }
         }
       }
     }
   }
-after:
-  if (*(char *)(o + 0x9db) != 'y') {
-    if (a && FUN_005cfd10(o) != 0) {
-      i32 idx = *(char *)(o + 0x9db) * 0x10;
-      if ((*(u32 *)((char *)CInfo + idx + 8) & 0x8000) == 0 &&
-          (*(u32 *)((char *)CInfo + idx + 0xc) & 0x400) == 0 && b) {
-        *(i16 *)(o + 0x9d0) = 0x1a1;
-        *(char *)(o + 0x9db) = 0x79;
-        f32 r = (f32)(((f64)NuRandFloat() * g_unk00851018 + g_unk00851088) *
-                      g_unk00942e94);
-        *(f32 *)(o + 0x998) = r;
-        *(f32 *)(o + 0x98c) = r;
+  if (*(char *)(o + 0x9db) == 'y') {
+    if (a) {
+      if (b) {
+        *(f32 *)(o + 0x98c) = *(f32 *)(o + 0x998);
+        return;
       }
+      *(f32 *)(o + 0x98c) -= g_unk00a95fe0;
+      if (!(*(f32 *)(o + 0x98c) < 0.0f))
+        return;
     }
-    return;
+    *(char *)(o + 0x9db) = -1;
+  } else if (a && FUN_005cfd10(o) != 0) {
+    if ((CInfo[*(char *)(o + 0x9db)].flags & 0x8000) == 0 &&
+        (CInfo[*(char *)(o + 0x9db)].flags & 0x40000000000ULL) == 0 && b) {
+      *(i16 *)(o + 0x9d0) = 0x1a1;
+      *(char *)(o + 0x9db) = 0x79;
+      f32 r = (f32)(((f64)NuRandFloat() * g_unk00851018 + g_unk00851088) *
+                    g_unk00942e94);
+      *(f32 *)(o + 0x998) = r;
+      *(f32 *)(o + 0x98c) = r;
+    }
   }
-  if (a) {
-    if (b) {
-      *(i32 *)(o + 0x98c) = *(i32 *)(o + 0x998);
-      return;
-    }
-    f32 t = *(f32 *)(o + 0x98c) - g_unk00a95fe0;
-    *(f32 *)(o + 0x98c) = t;
-    if (0.0f <= t) {
-      return;
-    }
-  }
-  *(char *)(o + 0x9db) = -1;
 }
 
 void KeepWeaponOut(GameObject_s *object);
