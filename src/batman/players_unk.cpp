@@ -3282,10 +3282,7 @@ void LoseHitPoints(GameObject_s *obj, i32 count) {
     x = -PANEL_HITPOINTSX;
     pos = &heart;
     type = 2;
-    if (coins)
-      y = bob;
-    else
-      y = PANEL_HEARTY + bob;
+    y = coins ? bob : PANEL_HEARTY + bob;
     size = HEARTSIZE;
     scale = 1.0f;
     if (Paused && pause_i_pad != player)
@@ -3295,10 +3292,7 @@ void LoseHitPoints(GameObject_s *obj, i32 count) {
     x = PANEL_HITPOINTSX;
     pos = &heart;
     type = 8;
-    if (coins)
-      y = bob;
-    else
-      y = PANEL_HEARTY + bob;
+    y = coins ? bob : PANEL_HEARTY + bob;
     size = HEARTSIZE;
     scale = 1.0f;
     if (Paused && pause_i_pad != player)
@@ -3745,11 +3739,11 @@ int FUN_005c4610(float *a, float *b) {
 void Unk_RotateScaledAround(f32 *v, f32 *c, i32 angle, f32 k) {
   v[0] -= c[0];
   v[1] -= c[1];
-  f32 xk = v[0] * k;
-  v[0] = xk;
+  v[0] *= k;
+  f32 xk = v[0];
   f32 a = NuSinApprox(angle + 0x4000);
   f32 b = NuSinApprox(angle);
-  f32 nx = v[0] * a - v[1] * b;
+  f32 nx = xk * a - v[1] * b;
   v[1] = v[0] * b + v[1] * a;
   v[0] = nx / k;
   v[0] = v[0] + c[0];
@@ -4373,9 +4367,10 @@ void InteractiveDisplay::RenderWhiteNoise(f32 alpha) const {
         pos.z = 0.0f;
         pos.w = y;
         size.x = pos.x + 1.0;
-        size.y = pos.y + (f64)0.02f;
+        f32 h = pos.y + (f64)0.02f;
+        size.y = h;
         size.z = pos.z + (f64)0.02f;
-        size.w = size.y;
+        size.w = h;
         Unk005c47e0(&pos, &size, colour, (numtl_s *)white_noise_mtl, f22c, 0);
       }
       p++;
