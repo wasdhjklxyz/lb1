@@ -2536,44 +2536,51 @@ i32 Action_CnxHelper(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 1;
 }
 
-// STUB: LEGOBATMAN 0x00461ff0
-// body right; orig keeps three separate early-return epilogues, ours
-// tail-merges them (and loads argc into eax before the loop).
-// Nesting the three checks (if (flags) { if (sys) { if (path_sys) {...}}})
-// gives three separate epilogues but in inner-first order.
+// FUNCTION: LEGOBATMAN 0x00461ff0
 i32 Action_SetPath(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
                    char **args, int argc, int flags, f32 time) {
-  SetPathAIPath_s *path = 0;
-  GameObject_s *obj = 0;
-  if (flags == 0)
-    return 1;
-  if (sys == 0)
-    return 1;
-  SetPathAIPathSys_s *path_sys = ((SetPathAISys_s *)sys)->path_sys;
-  if (path_sys == 0)
-    return 1;
-  if (packet && packet->pd0)
-    obj = packet->pd0->obj;
-  for (i32 i = 0; i < argc; i++) {
-    char *value = NuStrIStr(args[i], "character=");
-    if (value != 0) {
-      obj = GetNamedGameObjectInl(sys, value + 10);
-    } else if (NuStrIStr(args[i], "path=LevelPath") != 0) {
-      path = ((SetPathAISys_s *)sys)->path_sys->active_path;
-    } else if ((value = NuStrIStr(args[i], "path")) != 0) {
-      value += 5;
-      for (i32 j = 0; j < path_sys->path_count; j++) {
-        if (NuStrICmp(path_sys->paths[j]->name, value) == 0) {
-          path = path_sys->paths[j];
-          break;
+  SetPathAIPathSys_s *path_sys;
+  GameObject_s *obj;
+  SetPathAIPath_s *path;
+  char *value;
+  Unk_AIPacketObj *named;
+  i32 index;
+  i32 path_index;
+
+  path = NULL;
+  obj = NULL;
+  if (flags != 0 && sys != NULL && ((SetPathAISys_s *)sys)->path_sys != NULL) {
+    path_sys = ((SetPathAISys_s *)sys)->path_sys;
+    if (packet != NULL && packet->pd0 != NULL) {
+      obj = packet->pd0->obj;
+    }
+    if (argc != 0) {
+      for (index = 0; index < argc; ++index) {
+        value = NuStrIStr(args[index], "character=");
+        if (value != NULL) {
+          named = GetNamedAPIObjectFn != NULL
+                      ? GetNamedAPIObjectFn(sys, value + 10)
+                      : NULL;
+          obj = named != NULL ? named->obj : NULL;
+        } else if (NuStrIStr(args[index], "path=LevelPath") != NULL) {
+          path = ((SetPathAISys_s *)sys)->path_sys->active_path;
+        } else if ((value = NuStrIStr(args[index], "path")) != NULL) {
+          value += 5;
+          for (path_index = 0; path_index < path_sys->path_count;
+               ++path_index) {
+            if (NuStrICmp(path_sys->paths[path_index]->name, value) == 0) {
+              path = path_sys->paths[path_index];
+              break;
+            }
+          }
         }
       }
     }
-  }
-  if (obj != 0 && path != 0) {
-    AISysCharacterSetPath(obj->process290, path);
-    AISysGetCharacterPathPos(g_unk00960894->aiSys2bf8, obj, obj->process290,
-                             0xff, 1);
+    if (obj != NULL && path != NULL) {
+      AISysCharacterSetPath(obj->process290, path);
+      AISysGetCharacterPathPos(g_unk00960894->aiSys2bf8, obj, obj->process290,
+                               0xff, 1);
+    }
   }
   return 1;
 }
@@ -5591,52 +5598,54 @@ i32 Action_SetUseOneAtOnce(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 1;
 }
 
-// STUB: LEGOBATMAN 0x0046fc00
-// from the goalrange call on, temporaries land one register later than the
-// original (eax/ecx/edx rotated); layout matches (6 tries)
+// FUNCTION: LEGOBATMAN 0x0046fc00
 i32 Action_CircleLocator(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                          AIPACKET_s *packet, char **args, int argc, int flags,
                          f32 time) {
   u8 *locator;
+  i32 index;
+  char *value;
   if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL ||
-      packet->path_set == NULL || packet->path_node == NULL)
+      packet->path_set == NULL || packet->path_node == NULL) {
     return 1;
+  }
   if (flags != 0) {
     process->action_data_1 = 0;
     process->action_data_3 = process->locator;
     if (argc != 0) {
-      for (i32 i = 0; i < argc; i++) {
-        char *value;
-        if (AIActionParseSpeedFn != 0 &&
-            AIActionParseSpeedFn(args[i], &packet->goal_speed_mode) != 0)
+      for (index = 0; index < argc; ++index) {
+        if (AIActionParseSpeedFn != NULL &&
+            AIActionParseSpeedFn(args[index], &packet->goal_speed_mode) != 0) {
           continue;
-        if ((value = NuStrIStr(args[i], "name=")) != NULL ||
-            (value = NuStrIStr(args[i], "teleport")) != NULL) {
-          process->action_data_3 =
-              AIPathFindLocator(sys, value + NuStrLen("name="));
-        } else if ((value = NuStrIStr(args[i], "goalrange")) != NULL) {
-          packet->movement_param = AIParamToFloatEx(
-              packet, process, value + NuStrLen("goalrange") + 1);
-        } else if (NuStrICmp(args[i], "reverse") == 0) {
-          packet->circle_clockwise ^= 1;
-        } else if (NuStrICmp(args[i], "anticlockwise") == 0) {
+        }
+        value = NuStrIStr(args[index], "name=");
+        if (value != NULL ||
+            (value = NuStrIStr(args[index], "teleport")) != NULL) {
+          value += NuStrLen("name=");
+          process->action_data_3 = AIPathFindLocator(sys, value);
+        } else if ((value = NuStrIStr(args[index], "goalrange")) != NULL) {
+          value += NuStrLen("goalrange") + 1;
+          packet->movement_param = AIParamToFloatEx(packet, process, value);
+        } else if (NuStrICmp(args[index], "reverse") == 0) {
+          packet->circle_clockwise = !packet->circle_clockwise;
+        } else if (NuStrICmp(args[index], "anticlockwise") == 0) {
           packet->circle_clockwise = 0;
-        } else if (NuStrICmp(args[i], "clockwise") == 0) {
+        } else if (NuStrICmp(args[index], "clockwise") == 0) {
           packet->circle_clockwise = 1;
         } else {
-          packet->movement_param = AIParamToFloatEx(packet, process, args[i]);
+          packet->movement_param =
+              AIParamToFloatEx(packet, process, args[index]);
         }
       }
     }
   }
   locator = (u8 *)process->action_data_3;
-  if (locator != NULL) {
-    AIMoveInstruction(packet, (nuvec_s *)(locator + 0x10),
-                      packet->movement_param, (AIPATHINFO *)(locator + 0x20), 3,
-                      packet->movement_param);
-    return 0;
+  if (locator == NULL) {
+    return 1;
   }
-  return 1;
+  AIMoveInstruction(packet, (nuvec_s *)(locator + 0x10), packet->movement_param,
+                    (AIPATHINFO *)(locator + 0x20), 3, packet->movement_param);
+  return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x0046f470
@@ -8899,63 +8908,60 @@ int NuSplineFindAllBeg(nugscn_s *scene, char *name,
 // GLOBAL: LEGOBATMAN 0x009c61c8
 extern struct nugspline_s *script_spline_selected;
 
-// spline length word: bit 15 marks "in use" while picking.
-struct SPLINEHDR_s {
-  u16 len : 15;
-  u16 in_use : 1;
-};
-#define SPLINE_USED(s) (((SPLINEHDR_s *)(s))->in_use)
-
-// STUB: LEGOBATMAN 0x0045c570
-// only the unused-spline collect loop differs: original counts in ecx and
-// holds the spline in eax, ours swaps them (5 tries)
+// FUNCTION: LEGOBATMAN 0x0045c570
 i32 Action_SelectRandomSpline(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                               AIPACKET_s *packet, char **args, int argc,
                               int flags, f32 time) {
+  i32 index;
   struct nugspline_s *splines[32];
   struct nugspline_s *unused_splines[32];
   i32 count = 0;
   i32 unused = 0;
+  char *value;
+  struct nugspline_s *spline;
+  GameObject_s *object;
   i32 unused_count = 0;
-  i32 i;
   if (flags) {
     script_spline_selected = NULL;
-    for (i = 0; i < argc; i++) {
-      char *value = NuStrIStr(args[i], "splines=");
+    for (index = 0; index < argc; ++index) {
+      value = NuStrIStr(args[index], "splines=");
       if (value != NULL) {
         count += NuSplineFindAllBeg(g_unk00960894->scn140, value + 8,
                                     &splines[count], 32 - count);
-      } else if ((value = NuStrIStr(args[i], "spline=")) != NULL) {
-        struct nugspline_s *spline =
-            NuSplineFind(g_unk00960894->scn140, value + 7);
-        if (spline != NULL && count < 32)
+      } else if ((value = NuStrIStr(args[index], "spline=")) != NULL) {
+        spline = NuSplineFind(g_unk00960894->scn140, value + 7);
+        if (spline != NULL && count < 32) {
           splines[count++] = spline;
-      } else if (NuStrIStr(args[i], "unused") != NULL) {
+        }
+      } else if (NuStrIStr(args[index], "unused") != NULL) {
         unused = 1;
       }
     }
     if (count != 0) {
       if (unused) {
-        GameObject_s *object = Obj;
-        for (i = 0; i < HIGHGAMEOBJECT; i++, object++) {
+        object = Obj;
+        for (index = 0; index < HIGHGAMEOBJECT; ++index, ++object) {
           if ((object->flags1fc & 1) && (object->flags1fc & 0x1000) &&
-              object->b257 == 0 && object->movement_spline != NULL)
-            SPLINE_USED(object->movement_spline) = 1;
+              object->b257 == 0 && object->movement_spline != NULL) {
+            ((struct nugspline_s *)object->movement_spline)->length |= 0x8000;
+          }
         }
-        for (i = 0; i < count; i++) {
-          struct nugspline_s *spline = splines[i];
-          if (!SPLINE_USED(spline))
-            unused_splines[unused_count++] = spline;
+        for (index = 0; index < count; ++index) {
+          if (!(splines[index]->length & 0x8000)) {
+            unused_splines[unused_count++] = splines[index];
+          }
         }
         object = Obj;
-        for (i = 0; i < HIGHGAMEOBJECT; i++, object++) {
+        for (index = 0; index < HIGHGAMEOBJECT; ++index, ++object) {
           if ((object->flags1fc & 1) && (object->flags1fc & 0x1000) &&
-              object->b257 == 0 && object->movement_spline != NULL)
-            SPLINE_USED(object->movement_spline) = 0;
+              object->b257 == 0 && object->movement_spline != NULL) {
+            ((struct nugspline_s *)object->movement_spline)->length &= 0x7fff;
+          }
         }
-        if (unused_count != 0)
+        if (unused_count != 0) {
           script_spline_selected =
               unused_splines[qrand() / (0xffff / unused_count + 1)];
+        }
       } else {
         script_spline_selected = splines[qrand() / (0xffff / count + 1)];
       }
@@ -8963,8 +8969,6 @@ i32 Action_SelectRandomSpline(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   }
   return 1;
 }
-
-#undef SPLINE_USED
 
 // FUNCTION: LEGOBATMAN 0x0045d330
 i32 Action_SetCurrentSpeed(AISYS_s *sys, AISCRIPTPROCESS_s *process,
