@@ -2896,7 +2896,7 @@ struct Gscn738160 {
 };
 
 // from saga-pc nu2api/nu3d_includes.cpp (NuGScnUpdate)
-// STUB: LEGOBATMAN 0x00738160
+// FUNCTION: LEGOBATMAN 0x00738160
 void FUN_00738160(void *scene, f32 delta) {
   Gscn738160 *gscn = (Gscn738160 *)scene;
   u8 *matrix = gscn->matrices;
@@ -2954,10 +2954,13 @@ void FUN_00738160(void *scene, f32 delta) {
       if ((instance->flags & 4) == 0) {
         if (instance->ltime >= instance->interval + end_frame) {
           if ((instance->flags & 8) != 0) {
+            // Floored through a pointer: by name, the period is kept across
+            // the call.
+            f32 *repeats = &frame;
             frame = (instance->ltime - 1.0f) /
                     (instance->interval + end_frame - 1.0f);
-            f32 repeats = NuFloorF(frame);
-            f32 elapsed = (instance->interval + end_frame - 1.0f) * repeats;
+            *repeats = NuFloorF(frame);
+            f32 elapsed = (instance->interval + end_frame - 1.0f) * *repeats;
             instance->ltime -= elapsed;
             frame = instance->ltime;
           } else {
@@ -3058,22 +3061,17 @@ struct Unk729390 : NuPostFilterBase {
   Unk729390();
 };
 
+// The vtable pointer is stored after the members a constructor sets, so
+// those belong to a base class of the filter.
 struct PortSlot7386e0 {
+  PortSlot7386e0() : index(-1), manager(0) {}
   i32 index;
   void *manager;
 };
-struct NuMotionFilter : NuPostFilterBase {
-  __forceinline NuMotionFilter() : f_b8(0.0f) {
-    port_out.index = -1;
-    port_out.manager = 0;
-    port_color.index = -1;
-    port_color.manager = 0;
-    port_velocity.index = -1;
-    port_velocity.manager = 0;
-    port_depth.index = -1;
-    port_depth.manager = 0;
-    f_b0 = 1.0f;
-    f_b4 = 1.0f;
+struct NuMotionFilterBase7386e0 : NuPostFilterBase {
+  __forceinline NuMotionFilterBase7386e0() {
+    f_b0 = 0.0f;
+    f_b4 = 0.0f;
   }
   PortSlot7386e0 port_out;      // 0x08
   PortSlot7386e0 port_color;    // 0x10
@@ -3082,10 +3080,13 @@ struct NuMotionFilter : NuPostFilterBase {
   u8 pad28[0xb0 - 0x28];
   f32 f_b0;
   f32 f_b4;
+};
+struct NuMotionFilter : NuMotionFilterBase7386e0 {
+  __forceinline NuMotionFilter() : f_b8(1.0f) {}
   f32 f_b8;
 };
-struct NuMotionAccumFilter : NuPostFilterBase {
-  NuMotionAccumFilter()
+struct NuMotionAccumFilterBase7386e0 : NuPostFilterBase {
+  NuMotionAccumFilterBase7386e0()
       : f10(0), f14(1.0f), f18(0.0f), f1c(1), f20(0), f24(0), f28(0), f29(0) {}
   u8 pad08[0x10 - 0x8];
   i32 f10;
@@ -3098,16 +3099,18 @@ struct NuMotionAccumFilter : NuPostFilterBase {
   u8 f29;
   u8 pad2a[0xb0 - 0x2a];
 };
+struct NuMotionAccumFilter : NuMotionAccumFilterBase7386e0 {};
 struct NuSpeedBlurFilter : NuPostFilterBase {
   u8 pad08[0x20 - 0x8];
 };
-struct NuDeferredFilter : NuPostFilterBase {
-  NuDeferredFilter() : f38(0), f3c(0.0f) {}
+struct NuDeferredFilterBase7386e0 : NuPostFilterBase {
+  NuDeferredFilterBase7386e0() : f38(0), f3c(0.0f) {}
   u8 pad08[0x38 - 0x8];
   i32 f38;
   f32 f3c;
   u8 pad40[0x54 - 0x40];
 };
+struct NuDeferredFilter : NuDeferredFilterBase7386e0 {};
 struct Unk897c70Filter : NuPostFilterBase {
   u8 pad08[0x10 - 0x8];
 };
@@ -3159,7 +3162,7 @@ void InitPostFilterPrograms(u32 *a, i32 b, u32 w, u32 h);
 #define PFPTR g_unk029f464c
 #define PFALIGN (PFPTR = (PFPTR + 15) & ~15u)
 
-// STUB: LEGOBATMAN 0x007386e0
+// FUNCTION: LEGOBATMAN 0x007386e0
 void FUN_007386e0(u32 flags, u32 *time, i32 arg2) {
   u32 w = g_unk029f3f74;
   u32 h = g_unk029f3f78;
@@ -3259,7 +3262,7 @@ void FUN_007386e0(u32 flags, u32 *time, i32 arg2) {
   u32 now = *time;
   g_unk029f2d98 = now;
   now -= g_unk029df984;
-  Unk_006fced0((f64)now * 9.5367431640625e-07);
+  Unk_006fced0((f32)now * 9.5367431640625e-07);
   InitPostFilterPrograms(time, arg2, w, h);
   if (flags & 0xc) {
     g_unk029f3e04->initResources();
