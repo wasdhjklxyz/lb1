@@ -1005,7 +1005,7 @@ struct Unk41f150Obj {
   u8 movement_mode; // 0x15c2
 };
 
-// STUB: LEGOBATMAN 0x0041f150
+// FUNCTION: LEGOBATMAN 0x0041f150
 void FUN_0041f150(GameObject_s *obj) {
   Unk41f150Obj *object = (Unk41f150Obj *)obj;
   Unk41f150Pad *pad = object->pad;
@@ -1034,7 +1034,8 @@ void FUN_0041f150(GameObject_s *obj) {
     object->offscreen_time += FRAMETIME;
   }
   if (object->character_context == 0x2b) {
-    object->turn_braking += FRAMETIME;
+    f32 braking = object->turn_braking;
+    object->turn_braking = braking + FRAMETIME;
   }
 
   if ((f64)object->run_speed_override != 1000000000.0) {
@@ -1099,10 +1100,12 @@ void FUN_0041f150(GameObject_s *obj) {
     if (object->character_context != 0x2a &&
         object->character_context != 0x36 &&
         object->character_context != 0x3a) {
-      roll = (i32)(RotDiff(object->previous_movement_angle,
-                           object->movement_angle) *
-                   object->character_data->game_character->banking / FRAMETIME);
-      roll += (i32)(object->movement_spline_lateral_speed * g_unk00936914);
+      roll = (i32)((f32)(RotDiff(object->previous_movement_angle,
+                                 object->movement_angle) *
+                         object->character_data->game_character->banking) /
+                   FRAMETIME);
+      f32 lateral = object->movement_spline_lateral_speed;
+      roll += (i32)(lateral * g_unk00936914);
     } else {
       roll = 0;
     }
@@ -1241,16 +1244,15 @@ struct Unk423780Mid {
 Unk423780Mid *PlayerItems_GetMidIfSet(char *player);
 
 #define UNK423780_TBL (*(i32 **)(*(char **)(obj + 0x50) + 0xc))
-#define UNK423780_SET(slot, off)                                               \
-  {                                                                            \
-    i32 *t = UNK423780_TBL;                                                    \
-    i16 v = *(u16 *)(mid->f8 + (off));                                         \
-    if (v != -1 && t[v] != 0) {                                                \
-      *(i16 *)(obj + (slot)) = v;                                              \
-    }                                                                          \
+static __inline void Set423780(char *obj, i16 *slot, i16 v) {
+  if (v != -1 && UNK423780_TBL[v] != 0) {
+    *slot = v;
   }
+}
+#define UNK423780_SET(slot, off)                                               \
+  Set423780(obj, (i16 *)(obj + (slot)), *(u16 *)(mid->f8 + (off)));
 
-// STUB: LEGOBATMAN 0x00423780
+// FUNCTION: LEGOBATMAN 0x00423780
 void FUN_00423780(char *obj, i32 flag) {
   *(i16 *)(obj + 0x162c) = 1;
   *(i16 *)(obj + 0x162e) = 4;
@@ -1297,11 +1299,10 @@ void FUN_00423780(char *obj, i32 flag) {
   }
   char *h1148 = *(char **)(obj + 0x1148);
   if (h1148 != NULL && *(u8 *)(h1148 + 0x189) != 0) {
-    u8 t = *(u8 *)(obj + 0x9db);
     *(i16 *)(obj + 0x162c) = 0x97;
-    if (t == 0x6b && UNK423780_TBL[0x57c / 4] != 0) {
+    if (*(u8 *)(obj + 0x9db) == 0x6b && UNK423780_TBL[0x57c / 4] != 0) {
       *(i16 *)(obj + 0x162c) = 0xbb;
-    } else if (t == 0x6e && UNK423780_TBL[0x590 / 4] != 0) {
+    } else if (*(u8 *)(obj + 0x9db) == 0x6e && UNK423780_TBL[0x590 / 4] != 0) {
       *(i16 *)(obj + 0x162c) = 0x88;
     }
   } else {
