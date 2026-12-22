@@ -414,7 +414,7 @@ void KillParts_VEHICLE(KnPartParams *params, i32 part, i32 mode, KnObj *obj,
                        i32 variant, u16 xrot, u16 yrot, nuvec_s *velocity);
 void FUN_00612960(KnObj *obj, i32 animation, i32 mode, f32 vertical_scale);
 
-// STUB: LEGOBATMAN 0x0043de90
+// FUNCTION: LEGOBATMAN 0x0043de90
 void FUN_0043de90(GameObject_s *go, i32 animation, i32 excluded, i32 mode,
                   f32 vertical_scale, i32 use_reset_velocity, u16 *angle,
                   f32 amp) {
@@ -443,7 +443,8 @@ void FUN_0043de90(GameObject_s *go, i32 animation, i32 excluded, i32 mode,
     layers = obj->layers1584;
   } else {
     obj->b1590 = 4;
-    layers = FUN_004269a0(obj->cd->gc->layer_mask_dead, obj);
+    layers = obj->cd->gc->layer_mask_dead;
+    layers = FUN_004269a0(layers, obj);
   }
   if (animation != -1) {
     layers = 1u << animation;
@@ -538,7 +539,8 @@ void FUN_0043de90(GameObject_s *go, i32 animation, i32 excluded, i32 mode,
     if ((obj->cd->gc->flags144 & 0x40000000) != 0) {
       layers = obj->layers1584;
     } else {
-      layers = FUN_004269a0(obj->cd->gc->layer_mask_dead, obj);
+      layers = obj->cd->gc->layer_mask_dead;
+      layers = FUN_004269a0(layers, obj);
     }
     if (animation != -1) {
       layers = 1u << animation;
@@ -613,9 +615,8 @@ void FUN_0043de90(GameObject_s *go, i32 animation, i32 excluded, i32 mode,
           variant = 2;
         }
       }
-    }
-    if (g_unk00960894->area == g_unk009ca938 ||
-        g_unk00960894->area == g_unk009ca900) {
+    } else if (g_unk00960894->area == g_unk009ca938 ||
+               g_unk00960894->area == g_unk009ca900) {
       variant = qrand() / 21846;
     }
     if (variant >= 0) {
