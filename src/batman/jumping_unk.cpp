@@ -1151,17 +1151,11 @@ struct Obj4b9d10 {
   u8 f15c0;
 };
 extern f32 g_unk00a95fa4;
-extern f32 g_unk0085ca18;
-extern f32 g_unk0085ca14;
-extern const f64 g_unk00851098;
-extern const f64 g_unk008569b0;
-extern const f64 g_unk00851b98;
-extern const f64 g_unk00858a78;
 void GameAudio_PlaySfxAndSetVolume(i32 sfx, nuvec_s *position, f32 volume);
 void NewBuzzFrames(u32 *pad, i32 frames, i32 unused);
 f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
 
-// STUB: LEGOBATMAN 0x004b9d10
+// FUNCTION: LEGOBATMAN 0x004b9d10
 static void FUN_004b9d10(Obj4b9d10 *p) {
   if (p->f9db != 0xff && p->f9db != 0x3a)
     return;
@@ -1173,30 +1167,26 @@ static void FUN_004b9d10(Obj4b9d10 *p) {
     return;
   if (p->f15c0 == 0)
     return;
-  nuvec_s pos = p->f8a8;
   nuvec_s *v = &p->f8b4;
+  nuvec_s pos = p->f8a8;
   f32 r = (f32)qrand() * (p->f1e0 / 65535.0);
   pos.y = (p->f8a8.y - p->f1e0 * 0.5) + r;
-  if (g_unk0085ca18 < v->y)
-    return;
-  if (g_unk0085ca14 > v->y)
-    return;
-  nuvec_s n;
-  NuVecNorm(&n, v);
-  f32 a = p->f1294 * n.z + p->f128c * n.x;
-  *(u32 *)&a &= 0x7fffffff;
-  Inner4b9d10 *in = p->f54->f24;
-  f32 lim = in->fb0 * 0.125;
-  if (lim < a) {
-    f32 t = (a - lim) / (in->fb0 - lim);
-    if (1.0f < t)
-      t = 1.0f;
-    GameAudio_PlaySfxAndSetVolume(0xbc, &pos, t);
-  }
-  if (in->fb0 * 0.666 < a) {
-    NewBuzzFrames(*p->f112c, 2, 0);
-  } else if (in->fb0 * 0.333 < a) {
-    NewBuzzFrames(*p->f112c, 1, 0);
+  if (v->y <= 0.574f && v->y >= -0.574f) {
+    nuvec_s n;
+    NuVecNorm(&n, v);
+    f32 a = NuFabs(p->f128c * n.x + p->f1294 * n.z);
+    f32 lim = p->f54->f24->fb0 * 0.125;
+    if (a > lim) {
+      f32 t = (a - lim) / (p->f54->f24->fb0 - lim);
+      if (t > 1.0f)
+        t = 1.0f;
+      GameAudio_PlaySfxAndSetVolume(0xbc, &pos, t);
+    }
+    if (p->f54->f24->fb0 * 0.666f < a) {
+      NewBuzzFrames(*p->f112c, 2, 0);
+    } else if (p->f54->f24->fb0 * 0.333f < a) {
+      NewBuzzFrames(*p->f112c, 1, 0);
+    }
   }
 }
 
@@ -1251,14 +1241,24 @@ struct Unk631c30Obj;
 i32 FUN_00631c30(Unk631c30Obj *o);
 extern i32 g_unk00acb850;
 
-// STUB: LEGOBATMAN 0x004ba060
+static __inline bool Unk4ba060Lerps(JObj *obj) {
+  if ((obj->flags_1fc & 0x80) == 0) {
+    return true;
+  }
+  if (g_unk00acb850 != 0 && obj->in_narrow_socket == 0) {
+    return true;
+  }
+  if ((obj->flags_1414 & 0x8000000) != 0) {
+    return true;
+  }
+  return false;
+}
+// FUNCTION: LEGOBATMAN 0x004ba060
 f32 FUN_004ba060(GameObject_s *go, f32 x) {
   JObj *obj = (JObj *)go;
   if (FUN_00631c30((Unk631c30Obj *)obj) == 0 &&
       obj->character_context != 0x36 && obj->character_context != 0x3a) {
-    if ((obj->flags_1fc & 0x80) == 0 ||
-        (g_unk00acb850 != 0 && obj->in_narrow_socket == 0) ||
-        (obj->flags_1414 & 0x8000000) != 0) {
+    if (Unk4ba060Lerps(obj)) {
       x = InverseLerpFactor(x, obj->character_data->game_character->idle_speed,
                             obj->character_data->game_character->run_speed) *
           obj->character_data->game_character->run_speed;
@@ -3856,45 +3856,42 @@ struct Unk4c1a90Obj {
 struct Unk63a200Obj;
 i32 FUN_0063a200(Unk63a200Obj *obj);
 
-// STUB: LEGOBATMAN 0x004c1a90
+// FUNCTION: LEGOBATMAN 0x004c1a90
 i32 FUN_004c1a90(JObj *o) {
-  JObj *p;
   if (FUN_0063a200((Unk63a200Obj *)o) != 0) {
-    p = (JObj *)o->incoming_bolt;
     o->character_context = 0xc;
     o->block_latch = 0;
-    if (p != NULL) {
-      o->blocked_bolt = p;
+    if (o->incoming_bolt != NULL) {
+      o->blocked_bolt = o->incoming_bolt;
       o->blocked_part = NULL;
+      o->context_timer = g_unk00851124;
+      o->block_attacker = NULL;
+      o->blocked_attack_stage = 0;
     } else {
       o->blocked_bolt = NULL;
-      p = (JObj *)o->incoming_part;
-      if (p != NULL) {
-        o->blocked_part = p;
-      } else {
-        p = o->incoming_special;
-        if (p != NULL) {
-          o->blocked_part = NULL;
-          o->flags_130c |= 0x80000000;
-          o->context_timer = 0.1f;
-          o->block_attacker = p;
-          o->blocked_attack_stage = (u8)p->context_animation;
-          return 1;
-        }
-        p = o->incoming_melee;
-        if (p != NULL) {
-          o->context_timer = 0.1f;
-          o->block_attacker = p;
-          o->blocked_part = NULL;
-          o->blocked_attack_stage = p->combo_stage + 1;
-          return 1;
-        }
+      if (o->incoming_part != NULL) {
+        o->blocked_part = o->incoming_part;
+        o->context_timer = g_unk00851124;
+        o->block_attacker = NULL;
+        o->blocked_attack_stage = 0;
+      } else if (o->incoming_special != NULL) {
         o->blocked_part = NULL;
+        o->context_timer = 0.1f;
+        o->block_attacker = o->incoming_special;
+        o->blocked_attack_stage = (u8)o->incoming_special->context_animation;
+        o->flags_130c |= 0x80000000;
+      } else if (o->incoming_melee != NULL) {
+        o->block_attacker = o->incoming_melee;
+        o->blocked_part = NULL;
+        o->context_timer = 0.1f;
+        o->blocked_attack_stage = o->incoming_melee->combo_stage + 1;
+      } else {
+        o->blocked_part = NULL;
+        o->context_timer = g_unk00851124;
+        o->block_attacker = NULL;
+        o->blocked_attack_stage = 0;
       }
     }
-    o->context_timer = g_unk00851124;
-    o->block_attacker = NULL;
-    o->blocked_attack_stage = 0;
     return 1;
   }
   o->character_context = 0xff;
