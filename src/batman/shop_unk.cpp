@@ -2127,33 +2127,31 @@ void FUN_004ec9e0(ShopArg *a) {
   }
 }
 
-// STUB: LEGOBATMAN 0x004ecaa0
+// FUNCTION: LEGOBATMAN 0x004ecaa0
 static int FUN_004ecaa0(int x, char *p) {
+  i32 result;
   if (g_unk009ccc38 != 0) {
-    switch (g_unk009ccc38(x)) {
+    result = g_unk009ccc38(x);
+    switch (result) {
     case 0:
       return 1;
-    case 1: {
+    case 1:
       if (*(int *)(p + 0x1334) != -1)
         return 1;
-      int i = g_unk009ccc90;
-      Unk4ecaa0Fn f = g_unk009ccd00[i];
-      g_unk009ccd00[i] = 0;
-      i--;
-      g_unk009ccc38 = f;
-      g_unk009ccc90 = i;
-      if (i < 0)
+      g_unk009ccc38 = g_unk009ccd00[g_unk009ccc90];
+      g_unk009ccd00[g_unk009ccc90] = 0;
+      --g_unk009ccc90;
+      if (g_unk009ccc90 < 0) {
         g_unk009ccc90 = 0;
-      i = g_unk009ccca4;
-      void (*q)() = g_unk009ccc18[i];
-      g_unk009ccc18[i] = 0;
-      i--;
-      g_unk009ccc88 = q;
+      }
+      g_unk009ccc88 = g_unk009ccc18[g_unk009ccca4];
+      g_unk009ccc18[g_unk009ccca4] = 0;
       g_unk009ccc10 = 0;
-      g_unk009ccca4 = i;
-      if (i < 0)
+      --g_unk009ccca4;
+      if (g_unk009ccca4 < 0) {
         g_unk009ccca4 = 0;
-    }
+      }
+      break;
     }
   }
   return 0;
