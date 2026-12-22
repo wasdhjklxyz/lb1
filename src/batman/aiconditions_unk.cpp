@@ -2318,7 +2318,13 @@ void GameCreatureInteraction2D(void *system, i32 object_count,
   FUN_006a85a0(system, object_count, objects, immovable);
 }
 
-// STUB: LEGOBATMAN 0x00445f00
+static inline i32 EntryReverse(Ai445Entry *e) {
+  if (e != NULL)
+    return e->b0e;
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x00445f00
 static i32 FUN_00445f00(Ai445Obj *o) {
   GameObjectSetCanUse(o, 0, 6, 0, 1.0f);
   NUVEC d;
@@ -2337,7 +2343,7 @@ static i32 FUN_00445f00(Ai445Obj *o) {
                             o->f3f0, 2, 0);
   }
   i32 c;
-  if (o->p15d0 != 0 && o->p15d0->b0e != 0) {
+  if (EntryReverse(o->p15d0)) {
     c = o->f3f0;
   } else {
     c = o->f3f0 == 0;
@@ -2848,7 +2854,7 @@ struct CharItemsSys {
 };
 extern "C" const char *PlayerItemType_FindFromIx(i32 ix);
 
-// STUB: LEGOBATMAN 0x004471f0
+// FUNCTION: LEGOBATMAN 0x004471f0
 i16 FindCharItemByName(i32 charidx, const char *name) {
   if (NuStrICmp("NONE", name) == 0) {
     return -1;
@@ -2856,9 +2862,9 @@ i16 FindCharItemByName(i32 charidx, const char *name) {
   if (charidx < CHARCOUNT && name != NULL) {
     i16 i = 0;
     do {
-      CharItemsView *d = ((CharItemsSys *)apicharsys)->chars[charidx].data;
-      i32 ix = d->items[i];
-      if (NuStrICmp(name, PlayerItemType_FindFromIx(ix)) == 0) {
+      const char *temp4 = PlayerItemType_FindFromIx(
+          ((CharItemsSys *)apicharsys)->chars[charidx].data->items[i]);
+      if (NuStrICmp(name, temp4) == 0) {
         return i;
       }
       i++;
@@ -6596,15 +6602,19 @@ void *Condition_IsCarryingPlayerItemInit(AISYS_s *sys, char *name,
   return NULL;
 }
 
-// STUB: LEGOBATMAN 0x00452980
-// close: register choice only (obj in eax, lea esi vs mov esi; add).
+static inline GameObject_s *ApiObj(Unk_AIPacketObj *api) {
+  if (api != NULL)
+    return api->obj;
+  return NULL;
+}
+
+// FUNCTION: LEGOBATMAN 0x00452980
 f32 Condition_IsCarryingPlayerItem(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                                    AIPACKET_s *packet, char *str, void *data) {
-  if (packet != NULL && packet->pd0 != NULL && packet->pd0->obj != NULL) {
+  if (packet != NULL && packet->pd0 != NULL && ApiObj(packet->pd0) != NULL) {
     // 0xb18: list of carried player items, item type at node + 8.
-    NULISTHDR *items;
-    NULISTLNK *node =
-        NuListGetHead(items = (NULISTHDR *)((char *)packet->pd0->obj + 0xb18));
+    NULISTHDR *items = (NULISTHDR *)((char *)ApiObj(packet->pd0) + 0xb18);
+    NULISTLNK *node = NuListGetHead(items);
     while (node != NULL) {
       if (data == NULL || data == ((void **)node)[2])
         return 1.0f;
@@ -9040,7 +9050,7 @@ extern i32 g_unk00962144;
 
 unsigned __int64 PlayerItems_GetAllCarriedItemFlags(GameObject_s *obj);
 
-// STUB: LEGOBATMAN 0x0044d210
+// FUNCTION: LEGOBATMAN 0x0044d210
 // second PlayerItems_GetAllCarriedItemFlags argument goes through ecx/edx in
 // the original, eax/ecx here (2 tries)
 f32 Condition_GotGun(AISYS_s *sys, AISCRIPTPROCESS_s *process,
@@ -9048,13 +9058,13 @@ f32 Condition_GotGun(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   if (packet != NULL && packet->pd0 != NULL && packet->pd0->obj != NULL) {
     GameObject_s *obj = packet->pd0->obj;
     if (g_unk00962144 != 0) {
-      if ((PlayerItems_GetAllCarriedItemFlags(obj) & 1) != 0 ||
+      if ((PlayerItems_GetAllCarriedItemFlags(packet->pd0->obj) & 1) != 0 ||
           ((PlayerItems_GetAllCarriedItemFlags(packet->pd0->obj) &
             0x10000000) != 0 &&
            packet->pd0->obj->ub48 == 0))
         return 1.0f;
-    } else if ((obj->flags140c & 0x40) != 0 &&
-               (obj->p54->p24->flags14c & 0x10000000) == 0) {
+    } else if ((packet->pd0->obj->flags140c & 0x40) != 0 &&
+               (packet->pd0->obj->p54->p24->flags14c & 0x10000000) == 0) {
       return 1.0f;
     }
   }
