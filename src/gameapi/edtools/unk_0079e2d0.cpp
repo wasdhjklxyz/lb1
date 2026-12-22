@@ -2214,9 +2214,9 @@ i32 ClassObjectList::GetAveragePosition(VuVec &average) {
 }
 
 static __forceinline f32 VuVecMagnitude(VuVec &vector) {
-  f32 x = vector.x;
-  f32 y = vector.y;
   f32 z = vector.z;
+  f32 y = vector.y;
+  f64 x = vector.x;
   f32 squared = x * x + y * y + z * z;
   return NuFsqrt(squared);
 }
@@ -2588,7 +2588,7 @@ f32 EdClassInterface::DistanceToObject(VuVec &origin, VuVec &direction,
   return distance;
 }
 
-// STUB: LEGOBATMAN 0x007a1760
+// FUNCTION: LEGOBATMAN 0x007a1760
 f32 EdClassInterface::DistanceToObject(VuVec &origin, void *object,
                                        EdRef **reference) {
   __declspec(align(16)) VuVec position;
@@ -2601,9 +2601,7 @@ f32 EdClassInterface::DistanceToObject(VuVec &origin, void *object,
       EdMemberGetValue(member, 0x40, g_unk02a125e8, &radius, 0);
     }
     VuVec delta;
-    delta.x = origin.x - position.x;
-    delta.y = origin.y - position.y;
-    delta.z = origin.z - position.z;
+    VuVecCopy(delta, origin - position);
     distance = VuVecMagnitude(delta) - radius;
     if (distance < 0.0f) {
       distance = 0.0f;
@@ -2703,15 +2701,17 @@ void *EdClass::FindObject(char *object_name) {
 
 // An EdRef read from a stream: EdRef (0x79d440 serialises it) with its list
 // link constructed.
-struct EdRefSerialise : EdRef {
-  EdRefSerialise() {
-    EdRefSerialise **link = (EdRefSerialise **)&next;
-    if (link != NULL) {
-      link[0] = NULL;
-      link[1] = NULL;
+struct __declspec(novtable) EdRefSerialise : EdRef {
+  static void *operator new(size_t, void *memory) throw() {
+    if (memory != NULL) {
+      EdRef **link = &((EdRef *)memory)->next;
+      if (link != NULL) {
+        link[0] = NULL;
+        link[1] = NULL;
+      }
     }
+    return memory;
   }
-  static void *operator new(size_t, void *memory) { return memory; }
   void Serialise(EdStream &stream, i32 *class_mapping);
 };
 
@@ -2734,7 +2734,7 @@ static __forceinline i32 EdStreamIncludesMember(EdStream &stream, EdRef *member,
   return result;
 }
 
-// STUB: LEGOBATMAN 0x007a1b40
+// FUNCTION: LEGOBATMAN 0x007a1b40
 void EdClass::Serialise(EdStream &stream, i32 *class_mapping) {
   i32 count;
   if (stream.BeginBlock("Class") == NULL) {
