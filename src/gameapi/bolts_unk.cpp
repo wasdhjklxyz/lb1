@@ -2436,6 +2436,10 @@ void Bolt_Shoot(BoltObj_s *object, i32 type_id, i32 fire_flags) {
 
 void Bolt_HitGameObjectRC(NETMESSAGE &message);
 
+// The original keeps the write offset in registers across the copies, so here
+// NuMemCpy is known not to throw.
+void NuMemCpy(void *destination, const void *source, u32 count) throw();
+
 // Same layout as NETMESSAGE, but every member inlines (the original inlines
 // them here).
 struct NetMessageInl {
@@ -2457,16 +2461,16 @@ struct NetMessageInl {
       }
     }
   }
-  __forceinline void Write16(void *src) {
+  __forceinline void Write16(const u16 &value) {
     if (data != 0) {
-      NuMemCpy(data + write, src, 2);
+      NuMemCpy(data + write, &value, 2);
       EdFileSwapEndianess16(data + write);
       write += 2;
     }
   }
-  __forceinline void Write32(void *src) {
+  __forceinline void Write32(const i32 &value) {
     if (data != 0) {
-      NuMemCpy(data + write, src, 4);
+      NuMemCpy(data + write, &value, 4);
       EdFileSwapEndianess32(data + write);
       write += 4;
     }
@@ -2494,7 +2498,7 @@ struct NetMessageInl {
   }
 };
 
-// STUB: LEGOBATMAN 0x005eae50
+// FUNCTION: LEGOBATMAN 0x005eae50
 i32 Bolt_HitGameObject(BOLT *bolt, BoltObj_s *object, NUVEC *points,
                        NUVEC *minimum, NUVEC *maximum, f32 radius,
                        u8 *hit_flags) {
@@ -2502,8 +2506,9 @@ i32 Bolt_HitGameObject(BOLT *bolt, BoltObj_s *object, NUVEC *points,
   i32 hit;
   for (hit = 2; hit >= 0; --hit) {
     NUVEC point;
-    if ((bolt->flags & 0x200) != 0 && hit != 1)
+    if ((bolt->flags & 0x200) != 0 && hit != 1) {
       continue;
+    }
     point = points[hit];
     if ((bolt->flags & 0x8000000) != 0 && bolt->time >= bolt->type->scaletime) {
       center.y = 0.0f;
@@ -2512,33 +2517,16 @@ i32 Bolt_HitGameObject(BOLT *bolt, BoltObj_s *object, NUVEC *points,
     if (SphereSphereOverlapScaleY(&center, object->bounds_radius,
                                   object->bounds_half_height, &point, radius,
                                   radius)) {
-      u16 bolt_index = (u16)(bolt - g_unk00ac75c0);
-      u16 object_index = (u16)(object - Obj);
+      u16 bolt_index = static_cast<u16>(bolt - g_unk00ac75c0);
+      u16 object_index = static_cast<u16>(object - Obj);
       NetMessageInl message(32);
-      if (message.data != NULL) {
-        char *d = message.data;
-        u32 w = message.write;
-        NuMemCpy(d + w, &bolt_index, 2);
-        EdFileSwapEndianess16(d + w);
-        w += 2;
-        NuMemCpy(d + w, &object_index, 2);
-        EdFileSwapEndianess16(d + w);
-        w += 2;
-        for (i32 n = 0; n < 3; ++n) {
-          u8 *p = (u8 *)d + w;
-          NuMemCpy(p, &points[n], 12);
-          for (i32 i = 0; i < 3; ++i, p += 4)
-            EdFileSwapEndianess32(p);
-          w += 12;
-        }
-        NuMemCpy(d + w, &hit, 4);
-        EdFileSwapEndianess32(d + w);
-        w += 4;
-        NuMemCpy(d + w, &netclient, 4);
-        EdFileSwapEndianess32(d + w);
-        w += 4;
-        message.write = w;
-      }
+      message.Write16(bolt_index);
+      message.Write16(object_index);
+      message.Write(&points[0], 4, 3);
+      message.Write(&points[1], 4, 3);
+      message.Write(&points[2], 4, 3);
+      message.Write32(hit);
+      message.Write32(netclient);
       Bolt_HitGameObjectRC(*(NETMESSAGE *)&message);
       return 1;
     }
