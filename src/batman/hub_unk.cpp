@@ -3654,7 +3654,7 @@ extern f32 HubBlipD[2];
 extern char *g_unk00936e6c;
 extern char *g_unk00936e70;
 
-// STUB: LEGOBATMAN 0x0049abf0
+// FUNCTION: LEGOBATMAN 0x0049abf0
 void HubDrawBonusMode(void) {
   const i32 state = g_unk009c96c4;
   if ((state == 1 || state == 2 || state == 3 || state == 4) &&
@@ -3682,20 +3682,18 @@ void HubDrawBonusMode(void) {
         alpha);
   }
 
-  const f32 first_alpha =
-      (HubMissionActive0 != 0 ? 1.0f : g_unk009437e8) * alpha;
+  f32 icon_alpha = (HubMissionActive0 != 0 ? 1.0f : g_unk009437e8) * alpha;
   FUN_0061f8f0(HubFreePlayModel[0],
                Player[0] != 0 ? *(IconDrawName **)((u8 *)Player[0] + 0x1144)
                               : 0,
-               -g_unk00943814, STATSPOSY, 0.0f, g_unk00943810, 0x85,
-               first_alpha, first_alpha, 1, 0);
-  const f32 second_alpha =
-      (HubMissionActive1 != 0 ? 1.0f : g_unk009437e8) * alpha;
+               -g_unk00943814, STATSPOSY, 0.0f, g_unk00943810, 0x85, icon_alpha,
+               icon_alpha, 1, 0);
+  icon_alpha = (HubMissionActive1 != 0 ? 1.0f : g_unk009437e8) * alpha;
   FUN_0061f8f0(HubFreePlayModel[1],
                Player[1] != 0 ? *(IconDrawName **)((u8 *)Player[1] + 0x1144)
                               : 0,
-               g_unk00943814, STATSPOSY, 0.0f, g_unk00943810, 0x84,
-               second_alpha, second_alpha, 1, 0);
+               g_unk00943814, STATSPOSY, 0.0f, g_unk00943810, 0x84, icon_alpha,
+               icon_alpha, 1, 0);
 
   if (MainRenderTime <= 0.0f) {
     HubDrawBonusModeMenu(1, alpha);
@@ -3731,17 +3729,17 @@ void HubDrawBonusMode(void) {
       } else {
         horizontal_alpha = 128;
       }
-      const f32 left = HubBlipL[player] > 0.0f ? 0.015f : 0.0f;
+      const f32 left = HubBlipL[player] > 0.0f ? 0.015000001f : 0.0f;
       FUN_006c2fd0("<", (f32)(x - 0.05000000074505806 - left), y, 1.0f, 0.5f,
                    0.5f, 0.5f, 0, colour, colour, colour, horizontal_alpha);
-      const f32 right = HubBlipR[player] > 0.0f ? 0.015f : 0.0f;
+      const f32 right = HubBlipR[player] > 0.0f ? 0.015000001f : 0.0f;
       FUN_006c2fd0(">", (f32)(x + 0.05000000074505806 + right), y, 1.0f, 0.5f,
                    0.5f, 0.5f, 0, colour, colour, colour, horizontal_alpha);
-      const f32 up = HubBlipU[player] > 0.0f ? -0.021f : 0.0f;
+      const f32 up = HubBlipU[player] > 0.0f ? -0.021000002f : 0.0f;
       FUN_006c2fd0(g_unk00936e6c, x, (f32)(y - (-0.07000000029802322) - up),
                    1.0f, 0.5f, 0.5f, 0.5f, 0, colour, colour, colour,
                    g_unk009c9170 != 0 ? 128 : 32);
-      const f32 down = HubBlipD[player] > 0.0f ? -0.021f : 0.0f;
+      const f32 down = HubBlipD[player] > 0.0f ? -0.021000002f : 0.0f;
       FUN_006c2fd0(g_unk00936e70, x, (f32)(y - 0.07000000029802322 + down),
                    1.0f, 0.5f, 0.5f, 0.5f, 0, colour, colour, colour,
                    g_unk009c9170 >= 4 ? 32 : 128);
