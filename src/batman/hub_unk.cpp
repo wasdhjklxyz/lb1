@@ -701,7 +701,7 @@ typedef struct menu_s {     // size 0xe0
 extern "C" void SmartTextEx(char *text, f32 x, f32 y, f32 z, f32 x_scale,
                             f32 y_scale, f32 z_scale, u32 alignment, u8 red,
                             u8 green, u8 blue, f32 max_width, i32 max_lines,
-                            void *message_box, i32 suppress_draw, u32 alpha);
+                            void *message_box, i32 suppress_draw, i32 alpha);
 
 extern i32 menu_flash;
 
@@ -2947,22 +2947,43 @@ extern i16 g_unk009cd798;
 // GLOBAL: LEGOBATMAN 0x00ab0968
 extern i32 g_unk00ab0968;
 
-// STUB: LEGOBATMAN 0x004936e0
-void HubDrawSelectModeMenu(i32 selected, f32 alpha) {
-  const i32 area = *(char *)(LDataList + hub_new_level * 0x150 + 0xab);
-  const i32 complete = *(u8 *)(g_unk009c59cc + area * 12 + 0x77db);
+struct HubMenuLevel { // size 0x150
+  u8 pad0[0xab];
+  char area_index;
+  u8 padac[0x150 - 0xac];
+};
+struct HubMenuArea { // size 0xbc
+  u8 pad0[0x7c];
+  u32 flags;
+  u8 pad80[0xbc - 0x80];
+};
+struct HubMenuAreaSave { // size 12
+  u8 pad0[3];
+  u8 area_complete;
+  u8 pad4[8];
+};
+struct HubMenuGame {
+  u8 pad0[0x77d8];
+  HubMenuAreaSave area_save[1];
+};
+
+// FUNCTION: LEGOBATMAN 0x004936e0
+static void HubDrawSelectModeMenu(i32 selected, f32 alpha) {
+  const i32 area = ((HubMenuLevel *)LDataList)[hub_new_level].area_index;
+  const i32 complete =
+      ((HubMenuGame *)g_unk009c59cc)->area_save[area].area_complete;
   i32 ids[10];
   i32 opacity[10];
   i32 count;
   ids[0] = complete != 0 ? g_unk009cd8ec : g_unk009cd8d8;
   opacity[0] = 128;
   count = 1;
-  if ((*(u32 *)(ADataList + area * 0xbc + 0x7c) & 0x1000) == 0) {
+  if ((((HubMenuArea *)ADataList)[area].flags & 0x1000) == 0) {
     ids[1] = g_unk009cd8dc;
     opacity[1] = complete != 0 ? 128 : 32;
     count = 2;
     if (g_unk00ab0968 != 0 &&
-        (*(u32 *)(ADataList + area * 0xbc + 0x7c) & 0x10) != 0) {
+        (((HubMenuArea *)ADataList)[area].flags & 0x10) != 0) {
       ids[2] = g_unk009cd798;
       opacity[2] = opacity[1];
       count = 3;
