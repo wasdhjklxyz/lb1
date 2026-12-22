@@ -669,18 +669,15 @@ extern f32 g_unk008510f4;
 extern const f64 g_unk00851568;
 extern f32 g_unk0085e660;
 extern WORLDINFO_s *WORLD;
-extern "C" void __stdcall FUN_00401bf4(nuvec_s *pos);
+struct Unk00492cb0 {
+  void SetPos(const f32 *v);
+};
 extern f32 g_unk00851400;
 extern "C" void FUN_005093e0(PART_s *part);
 extern "C" void FUN_00509620(PART_s *part);
 extern "C" void FUN_005f7d00(PART_s *part);
 
-struct Unk5096b0Flags {
-  u8 pad0[0x148];
-  u32 flags148;
-};
-
-// STUB: LEGOBATMAN 0x005096b0
+// FUNCTION: LEGOBATMAN 0x005096b0
 void FUN_005096b0(i32 a, GameObject_s *obj, nuvec_s *pos) {
   if (obj != 0 && pos != 0) {
     nuhspecial_s *sp = &g_unk009ceca0;
@@ -737,8 +734,10 @@ void FUN_005096b0(i32 a, GameObject_s *obj, nuvec_s *pos) {
         p->f22c = g_unk00852224;
         p->flags148 &= 0xfffdffff;
         p->f228 = hit;
-        *(i8 *)&p->b216 = (a - 1) ? -1 : 0;
-        ((Unk5096b0Flags *)p)->flags148 &= 0xfffe7fff;
+        u32 *fl = &p->flags148;
+        u32 f = *fl;
+        *(i8 *)&p->b216 = (a != 1) ? -1 : 0;
+        *fl = f & ~0x18000;
         p->f210 = -1;
       }
       GameAudio_PlaySfx(0x91, (nuvec_s *)((u8 *)obj->techno + 0x10),
@@ -746,7 +745,7 @@ void FUN_005096b0(i32 a, GameObject_s *obj, nuvec_s *pos) {
       NewBuzzFrames(obj->p112c->pad0, 2, 0);
       if (a == 0) {
         if (g_unk_009cecf4 != NULL) {
-          FUN_00401bf4(pos);
+          ((Unk00492cb0 *)g_unk_009cecf4)->SetPos((const f32 *)pos);
           *((u8 *)g_unk_009cecf4 + 4) = 1;
         }
       }
@@ -860,7 +859,7 @@ extern f32 g_unk00945620;
 // GLOBAL: LEGOBATMAN 0x00945624
 extern f32 g_unk00945624;
 // GLOBAL: LEGOBATMAN 0x00945628
-extern f32 g_unk00945628;
+static f32 g_unk00945628 = 0.8f;
 static i32 NuASin(f32 sin);
 
 static inline void Unk0050b6a0Set(f32 *v, f32 x, f32 y, f32 z, f32 w) {
@@ -977,7 +976,7 @@ void FUN_0050b530(void) {
   AddPart(&params);
 }
 
-// STUB: LEGOBATMAN 0x0050b6a0
+// FUNCTION: LEGOBATMAN 0x0050b6a0
 void Unk_0050b6a0() {
   Unk0050b6a0Set(g_unk009cec68->v, 0.0f, 0.00001f, 0.99999f, 1.0f);
   g_unk009cec68->f4 = 1;
@@ -1620,7 +1619,8 @@ extern f32 g_unk009cec80;
 extern f32 g_unk009455e8;
 extern f32 g_unk009455f0;
 extern f32 g_unk009455f4;
-extern f32 g_unk009455f8;
+// GLOBAL: LEGOBATMAN 0x009455f8
+static f32 g_unk009455f8 = 0.9925f;
 extern f32 g_unk00945600;
 extern f32 g_unk00945604;
 extern nuvec_s g_unk00945614;
@@ -1638,7 +1638,7 @@ struct Unk50af50Vec3 {
   f32 x, y, z;
 };
 
-// STUB: LEGOBATMAN 0x0050af50
+// FUNCTION: LEGOBATMAN 0x0050af50
 void EvilArctic_C_Init(WORLDINFO_s *world) {
   memset(&g_unk009cec00, 0, 0x78);
   void *path = FUN_0065ecb0(world, "lightpath");
@@ -3163,7 +3163,7 @@ extern i32 g_unk009cf578[2];
 f32 SeekValF(f32 current, f32 target, f32 rate);
 void GizmoActivate(GIZMOSYS_s *gizmo_sys, GIZMO_s *gizmo, i32 active, i32 b);
 
-// STUB: LEGOBATMAN 0x00513690
+// FUNCTION: LEGOBATMAN 0x00513690
 void SecurityCamera::Update(f32 dt) {
   m_noFocusCameraTime = m_noFocusCameraTime + dt;
   i32 on = kind == 2 || (kind == 1 && AreVillainLevelsAvailable() != 0);
@@ -3222,13 +3222,15 @@ void SecurityCamera::Update(f32 dt) {
     char *data = *(char **)lever;
     i32 want = i400 == 3;
     if (data != NULL) {
-      if (want == 0) {
-        if (!(*(u8 *)(data + 0x94) & 0x80))
-          return;
-      } else if (*(u8 *)(data + 0x94) & 0x80) {
+      if (!want) {
+        if (*(u8 *)(data + 0x94) & 0x80)
+          goto activate;
         return;
       }
-      GizmoActivate(g_unk00960894->gizmoSys2b0c, lever, want, 1);
+      if (!(*(u8 *)(data + 0x94) & 0x80)) {
+      activate:
+        GizmoActivate(g_unk00960894->gizmoSys2b0c, lever, want, 1);
+      }
     }
   }
 }
