@@ -169,7 +169,7 @@ extern f32 g_unk009cca74;
 // GLOBAL: LEGOBATMAN 0x009ccac4
 extern f32 g_unk009ccac4;
 
-// STUB: LEGOBATMAN 0x004f4720
+// FUNCTION: LEGOBATMAN 0x004f4720
 void FUN_004f4720(f32 t, f32 p) {
   HintMtx m;
   HintVec v;
@@ -181,8 +181,7 @@ void FUN_004f4720(f32 t, f32 p) {
   NuVecRotateY(&v, &v, g_unk00944138);
   FUN_0063e140(g_unk00944144);
   for (i = 0; i < 2; i++) {
-    SpecialSlot *sp = &g_unk009ccee0[i];
-    if (NuSpecialExistsFn(sp)) {
+    if (NuSpecialExistsFn(&g_unk009ccee0[i])) {
       NuMtxSetScale(&m, &g_unk009440dc);
       if (i == 1) {
         NuMtxRotateZ(&m,
@@ -219,9 +218,10 @@ void FUN_004f4720(f32 t, f32 p) {
       m.m[3][2] += NuSinApprox((u16)(i32)((f64)NuFmod(t, 8.662f) / (f64)8.662f *
                                           65536.0)) *
                    0.025f;
+      f32 s;
       if (p < g_unk0094413c) {
         f32 r = p / g_unk0094413c;
-        f32 s = 1.0f - NuSinApprox((i32)(r * 16384.0));
+        s = 1.0f - NuSinApprox((i32)(r * 16384.0));
         m.m[3][0] = m.m[3][0] - s;
         s = (f32)(s * 3.0);
         m.m[3][0] -= v.x * s;
@@ -230,15 +230,15 @@ void FUN_004f4720(f32 t, f32 p) {
       } else if (p > g_unk0094413c) {
         f32 r = (p - g_unk0094413c) /
                 ((g_unk00944140 + g_unk0094413c) - g_unk0094413c);
-        f32 s = 1.0f - NuSinApprox(0x4000 - (i32)(r * -16384.0));
-        s = s + s;
+        f32 q = 1.0f - NuSinApprox(0x4000 - (i32)(r * -16384.0));
+        s = q + q;
         m.m[3][0] += v.x * s;
         m.m[3][1] += v.y * s;
         m.m[3][2] += v.z * s;
       }
       m.m[3][0] *= g_unk009cca74;
       m.m[3][1] *= g_unk009ccac4;
-      DrawPanel3DObjectMtxNoAlpha(sp, &m);
+      DrawPanel3DObjectMtxNoAlpha(&g_unk009ccee0[i], &m);
     }
   }
 }
@@ -334,29 +334,22 @@ struct Unk4f5000Obj {
   i32 *p1c;
 };
 
-// STUB: LEGOBATMAN 0x004f5000
+inline Unk4f5000Tbl *Unk4f5000Find(const char *name) {
+  for (i32 j = 0; j < 4; j++) {
+    if (NuStrICmp(name, g_unk00944158[j].name) == 0)
+      return &g_unk00944158[j];
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x004f5000
 void Unk4f5000(Unk4f5000Obj *obj) {
   Unk4f5000List *list = obj->list;
-  i32 i = 0;
-  i32 off;
-  for (off = 0; i < list->count; i++) {
-    Unk4f5000Ent *e = (Unk4f5000Ent *)((char *)list->base + off);
-    Unk4f5000Tbl *found;
-    const char **p = &g_unk00944158[0].name;
-    char *name;
-    i32 j = 0;
+  for (i32 i = 0; i < list->count; i++) {
+    Unk4f5000Ent *e = &list->base[i];
     e->f5c |= 2;
-    name = e->name;
-    for (; (i32)p < (i32)&g_unk00944158[4].name; p += 4, j++) {
-      if (NuStrICmp(name, *(const char **)((char *)p - 8 + 8)) == 0) {
-        found = &g_unk00944158[j];
-        goto have;
-      }
-    }
-    found = 0;
-  have:
-    e->tbl = found;
-    if (found == 0)
+    e->tbl = Unk4f5000Find(e->name);
+    if (e->tbl == 0)
       Unk_004f4330(e->name);
     i32 *pp = obj->p1c;
     if (e->f5e != 0 && e->f54 < 0xff) {
@@ -365,7 +358,6 @@ void Unk4f5000(Unk4f5000Obj *obj) {
     } else {
       e->f60 = 0xff;
     }
-    off += 0x64;
   }
 }
 
@@ -483,7 +475,7 @@ extern void NuMtxMul(void *m, void *m0, void *m1);
 extern void FUN_0073ab20(void *model, void *mtx, i32 count, u16 *list,
                          void *buf, void *shadow, u32 flag);
 
-// STUB: LEGOBATMAN 0x004f5150
+// FUNCTION: LEGOBATMAN 0x004f5150
 void Unk_004f5150(i32 idx, ShObj *obj, f32 t) {
   u16 list[32];
   f32 c1044[0x400]; // 64 matrices
@@ -507,19 +499,13 @@ void Unk_004f5150(i32 idx, ShObj *obj, f32 t) {
         i32 count = 0;
         u16 *p = list;
         u32 bit = 1;
-        i32 i = 0;
-        do {
-          if (model->c190 <= i) {
-            break;
-          }
+        for (i32 i = 0; i < 32 && model->c190 > i; i++) {
           if ((mask & bit) != 0) {
-            *p = (u16)i;
-            p++;
-            count++;
+            *p++ = (u16)i;
+            ++count;
           }
-          i++;
-          bit *= 2;
-        } while (i < 0x20);
+          bit <<= 1;
+        }
         if (count >= 1) {
           void *shadow;
           ent->t = t;
