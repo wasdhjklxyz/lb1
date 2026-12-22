@@ -220,7 +220,9 @@ static __forceinline void Unk71f3f0Lerp(nuvec_s *d, nuvec_s *a, nuvec_s *b,
   d->z = a->z * (1.0f - s) + b->z * s;
 }
 
-static __forceinline void Unk71f3f0Lookup(f32 *table, f32 *out, f32 u, f32 v) {
+static __forceinline void Unk71f3f0Lookup(f32 *table, f32 *out, nuvec_s uv) {
+  f32 u = uv.x;
+  f32 v = uv.y;
   nuvec_s c0, c1, c2, c3;
   i32 iy = (i32)(v * g_unk008982a0);
   i32 ix = (i32)(u * g_unk008982a0);
@@ -230,11 +232,10 @@ static __forceinline void Unk71f3f0Lookup(f32 *table, f32 *out, f32 u, f32 v) {
   Unk71f3f0Decode(*p++, &c2);
   Unk71f3f0Decode(*p++, &c3);
   f32 s = Unk71f3f0Frac(u * g_unk00898298);
-  nuvec_s a, b;
-  Unk71f3f0Lerp(&a, &c0, &c1, s);
-  Unk71f3f0Lerp(&b, &c2, &c3, s);
+  Unk71f3f0Lerp(&c1, &c0, &c1, s);
+  Unk71f3f0Lerp(&c0, &c2, &c3, s);
   f32 w = Unk71f3f0Frac(v * g_unk00898298);
-  Unk71f3f0Lerp((nuvec_s *)out, &a, &b, w);
+  Unk71f3f0Lerp((nuvec_s *)out, &c1, &c0, w);
   out[1] = 0.0f;
 }
 
@@ -251,7 +252,7 @@ void FUN_0071f3f0(Unk71f3f0View *obj, f32 *out, f32 a, f32 b) {
     if (uv.y >= 1.0f) {
       uv.y = NuFmod(uv.y, 1.0f);
     }
-    Unk71f3f0Lookup(obj->tab40, out, uv.x, uv.y);
+    Unk71f3f0Lookup(obj->tab40, out, uv);
     return;
   }
   out[0] = 0.0f;
@@ -263,15 +264,16 @@ void FUN_0071f3f0(Unk71f3f0View *obj, f32 *out, f32 a, f32 b) {
 void FUN_0071f6b0(Unk71f3f0View *obj, f32 *out, f32 a, f32 b) {
   if (obj != 0 && obj->idx >= 0 && obj->slots[obj->idx] >= 0) {
     f64 h = obj->scale * g_unk00851018;
-    f32 u = (a + h) / obj->scale + obj->off;
-    f32 v = (h + b) / obj->scale + obj->off;
-    if (u >= 1.0f) {
-      u = NuFmod(u, 1.0f);
+    nuvec_s uv;
+    uv.x = (a + h) / obj->scale + obj->off;
+    uv.y = (h + b) / obj->scale + obj->off;
+    if (uv.x >= 1.0f) {
+      uv.x = NuFmod(uv.x, 1.0f);
     }
-    if (v >= 1.0f) {
-      v = NuFmod(v, 1.0f);
+    if (uv.y >= 1.0f) {
+      uv.y = NuFmod(uv.y, 1.0f);
     }
-    Unk71f3f0Lookup(obj->tab44, out, u, v);
+    Unk71f3f0Lookup(obj->tab44, out, uv);
     return;
   }
   out[0] = 0.0f;
