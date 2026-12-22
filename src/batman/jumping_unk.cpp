@@ -3016,7 +3016,7 @@ i32 FUN_0062f510(char *player, char *target, u32 flags, i32 type);
 u32 FUN_0062f2e0(i32 idx, u32 mask);
 i32 FUN_0062f3e0(char *obj);
 
-// STUB: LEGOBATMAN 0x004bfee0
+// FUNCTION: LEGOBATMAN 0x004bfee0
 JObj *FUN_004bfee0(JObj *object, f32 range, f32 extra_radius,
                    i32 allow_untargeted, i32 mode, i32 player_filter) {
   f32 range_squared = range * range;
@@ -3183,17 +3183,11 @@ JObj *FUN_004bfee0(JObj *object, f32 range, f32 extra_radius,
       flag = 1;
     }
     if (nearest != 0) {
-      if (nearest_flag == 0) {
-        if (flag) {
-          continue;
-        }
-        if (!(distance < nearest_distance)) {
-          continue;
-        }
-      } else if (flag) {
-        if (!(distance < nearest_distance)) {
-          continue;
-        }
+      if (nearest_flag == 0 && flag) {
+        continue;
+      }
+      if ((nearest_flag == 0 || flag) && !(distance < nearest_distance)) {
+        continue;
       }
     }
     nearest_distance = distance;
