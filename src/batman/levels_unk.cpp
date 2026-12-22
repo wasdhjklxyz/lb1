@@ -202,15 +202,22 @@ void _AddVariableShotDebrisEffectTimed5(i32 effect, nuvec_s *position, i32 a,
                                         nuvec_s *velocity, i32 count, f32 time,
                                         void *matrix, i32 b, i32 c, i32 d);
 
-static inline nuvec_s *Unk503ad0Copy(nuvec_s *dst, char *obj, i32 idx) {
-  char *p = obj + idx * 0x40;
-  dst->x = *(f32 *)(p + 0xbc8);
-  dst->y = *(f32 *)(p + 0xbcc);
-  dst->z = *(f32 *)(p + 0xbd0);
-  return dst;
+struct Unk503ad0Mtx {
+  f32 m[12];
+  nuvec_s t;
+  f32 w;
+};
+struct Unk503ad0Obj {
+  char pad0[0xb98];
+  Unk503ad0Mtx mtx[1];
+};
+static inline nuvec_s *Unk503ad0Set(nuvec_s *d, Unk503ad0Obj *o, i32 i) {
+  d->x = o->mtx[i].t.x;
+  d->y = o->mtx[i].t.y;
+  d->z = o->mtx[i].t.z;
+  return d;
 }
-
-// STUB: LEGOBATMAN 0x00503ad0
+// FUNCTION: LEGOBATMAN 0x00503ad0
 void FUN_00503ad0(char *obj, i32 idx) {
   f32 ab[2];
   u16 v = *(u16 *)(obj + 0x15b0);
@@ -237,8 +244,8 @@ void FUN_00503ad0(char *obj, i32 idx) {
   NuMtxRotateY(&m, *(u16 *)(obj + 0x246));
   _AddVariableShotDebrisEffectTimed5(
       *(i32 *)(*(char **)(*(char **)((char *)WORLD + 0x138) + 8) + 0xa00),
-      Unk503ad0Copy(&pos, obj, idx), 0, (nuvec_s *)(obj + 0x68), (i32)ab[0],
-      FRAMETIME, &m, 0, 0x4e20, 0);
+      Unk503ad0Set(&pos, (Unk503ad0Obj *)obj, idx), 0, (nuvec_s *)(obj + 0x68),
+      (i32)ab[0], FRAMETIME, &m, 0, 0x4e20, 0);
   _AddVariableShotDebrisEffectTimed5(
       *(i32 *)(*(char **)(*(char **)((char *)WORLD + 0x138) + 8) + 0x9ec), &pos,
       0, (nuvec_s *)(obj + 0x68), (i32)ab[1], FRAMETIME, &m, 0, 0x4e20, 0);
@@ -411,11 +418,11 @@ void PartKill_BlackSeed(void *part, i32 a2) {
   }
 }
 
-// STUB: LEGOBATMAN 0x00504a40
+// FUNCTION: LEGOBATMAN 0x00504a40
 void PartImpact_BlackSeed(Unk504740Part *part) {
   Unk504740Obj *o = part->obj;
-  char *base = (char *)WorldInfo_CurrentlyActive()->aiSys2bf8;
-  char *e = *(char **)(base + 0x224) + o->idx * 0xa8;
+  char *e = *(char **)((char *)WorldInfo_CurrentlyActive()->aiSys2bf8 + 0x224) +
+            o->idx * 0xa8;
   GameCam_HitJudder();
   NewRumbleAllPlayers(0.0f, 0.0f, 2, 0);
   Unk504740V3 *pp = &part->pos;
@@ -5323,41 +5330,39 @@ extern i8 *GameCam;
 extern char **TTab;
 extern u16 *g_unk00a9581c;
 
-// STUB: LEGOBATMAN 0x0060f560
-char *FUN_0060f560(Unk60f560Obj *obj) {
+static __forceinline char *Unk60f560Find(Unk60f560Obj *obj) {
   Unk60f560Entry *e = g_unk00aca90c;
-  u16 *skip = g_unk00a9581c;
-  char **tab = TTab;
   if (e) {
-    i8 c = GameCam[1];
-    if (c >= 0) {
-      if (c < 32) {
-        u32 bit = 1 << c;
-        for (; e->key; e++) {
-          if (*(i32 *)&obj->f12c == *e->key && (e->mask & bit) &&
-              e->idx != 0xffff && (!skip || e->idx != *skip) &&
-              tab[(i16)e->idx] != 0)
-            return tab[(i16)e->idx];
-        }
+    if (GameCam[1] >= 0 && GameCam[1] < 32) {
+      u32 bit = 1 << GameCam[1];
+      for (; e->key; e++) {
+        if (*(i32 *)&obj->f12c == *e->key && (e->mask & bit) &&
+            (i16)e->idx != -1 && (!g_unk00a9581c || e->idx != *g_unk00a9581c) &&
+            TTab[(i16)e->idx] != 0)
+          return TTab[(i16)e->idx];
       }
     }
   }
+  return 0;
+}
+// FUNCTION: LEGOBATMAN 0x0060f560
+char *FUN_0060f560(Unk60f560Obj *obj) {
+  char *r = Unk60f560Find(obj);
+  if (r)
+    return r;
   char *o = obj->f12c;
   u16 i = *(u16 *)(o + 0x60);
-  if (i != 0xffff && (!skip || i != *skip)) {
-    char **p = &tab[(i16)i];
-    if (*p != 0)
-      return *p;
-  }
-  if (obj->f130) {
-    u16 j = *(u16 *)(obj->f130 + 0x78);
-    if (j != 0xffff && (!skip || j != *skip)) {
-      char **p = &tab[(i16)j];
-      if (*p != 0)
-        return *p;
+  if (i == 0xffff || (g_unk00a9581c && i == *g_unk00a9581c) ||
+      TTab[(i16)i] == 0) {
+    if (obj->f130) {
+      u16 j = *(u16 *)(obj->f130 + 0x78);
+      if (j != 0xffff && (!g_unk00a9581c || j != *g_unk00a9581c) &&
+          TTab[(i16)j] != 0)
+        return TTab[(i16)j];
     }
+    return o + 0x40;
   }
-  return o + 0x40;
+  return TTab[(i16)i];
 }
 
 extern f32 g_unk00aca890;
