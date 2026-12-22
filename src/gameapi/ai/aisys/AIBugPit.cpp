@@ -825,39 +825,30 @@ f32 FUN_006ac960(BPSrc *p, BPCtx *ctx) {
   return 0.0f;
 }
 
-// STUB: LEGOBATMAN 0x006acb00
+// FUNCTION: LEGOBATMAN 0x006acb00
 i32 FUN_006acb00(Unk6acb00Hdr *list, int *target, Unk6acb00Ctx *ctx) {
   Unk6acb00Link *head = NuListGetHead(list);
   i32 count = 1;
-  i32 carry = head->f;
+  i32 v = head->f;
   Unk6acb00Link *n;
   if (head->next) {
-    i32 old = head->next->f;
-    head->next->f = carry;
-    carry = old;
+    i32 carry = head->next->f;
+    head->next->f = v;
     for (n = head->next; n; n = n->next) {
       count++;
       if (n->next) {
-        old = n->next->f;
+        i32 old = n->next->f;
         n->next->f = carry;
         carry = old;
       }
     }
   }
   head = NuListGetHead(list);
-  Unk6acb00Entry *entries = ctx->entries;
-  Unk6acb00Entry *e = &entries[head->idx];
-  i32 i = 0;
-  if (e->count > i) {
-    int **p = e->ptrs;
-    do {
-      if (*p == target) {
-        head->f = 0;
-        break;
-      }
-      i++;
-      p++;
-    } while (i < entries[head->idx].count);
+  for (i32 i = 0; i < ctx->entries[head->idx].count; i++) {
+    if (ctx->entries[head->idx].ptrs[i] == target) {
+      head->f = i;
+      break;
+    }
   }
   return count;
 }
@@ -2598,10 +2589,7 @@ struct AIBugPitPropCell {
   unsigned char pad0[0x10];
   float threshold;
   AIBugPitPropCell *target;
-  AIBugPitPropCell *n0;
-  AIBugPitPropCell *n1;
-  AIBugPitPropCell *n2;
-  AIBugPitPropCell *n3;
+  AIBugPitPropCell *n[4];
   int dist;
   unsigned char pad2c[4];
 };
@@ -2611,7 +2599,7 @@ struct AIBugPitGridProp : AIBugPitGridBase {
   void Propagate(float limit);
 };
 
-struct AIBugPitInitCell {
+struct __declspec(align(16)) AIBugPitInitCell {
   float x;
   float y;
   float z;
@@ -2690,26 +2678,24 @@ void AIBugPitRangeView::CheckRange(AIBugPitRangeObj *o) {
   }
 }
 
-// STUB: LEGOBATMAN 0x006b1bc0
+// FUNCTION: LEGOBATMAN 0x006b1bc0
 void AIBugPitGridInit::InitCells() {
   AIVec v = *(AIVec *)this;
-  v.z += cellSize * 0.5;
+  v.z = originZ + cellSize * 0.5;
   v.y = owner->groundY;
   int h = height;
   int w = width;
+  AIBugPitInitCell *c = cells;
   for (int j = 0; j < h; j++) {
     v.x = originX + cellSize * 0.5;
-    AIBugPitInitCell *c = &cells[j * w];
     for (int i = 0; i < w; i++) {
       c->x = v.x;
       c->y = v.y;
       c->z = v.z;
       c->w = v.w;
       c->f14 = 0;
-      c->n[0] = 0;
-      c->n[1] = 0;
-      c->n[2] = 0;
-      c->n[3] = 0;
+      for (int k = 0; k < 4; k++)
+        c->n[k] = 0;
       if (j > 0)
         c->n[0] = &cells[(j - 1) * w + i];
       if (i < w - 1)
@@ -2725,31 +2711,22 @@ void AIBugPitGridInit::InitCells() {
   }
 }
 
-// STUB: LEGOBATMAN 0x006b1d30
+// FUNCTION: LEGOBATMAN 0x006b1d30
 void AIBugPitGridProp::Propagate(float limit) {
   AIBugPitPropCell *c = cells;
   for (int z = 0; z < height; z++) {
     for (int x = 0; x < width; x++, c++) {
-      c->target = 0;
       if (c->threshold <= limit) {
+        c->target = 0;
         c->dist = 0;
       } else {
+        c->target = 0;
         c->dist = 10;
-        if (c->n0 != 0 && c->n0->dist < c->dist) {
-          c->dist = c->n0->dist;
-          c->target = c->n0->target ? c->n0->target : c->n0;
-        }
-        if (c->n1 != 0 && c->n1->dist < c->dist) {
-          c->dist = c->n1->dist;
-          c->target = c->n1->target ? c->n1->target : c->n1;
-        }
-        if (c->n2 != 0 && c->n2->dist < c->dist) {
-          c->dist = c->n2->dist;
-          c->target = c->n2->target ? c->n2->target : c->n2;
-        }
-        if (c->n3 != 0 && c->n3->dist < c->dist) {
-          c->dist = c->n3->dist;
-          c->target = c->n3->target ? c->n3->target : c->n3;
+        for (int i = 0; i < 4; i++) {
+          if (c->n[i] != 0 && c->n[i]->dist < c->dist) {
+            c->dist = c->n[i]->dist;
+            c->target = c->n[i]->target ? c->n[i]->target : c->n[i];
+          }
         }
         c->dist += 1;
       }
