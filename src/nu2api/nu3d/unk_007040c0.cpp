@@ -228,10 +228,11 @@ struct PlaneDotPoint {
 };
 
 static inline f32 PlaneDot(const NUPLANE *plane, PlaneDotPoint p) {
-  return plane->a * p.x + p.y * plane->b + plane->c * p.z;
+  f32 y = p.y;
+  return plane->a * p.x + plane->b * y + plane->c * p.z;
 }
 
-// STUB: LEGOBATMAN 0x007055c0
+// FUNCTION: LEGOBATMAN 0x007055c0
 bool PCFrustumClipSet::TestBox(const NUVEC *minimum, const NUVEC *maximum,
                                i32 group_index) {
   PcFrustumGroup07055c0 *group = &first_group + group_index;
@@ -281,12 +282,15 @@ bool PCFrustumClipSet::TestBox(const NUVEC *minimum, const NUVEC *maximum,
 i32 rawClip(const NUVEC4 *input, NUVEC4 *output, i32, const NUVEC4 *plane) {
   i32 count = 0;
   NUVEC4 *dst;
+  NUVEC4 point1;
+  __declspec(align(16)) NUVEC4 point2;
   for (i32 edge = 0; edge < 12; ++edge) {
     const NUVEC4 *a = &input[cubeEdgeIndices[edge][0]];
     const NUVEC4 *b = &input[cubeEdgeIndices[edge][1]];
     f32 dot_a = a->y * plane->y + a->x * plane->x + a->z * plane->z;
     f32 da = dot_a + plane->w;
-    f32 dot_b = b->y * plane->y + plane->x * b->x + b->z * plane->z;
+    f32 py = plane->y;
+    f32 dot_b = py * b->y + plane->x * b->x + b->z * plane->z;
     f32 db = dot_b + plane->w;
     if (da > 0.0f) {
       dst = &output[count++];
@@ -311,14 +315,13 @@ i32 rawClip(const NUVEC4 *input, NUVEC4 *output, i32, const NUVEC4 *plane) {
         scaled.x = delta.x * t;
         scaled.y = delta.y * t;
         scaled.z = delta.z * t;
-        NUVEC4 point;
-        point.x = scaled.x + a->x;
-        point.y = scaled.y + a->y;
-        point.z = scaled.z + a->z;
-        dst->x = point.x;
-        dst->y = point.y;
-        dst->z = point.z;
-        dst->w = point.w;
+        point1.x = scaled.x + a->x;
+        point1.y = scaled.y + a->y;
+        point1.z = scaled.z + a->z;
+        dst->x = point1.x;
+        dst->y = point1.y;
+        dst->z = point1.z;
+        dst->w = point1.w;
       }
     } else if (db > 0.0f) {
       dst = &output[count++];
@@ -336,14 +339,13 @@ i32 rawClip(const NUVEC4 *input, NUVEC4 *output, i32, const NUVEC4 *plane) {
       scaled.x = delta.x * t;
       scaled.y = delta.y * t;
       scaled.z = delta.z * t;
-      __declspec(align(16)) NUVEC4 point;
-      point.x = scaled.x + a->x;
-      point.y = scaled.y + a->y;
-      point.z = scaled.z + a->z;
-      dst->x = point.x;
-      dst->y = point.y;
-      dst->z = point.z;
-      dst->w = point.w;
+      point2.x = scaled.x + a->x;
+      point2.y = scaled.y + a->y;
+      point2.z = scaled.z + a->z;
+      dst->x = point2.x;
+      dst->y = point2.y;
+      dst->z = point2.z;
+      dst->w = point2.w;
     }
   }
   return count;
