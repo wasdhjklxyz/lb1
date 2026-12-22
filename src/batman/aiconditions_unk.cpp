@@ -9004,40 +9004,34 @@ f32 Condition_EitherPlayerTakenOver(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 0.0f;
 }
 
-// STUB: LEGOBATMAN 0x00450fd0
-// block layout: original places the return-0 tail after the TakeoverTarget
-// branch and the object test after the no-string branch (2 tries)
+// FUNCTION: LEGOBATMAN 0x00450fd0
 f32 Condition_TakenOver(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                         AIPACKET_s *packet, char *str, void *data) {
   GameObject_s *obj = (GameObject_s *)data;
   if (obj == NULL) {
     if (str != NULL) {
       if (NuStrICmp(str, "Opponent") == 0) {
-        Unk_AIPacketObj *opp =
-            *(Unk_AIPacketObj **)(packet->pd0->obj->process290 + 0xe4);
-        if (opp == NULL)
+        obj = packet->pd0->obj;
+        if (((AIPACKET_s *)obj->process290)->pe4 == NULL) {
           return 0.0f;
-        obj = opp->obj;
+        }
+        obj = ((AIPACKET_s *)obj->process290)->pe4->obj;
       } else if (NuStrICmp(str, "TakeoverTarget") == 0) {
-        GameObject_s *self = packet->pd0->obj;
-        if (self == NULL)
-          return 0.0f;
-        obj = self->takeover_target;
-        if (obj == NULL)
-          return 0.0f;
-      } else {
-        return 0.0f;
+        obj = packet->pd0->obj;
+        if (obj != NULL && obj->takeover_target != NULL) {
+          obj = obj->takeover_target;
+        } else {
+          obj = NULL;
+        }
       }
-    } else {
-      if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL)
-        return 0.0f;
+    } else if (packet != NULL && packet->pd0 != NULL &&
+               packet->pd0->obj != NULL) {
       obj = packet->pd0->obj;
     }
-    if (obj == NULL)
-      return 0.0f;
   }
-  if (obj->p1158 != NULL && obj->b9db != 0x3b)
+  if (obj != NULL && obj->p1158 != NULL && obj->b9db != 0x3b) {
     return 1.0f;
+  }
   return 0.0f;
 }
 
