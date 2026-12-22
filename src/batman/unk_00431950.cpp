@@ -1457,9 +1457,7 @@ struct Progress00435140 {
   char pad2804[0x2c28 - 0x2804];
   char flow[1];
 };
-struct Splines00435140 {
-  void *s[24];
-};
+struct nugspline_s;
 struct ObjectSys00435140 {
   char pad0[0x210];
   u32 flags;
@@ -1480,7 +1478,7 @@ struct World00435140 {
   char pad29d4[0x2af0 - 0x29d4];
   cutsys_s *cutSys;
   char pad2af4[0x2b08 - 0x2af4];
-  Splines00435140 *splines;
+  nugspline_s **splines;
   GIZMOSYS_s *gizmoSys;
   GIZFLOW *gizFlow;
   char pad2b14[0x2bec - 0x2b14];
@@ -1678,7 +1676,7 @@ void Credits_FillFlags(char *p);
 void FUN_00652d00(char *base, u16 *mask, i32 count);
 void SetUnk00637680(i32 mode, f32 a, i32 b);
 
-// STUB: LEGOBATMAN 0x00435140
+// FUNCTION: LEGOBATMAN 0x00435140
 void CheckResetBits() {
   i32 i;
   g_unk009c5a14 = 0.0f;
@@ -1875,10 +1873,12 @@ void CheckResetBits() {
   g_unk009c59f6 = ((u8 *)g_unk009c59cc)[10];
   if (WORLD00435140->progress != 0 &&
       (WORLD00435140->progress->flags & 2) == 0 &&
-      WORLD00435140->splines->s[1] != 0 && g_unk00acb070 == 0 &&
+      WORLD00435140->splines[1] != 0 && g_unk00acb070 == 0 &&
       g_unk00acafd0 == 0 && g_unk009c5a60 == 0) {
-    FUN_006170b0((i32)WORLD00435140->splines->s[1], 0.0f, 2.0f, 0.0f, 1.0f, 0,
-                 1);
+    // The spline is passed as a pointer: an (i32) cast lets VC8 keep the
+    // tested value instead of loading it again.
+    ((void (*)(nugspline_s *, f32, f32, f32, f32, i32, i32))FUN_006170b0)(
+        WORLD00435140->splines[1], 0.0f, 2.0f, 0.0f, 1.0f, 0, 1);
   }
   g_unk00acb070 = 0;
   g_unk009c5a60 = 0;
