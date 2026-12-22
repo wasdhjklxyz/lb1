@@ -604,7 +604,7 @@ extern f32 g_unk00966834;
 extern f32 g_unk00966838;
 
 // from saga-pc legoapi/minikits.cpp (_DrawMiniKitCount)
-// STUB: LEGOBATMAN 0x00647850
+// FUNCTION: LEGOBATMAN 0x00647850
 void DrawMiniKitCount(f32 time, f32 scale, i32 amount, i32 total) {
   i32 ids[3];
   ids[1] = -1;
@@ -621,7 +621,7 @@ void DrawMiniKitCount(f32 time, f32 scale, i32 amount, i32 total) {
   }
   f32 factor = NuSinApprox((i32)(time * 16384.0));
   f32 x = (g_unk0096681c - g_unk00966824) * factor + g_unk00966824;
-  f32 y = (g_unk00966820 - g_unk00966828) * factor + g_unk00966828;
+  f32 y = (((g_unk00966820 - g_unk00966828))) * factor + g_unk00966828;
   WORLDINFO_s *world = WorldInfo_CurrentlyActive();
   for (i32 i = 0; i < 3; i++) {
     if (world->lev_objs[ids[i]].active != 0) {

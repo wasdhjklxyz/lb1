@@ -931,7 +931,7 @@ extern void (*g_unk00abe2e0)(char *);
 extern f32 g_unk009ca98c;
 
 // from saga-pc legoapi/jumping.cpp BigJumpCode
-// STUB: LEGOBATMAN 0x005d2c50
+// FUNCTION: LEGOBATMAN 0x005d2c50
 void FUN_005d2c50(char *obj) {
   WORLDINFO_s *world;
   f32 fraction;
@@ -940,8 +940,10 @@ void FUN_005d2c50(char *obj) {
   if (g_unk009604a0 == -1 || *(i8 *)(obj + 0x9db) != g_unk009604a0)
     return;
   if (*(V3_5d0400 **)(obj + 0x9bc) != 0) {
+    char *height;
     *(V3_5d0400 *)(obj + 0x958) = **(V3_5d0400 **)(obj + 0x9bc);
-    *(f32 *)(obj + 0x95c) =
+    height = obj + 0x95c;
+    *(f32 *)height =
         *(f32 *)(obj + 0x95c) - *(f32 *)(obj + 0x1524) * *(f32 *)(obj + 0xa8);
   }
   *(f32 *)(obj + 0x1d8) = 0.0f;

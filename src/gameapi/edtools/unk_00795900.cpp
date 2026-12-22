@@ -1291,8 +1291,9 @@ static inline VuVec VuVecMake(f32 x, f32 y, f32 z, f32 w) {
 }
 
 // from saga-pc editor/edlevelall.cpp _EdDrawLineSphere
-// STUB: LEGOBATMAN 0x00797690
+// FUNCTION: LEGOBATMAN 0x00797690
 void EdDrawLineSphere(NUVEC *center, f32 radius, f32 scale, i32 colour) {
+  NUVEC *center_local = center;
   VuVec first;
   __declspec(align(16)) VuVec second;
   f64 radius_squared;
@@ -1304,7 +1305,7 @@ void EdDrawLineSphere(NUVEC *center, f32 radius, f32 scale, i32 colour) {
   i32 angle;
   f32 cosine;
   f32 sine;
-  if (Unk796a50(center)) {
+  if (Unk796a50(center_local)) {
     radius_squared = radius * radius;
     for (latitude = 0; latitude < 8; latitude++) {
       if (latitude < 4) {
@@ -1328,25 +1329,28 @@ void EdDrawLineSphere(NUVEC *center, f32 radius, f32 scale, i32 colour) {
       if (latitude > 3) {
         second_height = -second_height;
       }
-      first_height += center->y;
-      second_height += center->y;
+      first_height += center_local->y;
+      second_height += center_local->y;
       for (angle = 0; angle < 0x10000; angle += 0x2000) {
         cosine = NuCosApprox(angle);
         sine = NuSinApprox(angle);
         VuVecCopy(first,
-                  VuVecMake(center->x + first_radius * cosine, first_height,
-                            center->z + first_radius * sine, 1.0f));
+                  VuVecMake(center_local->x + first_radius * cosine,
+                            first_height, center_local->z + first_radius * sine,
+                            1.0f));
         VuVecCopy(second,
-                  VuVecMake(center->x + second_radius * cosine, second_height,
-                            center->z + second_radius * sine, 1.0f));
+                  VuVecMake(center_local->x + second_radius * cosine,
+                            second_height,
+                            center_local->z + second_radius * sine, 1.0f));
         Unk00796d40(&first.xyz, &second.xyz, colour);
         if (latitude != 0) {
           VuVecCopy(
               second,
-              VuVecMake(center->x + first_radius * NuCosApprox(angle + 0x2000),
-                        first_height,
-                        center->z + first_radius * NuSinApprox(angle + 0x2000),
-                        1.0f));
+              VuVecMake(
+                  center_local->x + first_radius * NuCosApprox(angle + 0x2000),
+                  first_height,
+                  center_local->z + first_radius * NuSinApprox(angle + 0x2000),
+                  1.0f));
           Unk00796d40(&first.xyz, &second.xyz, colour);
         }
       }
