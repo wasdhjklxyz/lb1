@@ -1081,13 +1081,13 @@ extern Unk0050b6a0Obj *g_unk009cec78;
 extern Unk0050b6a0Obj *g_unk009ceaec;
 extern f32 g_unk0094562c;
 
-struct __declspec(align(16)) Unk0050ab50Vec {
-  f32 x, y, z;
+struct __declspec(align(16)) View50b7f0Vec {
+  f32 x, y, z, w;
 };
 
 // STUB: LEGOBATMAN 0x0050ab50
 void FUN_0050ab50(void) {
-  Unk0050ab50Vec c;
+  Unk0050b6a0V3 c;
   c.x = 0.9f;
   c.y = 0.9f;
   c.z = 0.9f;
@@ -1097,22 +1097,22 @@ void FUN_0050ab50(void) {
   if (g_unk009cec78 != NULL &&
       NuSpecialGetVisibilityFn((nuhspecial_s *)(g_unk009ca300 + 0x30))) {
     nuvec_s d;
-    nuvec_s *from = NuSpecialGetDrawPos((nuhspecial_s *)g_unk009ca300);
-    NuVecSub(&d, NuSpecialGetDrawPos((nuhspecial_s *)(g_unk009ca300 + 0x18)),
-             from);
+    nuvec_s *from = NuSpecialGetDrawPos((nuhspecial_s *)(g_unk009ca300));
+    nuvec_s *to = NuSpecialGetDrawPos((nuhspecial_s *)(g_unk009ca300 + 0x18));
+    NuVecSub(&d, to, from);
     NuVecNorm(&d, &d);
-    f32 dy = d.y;
-    f32 dz = d.z;
-    Unk0050b6a0Set(g_unk009cec78->v, d.x, dy, dz, 1.0f);
+    View50b7f0Vec e;
+    e.y = d.y;
+    e.z = d.z;
+    Unk0050b6a0Set(g_unk009cec78->v, d.x, e.y, e.z, 1.0f);
     Unk0050b6a0Obj *o = g_unk009cec78;
     o->f38 = (f32)Unk0050b6a0Angle(g_unk00945628) * 0.0054931640625;
     o->f40 = 1.0f;
-    o = g_unk009cec78;
-    o->f30 = g_unk00945620;
-    o->f34 = g_unk00945624;
+    g_unk009cec78->f30 = g_unk00945620;
+    g_unk009cec78->f34 = g_unk00945624;
     g_unk009cec78->f4 = 1;
-    g_unk009cec78->c48 = *(Unk0050b6a0V3 *)&c;
-    nuvec_s q = *NuSpecialGetDrawPos((nuhspecial_s *)g_unk009ca300);
+    g_unk009cec78->c48 = c;
+    nuvec_s q = *NuSpecialGetDrawPos((nuhspecial_s *)(g_unk009ca300));
     q.y = q.y + g_unk0094562c;
     Unk0050b6a0Set(g_unk009cec78->v10, q.x, q.y, q.z, 1.0f);
   }
@@ -1120,20 +1120,20 @@ void FUN_0050ab50(void) {
       NuSpecialGetVisibilityFn((nuhspecial_s *)(g_unk009ca300 + 0x30))) {
     nuvec_s d;
     nuvec_s *from = NuSpecialGetDrawPos((nuhspecial_s *)(g_unk009ca300 + 0xc));
-    NuVecSub(&d, NuSpecialGetDrawPos((nuhspecial_s *)(g_unk009ca300 + 0x24)),
-             from);
+    nuvec_s *to = NuSpecialGetDrawPos((nuhspecial_s *)(g_unk009ca300 + 0x24));
+    NuVecSub(&d, to, from);
     NuVecNorm(&d, &d);
-    f32 dy = d.y;
-    f32 dz = d.z;
-    Unk0050b6a0Set(g_unk009ceaec->v, d.x, dy, dz, 1.0f);
+    View50b7f0Vec e;
+    e.y = d.y;
+    e.z = d.z;
+    Unk0050b6a0Set(g_unk009ceaec->v, d.x, e.y, e.z, 1.0f);
     Unk0050b6a0Obj *o = g_unk009ceaec;
     o->f38 = (f32)Unk0050b6a0Angle(g_unk00945628) * 0.0054931640625;
     o->f40 = 1.0f;
-    o = g_unk009ceaec;
-    o->f30 = g_unk00945620;
-    o->f34 = g_unk00945624;
+    g_unk009ceaec->f30 = g_unk00945620;
+    g_unk009ceaec->f34 = g_unk00945624;
     g_unk009ceaec->f4 = 1;
-    g_unk009ceaec->c48 = *(Unk0050b6a0V3 *)&c;
+    g_unk009ceaec->c48 = c;
     nuvec_s q = *NuSpecialGetDrawPos((nuhspecial_s *)(g_unk009ca300 + 0xc));
     q.y = q.y + g_unk0094562c;
     Unk0050b6a0Set(g_unk009ceaec->v10, q.x, q.y, q.z, 1.0f);
@@ -1543,9 +1543,6 @@ struct View50b7f0Obj {
   u32 f1fc;
   char pad200[0x257 - 0x200];
   u8 b257;
-};
-struct __declspec(align(16)) View50b7f0Vec {
-  f32 x, y, z, w;
 };
 struct View50b7f0Cam {
   char pad0[0x28];
@@ -2980,8 +2977,7 @@ extern f32 g_unk00945df8;
 
 // STUB: LEGOBATMAN 0x00515200
 i32 ShopComputer::FUN_00515200(i32 a, char *s, i32 f) {
-  f32 menu_alpha = menu ? menu->f8 : 0.0f;
-  f32 alpha_f = menu_alpha;
+  f32 alpha_f = menu ? menu->f8 : 0.0;
   f32 depth_f = depth;
   ShopTextVec off;
   ShopTextVec pos;
