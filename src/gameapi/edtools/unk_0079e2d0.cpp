@@ -726,25 +726,8 @@ struct SplineKnot : public CSListLink<SplineKnot> { // size 0x50
   i16 led_file;                         // 0x44
 };
 
-struct SplineKnotPool {
-  i32 count;
-  u32 unknown_04[4];
-  i32 count2;
-  u32 unknown_18[(0x260 - 0x18) / 4 - 0];
-  void *head; // 0x260
-
-  void Unlink(char *arg, i32 unused);
-  void Delete(void *memory) {
-    Unlink((char *)memory, 0x60);
-    *(void **)memory = head;
-    head = memory;
-    count += 1;
-    count2 += 1;
-  }
-};
-
 inline void SplineKnot::operator delete(void *memory) {
-  ((SplineKnotPool *)g_unk02a125cc)->Delete(memory);
+  ((ScenePool *)g_unk02a125cc)->Delete(memory, 0x60);
 }
 
 struct SplineKnotList : public CSList<SplineKnot> {
@@ -1389,11 +1372,11 @@ void SplineObject::DropPoint(VuVec &point) {
     start.x = point.x;
     start.y = point.y;
     start.z = point.z;
-    point.y = start.y - 10.0;
+    point.y -= 10.0;
   }
 }
 
-// STUB: LEGOBATMAN 0x0079f030
+// FUNCTION: LEGOBATMAN 0x0079f030
 void SplineObject::GenLinearPoints() {
   points.Clear();
   VuVec point;
@@ -1434,15 +1417,11 @@ void SplineObject::GenBezierPoints() {
                                   end->position, end->in_tangent);
     for (; distance < length; distance += step) {
       VuVec point;
-      f64 temp;
-      f32 temp2;
 
       BezierLinePos(point, start->position, start->out_tangent, end->position,
                     end->in_tangent, distance);
       DropPoint(point);
-      temp2 = height;
-      temp = temp2;
-      point.y += temp;
+      point.y += height;
       points.AddPoint(point);
     }
     distance -= length;
@@ -1924,7 +1903,7 @@ void *KnotHelper::GetNextObject(void *current) {
   return next;
 }
 
-// STUB: LEGOBATMAN 0x007a0020
+// FUNCTION: LEGOBATMAN 0x007a0020
 void KnotHelper::DestroyObject(void *object, i32) {
   SplineKnot *knot = static_cast<SplineKnot *>(object);
   g_unk02a126cd = 1;
@@ -3105,7 +3084,8 @@ void SplineObject::GenPointsAndCentre() {
 // STUB: LEGOBATMAN 0x007a29b0
 SplineObject *SplineObject::Clone(i32) {
   SplineObject *clone = (SplineObject *)new EdPlaceableDerived;
-  clone->SetName(GetName());
+  const char *name = GetName();
+  clone->SetName(name);
   SplineKnot *source = knots.first;
   for (i32 index = 0; index < knots.count; index++) {
     SplineKnot *knot = new SplineKnot;
