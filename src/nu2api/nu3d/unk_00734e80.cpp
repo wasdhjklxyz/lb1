@@ -1154,6 +1154,112 @@ void Unk_InlineUser_007338b0(ClipScene7338b0 *scene,
   FUN_007338b0(scene, visibility);
 }
 
+// Stand-in for 0x007055c0 (lives in unk_007040c0.cpp): a reduced body, shows
+// FUN_00733bf0 that the call writes no global, so the set stays in ebx.
+namespace {
+class Frustum00733bf0 {
+public:
+  f32 planes[24];
+  __declspec(noinline) bool TestBox(const NUVEC *minimum, const NUVEC *maximum,
+                                    i32 group_index) {
+    const f32 *p = &planes[group_index * 4];
+    return p[0] * minimum->x + p[1] * minimum->y + p[2] * maximum->z + p[3] >
+           0.0f;
+  }
+};
+} // namespace
+struct DynLight738df0;
+extern DynLight738df0 *nuspecial_shadow_manager;
+
+static __forceinline bool TestBounds00733bf0(Frustum00733bf0 *set,
+                                             const NUVEC4 *bounds,
+                                             const NUVEC4 *half, i32 group) {
+  __declspec(align(16)) NUVEC extent;
+  extent.x = half->x;
+  extent.y = half->y;
+  extent.z = half->z;
+  __declspec(align(16)) NUVEC4 centre;
+  centre.x = bounds[0].x;
+  centre.y = bounds[0].y;
+  centre.z = bounds[0].z;
+  __declspec(align(16)) NUVEC maximum;
+  __declspec(align(16)) NUVEC minimum;
+  minimum.x = centre.x - extent.x;
+  minimum.y = centre.y - extent.y;
+  minimum.z = centre.z - extent.z;
+  maximum.x = centre.x + extent.x;
+  maximum.y = centre.y + extent.y;
+  maximum.z = centre.z + extent.z;
+  return set->TestBox(&minimum, &maximum, group);
+}
+
+// Stand-in register convention: `scene` in esi.
+// from saga-pc nu2api/nu3d_includes.cpp (DisplayClipMaterialsPC)
+// FUNCTION: LEGOBATMAN 0x00733bf0
+static void FUN_00733bf0(ClipScene7338b0 *scene) {
+  i32 clip_index = 0;
+  i32 group_index = 0;
+  while (clip_index < scene->clip_count) {
+    f32 *range = &scene->fade_levels[clip_index];
+    if (*range != 0.0f) {
+      if ((scene->visibility_flags[group_index] & 0x20) != 0) {
+        __declspec(align(16)) NUVEC4 delta;
+        delta.x = g_unk029f3d50 - scene->clip_bounds[group_index * 2].x;
+        delta.y = g_unk029f3d54 - scene->clip_bounds[group_index * 2].y;
+        delta.z = g_unk029f3d58 - scene->clip_bounds[group_index * 2].z;
+        f32 distance =
+            (delta.x * delta.x + delta.y * delta.y) + delta.z * delta.z;
+        while (*range > distance) {
+          ++range;
+          ++clip_index;
+        }
+        if (TestBounds00733bf0(
+                (Frustum00733bf0 *)nuspecial_shadow_manager,
+                &scene->clip_bounds[group_index * 2],
+                &scene->clip_bounds[group_index * 2 + 1],
+                *(i32 *)((u8 *)nuspecial_shadow_manager + 0x12e8))) {
+          for (i32 material = 0;
+               material < scene->clip_objects[clip_index].material_count;
+               ++material) {
+            u32 index =
+                (u32)scene->clip_objects[clip_index].material_ids[material];
+            scene->material_used[(scene->render_flags >> 15) & 1][index >> 3] |=
+                (u8)(1u << (index & 7));
+          }
+          scene->clip_used[(scene->render_flags >> 15) & 1][clip_index >> 2] |=
+              (u8)(1u << ((clip_index & 3) * 2));
+        }
+      }
+      range = &scene->fade_levels[clip_index];
+      while (*range != 0.0f) {
+        ++range;
+        ++clip_index;
+      }
+    } else if ((scene->visibility_flags[group_index] & 0x20) != 0) {
+      if (TestBounds00733bf0(
+              (Frustum00733bf0 *)nuspecial_shadow_manager,
+              &scene->clip_bounds[group_index * 2],
+              &scene->clip_bounds[group_index * 2 + 1],
+              *(i32 *)((u8 *)nuspecial_shadow_manager + 0x12e8))) {
+        for (i32 material = 0;
+             material < scene->clip_objects[clip_index].material_count;
+             ++material) {
+          u32 index =
+              (u32)scene->clip_objects[clip_index].material_ids[material];
+          scene->material_used[(scene->render_flags >> 15) & 1][index >> 3] |=
+              (u8)(1u << (index & 7));
+        }
+        scene->clip_used[(scene->render_flags >> 15) & 1][clip_index >> 2] |=
+            (u8)(1u << ((clip_index & 3) * 2));
+      }
+    }
+    ++group_index;
+    ++clip_index;
+  }
+}
+
+void Unk_InlineUser_00733bf0(ClipScene7338b0 *scene) { FUN_00733bf0(scene); }
+
 // FUNCTION: LEGOBATMAN 0x00733f50
 void FUN_00733f50(void) {
   NuThreadCriticalSectionBegin(g_unk029f45f4);
@@ -1196,86 +1302,6 @@ extern NuTexDim734bd0 **g_unk029f1884;
 void *FUN_006f3890(i32 id);
 void FUN_006e47f0(void *p);
 void FUN_006e61e0(NuTexDim734bd0 *p);
-
-struct OccList00733bf0 {
-  i32 n;
-  i32 *ids;
-  i32 pad;
-};
-struct OccBounds00733bf0 {
-  f32 c[4];
-  f32 e[4];
-};
-struct OccSet00733bf0 {
-  u32 pad00[4];
-  i32 count;
-  OccList00733bf0 *lists;
-  u32 pad18[4];
-  f32 *thresholds;
-  u32 pad2c;
-  u8 *bitsA[2];
-  u32 pad38[3];
-  OccBounds00733bf0 *bounds;
-  u8 *flags;
-  u32 pad4c[3];
-  u8 *bitsB[2];
-  u32 pad60[5];
-  u32 f74;
-  void FUN_00733bf0();
-};
-struct OccMgr00733bf0 {
-  u32 pad[0x12e8 / 4];
-  u32 v;
-};
-extern OccMgr00733bf0 *nuspecial_shadow_manager_00733bf0;
-extern f32 g_unk029f3d50;
-extern f32 g_unk029f3d54;
-extern f32 g_unk029f3d58;
-char FUN_007055c0(f32 *mn, f32 *mx, u32 arg);
-
-// STUB: LEGOBATMAN 0x00733bf0
-void OccSet00733bf0::FUN_00733bf0() {
-  i32 i = 0;
-  for (i32 k = 0; i < count; k++, i++) {
-    f32 *th = &thresholds[i];
-    OccBounds00733bf0 *b;
-    if (*th != 0.0f) {
-      if (flags[k] & 0x20) {
-        f32 dx = g_unk029f3d50 - bounds[k].c[0];
-        f32 dy = g_unk029f3d54 - bounds[k].c[1];
-        f32 dz = g_unk029f3d58 - bounds[k].c[2];
-        f32 d2 = dz * dz + dx * dx + dy * dy;
-        while (d2 < *th) {
-          th++;
-          i++;
-        }
-      }
-    }
-    if (flags[k] & 0x20) {
-      b = &bounds[k];
-      f32 mn[3], mx[3];
-      mn[0] = b->c[0] - b->e[0];
-      mn[1] = b->c[1] - b->e[1];
-      mn[2] = b->c[2] - b->e[2];
-      mx[0] = b->c[0] + b->e[0];
-      mx[1] = b->c[1] + b->e[1];
-      mx[2] = b->c[2] + b->e[2];
-      if (FUN_007055c0(mn, mx, nuspecial_shadow_manager_00733bf0->v)) {
-        for (i32 j = 0; j < lists[i].n; j++) {
-          u32 id = lists[i].ids[j];
-          bitsB[(f74 >> 15) & 1][id >> 3] |= 1 << (id & 7);
-        }
-        bitsA[(f74 >> 15) & 1][i >> 2] |= 1 << ((i & 3) * 2);
-      }
-    }
-    if (*th != 0.0f) {
-      while (*th != 0.0f) {
-        th++;
-        i++;
-      }
-    }
-  }
-}
 
 struct Unk727b60Flags1f0 {
   u32 lo : 18;
