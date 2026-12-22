@@ -801,7 +801,7 @@ extern "C" void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 void NuVecRotateZ(nuvec_s *v, nuvec_s *v0, i32 a);
 i32 NuAngAdd(i32 a, i32 b);
 
-// STUB: LEGOBATMAN 0x00457ff0
+// FUNCTION: LEGOBATMAN 0x00457ff0
 i32 Action_SnapToSockPosition(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                               AIPACKET_s *packet, char **params, i32 count,
                               i32 first_time, f32 elapsed) {
@@ -905,9 +905,9 @@ i32 Action_SnapToSockPosition(AISYS_s *sys, AISCRIPTPROCESS_s *process,
         }
         NuVecAdd(&offset, &offset, &sock_position.midpoint);
         object->position = offset;
-        nuvec_s *pp = &object->position;
-        object->v80 = *pp;
-        object->v98 = *pp;
+        object->u246 = heading;
+        object->v80 = object->position;
+        object->v98 = object->position;
         object->u246 = heading;
         object->yaw58 = heading;
         object->facing_angle = heading;
@@ -6007,7 +6007,7 @@ f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
 void GameObjectSetCanUse(GameObject_s *obj, void *user, u8 a, u8 b, f32 time);
 f32 NuFdiv(f32 a, f32 b);
 
-// STUB: LEGOBATMAN 0x0046ad50
+// FUNCTION: LEGOBATMAN 0x0046ad50
 i32 Action_UseLedge(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                     AIPACKET_s *packet, char **args, int argc, int flags,
                     f32 time) {
@@ -6073,53 +6073,48 @@ i32 Action_UseLedge(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   if (use == 0)
     return 0;
   if ((*(u32 *)((u8 *)obj + 0x48c) & g_unk00ab0804) == 0) {
-    if (FreePlay == 0)
-      return 0;
-    process->action_timer -= time;
-    if (process->action_timer < 0.0f) {
-      process->action_timer = 0.5f;
-      *(u32 *)((u8 *)obj->p112c + 8) |= g_unk0095f73c;
+    if (FreePlay != 0) {
+      process->action_timer -= time;
+      if (process->action_timer < 0.0f) {
+        process->action_timer = 0.5f;
+        *(u32 *)((u8 *)obj->p112c + 8) |= g_unk0095f73c;
+      }
     }
-    return 0;
-  }
-  if (process->action_data_1 != 0) {
-    if (*((u8 *)obj + 0x9db) == 0x1f && *((u8 *)obj + 0x9d9) == 1)
-      return 0;
-    pos = *(nuvec_s *)((u8 *)obj + 0x80);
-    i32 hit = FUN_005e09e0(obj, g_unk00960894, (f32 *)&pos, 0, 0, &out, 0, 0,
-                           (i32)use);
-    if (hit != 0)
-      FUN_005e1230(obj, hit, (f32 *)&pos, out);
-    GameObjectSetCanUse(obj, (void *)hit, 6, 0, 1.0f);
-    process->action_data_1 = 0;
-    return 0;
-  }
-  if (*((u8 *)obj + 0x9db) == 0x5b && *(u8 **)((u8 *)obj + 0x9bc) == use) {
+  } else if (process->action_data_1 != 0) {
+    if (*((u8 *)obj + 0x9db) != 0x1f || *((u8 *)obj + 0x9d9) != 1) {
+      pos = *(nuvec_s *)((u8 *)obj + 0x80);
+      i32 hit = FUN_005e09e0(obj, g_unk00960894, (f32 *)&pos, 0, 0, &out, 0, 0,
+                             (i32)use);
+      if (hit != 0)
+        FUN_005e1230(obj, hit, (f32 *)&pos, out);
+      GameObjectSetCanUse(obj, (void *)hit, 6, 0, 1.0f);
+      process->action_data_1 = 0;
+    }
+  } else if (*((u8 *)obj + 0x9db) == 0x5b &&
+             *(u8 **)((u8 *)obj + 0x9bc) == use) {
     GameObjectSetCanUse(obj, use, 6, 0, 1.0f);
-    return 0;
-  }
-  AIMoveInstruction(packet, &process->action_pos, 0.0f, &process->path_info, 1,
-                    0.0f);
-  if (NuVecXZDistSqr(&packet->pos14c, &process->action_pos, 0) <
-      ai_moveradius) {
-    pos = *(nuvec_s *)(use + 8);
-    pos.y = pos.y - (*(f32 *)((u8 *)obj + 0x194) - *(f32 *)((u8 *)obj + 0x60));
-    StartBigJump(obj, &pos, 0, process->action_data_5, 1.0f, 0, 0);
-    if (*((u8 *)obj + 0x9db) == 0x1f) {
-      process->action_data_1 = 1;
-      u16 ang = *(u16 *)(use + 0x44);
-      ang += 0x8000;
-      *(i16 *)((u8 *)obj + 0x5a) = ang;
-      *(i16 *)((u8 *)obj + 0x58) = ang;
-      *(i16 *)((u8 *)obj + 0x246) = ang;
-      f32 dd = NuVecDist(&process->action_pos, &pos, 0);
-      if (process->action_data_4 > 0.0f) {
-        f32 t = *(f32 *)(*(u8 **)(*(u8 **)((u8 *)obj + 0x54) + 0x24) + 0xb0) *
-                process->action_data_4;
-        f32 sp = NuFdiv(dd, t);
-        *(f32 *)((u8 *)obj + 0x998) = sp;
-        if (sp < 0.5f)
-          *(f32 *)((u8 *)obj + 0x998) = 0.5f;
+  } else {
+    AIMoveInstruction(packet, &process->action_pos, 0.0f, &process->path_info,
+                      1, 0.0f);
+    f32 dist = NuVecXZDistSqr(&packet->pos14c, &process->action_pos, 0);
+    if (dist < ai_moveradius) {
+      pos = *(nuvec_s *)(use + 8);
+      pos.y =
+          pos.y - (*(f32 *)((u8 *)obj + 0x194) - *(f32 *)((u8 *)obj + 0x60));
+      StartBigJump(obj, &pos, 0, process->action_data_5, 1.0f, 0, 0);
+      if (*((u8 *)obj + 0x9db) == 0x1f) {
+        process->action_data_1 = 1;
+        *(u16 *)((u8 *)obj + 0x246) = obj->yaw58 = obj->facing_angle =
+            *(u16 *)(use + 0x44) + 0x8000;
+        f32 dd = NuVecDist(&process->action_pos, &pos, 0);
+        if (process->action_data_4 > 0.0f) {
+          f32 t = *(f32 *)(*(u8 **)(*(u8 **)((u8 *)obj + 0x54) + 0x24) + 0xb0) *
+                  process->action_data_4;
+          f32 sp = NuFdiv(dd, t);
+          *(f32 *)((u8 *)obj + 0x998) = sp;
+          if (sp < 0.5f)
+            *(f32 *)((u8 *)obj + 0x998) = 0.5f;
+        }
       }
     }
   }
