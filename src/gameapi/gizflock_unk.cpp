@@ -1896,8 +1896,7 @@ void FUN_0066b780(void *unused, u8 *sys) {
   }
 }
 
-// STUB: LEGOBATMAN 0x0066b7f0
-// Register allocation: remaining/flocks swap ebx and esi.
+// FUNCTION: LEGOBATMAN 0x0066b7f0
 static i32 GizFlock_AssignCreatures(WORLDINFO_s *world) {
   sGizFlockSys *sys;
   GIZFLOCKCREATURE *creature;
@@ -1913,11 +1912,13 @@ static i32 GizFlock_AssignCreatures(WORLDINFO_s *world) {
       sys->flocks[i].creatures = NULL;
       sys->flocks[i].creature_count = 0;
     } else {
-      sys->flocks[i].creatures = creature;
+      GIZFLOCK *flocks = sys->flocks;
+
+      flocks[i].creatures = creature;
       if (sys->flocks[i].creature_count > remaining)
         sys->flocks[i].creature_count = remaining;
-      remaining -= sys->flocks[i].creature_count;
       creature += sys->flocks[i].creature_count;
+      remaining -= sys->flocks[i].creature_count;
     }
   }
   return 1;

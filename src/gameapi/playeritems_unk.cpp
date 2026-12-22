@@ -2724,7 +2724,7 @@ void Unk_005f3630(Unk5f3630Set *set) {
   }
 }
 
-// STUB: LEGOBATMAN 0x005f3670
+// FUNCTION: LEGOBATMAN 0x005f3670
 void PlayerItems_RemoveItems(GameObject_s *obj, i32 a, i32 b, i32 drop,
                              unsigned __int64 mask) {
   PLAYERITEM_s *node;
@@ -2734,7 +2734,7 @@ void PlayerItems_RemoveItems(GameObject_s *obj, i32 a, i32 b, i32 drop,
     next = (PLAYERITEM_s *)NuListGetNext((NULISTHDR *)((u8 *)obj + 0xb18),
                                          &node->link);
     u8 f = *((u8 *)node + 0x25) & 1;
-    if ((f && a) || (!f && b)) {
+    if ((f && a) || (!(*((u8 *)node + 0x25) & 1) && b)) {
       if (mask == 0 || (node->type->flags & mask) != 0)
         PlayerItems_RemoveItem(obj, node, drop);
     }
