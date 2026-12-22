@@ -188,6 +188,8 @@ struct EdClass;
 class SceneObject : public SpecialObject { // size 0x2c
 public:
   SceneObject();
+  // The body of SceneObject() again, inlined where LoadSlot constructs one.
+  __forceinline SceneObject(i32 owned);
   static void *operator new(size_t size);
   static void operator delete(void *memory);
   virtual Placeable *Clone(i32 attributes) const;
@@ -440,6 +442,26 @@ struct ScenePool : public ChainOwnerB {
     count += 1;
     bucket_count[slot] += 1;
   }
+  // ChainOwnerB::Release, inlined with the size rounded at run time.
+  __forceinline void ReleaseBlock(void *memory, i32 size) {
+    if (memory == NULL) {
+      return;
+    }
+    i32 rounded = ((((size - 1) > 0 ? size - 1 : 0) / 32) + 1) * 32;
+    i32 slot = (rounded - 1 > 0 ? rounded - 1 : 0) / 32;
+    Unlink((char *)memory, rounded);
+    if (slot < 0x8b) {
+      *(ChainNodeB **)memory = bucket[slot];
+      bucket[slot] = (ChainNodeB *)memory;
+      count++;
+      bucket_count[slot]++;
+      return;
+    }
+    i32 used = Fn590ca0((ChainNodeB *)memory, rounded);
+    if (used > peak) {
+      peak = used;
+    }
+  }
   __forceinline void Delete(void *memory, i32 size) {
     if (memory == NULL) {
       return;
@@ -472,7 +494,12 @@ struct SceneSlotEntry {
 // GLOBAL: LEGOBATMAN 0x02a1277c
 extern SceneSlotEntry g_unk02a1277c[32];
 
-// STUB: LEGOBATMAN 0x0079e570
+__forceinline SceneObject::SceneObject(i32 owned) {
+  scene_id = (i16)theSceneObjectHelper.scene_id;
+  editor_owned = owned;
+}
+
+// FUNCTION: LEGOBATMAN 0x0079e570
 void SceneObjectHelper::LoadSlot(u32 slot) {
   if (slot > 0x1f) {
     return;
@@ -489,7 +516,7 @@ void SceneObjectHelper::LoadSlot(u32 slot) {
             "edspecial.cpp",
       0x173);
   for (i32 index = 0; index < (i32)slots_9c[slot]; index++) {
-    SceneObject *object = new SceneObject;
+    SceneObject *object = new SceneObject(0);
     ((SceneObject **)slots_1c[slot])[index] = object;
     Unk_00719c90((PortalRefOut *)&object->special, scene, index);
     object->attributes = 0x12400000;
@@ -581,7 +608,13 @@ struct EdRegistry { // size 0x60
 // GLOBAL: LEGOBATMAN 0x009a92f0
 extern EdRegistry g_unk009a92f0;
 
-// STUB: LEGOBATMAN 0x0079e700
+static inline void SceneDefunctObject(void *object, i32 scene) {
+  for (i32 client = 0; client < g_unk009a9340; client++) {
+    g_unk009a9314[client]->DefunctObject(object, scene, 0, 0);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0079e700
 void SceneObjectHelper::ResetSlot(i32 index) {
   SceneInstance *following;
   SceneInstance *instance = owned.first;
@@ -599,39 +632,14 @@ void SceneObjectHelper::ResetSlot(i32 index) {
   for (i32 i = 0; i < count; i++) {
     SceneObject *object = ((SceneObject **)slots_1c[index])[i];
     NuSpecialSetAppData(&object->special, 0);
-    SceneObject *listed = ((SceneObject **)slots_1c[index])[i];
-    i32 scene = unknown_04;
-    for (i32 client = 0; client < g_unk009a9340; client++) {
-      g_unk009a9314[client]->DefunctObject(listed, scene, 0, 0);
-    }
+    SceneDefunctObject(((SceneObject **)slots_1c[index])[i], unknown_04);
     if (object != NULL) {
       delete object;
     }
     unknown_11c[0]--;
   }
-  ChainOwnerB *pool = g_unk02a125cc;
-  char *block = (char *)slots_1c[index];
-  if (block != NULL) {
-    i32 bytes = slots_9c[index] * 4 - 1;
-    bytes = bytes & ((bytes < 1) - 1);
-    i32 size = (bytes / 32 + 1) * 32;
-    i32 rounded = size - 1;
-    rounded = rounded & ((rounded < 1) - 1);
-    i32 bucket = rounded / 32;
-    pool->Unlink(block, size);
-    if (bucket < 0x8b) {
-      ChainNodeB **buckets = pool->bucket;
-      *(ChainNodeB **)block = buckets[bucket];
-      buckets[bucket] = (ChainNodeB *)block;
-      pool->count += 1;
-      pool->bucket_count[bucket] += 1;
-    } else {
-      i32 peak = pool->Fn590ca0((ChainNodeB *)block, size);
-      if (pool->peak < peak) {
-        pool->peak = peak;
-      }
-    }
-  }
+  ((ScenePool *)g_unk02a125cc)
+      ->ReleaseBlock((void *)slots_1c[index], slots_9c[index] * 4);
   slots_1c[index] = 0;
   slots_9c[index] = 0;
 }
@@ -3044,7 +3052,7 @@ void SplineKnot::Smooth() {
   in_tangent.w = before.w;
 }
 
-// STUB: LEGOBATMAN 0x007a28d0
+// FUNCTION: LEGOBATMAN 0x007a28d0
 void SplineObject::GenPointsAndCentre() {
   if ((attributes & 0x2000000) == 0) {
     if (step < g_unk009a9234) {
@@ -3054,15 +3062,7 @@ void SplineObject::GenPointsAndCentre() {
     }
   }
   i32 index = 0;
-  i32 total = 0;
-  if (points.array != NULL) {
-    total = points.array->count;
-  } else {
-    for (SplinePointBlock *block = points.first; block != NULL;
-         block = block->next) {
-      total += block->point_count;
-    }
-  }
+  i32 total = points.Count();
   centre.x = 0.0f;
   centre.y = 0.0f;
   centre.z = 0.0f;
@@ -3071,14 +3071,10 @@ void SplineObject::GenPointsAndCentre() {
     __declspec(align(16)) VuVec point;
     for (index = 0; index < total; index++) {
       points.GetPoint(index, point);
-      centre.x += point.x;
-      centre.y = point.y + centre.y;
-      centre.z += point.z;
+      NuVecAddInline(&centre.x, &centre.x, &point.x);
     }
-    f32 scale = 1.0f / (f32)total;
-    centre.x = scale * centre.x;
-    centre.y = centre.y * scale;
-    centre.z = scale * centre.z;
+    f32 scale = 1.0f / total;
+    NuVecScaleInline(&centre.x, &centre.x, scale);
   }
 }
 
