@@ -6,6 +6,7 @@
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numath/nuvec.h"
 #include <stddef.h>
+#include <string.h>
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 // FUNCTION: LEGOBATMAN 0x004a3530
@@ -451,6 +452,306 @@ static void TakeOver_SetAction(char *rider, char *vehicle) {
   }
 none:
   *(i16 *)(rider + 0x9d0) = 0x6c;
+}
+
+struct CharGame4a36c0 {
+  u8 pad0[0xbc];
+  f32 hover_height; // 0xbc
+  f32 jump_speed;   // 0xc0
+  u8 padc4[0x226 - 0xc4];
+  u8 hitpoints; // 0x226
+};
+struct CharData4a36c0 {
+  u8 pad0[4];
+  u8 model_flags; // 0x04
+  u8 pad5[0x24 - 5];
+  CharGame4a36c0 *game; // 0x24
+};
+struct __declspec(align(8)) TagScript4a36c0 {
+  i32 pad0[0xb4 / 4];
+  u8 creature_set; // 0xb4
+  i32 padb8[(0xcc - 0xb8) / 4];
+};
+struct Obj4a36c0 {
+  u8 pad0[0x54];
+  CharData4a36c0 *data; // 0x54
+  u8 pad58[0x5c - 0x58];
+  nuvec_s position; // 0x5c
+  nuvec_s velocity; // 0x68
+  u8 pad74[0x1f8 - 0x74];
+  u32 flags1f8; // 0x1f8
+  u32 flags1fc_low : 7;
+  u32 player_controlled : 1; // 0x1fc bit 7
+  u32 ai_controlled : 1;     // 0x1fc bit 8
+  u32 flags1fc_high : 23;
+  u8 pad200[0x24c - 0x200];
+  i8 player_index; // 0x24c
+  u8 pad24d[0x290 - 0x24d];
+  u8 script[0xcc]; // 0x290
+  u8 pad35c[0x94c - 0x35c];
+  nuvec_s external_force; // 0x94c
+  u8 pad958[0x9db - 0x958];
+  i8 context; // 0x9db
+  u8 pad9dc[0x9e8 - 0x9dc];
+  f32 tag_cooldown; // 0x9e8
+  u8 pad9ec[0xb58 - 0x9ec];
+  u8 force_glow[0xb88 - 0xb58]; // 0xb58
+  void *coin_packet;            // 0xb88
+  void *los_info;               // 0xb8c
+  u8 padb90[0xb94 - 0xb90];
+  void *pb94; // 0xb94
+  u8 padb98[0x112c - 0xb98];
+  void **pad; // 0x112c
+  u8 pad1130[0x1158 - 0x1130];
+  Obj4a36c0 *rider;          // 0x1158
+  Obj4a36c0 *takeover_owner; // 0x115c
+  u8 pad1160[0x120c - 0x1160];
+  f32 hud_icon_timer; // 0x120c
+  u8 pad1210[0x1234 - 0x1210];
+  f32 toggle_hold_time; // 0x1234
+  f32 keep_time;        // 0x1238
+  u8 pad123c[0x125c - 0x123c];
+  f32 takeover_timer; // 0x125c
+  u8 pad1260[0x1278 - 0x1260];
+  f32 powerup_time; // 0x1278
+  u8 pad127c[0x1322 - 0x127c];
+  i8 saved_hitpoints; // 0x1322
+  u8 pad1323[0x13bc - 0x1323];
+  i32 takeover_target; // 0x13bc
+  void *tag_callback;  // 0x13c0
+  u8 pad13c4[0x13fc - 0x13c4];
+  f32 tag_reset_timer;     // 0x13fc
+  f32 pause_context_state; // 0x1400
+  u8 pad1404[0x140c - 0x1404];
+  u32 flags140c; // 0x140c
+  u32 flags1410; // 0x1410
+  u8 pad1414[0x1534 - 0x1414];
+  f32 spawn_protection; // 0x1534
+  u8 pad1538[0x15c6 - 0x1538];
+  u8 max_hitpoints; // 0x15c6
+  i8 hitpoints;     // 0x15c7
+};
+
+struct AILOCATOR_s;
+struct AISYS_s;
+struct WORLDINFO_s;
+struct Unk006be0e0Proc;
+struct Ai446990Sys;
+struct Unk486120View;
+struct Obj0040f450;
+struct Unk0062bf20;
+void Unk0062bf20_Init(Unk0062bf20 *p);
+void FUN_00486120(Unk486120View *p);
+void FUN_0040f450(Obj0040f450 *o);
+void FUN_0041e4f0(char *obj);
+void FUN_0040222f(char *obj, i32 a);
+void ReleaseBuildIt(struct GameObject_s *player, i32 blend);
+void FUN_00659fb0(char *obj);
+void Player_ResetContexts(struct GameObject_s *object);
+void SetWeaponIn(struct GameObject_s *object);
+void GameCam_Blend(void *camera, f32 duration, f32 curve, i32 mode);
+void NewBuzzFrames(void *pad, i32 frames, i32);
+i32 GetMaxHitPoints(struct GameObject_s *obj);
+i32 AIScriptSetBaseScriptStateByName(Unk006be0e0Proc *processor, char *name);
+void FUN_006b9ae0(Ai446990Sys *system, void *a, void *b, void *processor,
+                  f32 frametime);
+struct World4a36c0 {
+  u8 pad0[0x2bf8];
+  Ai446990Sys *ai_sys; // 0x2bf8
+};
+extern WORLDINFO_s *g_unk00960894;
+extern void *g_unk0095f624;
+extern i32 g_unk00acb78c;
+extern f32 TOGGLEHOLDTIME;
+extern struct GameObject_s *g_unk009c9f58;
+extern struct GameObject_s *g_unk009c9f5c;
+extern f32 g_unk009c9f60;
+extern i32 g_unk009c9f64;
+extern f32 g_unk0096548c;
+extern f32 g_unk00965494;
+extern f32 g_unk008510a4;
+extern f32 g_unk00a95fe0;
+extern void (*g_unk00ab08a0)(struct GameObject_s *obj);
+
+// STUB: LEGOBATMAN 0x004a36c0
+i32 TagCode(GameObject_s *source_in, GameObject_s *destination_in, i32 takeover,
+            i32 blend_camera, i32 unused) {
+  if (g_unk00acb78c == 0) {
+    Obj4a36c0 *source = (Obj4a36c0 *)source_in;
+    Obj4a36c0 *destination = (Obj4a36c0 *)destination_in;
+    void **source_pad = source->pad;
+    f32 source_keep_time = source->keep_time;
+    void **destination_pad = destination->pad;
+    i32 source_hp = source->hitpoints;
+    i32 destination_hp = destination->hitpoints;
+    u32 source_player = source->player_controlled;
+    u32 destination_player = destination->player_controlled;
+    u32 source_ai = 0;
+    u32 destination_ai = 0;
+    TagScript4a36c0 source_script;
+    TagScript4a36c0 destination_script;
+    if (takeover != 0) {
+      memcpy(&source_script, source->script, 0xcc);
+      memcpy(&destination_script, destination->script, 0xcc);
+      source_ai = source->ai_controlled;
+      destination_ai = destination->ai_controlled;
+    } else {
+      if (source->rider != 0 && source->context != 0x3b) {
+        source_hp = source->rider->hitpoints;
+      }
+      if (destination->rider != 0 && destination->context != 0x3b) {
+        destination_hp = destination->rider->hitpoints;
+      }
+    }
+    Unk0062bf20_Init((Unk0062bf20 *)source->force_glow);
+    Unk0062bf20_Init((Unk0062bf20 *)destination->force_glow);
+    destination->pad = source_pad;
+    source->pad = destination_pad;
+    source->keep_time = destination->keep_time;
+    destination->keep_time = source_keep_time;
+    void *pointer = source->coin_packet;
+    source->coin_packet = destination->coin_packet;
+    destination->coin_packet = pointer;
+    i32 player_index = source->player_index;
+    source->player_index = destination->player_index;
+    destination->player_index = player_index;
+    f32 timer = source->powerup_time;
+    source->powerup_time = destination->powerup_time;
+    destination->powerup_time = timer;
+    pointer = source->los_info;
+    source->los_info = destination->los_info;
+    destination->los_info = pointer;
+    FUN_00486120((Unk486120View *)source);
+    FUN_00486120((Unk486120View *)destination);
+    pointer = source->pb94;
+    source->pb94 = destination->pb94;
+    destination->pb94 = pointer;
+    FUN_0040f450((Obj0040f450 *)source);
+    FUN_0040f450((Obj0040f450 *)destination);
+    u32 mask = takeover != 0 ? 0x146fd : 0x46f8;
+    u32 source_flags = source->flags1f8;
+    source->flags1f8 &= ~mask;
+    u32 saved_flags = source_flags & mask;
+    source->flags1f8 |= destination->flags1f8 & mask;
+    destination->flags1f8 =
+        (destination->flags1f8 & ~mask) | (saved_flags & mask);
+    void *callback = source->tag_callback;
+    source->tag_callback = destination->tag_callback;
+    destination->tag_callback = callback;
+    timer = source->spawn_protection;
+    source->spawn_protection = destination->spawn_protection;
+    destination->spawn_protection = timer;
+    SetPlayerControl((GameObject_s *)source, destination_player);
+    SetPlayerControl((GameObject_s *)destination, source_player);
+    FUN_0041e4f0((char *)source);
+    if (takeover != 0) {
+      if (source->player_index != -1) {
+        g_unk00ab3960[source->player_index] = (GameObject_s *)source;
+      }
+      if (destination->player_index != -1) {
+        g_unk00ab3960[destination->player_index] = (GameObject_s *)destination;
+      }
+    } else {
+      source->hud_icon_timer = 0.0f;
+      source->toggle_hold_time = TOGGLEHOLDTIME;
+      source->flags1410 = (source->flags1410 & ~0x1800000u) | 0x800;
+      source->tag_reset_timer = 0.0f;
+      source->pause_context_state = 0.0f;
+      destination->hud_icon_timer = 2.0f;
+      destination->toggle_hold_time = TOGGLEHOLDTIME;
+      destination->flags1410 |= 0x800;
+      NewBuzzFrames(*destination->pad, 2, 0);
+      if (source->player_index != -1) {
+        g_unk00ab3960[source->player_index] = (GameObject_s *)source;
+        if (source->rider == 0) {
+          source->max_hitpoints = GetMaxHitPoints((GameObject_s *)source);
+        } else {
+          source->max_hitpoints = source->data->game->hitpoints;
+        }
+      } else {
+        source->max_hitpoints = source->data->game->hitpoints;
+      }
+      if (destination->player_index != -1) {
+        g_unk00ab3960[destination->player_index] = (GameObject_s *)destination;
+        if (destination->rider == 0) {
+          destination->max_hitpoints = GetMaxHitPoints((GameObject_s *)source);
+        } else {
+          destination->max_hitpoints = destination->data->game->hitpoints;
+        }
+      } else {
+        destination->max_hitpoints = destination->data->game->hitpoints;
+      }
+      destination->hitpoints = source_hp;
+      if (destination->hitpoints > destination->max_hitpoints) {
+        destination->hitpoints = destination->max_hitpoints;
+      }
+      if (destination->hitpoints == 0 && destination->max_hitpoints > 0) {
+        destination->hitpoints = 1;
+      }
+      if (source->player_controlled) {
+        source->hitpoints = destination_hp;
+      } else if (source->data->model_flags & 0x20) {
+        source->hitpoints = source->saved_hitpoints;
+      } else {
+        source->hitpoints = source->max_hitpoints;
+      }
+    }
+    destination->flags1410 &= ~0x1800000u;
+    destination->tag_reset_timer = 0.0f;
+    destination->pause_context_state = 0.0f;
+    destination->tag_cooldown = g_unk0096548c;
+    if ((source_in == g_unk009c9f58 && destination_in != g_unk009c9f5c) ||
+        (destination_in == g_unk009c9f58 && source_in != g_unk009c9f5c)) {
+      g_unk009c9f58 = 0;
+      g_unk009c9f60 = 0.0f;
+      g_unk009c9f5c = 0;
+      g_unk009c9f64 = 0;
+    }
+    if (takeover != 0) {
+      if (AIScriptSetBaseScriptStateByName(
+              (Unk006be0e0Proc *)destination->script, "JustBeenTakenOver") !=
+          0) {
+        FUN_006b9ae0(((World4a36c0 *)g_unk00960894)->ai_sys, destination,
+                     destination->script, destination->script, g_unk00a95fe0);
+      }
+      memcpy(source->script, &destination_script, 0xcc);
+      memcpy(destination->script, &source_script, 0xcc);
+      ((TagScript4a36c0 *)source->script)->creature_set =
+          source_script.creature_set;
+      ((TagScript4a36c0 *)destination->script)->creature_set =
+          destination_script.creature_set;
+      FUN_0041e4f0((char *)source);
+      source->ai_controlled = destination_ai;
+      destination->ai_controlled = source_ai;
+      FUN_0040222f((char *)source, 0);
+      ReleaseBuildIt((GameObject_s *)source, 0);
+      FUN_00659fb0((char *)source);
+      Player_ResetContexts((GameObject_s *)source);
+      if ((source->flags140c & 0x100) == 0) {
+        SetWeaponIn((GameObject_s *)source);
+      }
+      source->rider = destination;
+      destination->rider = source;
+      source->takeover_target = 0;
+      destination->takeover_target = 0;
+      source->takeover_owner = destination;
+      source->context = 0x3b;
+      TakeOver_SetAction((char *)source, (char *)source->rider);
+      source->takeover_timer = g_unk00965494;
+      source->external_force = source->position;
+      if (g_unk00ab08a0 != 0) {
+        g_unk00ab08a0((GameObject_s *)source);
+      }
+      if (blend_camera != 0) {
+        GameCam_Blend(g_unk0095f624, g_unk008510a4, 0.0f, 1);
+      }
+      if (destination->data->game->hover_height > 0.0f) {
+        destination->velocity.y -= (f64)source->data->game->jump_speed * 0.5;
+      }
+    }
+    return 1;
+  }
+  return 0;
 }
 
 #define UNK4A3E80_OK(o, a)                                                     \
