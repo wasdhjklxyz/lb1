@@ -229,7 +229,10 @@ extern i32 g_unk00936e34;
 extern i32 party_cant_be_under_cover;
 
 static __forceinline u32 AiBaddieFlags(Ai445230Data *data) {
-  return data->f4 & 0x204;
+  if (data != NULL) {
+    return data->f4 & 0x204;
+  }
+  return 0;
 }
 
 static __forceinline u32 AiPartyFlags(Ai445230Data *const &data) {
@@ -244,8 +247,9 @@ static __forceinline u32 AiPartyFlags(Ai445230Data *const &data) {
 // under cover (saga-pc MakeBaddiesForgetAboutParty).
 // STUB: LEGOBATMAN 0x00445230
 void FUN_00445230(i32 check_hostility) {
-  i32 player_count;
-  i32 baddie_count;
+  i32 counts[2];
+#define baddie_count counts[0]
+#define player_count counts[1]
   baddie_count = 0;
   player_count = 0;
   Ai445230Obj *baddies[64];
