@@ -4668,7 +4668,7 @@ void PlatformConnect(char *track_id, NUVEC *position_delta,
 void TerrainWallAng(f32 value) { wallover = value; }
 
 // from saga-pc gameapi/gameliball.cpp
-// STUB: LEGOBATMAN 0x00570060
+// FUNCTION: LEGOBATMAN 0x00570060
 void TerrainImpact(NUVEC *position, NUVEC *movement, u8 *hit_flags) {
   f32 walkable_normal_y = 0.0f;
   TERRAIN_TRACK_SLOT *track;
@@ -4737,7 +4737,7 @@ void TerrainImpact(NUVEC *position, NUVEC *movement, u8 *hit_flags) {
       query->hit_time = 0.0f;
     }
 
-    query->position.x += query->movement.x * query->hit_time;
+    query->position.x += TerI->movement.x * query->hit_time;
     query->position.y += query->movement.y * query->hit_time;
     query->position.z += query->movement.z * query->hit_time;
     query->movement.x -= query->movement.x * query->hit_time;
@@ -4886,14 +4886,14 @@ void TerrainImpact(NUVEC *position, NUVEC *movement, u8 *hit_flags) {
     TerImpactData[*TerImpactDataCount].position.z =
         query->position.z - query->movement_normal.z * query->collision_radius;
     TerImpactData[*TerImpactDataCount].normal = query->movement_normal;
-    if (query->surface != NULL) {
+    if (TerI->surface != NULL) {
       TerImpactData[*TerImpactDataCount].material[0] =
-          query->surface->material[0];
+          TerI->surface->material[0];
       TerImpactData[*TerImpactDataCount].material[1] =
-          query->surface->material[1];
-      TerImpactData[*TerImpactDataCount].flags = query->surface->flags;
+          TerI->surface->material[1];
+      TerImpactData[*TerImpactDataCount].flags = TerI->surface->flags;
       TerImpactData[*TerImpactDataCount].normal_flags =
-          query->surface->normal_flags;
+          TerI->surface->normal_flags;
     } else if (TerrWallInfo != 0) {
       TerImpactData[*TerImpactDataCount].material[0] = TerrWallTab[0];
       TerImpactData[*TerImpactDataCount].material[1] = TerrWallTab[1];
