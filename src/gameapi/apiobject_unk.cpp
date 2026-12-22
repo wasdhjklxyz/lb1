@@ -715,10 +715,217 @@ static void FUN_00596f10(Unk596f10Obj *a, Unk596f10Obj *b) {
   }
 }
 
-// Keeps FUN_00596f10 alive and static until its caller is in this file.
-void Unk_InlineUser_00596f10(Unk596f10Obj **objs) {
-  FUN_00596f10(objs[0], objs[1]);
-  FUN_00596f10(objs[2], objs[3]);
+#include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/nutrig_unk.h"
+
+i32 NuAtan2D(f32 dx, f32 dy);
+struct APIOBJECT_s;
+
+// GLOBAL: LEGOBATMAN 0x0095ea60
+extern i32 g_unk0095ea60;
+// GLOBAL: LEGOBATMAN 0x00a9473c
+extern f32 (*g_unk00a9473c)(f32, f32, f32);
+// GLOBAL: LEGOBATMAN 0x00851084
+extern const f32 g_unk00851084;
+
+// FUNCTION: LEGOBATMAN 0x00597080
+i32 FUN_00597080(APIOBJECT_s *first_api, APIOBJECT_s *second_api) {
+  GameObject_s *second = (GameObject_s *)second_api;
+  f32 value;
+  f32 distance = 0.0f;
+  i32 already_touching;
+  GameObject_s *first = (GameObject_s *)first_api;
+  f32 first_weight = 0.0f;
+  NUVEC *first_position = &first->v98;
+  NUVEC *second_position = &second->v98;
+  f32 first_dot;
+  f32 second_dot;
+  NUVEC normal;
+  NUVEC first_component;
+  NUVEC second_component;
+  NUVEC average;
+  f32 second_speed;
+  f32 first_speed;
+  f32 second_weight;
+  if ((U64_PAIR(first->collide_with) & U64_PAIR(second->collide_mask)) != 0 ||
+      (U64_PAIR(second->collide_with) & U64_PAIR(first->collide_mask)) != 0) {
+    already_touching = 1;
+  } else {
+    already_touching = 0;
+  }
+  U64_PAIR(first->collide_with) |= U64_PAIR(second->collide_mask);
+  U64_PAIR(second->collide_with) |= U64_PAIR(first->collide_mask);
+  value = first->scaled_radius + second->scaled_radius;
+  if (value > 0.0f) {
+    first_weight = first->scaled_radius / value * 2.0f;
+    second_weight = 2.0f - first_weight;
+  } else {
+    first_weight = second_weight = 1.0f;
+  }
+  if (g_unk0095ea60 > distance &&
+      ((first->flags1f8 & 0x100000) != 0 ||
+       (second->flags1f8 & 0x100000) != 0) &&
+      g_unk00a9473c != 0) {
+    f32 dx = second->position.x - first->position.x;
+    f32 dz = second->position.z - first->position.z;
+    u16 angle = (u16)(i32)((dx == 0.0f && dz == 0.0f) ? NuRandFloat() * 65536.0
+                                                      : NuAtan2D(dx, dz));
+    NUVEC push;
+    push.x = NuSinApprox(angle) * 1.5;
+    push.z = NuSinApprox(angle + 0x4000) * 1.5;
+    if (!second->dont_push) {
+      second->velocity.x =
+          g_unk00a9473c(second->velocity.x, push.x, g_unk00851084);
+      second->velocity.z =
+          g_unk00a9473c(second->velocity.z, push.z, g_unk00851084);
+      ((Unk596f10Obj *)second)->f200 = second->velocity.x;
+      ((Unk596f10Obj *)second)->f208 = second->velocity.z;
+    }
+    if (!first->dont_push) {
+      first->velocity.x =
+          g_unk00a9473c(first->velocity.x, -push.x, g_unk00851084);
+      first->velocity.z =
+          g_unk00a9473c(first->velocity.z, -push.z, g_unk00851084);
+      ((Unk596f10Obj *)first)->f200 = first->velocity.x;
+      ((Unk596f10Obj *)first)->f208 = first->velocity.z;
+    }
+    return already_touching ? 1 : 2;
+  }
+  if (already_touching == 0) {
+    if ((first->flags1f8 & 0x80) != 0) {
+      return 2;
+    }
+    if ((second->flags1f8 & 0x80) != 0) {
+      return 2;
+    }
+    if (NuFabs(second_position->x - first_position->x) < (f64)0.0001f &&
+        NuFabs(second_position->z - first_position->z) < (f64)0.0001f &&
+        NuFabs(first->previous_velocity.x) < (f64)0.0001f &&
+        NuFabs(first->previous_velocity.z) < (f64)0.0001f &&
+        NuFabs(second->previous_velocity.x) < (f64)0.0001f &&
+        NuFabs(second->previous_velocity.z) < (f64)0.0001f) {
+      FUN_00596f10((Unk596f10Obj *)first, (Unk596f10Obj *)second);
+      return 2;
+    }
+    normal.x = second_position->x - first_position->x;
+    normal.z = second_position->z - first_position->z;
+    distance = NuFsqrt(normal.x * normal.x + normal.z * normal.z);
+    if (distance == 0.0f) {
+      value = 0.0f;
+    } else {
+      value = 1.0f / distance;
+    }
+    normal.x *= value;
+    normal.z *= value;
+    first_speed =
+        NuFsqrt(first->previous_velocity.x * first->previous_velocity.x +
+                first->previous_velocity.z * first->previous_velocity.z);
+    if (first_speed == 0.0f) {
+      value = 0.0f;
+    } else {
+      value = 1.0f / first_speed;
+    }
+    first_component.x = first->previous_velocity.x * value;
+    first_component.z = first->previous_velocity.z * value;
+    second_speed =
+        NuFsqrt(second->previous_velocity.x * second->previous_velocity.x +
+                second->previous_velocity.z * second->previous_velocity.z);
+    if (second_speed == 0.0f) {
+      value = 0.0f;
+    } else {
+      value = 1.0f / second_speed;
+    }
+    second_component.x = second->previous_velocity.x * value;
+    second_component.z = second->previous_velocity.z * value;
+    first_dot = first_component.x * normal.x + first_component.z * normal.z;
+    second_dot = second_component.x * normal.x + second_component.z * normal.z;
+    value = first_dot * first_speed;
+    first_component.x = normal.x * value;
+    first_component.z = normal.z * value;
+    value = second_dot * second_speed;
+    second_component.x = normal.x * value;
+    second_component.z = normal.z * value;
+    if (first->dont_push && !second->dont_push) {
+      second->velocity.x +=
+          (first_component.x - second_component.x) * first_weight * 2.0;
+      second->velocity.z +=
+          (first_component.z - second_component.z) * first_weight * 2.0;
+    } else if (!first->dont_push && second->dont_push) {
+      first->velocity.x +=
+          (second_component.x - first_component.x) * second_weight * 2.0;
+      first->velocity.z +=
+          (second_component.z - first_component.z) * second_weight * 2.0;
+    } else {
+      first->velocity.x +=
+          (second_component.x - first_component.x) * second_weight;
+      first->velocity.z +=
+          (second_component.z - first_component.z) * second_weight;
+      second->velocity.x +=
+          (first_component.x - second_component.x) * first_weight;
+      second->velocity.z +=
+          (first_component.z - second_component.z) * first_weight;
+    }
+    ((Unk596f10Obj *)first)->f200 = first->velocity.x;
+    ((Unk596f10Obj *)first)->f208 = first->velocity.z;
+    ((Unk596f10Obj *)second)->f200 = second->velocity.x;
+    ((Unk596f10Obj *)second)->f208 = second->velocity.z;
+    return 2;
+  }
+  if ((first->flags1f8 & 0x80) != 0) {
+    return 1;
+  }
+  if ((second->flags1f8 & 0x80) != 0) {
+    return 1;
+  }
+  if (NuFabs(second_position->x - first_position->x) < (f64)0.0001f &&
+      NuFabs(second_position->z - first_position->z) < (f64)0.0001f &&
+      NuFabs(first->previous_velocity.x) < (f64)0.0001f &&
+      NuFabs(first->previous_velocity.z) < (f64)0.0001f &&
+      NuFabs(second->previous_velocity.x) < (f64)0.0001f &&
+      NuFabs(second->previous_velocity.z) < (f64)0.0001f) {
+    FUN_00596f10((Unk596f10Obj *)first, (Unk596f10Obj *)second);
+    return 1;
+  }
+  average.x = 0.5 * (first->previous_velocity.x + second->previous_velocity.x);
+  average.z = 0.5 * (first->previous_velocity.z + second->previous_velocity.z);
+  if (first_position->x != second_position->x ||
+      first_position->z != second_position->z) {
+    normal.x = second_position->x - first_position->x;
+    normal.z = second_position->z - first_position->z;
+    value = NuFdiv(1.0f, NuFsqrt(normal.x * normal.x + normal.z * normal.z));
+    normal.x *= value;
+    normal.z *= value;
+    if (normal.x == 0.0f && normal.z == 0.0f) {
+      FUN_00596f10((Unk596f10Obj *)first, (Unk596f10Obj *)second);
+      return 1;
+    }
+    value = NuFsqrt(average.x * average.x + average.z * average.z);
+    if (value < MINFORCEAPART) {
+      value = MINFORCEAPART;
+    } else if (value > MAXFORCEAPART) {
+      value = MAXFORCEAPART;
+    }
+    value = value * (3.0 / 2.1f);
+    normal.x *= value;
+    normal.z *= value;
+    if (first->dont_push && !second->dont_push) {
+      second->velocity.x = average.x + normal.x * 2.0;
+      second->velocity.z = average.z + normal.z * 2.0;
+    } else if (!first->dont_push && second->dont_push) {
+      first->velocity.x = average.x - normal.x * 2.0;
+      first->velocity.z = average.z - normal.z * 2.0;
+    } else {
+      first->velocity.x = average.x - normal.x;
+      first->velocity.z = average.z - normal.z;
+      second->velocity.x = average.x + normal.x;
+      second->velocity.z = average.z + normal.z;
+    }
+    ((Unk596f10Obj *)first)->f200 = first->velocity.x;
+    ((Unk596f10Obj *)first)->f208 = first->velocity.z;
+    ((Unk596f10Obj *)second)->f200 = second->velocity.x;
+    ((Unk596f10Obj *)second)->f208 = second->velocity.z;
+  }
+  return 1;
 }
 
 // FUNCTION: LEGOBATMAN 0x00597a90
