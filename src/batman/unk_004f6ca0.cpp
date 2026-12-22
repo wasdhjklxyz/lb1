@@ -672,7 +672,7 @@ extern i32 g_unk00a28b4c, g_unk00a28b50;
 extern f32 g_unk00a95fe0;
 extern f32 g_unk009cd0b4;
 extern u32 g_unk00a963f0;
-extern i32 g_unk00944098;
+extern volatile i32 g_unk00944098;
 extern void FUN_006cf0c0(void *cutscene);
 extern void instNuGCutSceneStart(void *cutscene);
 extern void rtlFrameUpdate(f32 frame_time);
@@ -2131,7 +2131,7 @@ extern vufnt_s *g_unk00ad7448;
 // GLOBAL: LEGOBATMAN 0x00ad7434
 extern vufnt_s *g_unk00ad7434;
 // GLOBAL: LEGOBATMAN 0x00944098
-extern i32 g_unk00944098;
+extern volatile i32 g_unk00944098;
 
 #define THINGS_BUF (&things_buffer)
 #define THINGS_END (&things_buffer_end)
@@ -2251,5 +2251,5 @@ void Unk_004f7d80(i32 show_legal) {
   PcInput_SetValue_0051dfd0((i32)FUN_006c1e90);
   PcInput_SetValue_0051ff70((i32)PcInputCommandAllowed);
   things_buffer.void_ptr = (void *)((things_buffer.addr + 0xf) & ~0xf);
-  *(volatile i32 *)&g_unk00944098 = 1;
+  g_unk00944098 = 1;
 }
