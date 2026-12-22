@@ -2903,29 +2903,15 @@ extern const f64 g_unk00851018;
 // GLOBAL: LEGOBATMAN 0x00851438
 extern const f64 g_unk00851438;
 
-struct Unk00513240Mtl {
-  u8 pad[0x54];
-  f32 f54, f58, f5c;
-};
-
-// STUB: LEGOBATMAN 0x00513240
+// FUNCTION: LEGOBATMAN 0x00513240
 void ShopComputer::FUN_00513240() {
-  u8 b = 0;
   ShopTextVec pos;
-  u8 r = 0;
   f32 d;
-  u8 g = 0x80;
   pos.x = g_unk00945ca0 * g_unk00851018;
   pos.y = g_unk00945ca4 * g_unk00851018;
   pos.z = g_unk00851018 * g_unk00945ca8;
-  Unk00513240Mtl *mtl = *(Unk00513240Mtl **)((char *)this + 0x3f0);
-  i32 dyn = DynamicMaterialManager::IsDynamicMaterial((numtl_s *)mtl);
-  if (mtl != 0 && dyn == 0) {
-    b = (u8)(mtl->f54 * 0.0f);
-    g = (u8)(mtl->f58 * g_unk00851438);
-    r = (u8)(0.0f * mtl->f5c);
-  }
-  u32 color = ((r | 0x4000) << 8 | g) << 8 | b;
+  Unk00512cf0Mtl *mtl = *(Unk00512cf0Mtl **)((char *)this + 0x3f0);
+  u32 color = Unk_00512cf0(0, 0x80, 0, 0x40, mtl, 0);
   d = depth;
   FUN_005c4b20(&pos.x, Vfn17(), 1.0f, &color, *(void **)((char *)this + 0x3f0),
                d);
