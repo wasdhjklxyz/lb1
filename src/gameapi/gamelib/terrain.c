@@ -4947,7 +4947,7 @@ i32 TerrainImpactPlatform(unsigned char *hit_flags) {
   return 1;
 }
 
-// STUB: LEGOBATMAN 0x005709f0
+// FUNCTION: LEGOBATMAN 0x005709f0
 i32 TerrainPlatformMoveCheck(NUVEC *position, NUVEC *normal, i32 platform_index,
                              i32 resolve_impact, i32 keep_embedded_disabled) {
   i32 group_index = CurTerr->platforms[platform_index].terrain_group_index;
@@ -4977,6 +4977,9 @@ i32 TerrainPlatformMoveCheck(NUVEC *position, NUVEC *normal, i32 platform_index,
   saved_unclamped_time = TerI->unclamped_hit_time;
   saved_hit_type = TerI->hit_type;
   saved_surface = TerI->surface;
+
+  saved_hit_type = TerI->hit_type;
+
   saved_scan_group = TerI->scan_group_index;
   saved_movement_normal = TerI->movement_normal;
   saved_impact_normal = TerI->impact_normal;
@@ -4999,6 +5002,10 @@ i32 TerrainPlatformMoveCheck(NUVEC *position, NUVEC *normal, i32 platform_index,
   TerI->terrain_group_index = saved_group;
   TerI->surface = saved_surface;
   TerI->scan_group_index = saved_scan_group;
+  TerI->hit_time = saved_time;
+
+  TerI->unclamped_hit_time = saved_unclamped_time;
+
   TerI->movement_normal = saved_movement_normal;
   TerI->impact_normal = saved_impact_normal;
   entry = ((i16 *)(TerI->scan_list));
