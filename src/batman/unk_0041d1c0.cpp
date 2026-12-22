@@ -339,9 +339,7 @@ void FUN_0041db30(GameObject_s *obj) {
 
 // Batman's version of saga legoapi/characters/core/players.cpp; Mac order
 // after ExtraCharacterFixUpAfterConfig and ResetPlayerPacket.
-// STUB: LEGOBATMAN 0x0041de50
-// all stores right but the 0x3b6/0x3b8 -1 pair: cl sinks them below the
-// 0x141c..0x1428 zero stores wherever they sit in the source.
+// FUNCTION: LEGOBATMAN 0x0041de50
 void ResetPlayerAI(GameObject_s *obj) {
   obj->f15d4 = 0.0f;
   obj->b480_5 = 0;
@@ -355,13 +353,11 @@ void ResetPlayerAI(GameObject_s *obj) {
   obj->b15cb = 0;
   obj->u15d0 = 0;
   obj->b15cc = 0;
-  obj->u141c = 0;
-  obj->u1420 = 0;
-  obj->u1424 = 0;
-  obj->u490 = 0;
-  obj->u1428 = 0;
   obj->s3b6 = -1;
   obj->s3b8 = -1;
+  memset(&obj->u141c, 0, 12);
+  obj->u490 = 0;
+  obj->u1428 = 0;
   memset((u8 *)obj + 0x3e8, 0, 0x1c);
   obj->b3cd = 0;
   obj->s3b4 = -1;
@@ -1467,7 +1463,7 @@ struct Unk00424090Flags {
   u32 parity : 1;
 };
 
-// STUB: LEGOBATMAN 0x00424090
+// FUNCTION: LEGOBATMAN 0x00424090
 void FUN_00424090(char *obj) {
   f32 v18 = 1.0f;
   char *ch = *(char **)(obj + 0x112c);
@@ -1520,7 +1516,7 @@ void FUN_00424090(char *obj) {
   f32 m;
   if (mode == 0x2d && *(i32 *)(obj + 0x9bc) != 0) {
     m = GizBuildItMul(obj);
-  } else if (mode == 0x64 && *(i32 *)(obj + 0x9bc) != 0) {
+  } else if (*(u8 *)(obj + 0x9db) == 0x64 && *(i32 *)(obj + 0x9bc) != 0) {
     m = GizDig_GetSpeed(obj);
   } else if (((i8)mode == g_unk00960528 || (i8)mode == g_unk0096052c) &&
              *(u8 *)(obj + 0x9de) != 0) {
@@ -1560,16 +1556,19 @@ void FUN_00424090(char *obj) {
     }
     if (p != 0) {
       f32 dur = _AnimDuration(*(i16 *)(obj + 0x15b0), 0x5f, 0.0f, 0.0f, 0);
-      i32 n = (i32)(dur / (f64)0.3);
+      i32 n = (i32)(dur / (f64)0.3f);
       if (NuFmod(dur, 3.0f) > 0.15f)
         n++;
       i32 idx = qrand() / (0xffff / n + 1);
-      char *a8 = *(char **)(*(char **)(obj + 0x50) + 8);
-      i32 c1 = *(i8 *)(*(char **)(a8 + 0x17c) + 0xe);
-      char *ac = *(char **)(*(char **)(obj + 0x50) + 0xc);
-      f32 lim = idx * 0.3 * c1 + 1.0;
-      if ((f64)lim < NuAnimEndFrame(*(void **)(ac + 0x17c)))
-        *p = v18;
+      f32 lim =
+          *(i8 *)(*(char **)(*(char **)(*(char **)(obj + 0x50) + 8) + 0x17c) +
+                  0xe) *
+              0.3f * idx +
+          1.0f;
+      if ((f64)lim <
+          NuAnimEndFrame(
+              *(void **)(*(char **)(*(char **)(obj + 0x50) + 0xc) + 0x17c)))
+        *p = lim;
       ((Unk00424090Flags *)(obj + 0x130c))->parity = idx;
     }
   }
