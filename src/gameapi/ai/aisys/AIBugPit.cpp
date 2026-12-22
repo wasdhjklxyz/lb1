@@ -8277,9 +8277,7 @@ struct AILOCATOR_s {
   nuvec_s position; // 0x10
 };
 
-// STUB: LEGOBATMAN 0x006b3e80
-// close: orig keeps a separate epilogue for the guard return 1 and holds the
-// locator in ebx (epilogue puzzle); arg registers differ too.
+// FUNCTION: LEGOBATMAN 0x006b3e80
 i32 Action_FaceLocator(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
                        AIPACKET_s *packet, char **params, i32 param_count,
                        i32 first_time, f32 elapsed) {
@@ -8297,16 +8295,17 @@ i32 Action_FaceLocator(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
         char *value = NuStrIStr(params[index], "name");
         if (value != NULL) {
           ++index;
-          processor->action_data_3 =
-              AIPathFindLocator(sys, value + NuStrLen("name") + 1);
+          char *name = value + NuStrLen("name") + 1;
+          processor->action_data_3 = AIPathFindLocator(sys, name);
         }
       }
     }
     AILOCATOR_s *locator = (AILOCATOR_s *)processor->action_data_3;
-    if (locator == NULL) {
-      return 0;
+    if (locator != NULL) {
+      packet->look_target = &locator->position;
+      return 1;
     }
-    packet->look_target = &locator->position;
+    return 0;
   }
   return 1;
 }
