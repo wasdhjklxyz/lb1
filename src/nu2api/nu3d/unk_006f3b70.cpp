@@ -2639,7 +2639,7 @@ bool FUN_006f4920(Unk006f4920Arg *arg, void *b, void *c, bool d) {
   return true;
 }
 
-// STUB: LEGOBATMAN 0x006f49e0
+// FUNCTION: LEGOBATMAN 0x006f49e0
 void FUN_006f49e0(i32 mode) {
   switch (mode) {
   case 1:
@@ -2656,15 +2656,17 @@ void FUN_006f49e0(i32 mode) {
     break;
   }
   g_unk029dcc24 = mode;
-  i32 width = 0;
-  i32 height = 0;
-  Unk_006ea580(&width, &height);
-  g_nutex_viewport.MinZ = 0.0f;
-  g_nutex_viewport.MaxZ = 1.0f;
-  g_nutex_viewport.X = 0;
-  g_nutex_viewport.Y = 0;
-  g_nutex_viewport.Width = width;
-  g_nutex_viewport.Height = height;
+  {
+    i32 width = 0;
+    i32 height = 0;
+    Unk_006ea580(&width, &height);
+    g_nutex_viewport.MinZ = 0.0f;
+    g_nutex_viewport.MaxZ = 1.0f;
+    g_nutex_viewport.X = 0;
+    g_nutex_viewport.Y = 0;
+    g_nutex_viewport.Width = width;
+    g_nutex_viewport.Height = height;
+  }
   NuVpSubmit(&g_nutex_viewport);
 }
 
@@ -3392,7 +3394,7 @@ extern i32 g_unk029dcd38;
 // GLOBAL: LEGOBATMAN 0x029dcd3c
 extern i32 *g_unk029dcd3c;
 // GLOBAL: LEGOBATMAN 0x009a1a2c
-extern u32 g_unk009a1a2c;
+static u32 g_unk009a1a2c = 10000;
 
 // STUB: LEGOBATMAN 0x006f5b20
 void FUN_006f5b20(u32 primitive_type, u32 vertex_format, PrimMtl *material) {
@@ -3448,10 +3450,10 @@ void FUN_006f5b20(u32 primitive_type, u32 vertex_format, PrimMtl *material) {
   packet = (PrimPacket *)primitive_buffer->p;
   primitive_buffer->p = (u8 *)(packet + 1);
   packet->primitive_type = primitive_type;
+  g_unk029dcd3c = &packet->vertex_count;
   g_unk029dcd38 = 0;
   g_unk009a1a2c = primitive_type;
   packet->vertex_buffer = g_unk029d106c;
-  g_unk029dcd3c = &packet->vertex_count;
   packet->buffer_offset = g_unk029dcd54;
   list->items[0] = 0x93;
   list->items[1] = 3;
@@ -5564,7 +5566,7 @@ struct Unk6f8a70Obj {
   u32 reg; // 0x18
 };
 
-// STUB: LEGOBATMAN 0x006f8a70
+// FUNCTION: LEGOBATMAN 0x006f8a70
 void Unk6f8a70Obj::FUN_006f8a70() {
   i32 mode = g_unk029dcc24;
   PCDeviceSetRenderState(0x16, 1);
@@ -5576,22 +5578,9 @@ void Unk6f8a70Obj::FUN_006f8a70() {
   PCDeviceSetPixelShaderConstantsF(reg, data, 1);
   PCDeviceSetPixelShaderConstantsF(reg + 1, data + 4, 1);
   ((CD3DCoreStretch2B *)&g_d3dCoreGrab)->FUN_0052d240(g_unk029dcc0c_tex);
-  Unk6f3d80Fx *fx = (Unk6f3d80Fx *)g_unk029dcc0c_tex;
-  u32 f = (fx->flags & 0xfff3ffff) | 0x20000;
-  fx->flags = (f & 0xfc1fffff) | 0x100000;
-  fx = (Unk6f3d80Fx *)g_unk029dcc0c_tex;
-  f = (fx->flags & 0xfffffbff) | 0x300;
-  fx->flags = (f & 0xffffdfff) | 0x1800;
-  Unk6f3d80Tex *tex = (Unk6f3d80Tex *)g_unk029dcc0c_tex;
-  if (tex) {
-    if (g_unk00b09808_pairs[0][0] != tex->sampler[0] ||
-        g_unk00b09808_pairs[0][1] != tex->sampler[1]) {
-      PCGraphicsSetSamplerTuple(0, tex->sampler);
-    }
-    PCDeviceSetTexture(0, *(void **)tex);
-  } else {
-    PCDeviceSetTexture(0, 0);
-  }
+  SetStageFilter6f87d0((StageTexView *)g_unk029dcc0c_tex, 1, 1);
+  SetStageAddress6f87d0((StageTexView *)g_unk029dcc0c_tex, 3, 3);
+  PCGraphicsBindStageTexture(0, (StageTexView *)g_unk029dcc0c_tex);
   PCDeviceSetRenderState(0x1b, 0);
   PCDeviceSetRenderState(0xf, 0);
   PCDeviceSetRenderState(0x13, 2);
