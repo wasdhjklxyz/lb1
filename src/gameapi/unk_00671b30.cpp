@@ -254,6 +254,9 @@ struct Unk672c00View;
 struct Cls00672d90 {
   char pad0[4];
   Tab00672d90 *p4;
+  Ent00672d90 *Get(i32 a, i32 b) {
+    return (Ent00672d90 *)((char *)p4->t[a] + b * 0x2c);
+  }
   i32 Fn(i32 a, i32 b);
   i32 Check(Unk672c00View *p);
   i32 Available(Entry672270 *e);
@@ -495,6 +498,8 @@ struct Unk672870Vec;
 
 struct CustomiserInternal {
   void FUN_00672980(Unk672870Vec *pos, f32 value, i32 count);
+  void FUN_00672870(Unk672870Vec *pos, Unk672870Vec *fwd, Unk672870Vec *right,
+                    Unk672870Vec *up);
   static char *__stdcall MenuGetItemName(MenuItemType type);
   i32 FindSetFromName(char *name);
 };
@@ -551,8 +556,8 @@ struct __declspec(align(16)) Unk672870Al {
 extern char *GameCam;
 
 // FUNCTION: LEGOBATMAN 0x00672870
-void __stdcall FUN_00672870(Unk672870Vec *pos, Unk672870Vec *fwd,
-                            Unk672870Vec *right, Unk672870Vec *up) {
+void CustomiserInternal::FUN_00672870(Unk672870Vec *pos, Unk672870Vec *fwd,
+                                      Unk672870Vec *right, Unk672870Vec *up) {
   Unk672870Al v[2];
   Unk672870Al &r = v[0];
   Unk672870Al &t = v[1];
@@ -598,9 +603,11 @@ void CustomiserInternal::FUN_00672980(Unk672870Vec *pos, f32 value, i32 count) {
     Unk672870Al fwd, right, up;
     FUN_00672870(pos, (Unk672870Vec *)&fwd, (Unk672870Vec *)&right,
                  (Unk672870Vec *)&up);
-    f32 s = (f32)(value * 0.75 * 2.1);
+    f64 v = value;
+    f32 s = (f32)(v * 0.75 * 2.1f);
     Unk672870Vec d;
-    d.x = up.x * s;
+    f32 ux = up.x;
+    d.x = ux * s;
     d.y = up.y * s;
     d.z = up.z * s;
     Unk672870Vec p;
@@ -784,7 +791,8 @@ i32 Cls00672d90::Fn(i32 a, i32 b) {
       return 0;
     }
     if (a == 3) {
-      return PlayerItemType_FindFromIx(FUN_005ee0f0(e->name)) != 0;
+      i32 ix = FUN_005ee0f0(e->name);
+      return PlayerItemType_FindFromIx(ix) != 0;
     }
   }
   i32 ok;
@@ -793,8 +801,8 @@ i32 Cls00672d90::Fn(i32 a, i32 b) {
   } else {
     ok = 0;
   }
-  i32 c = Check((Unk672c00View *)((char *)p4->t[a] + b * 0x2c));
-  i32 av = Available((Entry672270 *)((char *)p4->t[a] + b * 0x2c));
+  i32 c = Check((Unk672c00View *)Get(a, b));
+  i32 av = Available((Entry672270 *)Get(a, b));
   if (ok && c && av) {
     return 1;
   }
