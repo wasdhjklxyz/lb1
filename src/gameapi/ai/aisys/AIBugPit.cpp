@@ -2335,64 +2335,57 @@ static inline void BugPitAdd3(BugPitPoly4 &d, const BugPitPoly4 &a,
   d.z = a.z + b.z;
 }
 
+static inline void BugPitScale3(BugPitPoly4 &d, f32 s) {
+  f32 k = s;
+  d.x *= k;
+  d.y *= k;
+  d.z *= k;
+}
+
+static inline void BugPitSub3(BugPitPoly4 &d, const BugPitPoly4 &a,
+                              const BugPitPoly4 &b) {
+  d.x = a.x - b.x;
+  d.y = a.y - b.y;
+  d.z = a.z - b.z;
+}
+
+static inline void BugPitScaleTo3(BugPitPoly4 &d, const BugPitPoly4 &a, f32 s) {
+  d.x = a.x * s;
+  d.y = a.y * s;
+  d.z = a.z * s;
+}
+
 // Catmull-Rom point between p[1] and p[2] (vectors are 0x10 apart); with c set
 // it is a plain lerp.
 // STUB: LEGOBATMAN 0x006b02a0
 void FUN_006b02a0(BugPitLerpVec *out, BugPitPoly4 *p, f32 t, int c) {
-  __declspec(align(16)) BugPitPoly4 v40;
-  __declspec(align(16)) BugPitPoly4 v30;
-  BugPitPoly4 v10;
-  BugPitPoly4 v20;
+  __declspec(align(16)) BugPitPoly4 vv[4];
+  BugPitPoly4 &v40 = vv[3];
+  BugPitPoly4 &v30 = vv[2];
+  BugPitPoly4 &v10 = vv[1];
+  BugPitPoly4 &v20 = vv[0];
   f32 f;
   if (c) {
     BugPitVecLerp(out, (BugPitLerpVec *)&p[1], (BugPitLerpVec *)&p[2], t);
     return;
   }
   BugPitAdd3(v40, p[1], p[1]);
-  v30.x = p[2].x - p[0].x;
-  v30.y = p[2].y - p[0].y;
-  v30.z = p[2].z - p[0].z;
-  v30.x *= t;
-  v30.y *= t;
-  v30.z *= t;
-  v20.x = p[0].x + p[0].x;
-  v20.y = p[0].y + p[0].y;
-  v20.z = p[0].z + p[0].z;
-  v10.x = p[1].x * 5.0;
-  v10.y = p[1].y * 5.0;
-  v10.z = p[1].z * 5.0;
-  v20.x -= v10.x;
-  v20.y -= v10.y;
-  v20.z -= v10.z;
-  v10.x = p[2].x * 4.0;
-  v10.y = p[2].y * 4.0;
-  v10.z = p[2].z * 4.0;
-  v20.x += v10.x;
-  v20.y += v10.y;
-  v20.z += v10.z;
-  v20.x -= p[3].x;
-  v20.y -= p[3].y;
-  v20.z -= p[3].z;
-  f = t * t;
-  v20.x *= f;
-  v20.y *= f;
-  v20.z *= f;
-  v10.x = p[1].x - p[2].x;
-  v10.y = p[1].y - p[2].y;
-  v10.z = p[1].z - p[2].z;
-  v10.x *= 3.0;
-  v10.y *= 3.0;
-  v10.z *= 3.0;
-  v10.x -= p[0].x;
-  v10.y -= p[0].y;
-  v10.z -= p[0].z;
-  v10.x += p[3].x;
-  v10.y += p[3].y;
-  v10.z += p[3].z;
-  f *= t;
-  v10.x *= f;
-  v10.y *= f;
-  v10.z *= f;
+  BugPitSub3(v30, p[2], p[0]);
+  BugPitScale3(v30, t);
+  BugPitAdd3(v20, p[0], p[0]);
+  BugPitScaleTo3(v10, p[1], 5.0);
+  BugPitSub3(v20, v20, v10);
+  BugPitScaleTo3(v10, p[2], 4.0);
+  BugPitAdd3(v20, v20, v10);
+  BugPitSub3(v20, v20, p[3]);
+  BugPitScale3(v20, t * t);
+  BugPitSub3(v10, p[1], p[2]);
+  BugPitScale3(v10, 3.0);
+  BugPitSub3(v10, v10, p[0]);
+  BugPitAdd3(v10, v10, p[3]);
+  v10.x = (f32)(t * t * t) * v10.x;
+  v10.y *= (f32)(t * t * t);
+  v10.z *= (f32)(t * t * t);
   f = v30.x + v40.x;
   f += v20.x;
   f += v10.x;
@@ -5268,6 +5261,7 @@ extern f32 g_bugPitFarDist;
 // than g_bugPitFarDist from the camera are re-marked with 0x20.
 // STUB: LEGOBATMAN 0x006b90d0
 void BugPitView::MarkVisible(BugPitFrustum *frustum) {
+  BugPitViewCell *prev = 0;
   BugPitFrP lo;
   BugPitFrP hi;
   f32 *axes = NuCameraGetAxes();
@@ -5275,20 +5269,19 @@ void BugPitView::MarkVisible(BugPitFrustum *frustum) {
   hi.y = cam->y + 1.0f;
   BuildFrustum((BugPitCamData *)axes, &lo, &hi, frustum, 10.0f);
   BugPitViewCell *c = (BugPitViewCell *)cells;
-  i32 v = cam->f_ec == 0.0f ? -2 : -1;
+  i32 v = cam->f_ec != 0.0f ? -1 : -2;
   for (i32 i = 0; i < width * height; i++) {
     c[i].flag = v;
   }
   f32 span = width * cellSize;
-  BugPitViewCell *prev = 0;
   BugPitViewCell *cur = (BugPitViewCell *)cells;
   i32 row = 0;
   BugPitVec4 pt;
-  BugPitVec4 dir;
   f32 tmin;
   f32 tmax;
   pt.v.y = cam->y;
   for (; row < height + 1; row++) {
+    BugPitVec4 dir;
     pt.v.x = originX;
     pt.v.z = originZ + row * cellSize;
     tmin = 0.0f;
@@ -5320,10 +5313,11 @@ void BugPitView::MarkVisible(BugPitFrustum *frustum) {
     cur += width;
   }
   if (farFlag) {
-    AIVec eye;
-    eye.x = axes[12];
-    eye.y = axes[13];
-    eye.z = axes[14];
+    BugPitFrP mtx[4]; // camera matrix; only the position row is copied
+    mtx[3].x = axes[12];
+    mtx[3].y = axes[13];
+    mtx[3].z = axes[14];
+    BugPitFrP &eye = mtx[3];
     BugPitViewCell *q = (BugPitViewCell *)cells;
     for (i32 i = 0; i < width * height; i++, q++) {
       if (q->flag == 0) {
