@@ -1312,7 +1312,7 @@ void DrawMSitu(i32 index) {
   }
 }
 
-// STUB: LEGOBATMAN 0x00566410
+// FUNCTION: LEGOBATMAN 0x00566410
 void SphereDrawEx(NUVEC *centre, f32 radius, f32 vertical_scale, i32 colour) {
   f64 radius_squared = radius * radius;
   f64 radius_scaled = radius * vertical_scale;
@@ -1346,14 +1346,13 @@ void SphereDrawEx(NUVEC *centre, f32 radius, f32 vertical_scale, i32 colour) {
     lower_y += radius_scaled + centre->y;
     upper_y += radius_scaled + centre->y;
     for (angle = 0; angle < 65536; angle += 2048) {
-      f32 s = NuSinApprox(angle);
-      f32 c = NuCosApprox(angle);
-      NuRndrLine3dDbg(centre->x + lower_radius * c, lower_y,
-                      centre->z + lower_radius * s,
-                      centre->x + upper_radius * c, upper_y,
-                      centre->z + upper_radius * s, colour);
+      NuRndrLine3dDbg(centre->x + lower_radius * NuCosApprox(angle), lower_y,
+                      centre->z + lower_radius * NuSinApprox(angle),
+                      centre->x + upper_radius * NuCosApprox(angle), upper_y,
+                      centre->z + upper_radius * NuSinApprox(angle), colour);
       NuRndrLine3dDbg(
-          centre->x + lower_radius * c, lower_y, centre->z + lower_radius * s,
+          centre->x + lower_radius * NuCosApprox(angle), lower_y,
+          centre->z + lower_radius * NuSinApprox(angle),
           centre->x + lower_radius * NuCosApprox(angle + 2048), lower_y,
           centre->z + lower_radius * NuSinApprox(angle + 2048), colour);
     }
