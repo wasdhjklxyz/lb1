@@ -197,7 +197,7 @@ SpPart *GenDebIndexSpheroid(SpKey *key, SpEff *effect, float time) {
 
 void FUN_0055bb40();
 // GLOBAL: LEGOBATMAN 0x00a28c74
-extern i32 g_unk00a28c74;
+static volatile i32 g_unk00a28c74 = 0;
 // GLOBAL: LEGOBATMAN 0x00a0f7e0
 extern i32 freechunkcontrolsptr;
 // GLOBAL: LEGOBATMAN 0x009eae88
@@ -794,7 +794,7 @@ extern f32 panelglobaltime;
 void FUN_0055d150(DEBRIS_RENDER_CHUNK *chunk, DEBRIS_RENDER_CHUNK **stack);
 void LinkDmaParticalSets(debris_particle_chunk_s **chunks, i32 count);
 
-// STUB: LEGOBATMAN 0x0057af60
+// FUNCTION: LEGOBATMAN 0x0057af60
 void DebReAlloc2(DEBRISKEY *key) {
   DEBRIS_INFO *effect = debtab[key->effect_index];
   i32 extra = key->previous_allocated_chunk_count - key->allocated_chunk_count;
@@ -994,12 +994,41 @@ void RemoveAnyChunkControls(debris_particle_chunk_s *chunk);
 extern DEBRISKEY *debris_keystack;
 
 static __forceinline void DebGetLockInline() {
-  while (*(volatile i32 *)&g_unk00a28c74 != 0)
+  while (g_unk00a28c74 != 0)
     Sleep(1);
   g_unk00a28c74 = 1;
 }
 
-// STUB: LEGOBATMAN 0x0057b940
+static inline void DebReleaseLockInline() { g_unk00a28c74 = 0; }
+
+// The bodies of AddChunkControlToStack and RemoveDebrisEffectFromStack as
+// DebFree inlines them.
+static inline void AddChunkControlInline(DEBRIS_CHUNK_CONTROL *control,
+                                         DEBRIS_CHUNK_CONTROL **stack) {
+  while (*stack != NULL && control->expiry_time > (*stack)->expiry_time) {
+    stack = &(*stack)->next;
+  }
+  control->next = *stack;
+  *stack = control;
+}
+
+static inline void RemoveDebrisEffectInline(DEBRISKEY *key) {
+  if (key->next == NULL) {
+    debris_keystack = key->previous;
+    if (debris_keystack != NULL) {
+      debris_keystack->next = NULL;
+    }
+  } else {
+    key->next->previous = key->previous;
+    if (key->previous != NULL) {
+      key->previous->next = key->next;
+    }
+  }
+  key->next = NULL;
+  key->previous = NULL;
+}
+
+// FUNCTION: LEGOBATMAN 0x0057b940
 void DebFree(i32 *handle) {
   DEBRIS_INFO *effect;
   i32 i;
@@ -1024,8 +1053,7 @@ void DebFree(i32 *handle) {
   effect = debtab[debkeydata[*handle].effect_index];
   if (debkeydata[*handle].allocated_chunk_count != 0) {
     DebGetLockInline();
-    i = 0;
-    for (; i < debkeydata[*handle].allocated_chunk_count; ++i) {
+    for (i = 0; i < debkeydata[*handle].allocated_chunk_count; ++i) {
       RemoveAnyChunkControls(debkeydata[*handle].particle_chunks[i]);
       freechunkcontrols[freechunkcontrolsptr]->particle_chunk =
           debkeydata[*handle].particle_chunks[i];
@@ -1051,17 +1079,10 @@ void DebFree(i32 *handle) {
         panel_time = 0;
       }
       control = freechunkcontrols[freechunkcontrolsptr];
-      {
-        DEBRIS_CHUNK_CONTROL **stack = &debris_chunk_control_stack[panel_time];
-        while (*stack != NULL && control->expiry_time > (*stack)->expiry_time) {
-          stack = &(*stack)->next;
-        }
-        control->next = *stack;
-        *stack = control;
-      }
+      AddChunkControlInline(control, &debris_chunk_control_stack[panel_time]);
       ++freechunkcontrolsptr;
     }
-    g_unk00a28c74 = 0;
+    DebReleaseLockInline();
     for (i = 0; i < debrischunks + debrischunksglass; ++i) {
       if (ParticleChunkToRender[i].particle_chunk ==
           debkeydata[*handle].particle_chunks[0]) {
@@ -1084,20 +1105,7 @@ void DebFree(i32 *handle) {
     }
   }
   if (linked == 0) {
-    DEBRISKEY *key = &debkeydata[*handle];
-    if (key->next == NULL) {
-      debris_keystack = key->previous;
-      if (debris_keystack != NULL) {
-        debris_keystack->next = NULL;
-      }
-    } else {
-      key->next->previous = key->previous;
-      if (key->previous != NULL) {
-        key->previous->next = key->next;
-      }
-    }
-    key->next = NULL;
-    key->previous = NULL;
+    RemoveDebrisEffectInline(&debkeydata[*handle]);
   }
   for (i = 0; i < debkeydata[*handle].allocated_chunk_count; ++i) {
     debkeydata[*handle].particle_chunks[i] = NULL;
