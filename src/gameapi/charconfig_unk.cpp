@@ -2823,7 +2823,7 @@ static i32 RedirectTextFile(char *text, char *filename, i32 name_size,
   return result;
 }
 
-// STUB: LEGOBATMAN 0x00628a70
+// FUNCTION: LEGOBATMAN 0x00628a70
 static i32 FUN_00628a70(i32 character_id, i32 source_id, char *directory,
                         char *filename, VARIPTR *arena, VARIPTR *arena_end,
                         i32 permanent, char *text, i32 text_length,
@@ -2965,7 +2965,8 @@ static i32 FUN_00628a70(i32 character_id, i32 source_id, char *directory,
       } else {
         NuStrCpy((char *)CCS.arena->addr, CCS.animation_names[i]);
         CCS.character->animations[i].name = (char *)CCS.arena->addr;
-        CCS.arena->char_ptr += NuStrLen(CCS.character->animations[i].name) + 1;
+        i32 size = NuStrLen(CCS.character->animations[i].name) + 1;
+        CCS.arena->addr += size;
         ((CCRuntime00628a70 *)CCS.runtime)->name_count++;
       }
     }
