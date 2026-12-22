@@ -775,10 +775,11 @@ struct Unk5f0720 {
 };
 
 // STUB: LEGOBATMAN 0x005f0720
-void FUN_005f0720(Unk5f0720 *o) {
-  f32 px = o->pos.x;
-  f32 py = o->pos.y;
-  f32 pz = o->pos.z;
+void FUN_005f0720(Unk5f0720 *o, f32 dt) {
+  nuvec_s p;
+  p.x = o->pos.x;
+  p.y = o->pos.y;
+  p.z = o->pos.z;
   nuvec_s v;
   nuvec_s n;
   u16 a;
@@ -792,16 +793,15 @@ void FUN_005f0720(Unk5f0720 *o) {
     a = NuAtan2D(o->vel.x, o->vel.z);
     NuVecRotateY(&v, &o->vel, -(i32)a);
   }
-  u16 b = (u16)(NuAtan2D(-px, v.z) + 0x4000);
+  u16 b = (u16)(NuAtan2D(-v.y, v.z) + 0x4000);
   NuMtxSetRotationX((numtx_s *)o, b);
   NuMtxRotateY((numtx_s *)o, a);
   o->ang += (u16)(i32)(FRAMETIME * 131072.0);
   NuMtxPreRotateY((numtx_s *)o, o->ang);
-  f32 t = o->vel.x;
-  o->pos.x = t * px + px;
-  o->pos.y = o->vel.y * t + py;
-  o->pos.z = o->vel.z * t + pz;
-  o->vel.y = t * o->f_e8 + o->vel.y;
+  o->pos.x = o->vel.x * dt + p.x;
+  o->pos.y = o->vel.y * dt + p.y;
+  o->pos.z = o->vel.z * dt + p.z;
+  o->vel.y += dt * o->f_e8;
 }
 
 void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
@@ -1901,11 +1901,12 @@ u8 *FUN_005f2270(u8 *obj, u8 *only) {
   nuvec_s diff;
   NuVecRotateY(&rot, &v001, *(u16 *)(obj + 0x5a));
   u8 *p = Part;
+  u8 *sel = only;
   u8 *result = NULL;
   f32 best = g_unk00851344;
   for (i32 i = 0; i < MAXPARTS; i++, p += 0x250) {
-    if (only != NULL) {
-      p = only;
+    if (sel != NULL) {
+      p = sel;
       i = MAXPARTS;
     }
     if ((*(u32 *)(p + 0x148) & 1) && (*(u32 *)(p + 0x148) & 2) &&
@@ -1917,7 +1918,7 @@ u8 *FUN_005f2270(u8 *obj, u8 *only) {
           PlayerItems_DontPickUpItemType(obj, type) == 0) {
         f32 dist =
             NuVecDistSqr((nuvec_s *)(p + 0x30), (nuvec_s *)(obj + 0x80), &diff);
-        if (best > dist) {
+        if (dist < best) {
           f32 r = *(f32 *)(obj + 0x1dc) + *(f32 *)(p + 0xe0) + 0.25;
           if (r * r > dist && rot.z * diff.z + rot.x * diff.x > 0.0) {
             best = dist;
@@ -3676,7 +3677,7 @@ void FUN_005f4b50(Unk5edc20World *world) {
   }
 }
 
-// STUB: LEGOBATMAN 0x005f4d80
+// FUNCTION: LEGOBATMAN 0x005f4d80
 static void FUN_005f4d80(GameObject_s *obj, int flag, int arg) {
   NULISTHDR *list = (NULISTHDR *)((u8 *)obj + 0xb18);
   NULISTLNK *next;
@@ -3687,13 +3688,11 @@ static void FUN_005f4d80(GameObject_s *obj, int flag, int arg) {
       if (flag != 0) {
         if (*((char *)obj + 0x9db) != g_playeritem_960550 ||
             *((u8 *)obj + 0x9d9) != 4) {
-          Unk_005f3ca0((GameObject_s *)obj, node, 1, arg);
-          continue;
-        }
-        if (*(PLAYERITEM_s **)((char *)obj + 0x9bc) == node)
-          continue;
-      }
-      Unk_005f3ca0((GameObject_s *)obj, node, 0, arg);
+          Unk_005f3ca0(obj, node, 1, arg);
+        } else if (*(PLAYERITEM_s **)((char *)obj + 0x9bc) != node)
+          Unk_005f3ca0(obj, node, 0, arg);
+      } else
+        Unk_005f3ca0(obj, node, 0, arg);
     }
   }
 }
