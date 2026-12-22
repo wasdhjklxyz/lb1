@@ -2440,15 +2440,19 @@ __declspec(noinline) i32 WithinConnection(
     second_radius = second->radius;
   }
 
-  if (first->has_special != 0 &&
-      (path->updated_node_bits[connection->node_indices[0] / 8] &
-       (1 << (connection->node_indices[0] % 8))) == 0) {
-    FUN_006a9f40(context, path, first);
+  {
+    i32 index0 = connection->node_indices[0];
+    if (first->has_special != 0 &&
+        (path->updated_node_bits[(u32)index0 / 8] & (1 << (index0 % 8))) == 0) {
+      FUN_006a9f40(context, path, first);
+    }
   }
-  if (second->has_special != 0 &&
-      (path->updated_node_bits[connection->node_indices[1] / 8] &
-       (1 << (connection->node_indices[1] % 8))) == 0) {
-    FUN_006a9f40(context, path, second);
+  {
+    i32 index1 = connection->node_indices[1];
+    if (second->has_special != 0 &&
+        (path->updated_node_bits[(u32)index1 / 8] & (1 << (index1 % 8))) == 0) {
+      FUN_006a9f40(context, path, second);
+    }
   }
 
   delta.x = position->x - first->position.x;
