@@ -483,7 +483,7 @@ void FUN_0048cae0(nuvec_s *position, char *name, u16 rotation) {
     return;
   }
   target.x = g_unk0096681c;
-  target.y = g_unk00966830 + g_unk00966820;
+  target.y = g_unk00966820 + g_unk00966830;
   target.z = 1.0f;
   area_id = *(i32 *)((char *)WORLD + 0x124);
   msg = AddGameMsg_Default;
