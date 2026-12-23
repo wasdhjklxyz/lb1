@@ -1684,6 +1684,47 @@ struct Unk_0079bf10_s {
 // FUNCTION: LEGOBATMAN 0x0079bf10
 i32 Unk_0079bf10_s::Get() { return value; }
 
+struct Unk_0079bf20_Link {
+  i32 unk_00;                  // 0x0
+  Unk_0079bf20_Link *next;     // 0x4
+  Unk_0079bf20_Link *previous; // 0x8
+};
+
+struct Unk_0079bf20_List {
+  Unk_0079bf20_Link *first; // 0x0
+  Unk_0079bf20_Link *last;  // 0x4
+  i32 count;                // 0x8
+  void InsertAfter(Unk_0079bf20_Link *entry, Unk_0079bf20_Link *position);
+};
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079bf20
+void Unk_0079bf20_List::InsertAfter(Unk_0079bf20_Link *entry,
+                                    Unk_0079bf20_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
+
 struct Unk_0079bf90_s {
   u8 unk_00[0x8];
   i32 value; // 0x8
@@ -1746,8 +1787,37 @@ struct Unk_0079c090_List {
   Unk_0079c090_Link *first; // 0x0
   Unk_0079c090_Link *last;  // 0x4
   i32 count;                // 0x8
+  void InsertAfter(Unk_0079c090_Link *entry, Unk_0079c090_Link *position);
   void Remove(Unk_0079c090_Link *entry);
 };
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079c020
+void Unk_0079c090_List::InsertAfter(Unk_0079c090_Link *entry,
+                                    Unk_0079c090_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 // saga: CSList<T>::Remove
 // FUNCTION: LEGOBATMAN 0x0079c090
@@ -1916,8 +1986,37 @@ struct Unk_0079c2b0_List {
   Unk_0079c2b0_Link *first; // 0x0
   Unk_0079c2b0_Link *last;  // 0x4
   i32 count;                // 0x8
+  void InsertAfter(Unk_0079c2b0_Link *entry, Unk_0079c2b0_Link *position);
   void Remove(Unk_0079c2b0_Link *entry);
 };
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079c240
+void Unk_0079c2b0_List::InsertAfter(Unk_0079c2b0_Link *entry,
+                                    Unk_0079c2b0_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 // saga: CSList<T>::Remove
 // FUNCTION: LEGOBATMAN 0x0079c2b0
@@ -1969,6 +2068,47 @@ struct Unk_0079c350_s {
 
 // FUNCTION: LEGOBATMAN 0x0079c350
 i32 Unk_0079c350_s::Get() { return value; }
+
+struct Unk_0079c360_Link {
+  i32 unk_00;                  // 0x0
+  Unk_0079c360_Link *next;     // 0x4
+  Unk_0079c360_Link *previous; // 0x8
+};
+
+struct Unk_0079c360_List {
+  Unk_0079c360_Link *first; // 0x0
+  Unk_0079c360_Link *last;  // 0x4
+  i32 count;                // 0x8
+  void InsertAfter(Unk_0079c360_Link *entry, Unk_0079c360_Link *position);
+};
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079c360
+void Unk_0079c360_List::InsertAfter(Unk_0079c360_Link *entry,
+                                    Unk_0079c360_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 struct Unk_0079c3f0_s {
   i32 value; // 0x0
