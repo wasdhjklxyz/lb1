@@ -3643,7 +3643,7 @@ i32 LevelEditor::LoadState(VARIPTR *buffer, VARIPTR *buffer_end_in,
   return result;
 }
 
-// STUB: LEGOBATMAN 0x007a3550
+// FUNCTION: LEGOBATMAN 0x007a3550
 i32 LevelEditor::Save() {
   if (active == 0) {
     return 0;
@@ -3662,8 +3662,11 @@ i32 LevelEditor::Save() {
               scenes[scene].name, suffix);
       if ((scenes[scene].flags & 2) && save_filename) {
         buffer_cursor = buffer_begin;
-        void *data = buffer_cursor.void_ptr;
-        i32 file = NuMemFileOpen(data, buffer_end.addr - (u32)data, 1);
+        VARIPTR *cursor = &buffer_cursor;
+        VARIPTR *limit = &buffer_end;
+        i32 room = limit->addr - cursor->addr;
+        void *data = cursor->void_ptr;
+        i32 file = NuMemFileOpen(data, room, 1);
         if (file != 0) {
           EdFileOutputStream stream;
           stream.Open(file);
