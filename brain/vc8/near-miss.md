@@ -117,8 +117,9 @@ the diff shows. Right: what the source was. All seen on the address given.
 ## loads
 - [confirmed] **Two scratch registers swapped before a call**: a `VARIPTR` passed by value from a
   local, not a `u32` (0x00736e20).
-- [confirmed] **`ecx` reloaded, or not, after a call** tells whether the callee's body was in the
-  same file: VC8 keeps `ecx` across a call it has seen leave it alone (0x005ebf50).
+- [confirmed] **`ecx` reloaded, or not, after a call**: VC8 keeps `ecx` across a same-file callee it
+  has seen leave it alone. A reload where the callee is in the same file = that callee is `inline`
+  or an in-class member (0x005ebf50, 0x006b8ed0).
 - [confirmed] **Old values kept on the x87 stack and read after stores through a pointer**: separate
   file `static`s, not `extern`s or one struct, so VC8 knows the pointer can't alias them
   (0x0071e2d0). The other way round (retail loads again after a store to the neighbour) is the
@@ -617,9 +618,12 @@ the diff shows. Right: what the source was. All seen on the address given.
   - early `return 1`s against one shared return behind nested conditions (0x00465d60, 0x0045c810,
     0x006bb680).
   - an `a || b` guard as two `if`s, or its arms as separate `else if`s (0x006b5e00, 0x006aa110).
+  - a guard that returns the function's own final value as `if { } else { rest }` with one shared
+    `return` (0x00459330).
   - a wrong callee prototype: `AISysBufferAlloc` takes `i32 size`, not `u32` (0x006a6620, exact).
 - [confirmed] **`this` saved around a tail-like call**: a constructor that keeps `this` over its only
-  call did not see the callee's body, so the two belong in different files (0x00692960).
+  call did not rely on the callee's body (0x00692960). The callee may be `inline` in the same file,
+  so this alone is no evidence for a file boundary (0x005ebf50, 0x006b8ed0).
 - [confirmed] **`fimul` against `fild; fmulp`** (2026-12-23): `* 0.5` against `* 0.5f` on an integer
   (0x0064c5d0).
 - [confirmed] **`sub reg,N` before a jump table, not `add reg,-N`**: the switch operand is an inline

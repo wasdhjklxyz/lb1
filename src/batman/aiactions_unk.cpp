@@ -1262,7 +1262,7 @@ extern u32 g_unk0095f730;
 i32 PartyMemberInWay(GameObject_s *object, GameObject_s *opponent);
 unsigned __int64 PlayerItems_GetAllCarriedItemFlags(GameObject_s *obj);
 
-// STUB: LEGOBATMAN 0x00459330
+// FUNCTION: LEGOBATMAN 0x00459330
 i32 Action_EngageOpponent(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
                           AIPACKET_s *packet, char **params, i32 param_4,
                           i32 param_5, f32 param_6) {
@@ -1380,171 +1380,177 @@ i32 Action_EngageOpponent(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
     if ((opponent->flags1fc & 1) && (opponent->flags1fc & 0x1000)) {
       packet->look_target = &opponent->position;
     }
-    return 0;
-  }
-  if (opponent == NULL || (MiniCutCam != 0 && g_unk009c61c4 == 0)) {
-    return 0;
-  }
+  } else {
+    if (opponent == NULL || (MiniCutCam != 0 && g_unk009c61c4 == 0)) {
+      return 0;
+    }
 
-  distance_squared =
-      NuVecDistSqr(&opponent->position, &packet->pd0->pos5c, &difference);
+    distance_squared =
+        NuVecDistSqr(&opponent->position, &packet->pd0->pos5c, &difference);
 
-  if (object->use_one_at_once) {
-    if (oneAtOnce_CanAttack(object,
-                            ((AIPACKET_s *)object->process290)->pe4->obj)) {
-      processor->action_data_1 &= (u8)(~2);
+    if (object->use_one_at_once) {
+      if (oneAtOnce_CanAttack(object,
+                              ((AIPACKET_s *)object->process290)->pe4->obj)) {
+        processor->action_data_1 &= (u8)(~2);
+        goal_range = 0.1f;
+      } else {
+        goal_range = oneAtOnce_GetHoldRange(object);
+        processor->action_data_1 |= 2;
+      }
+    } else if (packet->movement_param != 0.0f &&
+               (((opponent->flags1fc & 0x80) != 0 && object->b254 == 0) ||
+                (((unsigned __int64)1 << opponent->b259) &
+                 g_unk00960894->api_object_sys
+                     ->line_of_sight[packet->pd0->b259]) == 0)) {
       goal_range = 0.1f;
     } else {
-      goal_range = oneAtOnce_GetHoldRange(object);
-      processor->action_data_1 |= 2;
+      goal_range = packet->movement_param;
     }
-  } else if (packet->movement_param != 0.0f &&
-             (((opponent->flags1fc & 0x80) != 0 && object->b254 == 0) ||
-              (((unsigned __int64)1 << opponent->b259) &
-               g_unk00960894->api_object_sys
-                   ->line_of_sight[packet->pd0->b259]) == 0)) {
-    goal_range = 0.1f;
-  } else {
-    goal_range = packet->movement_param;
-  }
 
-  if (goal_range == 0.0f) {
-    if ((object->p54->p24->flags13c & 0x100) == 0) {
-      packet->look_target = &opponent->position;
-    }
-  } else {
-    stopping_distance =
-        goal_range < ((AIPACKET_s *)opponent->process290)->mover_height
-            ? goal_range
-            : ((AIPACKET_s *)opponent->process290)->mover_height;
-    if ((object->flags1410 & 0x100000) == 0) {
-      processor->action_data_1 &= (u8)(~0x10);
-    }
-    if ((object->flags1410 & 0x100000) != 0 &&
-        (object->p54->p24->flags13c & 0x100) != 0) {
-      if ((processor->action_data_1 & 0x10) != 0) {
-        if (distance_squared > (goal_range + aitol) * (goal_range + aitol)) {
-          processor->action_data_1 &= (u8)(~0x10);
-        }
-      } else if (distance_squared <
-                 (goal_range - aitol) * (goal_range - aitol)) {
-        processor->action_data_1 |= 0x10;
+    if (goal_range == 0.0f) {
+      if ((object->p54->p24->flags13c & 0x100) == 0) {
+        packet->look_target = &opponent->position;
       }
-      if ((processor->action_data_1 & 0x10) != 0) {
+    } else {
+      stopping_distance =
+          goal_range < ((AIPACKET_s *)opponent->process290)->mover_height
+              ? goal_range
+              : ((AIPACKET_s *)opponent->process290)->mover_height;
+      if ((object->flags1410 & 0x100000) == 0) {
+        processor->action_data_1 &= (u8)(~0x10);
+      }
+      if ((object->flags1410 & 0x100000) != 0 &&
+          (object->p54->p24->flags13c & 0x100) != 0) {
+        if ((processor->action_data_1 & 0x10) != 0) {
+          if (distance_squared > (goal_range + aitol) * (goal_range + aitol)) {
+            processor->action_data_1 &= (u8)(~0x10);
+          }
+        } else if (distance_squared <
+                   (goal_range - aitol) * (goal_range - aitol)) {
+          processor->action_data_1 |= 0x10;
+        }
+        if ((processor->action_data_1 & 0x10) != 0) {
+          AIMoveInstruction(
+              packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
+              stopping_distance,
+              (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 2,
+              goal_range);
+          packet->goal_speed_mode = 1;
+          object->flags1410 |= 0x80000;
+        } else {
+          AIMoveInstruction(
+              packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
+              0.0f,
+              (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 1,
+              0.01f);
+          packet->goal_speed_mode = 0;
+        }
+      } else if ((object->p54->p24->flags13c & 0x100) != 0 &&
+                 distance_squared <
+                     (goal_range - aitol) * (goal_range - aitol)) {
         AIMoveInstruction(
             packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
             stopping_distance,
             (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 2,
             goal_range);
         packet->goal_speed_mode = 1;
-        object->flags1410 |= 0x80000;
-      } else {
+        if ((object->p54->p24->flags13c & 0x100) != 0) {
+          object->flags1410 |= 0x80000;
+        }
+      } else if ((processor->action_data_1 & 0x20) != 0 &&
+                 distance_squared <
+                     (goal_range - aitol) * (goal_range - aitol)) {
         AIMoveInstruction(
             packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
-            0.0f, (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set,
-            1, 0.01f);
+            stopping_distance,
+            (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 2,
+            goal_range);
+        packet->goal_speed_mode = 1;
+      } else if (g_unk009c5a04 == 0 && g_unk009c5a00 == 0 &&
+                 distance_squared + distance_squared / 10.0 <
+                     (goal_range + aitol) * (goal_range + aitol) &&
+                 (processor->action_data_1 & 2) != 0) {
+        retreat_parameter = aitol + packet->movement_param;
+        AIMoveInstruction(
+            packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
+            stopping_distance,
+            (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 2,
+            retreat_parameter);
         packet->goal_speed_mode = 0;
+      } else if (g_unk009c5a04 == 0 &&
+                 distance_squared >
+                     (goal_range + aitol) * (goal_range + aitol)) {
+        AIMoveInstruction(
+            packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
+            stopping_distance,
+            (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 1,
+            goal_range);
+        packet->goal_speed_mode = 0;
+      } else if (g_unk009c5a04 != 0 &&
+                 distance_squared >
+                     (goal_range + aitol) * (goal_range + aitol) &&
+                 (processor->action_data_1 & 2) == 0) {
+        AIMoveInstruction(
+            packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
+            stopping_distance,
+            (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 1,
+            goal_range);
+        packet->goal_speed_mode = 0;
+      } else if ((processor->action_data_1 & 8) != 0) {
+        AIMoveInstruction(
+            packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
+            stopping_distance,
+            (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 3,
+            goal_range);
+        packet->goal_speed_mode = 0;
+      } else if ((object->p54->p24->flags13c & 0x100) == 0) {
+        packet->look_target = &opponent->position;
       }
-    } else if ((object->p54->p24->flags13c & 0x100) != 0 &&
-               distance_squared < (goal_range - aitol) * (goal_range - aitol)) {
-      AIMoveInstruction(
-          packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
-          stopping_distance,
-          (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 2,
-          goal_range);
-      packet->goal_speed_mode = 1;
-      if ((object->p54->p24->flags13c & 0x100) != 0) {
-        object->flags1410 |= 0x80000;
-      }
-    } else if ((processor->action_data_1 & 0x20) != 0 &&
-               distance_squared < (goal_range - aitol) * (goal_range - aitol)) {
-      AIMoveInstruction(
-          packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
-          stopping_distance,
-          (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 2,
-          goal_range);
-      packet->goal_speed_mode = 1;
-    } else if (g_unk009c5a04 == 0 && g_unk009c5a00 == 0 &&
-               distance_squared + distance_squared / 10.0 <
-                   (goal_range + aitol) * (goal_range + aitol) &&
-               (processor->action_data_1 & 2) != 0) {
-      retreat_parameter = aitol + packet->movement_param;
-      AIMoveInstruction(
-          packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
-          stopping_distance,
-          (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 2,
-          retreat_parameter);
-      packet->goal_speed_mode = 0;
-    } else if (g_unk009c5a04 == 0 &&
-               distance_squared > (goal_range + aitol) * (goal_range + aitol)) {
-      AIMoveInstruction(
-          packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
-          stopping_distance,
-          (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 1,
-          goal_range);
-      packet->goal_speed_mode = 0;
-    } else if (g_unk009c5a04 != 0 &&
-               distance_squared > (goal_range + aitol) * (goal_range + aitol) &&
-               (processor->action_data_1 & 2) == 0) {
-      AIMoveInstruction(
-          packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
-          stopping_distance,
-          (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 1,
-          goal_range);
-      packet->goal_speed_mode = 0;
-    } else if ((processor->action_data_1 & 8) != 0) {
-      AIMoveInstruction(
-          packet, &((AIPACKET_s *)opponent->process290)->last_path_position,
-          stopping_distance,
-          (AIPATHINFO *)&((AIPACKET_s *)opponent->process290)->path_set, 3,
-          goal_range);
-      packet->goal_speed_mode = 0;
-    } else if ((object->p54->p24->flags13c & 0x100) == 0) {
+    }
+
+    if (MiniCutCam != 0 && (processor->action_data_1 & 4) != 0) {
+      processor->action_timer =
+          (f32)(NuRandFloat() * processor->action_data_5 + 2.0);
+    } else {
+      processor->action_timer -= param_6;
+    }
+    if ((((unsigned __int64)1 << opponent->b259) &
+         g_unk00960894->api_object_sys->line_of_sight[object->b259]) == 0 &&
+        (processor->action_data_1 & 0x80) == 0) {
+      return 0;
+    }
+    character_flags_2 = object->p54->p24->flags13c & 0x100;
+    if (character_flags_2 != 0 && (object->flags1410 & 0x100000) != 0) {
+      return 0;
+    }
+    if (object->b254 == 0 && (processor->action_data_1 & 1) == 0) {
+      return 0;
+    }
+    if (!(distance_squared <
+          processor->action_data_4 * processor->action_data_4)) {
+      return 0;
+    }
+    if (character_flags_2 == 0) {
       packet->look_target = &opponent->position;
     }
-  }
-
-  if (MiniCutCam != 0 && (processor->action_data_1 & 4) != 0) {
-    processor->action_timer =
-        (f32)(NuRandFloat() * processor->action_data_5 + 2.0);
-  } else {
-    processor->action_timer -= param_6;
-  }
-  if ((((unsigned __int64)1 << opponent->b259) &
-       g_unk00960894->api_object_sys->line_of_sight[object->b259]) == 0 &&
-      (processor->action_data_1 & 0x80) == 0) {
-    return 0;
-  }
-  character_flags_2 = object->p54->p24->flags13c & 0x100;
-  if (character_flags_2 != 0 && (object->flags1410 & 0x100000) != 0) {
-    return 0;
-  }
-  if (object->b254 == 0 && (processor->action_data_1 & 1) == 0) {
-    return 0;
-  }
-  if (!(distance_squared <
-        processor->action_data_4 * processor->action_data_4)) {
-    return 0;
-  }
-  if (character_flags_2 == 0) {
-    packet->look_target = &opponent->position;
-  }
-  if (opponent->b257 == 0) {
-    object->fire_target13b8 = opponent;
-    if (processor->action_timer <= 0.0f) {
-      processor->action_timer = (f32)(NuRandFloat() * processor->action_data_5 +
-                                      processor->action_data_5 * 0.5);
-      if (PartyMemberInWay(object, opponent) == 0) {
-        if (oneAtOnce_CanAttack(object, opponent)) {
-          if (g_unk00962144 != 0) {
-            if (PlayerItems_GetAllCarriedItemFlags(object) & 0x10000000)
+    if (opponent->b257 == 0) {
+      object->fire_target13b8 = opponent;
+      if (processor->action_timer <= 0.0f) {
+        processor->action_timer =
+            (f32)(NuRandFloat() * processor->action_data_5 +
+                  processor->action_data_5 * 0.5);
+        if (PartyMemberInWay(object, opponent) == 0) {
+          if (oneAtOnce_CanAttack(object, opponent)) {
+            if (g_unk00962144 != 0) {
+              if (PlayerItems_GetAllCarriedItemFlags(object) & 0x10000000)
+                object->p112c->buttons8 |= g_unk0095f730;
+              else
+                object->p112c->buttons8 |= g_unk0095f72c;
+            } else if (object->p54->p24->flags144 & 2) {
               object->p112c->buttons8 |= g_unk0095f730;
-            else
+            } else {
               object->p112c->buttons8 |= g_unk0095f72c;
-          } else if (object->p54->p24->flags144 & 2) {
-            object->p112c->buttons8 |= g_unk0095f730;
-          } else {
-            object->p112c->buttons8 |= g_unk0095f72c;
+            }
           }
         }
       }
