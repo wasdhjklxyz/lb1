@@ -75,6 +75,8 @@ the diff shows. Right: what the source was. All seen on the address given.
   `for` loops over the parallel arrays; VC8 unrolls them, even with one element (0x0058bf70).
 - [confirmed] **Floats copied with integer `mov`s**: `a = *(NUVEC *)&vuvec`. A vector
   `(k, k, s)` with `k = 0.0*s`: `VuVec(0, 0, 1) * s` (0x00717030).
+- [confirmed] **A register loaded with 1 before a constructor's zero stores**: write a store of 1
+  first, then the zeros, then the other 1s (0x00524d00).
 
 - [likely] **The zero register is lost early, cause far below**: a compound test in the `if`,
   no flag local (0x004c7390).
@@ -125,6 +127,9 @@ the diff shows. Right: what the source was. All seen on the address given.
   idx;` (0x0049e300).
 - [likely] **The element pointer appears late**: `tab[j].field` for the first test and after
   a call, `T *b = &tab[j];` only behind the test (0x0051b540, 61% to 94%).
+- [confirmed] **A mode variable without its own register beside the constant 0; a call merged or a
+  field loaded once**: no pointer local, flags local or helper; write the whole chain,
+  `g->victim->field`, at every use (0x00478330 with `mode = 0` at the top, 0x00601fe0).
 - [likely] **`cmp edi, 2` where `edi` came back from the stack after a `push`**: the loop
   index, not a parameter (0x0049e860).
 
@@ -204,6 +209,17 @@ the diff shows. Right: what the source was. All seen on the address given.
 - [confirmed] **`add eax, N; push eax` where ours works on bytes**: the callee takes `i32`, although
   it stores bytes (0x0064d2c0).
 
+- [confirmed] **A jump past a later test, or one `je` shared by two tests**: VC8 threads a value it
+  knows into a later test, so write the test once and set the value on the earlier path.
+  `if (w == 0) w = 0; else w = 1;` falling into the next `case`'s `(u16)w != 0`, not `w = w != 0`
+  (0x00528060). `if (b > 1) reverse = 1; else if (b < 0) reverse = 0;` then one `if (reverse)`
+  (0x006cf820). `lea` in each arm, then one `mov`: a nested ternary initialiser (0x00439bf0).
+  A found path in a loop with its own cleanup and `return` (0x006b3ba0).
+- [confirmed] **Ours pushes a shared argument (`push -1`) once above a branch, retail in each arm
+  with its own `call`**: not two calls. Set the differing argument's local in the arms (`x = -1;`)
+  and write one call after the `if`; VC8 copies the call back into both arms (0x00649250,
+  0x00649410).
+
 ## stack slots and x87
 
 - [confirmed] **`#pragma optimize("", off)` code**: the slots follow the *names* of the locals,
@@ -229,7 +245,9 @@ the diff shows. Right: what the source was. All seen on the address given.
   `nuinline_unk.h`, no bit mask (0x006b2650). `fldz; fstp; fld`: an inlined `NuSqrtSafe`
   (0x00665c00). `fadd st0, st0`: `r * 2.0`, not `r + r` (0x004961e0).
 - [confirmed] **`fldz; fld t; fcom st(1)`, then `fld1`, one store**: `t = t < 0.0f ? 0.0f : t >
-  1.0f ? 1.0f : t;` (0x006757a0). With separate constants: `f32 *s = &e->f; *s = 1.0f < *s ?
+  1.0f ? 1.0f : t;` (0x006757a0). `fst [slot]; fldz; fcom st(1)`, a clamp kept in registers where
+  ours compares memory: a self-assigned ternary on a copy, `f32 t = d; t = t < 0.0f ? 0.0f : t;`,
+  not an `if` or a helper (0x0071a030). With separate constants: `f32 *s = &e->f; *s = 1.0f < *s ?
   1.0f : *s;` (0x006793f0). A `je` to the `fstp`: a new local, `f32 t = lim > dt ? dt :
   lim;` (0x006792c0).
 - [confirmed] **`(f32)x` kept or spilled**: the cast inside each expression, no `f32` local
@@ -268,7 +286,7 @@ the diff shows. Right: what the source was. All seen on the address given.
 - [confirmed] **Frame 4 short, a local in a parameter's dead home slot**:
   `T *&obj = (T *&)param;` (0x005dd240).
 - [confirmed] **Vectors at function scope**, shared by sibling blocks, give the frame
-  (0x00602830).
+  (0x00602830). The same for a load moved above a vector store (0x00439850).
 
 ## inlined code
 
