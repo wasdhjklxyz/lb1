@@ -33,8 +33,11 @@ of two locals can lower the plain score and still be right.
 --keep writes the best one to src/ if it beats what is there. --slots puts the
 ones with the fewest stack operands off first, --at those where the original's
 instructions at these offsets come out right: then --keep keeps by that too,
-unless "slots aside" falls. --show prints under each line our instructions around the one
-that lines up with the original's at this offset, to see which shape a spelling gave.
+unless "slots aside" falls. Under each line, "differs at" names the offsets of the original's
+instructions that the spelling does not give, so ties that fix different spots show apart;
+--show also prints our instructions around the one that lines up with the original's at an
+offset, to see which shape a spelling gave. Neither needs the source changed: put every
+candidate in one run.
 """
 import difflib
 import functools
@@ -60,6 +63,7 @@ TIES = 40
 STACK = re.compile(r"\[e[sb]p[^\]]*\]")
 SHOWN = 12
 NEAR = 4, 8  # instructions --show prints before and from its offset
+OFFSETS = 12  # differing offsets listed under a line
 WORK = match.BUILD / "spell" / os.environ.setdefault("SPELL_PID", str(os.getpid()))  # one for the workers too
 judge = None
 
@@ -91,6 +95,7 @@ def score(job):
             raw = [diffclass.normalize(side) for side in sides]
             right = {theirs[i + k][0] for i, j, n in blocks for k in range(n) if raw[0][i + k] == raw[1][j + k]}
             out["at"] = [f"{o:#x}" for o in wanted() if o in right]
+            out["differs"] = tuple(x[0] for x in theirs if x[0] not in right)
             if (spot := shown_at()) is not None:
                 k = at_offset(theirs, spot)
                 i, j, _ = max((b for b in blocks if b.a <= k), key=lambda b: b.a, default=(0, 0, 0))
@@ -248,12 +253,12 @@ def main():
         print(f" error  {said(pick)}  {r['error'][:160]}")
     same = {}
     for pick, _, r in good:
-        same.setdefault((r["exact"], r["score"], r["first_diff"], *map(tuple, (r.get("wrong", ()), r.get("calls", ()))), r.get("aside"), r.get("slots"), " ".join(r.get("at", ())), r.get("near", ())), []).append(pick)
+        same.setdefault((r["exact"], r["score"], r["first_diff"], *map(tuple, (r.get("wrong", ()), r.get("calls", ()))), r.get("aside"), r.get("slots"), " ".join(r.get("at", ())), r.get("differs", ()), r.get("near", ())), []).append(pick)
     lines = list(same.items())
     apart = max(lines[SHOWN:], key=lambda l: (l[0][5] or 0, -(l[0][6] or 0)), default=None)  # hidden by its plain score alone
     if apart and (apart[0][5] or 0) > max(l[0][5] or 0 for l in lines[:SHOWN]):
         lines.insert(SHOWN - 1, apart)
-    for (exact, pct, first, wrong, calls, aside, off, hit, near), picked in lines[:SHOWN]:
+    for (exact, pct, first, wrong, calls, aside, off, hit, differs, near), picked in lines[:SHOWN]:
         where = re.search(r"original \+0x\w+", first)
         print(f"{'EXACT' if exact else pct:>6}  {len(picked)}x {said(picked[0])}" + (f"  (first differs at {where[0]}" if where else "")
               + (f"; slots aside {aside}, {off} stack operands off)" if where and aside is not None else ")" if where else "")
@@ -263,6 +268,9 @@ def main():
                  if not exact and lost(next(r for p, _, r in good if p == picked[0])) else ""))
         for w in wrong[:4]:
             print(f"        WRONG TARGET {w}")
+        if differs and not exact:
+            print(f"        differs at {' '.join(f'+{o:#x}' for o in differs[:OFFSETS])}"
+                  + (f" and {len(differs) - OFFSETS} more" if len(differs) > OFFSETS else ""))
         for x in near:
             print(f"          {x}")
     if any(re.search(r"C3861|C2065", r["error"]) for _, r in broken) and len(places) > 1 and not all(s[3] for s in places):
