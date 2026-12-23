@@ -123,12 +123,15 @@ button, input { font: inherit; color: inherit; }
 #skyline .win.b { fill: color-mix(in srgb, var(--win-off) 60%, var(--mid)); }
 #skyline .win.lit { fill: var(--win); }
 #skyline .win.b.lit { fill: color-mix(in srgb, var(--win) 62%, var(--mid)); }
-#skyline .fig { fill: var(--near); stroke: var(--near); stroke-linecap: round; stroke-linejoin: round; }
-#skyline .fig path { fill: none; stroke-width: 2.3; }
-#skyline .fig path:first-child { fill: var(--near); stroke-width: .6; }
-#skyline .fig .arm { stroke-width: 1.8; }
-#skyline .fig .torso { stroke-width: 4.4; }
-#skyline .fig circle { stroke: none; }
+#skyline .fig { stroke: var(--near); stroke-linecap: round; stroke-linejoin: round; }
+#skyline .fig .ink, #skyline .fig .rim { color: var(--near); }
+/* not under #skyline: these have to reach into the copy that <use> makes for the lit edge */
+.pose { fill: currentColor; stroke: currentColor; }
+.pose path { fill: none; stroke-width: 2.3; }
+.pose .cape { fill: currentColor; stroke-width: .6; }
+.pose .arm { stroke-width: 1.8; }
+.pose .torso { stroke-width: 4.4; }
+.pose circle { stroke: none; }
 #skyline .fig .rope { stroke-width: .9; }
 .scene::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; background: linear-gradient(180deg, transparent, var(--bg)); }
 
