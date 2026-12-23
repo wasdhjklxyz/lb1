@@ -175,9 +175,7 @@ void FUN_00501bd0(Obj00501bd0 *obj, i32 *out, i32 *count) {
 // Action_JokerCopter_CathC: per-frame state machine of a scripted character
 // move (seven states in a view at +0x68): it steers the character towards one
 // of four anchor points, with camera shake and a laser beam in between.
-struct nuvec_s {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 struct Unk00501c60State {
   char pad0[0x68];
   u8 state;
