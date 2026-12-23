@@ -210,7 +210,9 @@ void FUN_006eaf10(Unk6eaf10 *o);
 
 extern char g_unk029f441c[];
 // GLOBAL: LEGOBATMAN 0x009a7264
-extern i32 g_unk009a7264;
+// same variable as the static in nulgt_unk.cpp; probably one file in the
+// original
+static i32 g_unk009a7264 = 8;
 // GLOBAL: LEGOBATMAN 0x009a7268
 extern i32 g_unk009a7268;
 // GLOBAL: LEGOBATMAN 0x009a7830
@@ -245,7 +247,7 @@ struct PrimMtl;
 extern PrimMtl **g_unk029f44b0;
 
 // from saga-pc nu2api/nu3d_includes.cpp (NuDisplayListCreateDynMtlList)
-// STUB: LEGOBATMAN 0x00732a40
+// FUNCTION: LEGOBATMAN 0x00732a40
 void FUN_00732a40(int buffer_ptr, int end) {
   u32 *buffer = (u32 *)buffer_ptr;
   i32 i;
@@ -2245,63 +2247,56 @@ void FUN_00735150(DynLight738df0 *light) {
   }
 }
 
-// STUB: LEGOBATMAN 0x00736e20
+// FUNCTION: LEGOBATMAN 0x00736e20
 void Frustum00736e20::FUN_00736e20() {
   NUMTX t;
-  f32 *m = &t.m00;
-  NUMTX *tp = &t;
-  i32 i;
-  f32 *p;
-  f32 inv;
   i1260 = 1;
   f1264 = f3c;
   f1268 = f34;
-  *g_unk029f3d18 = (u32 *)(((u32)*g_unk029f3d18 + 15) & ~15);
-  {
-    u32 g2 = g_unk029ee87c;
-    subs[0].FUN_0072b080(g_unk029f3d18, g2);
-  }
+  ((VARIPTR *)g_unk029f3d18)->addr =
+      (((VARIPTR *)g_unk029f3d18)->addr + 15) & ~15;
+  VARIPTR end = *(VARIPTR *)&g_unk029ee87c;
+  subs[0].FUN_0072b080(g_unk029f3d18, end.addr);
   NuMtxMulH(&t, &m0e0, &m120);
-  NuMtxTranspose(tp, tp);
+  NuMtxTranspose(&t, &t);
   count = 6;
-  p = &planes[0][0];
-  p[0] = m[12] - m[8];
-  p[1] = m[13] - m[9];
-  f32 far_z = m[14];
-  p[2] = far_z - m[10];
-  p[3] = m[15] - m[11];
-  planes[1][0] = m[0] + m[12];
-  planes[1][1] = m[1] + m[13];
-  planes[1][2] = m[2] + m[14];
-  planes[1][3] = m[3] + m[15];
-  planes[2][0] = m[12] - m[0];
-  planes[2][1] = m[13] - m[1];
-  planes[2][2] = m[14] - m[2];
-  planes[2][3] = m[15] - m[3];
-  i = 0;
-  planes[3][0] = m[12] - m[4];
-  planes[3][1] = m[13] - m[5];
-  planes[3][2] = m[14] - m[6];
-  planes[3][3] = m[15] - m[7];
-  planes[4][0] = m[4] + m[12];
-  planes[4][1] = m[5] + m[13];
-  planes[4][2] = m[6] + m[14];
-  planes[4][3] = m[7] + m[15];
-  planes[5][0] = m[8];
-  planes[5][1] = m[9];
-  planes[5][2] = m[10];
-  planes[5][3] = m[11];
-  p = &planes[0][0];
-  if (count != 0) {
-    do {
-      inv = 1.0f / NuVecMag((nuvec_s *)p);
-      i++;
-      p[0] = inv * p[0];
-      p[1] *= inv;
-      p[2] *= inv;
-      p[3] = inv * p[3];
-      p += 4;
-    } while (i != count);
+  f32 *p0 = planes[0];
+  f32 *p1 = planes[1];
+  f32 *p2 = planes[2];
+  f32 *p3 = planes[3];
+  f32 *p4 = planes[4];
+  f32 *p5 = planes[5];
+  p0[0] = t.m30 - t.m20;
+  p0[1] = t.m31 - t.m21;
+  p0[2] = t.m32 - t.m22;
+  p0[3] = t.m33 - t.m23;
+  p1[0] = t.m00 + t.m30;
+  p1[1] = t.m01 + t.m31;
+  p1[2] = t.m02 + t.m32;
+  p1[3] = t.m03 + t.m33;
+  p2[0] = t.m30 - t.m00;
+  p2[1] = t.m31 - t.m01;
+  p2[2] = t.m32 - t.m02;
+  p2[3] = t.m33 - t.m03;
+  p3[0] = t.m30 - t.m10;
+  p3[1] = t.m31 - t.m11;
+  p3[2] = t.m32 - t.m12;
+  p3[3] = t.m33 - t.m13;
+  p4[0] = t.m10 + t.m30;
+  p4[1] = t.m11 + t.m31;
+  p4[2] = t.m12 + t.m32;
+  p4[3] = t.m13 + t.m33;
+  p5[0] = t.m20;
+  p5[1] = t.m21;
+  p5[2] = t.m22;
+  p5[3] = t.m23;
+  f32 *q = planes[0];
+  for (i32 i = 0; i != count; i++, q += 4) {
+    f32 inv = 1.0f / NuVecMag((nuvec_s *)q);
+    q[0] *= inv;
+    q[1] *= inv;
+    q[2] *= inv;
+    q[3] *= inv;
   }
 }
 
