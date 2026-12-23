@@ -1589,12 +1589,13 @@ i32 AddScaledVariableShotDebrisEffect2(i32 effect, NUVEC *position, i32 count,
 void NuMtxPreTranslate(numtx_s *m, nuvec_s *t);
 void NuMtxMul(numtx_s *m, numtx_s *m0, numtx_s *m1);
 
-// STUB: LEGOBATMAN 0x006cabb0
+// FUNCTION: LEGOBATMAN 0x006cabb0
 static void CutSceneLocatorDebrisUpdate(CUT_LOAD_LOCATOR *locator,
                                         CUT_LOAD_LOCATOR_SYSTEM *system,
                                         CUT_LOAD_LOCATOR_INSTANCE *instance,
                                         f32 frame, NUMTX *parent) {
-  u16 effect = system->types[locator->type_index].function_index;
+  CUT_LOAD_LOCATOR_TYPE *types = system->types;
+  u16 effect = types[locator->type_index].function_index;
   NUANIM_TIME2 time;
   f32 scale;
   f32 rate;
@@ -1604,7 +1605,7 @@ static void CutSceneLocatorDebrisUpdate(CUT_LOAD_LOCATOR *locator,
     return;
   }
   if (debtab[effect] == NULL) {
-    Unk_006c8d20(system->types[locator->type_index].name);
+    Unk_006c8d20(types[locator->type_index].name);
   }
   if (locator->animation != NULL) {
     NuAnimData2CalcTime(&locator->animation->prefix, frame, &time);
@@ -4858,7 +4859,7 @@ extern f32 g_unk00ad7568;
 // GLOBAL: LEGOBATMAN 0x00ad756c
 extern i32 g_unk00ad756c;
 
-// STUB: LEGOBATMAN 0x006cf820
+// FUNCTION: LEGOBATMAN 0x006cf820
 void FUN_006cf820(INSTNUGCUTSCENE *instance, f32 frame) {
   CUT_LOAD_CAMERA_INSTANCE *state = instance->camera_instance;
   CUT_LOAD_CAMERA_SYSTEM *system = instance->scene->camera_system;
@@ -5009,10 +5010,15 @@ void FUN_006cf820(INSTNUGCUTSCENE *instance, f32 frame) {
   f32 blend;
   if (duration > 0.01f) {
     blend = (frame - target->start_frame) / duration;
+    if (blend > 1.0f) {
+      reverse = 1;
+    } else if (blend < 0.0f) {
+      reverse = 0;
+    }
   } else {
     blend = 1.0f;
   }
-  if (blend > 1.0f || (blend >= 0.0f && reverse)) {
+  if (reverse) {
     blend = 1.0f - blend;
   }
   NUQUAT target_rotation;
