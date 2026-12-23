@@ -41,6 +41,14 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
 
 - [confirmed] **`if (a) return 1; if (b) return 1; return 0;`** lays out differently from
   `if (a || b)`.
+- [confirmed] **A spilled local reloaded before the `jne`, not at the join**: the halves of the `||`
+  go through a result local, `i32 hit = A; if (hit == 0) hit = B; if (hit) f();` (0x004e29d0).
+- [confirmed] **Which copy of a repeated block VC8 keeps**: write every body out in full, no shared
+  labels. Flat `if (dir == k) { ..; goto moved; }` statements ending in `return;`, then an
+  `else if` chain for the second set, keeps the original's copy (0x00676780).
+- [confirmed] **Identical early-out arms merge into the first, the original keeps the second**: drop
+  their `return;` and let them fall out of `if (x == 0) {..} else {..}`; the test's sense matters
+  (0x006c44b0).
 - [confirmed] **`if (a && b) {...}` vs nested `if (a) { if (b) {...} }`** give different
   epilogue-tail order.
 - [confirmed] **Separate `if (x) return 0;` lines vs one `||` condition** place the shared

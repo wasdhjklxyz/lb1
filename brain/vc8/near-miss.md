@@ -155,6 +155,14 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## loops and branches
 
+- [confirmed] **Two counters in the original, one down and one up**: the source has one,
+  `while (rev != 0) { i = 12 - rev; ..; rev--; }`; VC8 derives the other and tests it. Two
+  hand-written counters never match (0x00673610).
+- [confirmed] **A loop's x87 values loaded in another order**: local `const VuVec &` references to the
+  globals, declared in the order of the loads (0x0051a1e0).
+- [confirmed] **A scratch register swapped around a count that is always the same**: an inlined joint
+  range, `first = 0; if (first != 0) .. else joints = obj->f168; joints -= first;`, keeps the count a
+  variable; the ternary without the subtraction does not (0x0072ee60).
 - [confirmed] **Registers off all through a subtract-while-it-fits loop**: assign the reloaded field
   inside the condition, `while (n - (s = tab[t].score) >= 0) { ++c[t]; n -= s; }` (0x0048de90).
 - [confirmed] **eax/ecx/edx rotated one off from the first `lea` on**: an early return that repeats
@@ -329,6 +337,13 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## inlined code
 
+- [confirmed] **A vector assignment copied with `fld`/`fstp` while construction uses `mov`**: the class
+  has its own member-wise `operator=` (0x0051b900).
+- [confirmed] **A guarded function static that loads a pooled constant at run time**: its initialiser
+  passes through an inline, `static f32 w = AtRunTime(0.7f);` (0x0051b900), or through a local,
+  `f32 scale = 0.5f; static f32 sc = scale * 0.75f;` (0x00673610).
+- [confirmed] **A bump allocator's result**: store the aligned value to `alloc.current`, read it back
+  as the result, then `current += size` (0x00692a50).
 - [confirmed] **A loop unrolled in one function and rolled where another does the same work**: the
   unrolled neighbour is one plain function, `for (i = 0; i < 2; i++, r++)` with a stepped element
   pointer. VC8 unrolls it in its own body and inlines the rolled loop into later callers in the
