@@ -6408,14 +6408,6 @@ void NuMtxInvRSS(NUMTX *inverse, NUMTX *matrix);
   (out).z = (in).z;                                                            \
   (out).y = (in).y
 
-static __forceinline void TerrainCross(NUVEC *out, NUVEC *a, NUVEC *b) {
-  NUVEC cross;
-  cross.x = b->z * a->y - b->y * a->z;
-  cross.y = a->z * b->x - b->z * a->x;
-  cross.z = b->y * a->x - b->x * a->y;
-  *out = cross;
-}
-
 // Pushes TerI out of a platform that moved into it: sweeps the query back
 // along the platform's motion against that platform's shapes only. Returns 1
 // when the platform did not move or the impact was fatal.
