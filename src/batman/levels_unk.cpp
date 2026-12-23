@@ -1986,6 +1986,30 @@ void FUN_0050bc50(Unk0050bc50Obj *p) {
   }
 }
 
+void FUN_00507100(void);
+extern "C" void ObjHitObj(void *a, void *target, i32 damage, i32 b, i32 c,
+                          i32 d);
+// GLOBAL: LEGOBATMAN 0x009455e4
+extern i32 g_unk009455e4;
+
+// STUB: LEGOBATMAN 0x0050bcc0
+void FUN_0050bcc0(void) {
+  FUN_00507100();
+  if (g_unk009455e4 < *(i8 *)(g_unk507d70_boss + 0x15c7)) {
+    *(i8 *)(g_unk507d70_boss + 0x15c7) = (i8)g_unk009455e4;
+  }
+  for (i32 i = 0; i < *(u8 *)(g_unk507d70_boss + 0x15c6); i++) {
+    if ((&g_unk009ca23c)[i] != NULL &&
+        ((*(u32 *)((char *)(&g_unk009ca23c)[i] + 0xa0) & 0xa00) ||
+         *(u8 *)((char *)(&g_unk009ca23c)[i] + 0x11c) == 0)) {
+      ObjHitObj(0, g_unk507d70_boss, 1, 1, 1, 1);
+      *(u32 *)((char *)(&g_unk009ca23c)[i] + 0xa0) &= ~0x800;
+      *(u32 *)((char *)(&g_unk009ca23c)[i] + 0xa0) &= ~0x200;
+      *(u8 *)((char *)(&g_unk009ca23c)[i] + 0x11c) = 1;
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x005101b0
 void Fairground_C_Reset(WORLDINFO_s *wi) {
   g_unk009ca264 = CheckGizAIMessage(gizaimessagesys, "BossFightPhase", 0);
@@ -2128,6 +2152,27 @@ void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 extern "C" void NuMtxInvLookAtY(numtx_s *m, nuvec_s *pnt);
 extern "C" void NuSpecialSetDrawMtx(nuhspecial_s *sp, numtx_s *m);
 extern char g_unk009ca300[];
+
+// GLOBAL: LEGOBATMAN 0x009c9fd4
+extern char *g_unk009c9fd4;
+
+// FUNCTION: LEGOBATMAN 0x00505100
+void FUN_00505100(void) {
+  if (g_unk009c9fd4 != NULL && (*(u32 *)(g_unk009c9fd4 + 0x1fc) & 0x1000) &&
+      *(u8 *)(g_unk009c9fd4 + 0x257) == 0) {
+    char *node = (char *)AIAntinodeCreateSingleFrame(
+        (NUVEC *)(g_unk009c9fd4 + 0x80), 0.35f);
+    if (node != NULL) {
+      *(f32 *)(node + 0x40) = *(f32 *)(node + 0xc) = 0.35f;
+      *(u8 *)(node + 0x4a) = 1;
+      *(f32 *)(node + 0x44) = 0.75f;
+      *(f32 *)(node + 0x10) = -0.5f;
+      *(f32 *)(node + 0x18) = 0.5f;
+      *(i32 *)(node + 0x38) = *(u16 *)(g_unk009c9fd4 + 0x246);
+      *(u64 *)(node + 0x50) = (u64)1 << *(u8 *)(g_unk009c9fd4 + 0x259);
+    }
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x005051d0
 void FUN_005051d0(char *self) {
@@ -2331,6 +2376,19 @@ nuinstanim_s *NuSpecialGetInstAnim(nuhspecial_s *sp);
 void NuMtxTranslate(f32 *m, void *v);
 void SeekVec(nuvec_s *result, nuvec_s *current, nuvec_s *target, f32 speed);
 i32 FUN_0073c990(f64 v);
+
+// FUNCTION: LEGOBATMAN 0x00505aa0
+void BotanicVillain_B_Reset(WORLDINFO_s *wi) {
+  g_unk009ca23c = GizmoBlowUp_FindByName(wi, "tree21");
+  (&g_unk009ca23c)[1] = GizmoBlowUp_FindByName(wi, "tree22");
+  (&g_unk009ca23c)[2] = GizmoBlowUp_FindByName(wi, "tree24");
+  (&g_unk009ca23c)[3] = GizmoBlowUp_FindByName(wi, "tree25");
+  (&g_unk009ca23c)[4] = GizmoBlowUp_FindByName(wi, "tree26");
+  (&g_unk009ca23c)[5] = GizmoBlowUp_FindByName(wi, "tree27");
+  (&g_unk009ca23c)[6] = GizmoBlowUp_FindByName(wi, "tree28");
+  (&g_unk009ca23c)[7] = GizmoBlowUp_FindByName(wi, "tree29");
+  (&g_unk009ca23c)[8] = GizmoBlowUp_FindByName(wi, "tree210");
+}
 
 // STUB: LEGOBATMAN 0x00505b70
 void FUN_00505b70() {
@@ -6077,6 +6135,27 @@ void FUN_0060f640(void) {
       }
     }
   }
+}
+
+// GLOBAL: LEGOBATMAN 0x00aca910
+extern char g_unk00aca910[];
+
+// FUNCTION: LEGOBATMAN 0x0060f790
+i32 FUN_0060f790(void) {
+  if (g_unk00aca910[0] == '\0') {
+    return -1;
+  }
+  for (i32 i = 0; i < LEVELCOUNT; i++) {
+    if (NuStrICmp(LDataList[i].name, g_unk00aca910) == 0) {
+      return i;
+    }
+  }
+  for (i32 j = 0; j < LEVELCOUNT; j++) {
+    if (NuStrIStr(LDataList[j].name, g_unk00aca910) != NULL) {
+      return j;
+    }
+  }
+  return -1;
 }
 
 // FUNCTION: LEGOBATMAN 0x0060f830
