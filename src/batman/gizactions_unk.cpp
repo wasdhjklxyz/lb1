@@ -257,6 +257,31 @@ void GizActions_PlayObstacle(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
   obstacle->stay_shut = stay_shut;
 }
 
+void GizObstacle_StopLooping(GIZOBSTACLE_s *obstacle, i32 looping);
+
+// FUNCTION: LEGOBATMAN 0x00483940
+void GizActions_SetObstacleLooping(GIZFLOW_s *flow, FLOWBOX_s *box,
+                                   char **params, int count) {
+  i32 looping = 1;
+  char *name = 0;
+  for (i32 index = 0; index < count; ++index) {
+    char *value = NuStrIStr(params[index], "Name");
+    if (value != 0) {
+      name = value + NuStrLen("Name") + 1;
+    } else if (NuStrICmp(params[index], "TRUE") == 0) {
+      looping = 0;
+    } else if (NuStrICmp(params[index], "FALSE") == 0) {
+      looping = 1;
+    }
+  }
+  if (name != 0) {
+    GIZMO_s *gizmo =
+        GizmoFindByName(flow->gizmo_sys, obstacle_gizmotype_id, name);
+    if (gizmo != 0 && gizmo->object != 0)
+      GizObstacle_StopLooping((GIZOBSTACLE_s *)gizmo->object, looping);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00483a40
 void GizActions_PlayOverlay(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
                             i32 count) {
@@ -531,6 +556,29 @@ void GizActions_StopCutscene(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
   }
 }
 
+struct GRABBERSYS_s {
+  u8 pad0[0x692];
+  u8 active;  // 0x692
+  u8 visible; // 0x693
+};
+
+// FUNCTION: LEGOBATMAN 0x00484920
+void GizActions_ActivateGrabber(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
+                                int count) {
+  if (g_unk00960894->grabber_sys != 0) {
+    for (i32 index = 0; index < count; ++index) {
+      if (NuStrICmp(params[index], "TRUE") == 0)
+        g_unk00960894->grabber_sys->active = 1;
+      if (NuStrICmp(params[index], "FALSE") == 0)
+        g_unk00960894->grabber_sys->active = 0;
+      if (NuStrICmp(params[index], "GrabberVisible") == 0)
+        g_unk00960894->grabber_sys->visible = 1;
+      if (NuStrICmp(params[index], "GrabberInvisible") == 0)
+        g_unk00960894->grabber_sys->visible = 1;
+    }
+  }
+}
+
 // GLOBAL: LEGOBATMAN 0x009c9f68
 extern i32 g_unk009c9f68;
 
@@ -542,6 +590,38 @@ void GizActions_CanReleaseTakeOver(GIZFLOW_s *flow, FLOWBOX_s *box,
       g_unk009c9f68 = 0;
     if (NuStrICmp(params[index], "FALSE") == 0)
       g_unk009c9f68 = 1;
+  }
+}
+
+void ReleaseTakeOver(GameObject_s *obj, i32 a);
+
+// FUNCTION: LEGOBATMAN 0x00484ab0
+void GizActions_CanTakeOver(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
+                            int count) {
+  i32 can_take_over = 1;
+  i32 disable = 0;
+  GameObject_s *obj = 0;
+  for (i32 index = 0; index < count; ++index) {
+    char *value = NuStrIStr(params[index], "name");
+    if (value != 0)
+      obj = GetNamedGameObject(g_unk00960894->aiSys2bf8, value + 5);
+    if (NuStrICmp(params[index], "TRUE") == 0)
+      can_take_over = 1;
+    if (NuStrICmp(params[index], "FALSE") == 0)
+      can_take_over = 0;
+    if (NuStrICmp(params[index], "Disable") == 0)
+      disable = 1;
+  }
+  if (obj != 0) {
+    if (disable != 0 && *(i32 *)((char *)obj + 0x1158) != 0)
+      ReleaseTakeOver(obj, 0);
+    if (can_take_over == 0) {
+      if (g_unk00960894->grabber_sys != 0)
+        g_unk00960894->grabber_sys->active = 0;
+    } else {
+      if (g_unk00960894->grabber_sys != 0)
+        g_unk00960894->grabber_sys->active = 1;
+    }
   }
 }
 
