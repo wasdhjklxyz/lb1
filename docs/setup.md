@@ -74,6 +74,7 @@ downloads it.
 4. **Ghidra 12.2** (https://github.com/NationalSecurityAgency/ghidra/releases)
    with JDK 25; `export GHIDRA_INSTALL_DIR=/path/to/ghidra_12.2_PUBLIC`. The
    Makefile uses `$GHIDRA_INSTALL_DIR/support/analyzeHeadless` and `ghidraRun`.
+   Put that JDK's `javac` on `PATH`: `make ghidra` builds its plugin with it.
    Extensions via File > Install Extensions, then restart:
    [ReVa](https://github.com/cyberkaida/reverse-engineering-assistant/releases)
    and [delinker](https://github.com/boricj/ghidra-delinker-extension/releases)
@@ -167,6 +168,26 @@ second program.
 
 Never open the GUI while `make ghidra-import`, `make ghidra-sync` or
 `make fid*` runs: headless holds the project lock.
+
+`make ghidra` also shows what `src/` matches, through a plugin it builds from
+`tools/ghidra-plugin/` into `build/` (a bare `ghidra` does not load it). It
+first compares `src/` with the exe, so it needs VC8, then colours the listing
+of `LEGOBatman.exe` without changing the project:
+
+| colour | meaning |
+| --- | --- |
+| green | matched |
+| amber | stub |
+| red | not matched |
+| blue | static library |
+| purple | written by the linker |
+
+The "LB1 Source" panel shows the status of what the cursor is on and its code
+in `src/`, read again at every move; on data, the functions that use it.
+Double-click a name to go there. Its two buttons go to the next item of the
+same kind that is not matched, and compare `src/` with the exe again (after you
+edit or pull). For the whole image at a glance, pick "Show LB1 status" in the
+listing's overview menu. The colours are `color.lb1.*` in Ghidra's theme editor.
 
 ## one-time ghidra GUI setup
 
