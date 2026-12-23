@@ -1005,6 +1005,12 @@ EdStreamUnk::EdStreamUnk(MemoryBuffer *buffer, MemoryBuffer *secondary) {
   flags = 0;
 }
 
+class EdInputStreamUnk : public EdStreamUnk {
+public:
+  EdInputStreamUnk(MemoryBuffer *buffer, MemoryBuffer *secondary);
+  virtual ~EdInputStreamUnk() {}
+};
+
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x0079b1d0
 i32 EdInputStream::SerialiseString(char **text, i32 count) {
@@ -1045,11 +1051,32 @@ i32 NuFileWrite(i32 file, void *data, i32 size);
 extern "C" void EdFileSwapEndianess16(void *value);
 extern "C" void EdFileSwapEndianess32(void *value);
 
-// Only the file handle offsets are evidenced.
-class EdFileInputStream : public EdStream {
+struct EdFileBlockUnk { // size 0xc
+  i32 position;
+  i32 size;
+  i32 name_offset;
+};
+
+struct EdFileBlockStackUnk {
+  EdFileBlockUnk items[8]; // 0x0
+  i32 count;               // 0x60
+  EdFileBlockStackUnk() {
+    EdFileBlockStackUnk *stack = this;
+    if (stack != NULL) {
+      stack->count = 0;
+    }
+  }
+};
+
+class EdFileInputStream : public EdInputStreamUnk {
 public:
-  u32 unknown_20[0x5f];
-  i32 file; // 0x19c
+  EdFileBlockStackUnk blocks;   // 0x24
+  char block_names[0x100];      // 0x88
+  i32 name_length;              // 0x188
+  EdFileBlockUnk pending_block; // 0x18c
+  i32 pending;                  // 0x198
+  i32 file;                     // 0x19c
+  EdFileInputStream(MemoryBuffer *buffer, MemoryBuffer *secondary);
   virtual i32 SerialiseBuffer(void *data, i32 size, i32 count);
   i64 Skip(i32 size, i32 count);
   i32 Unk_0079b2d0(i32, i32);
@@ -1794,6 +1821,37 @@ struct Unk_0079c410_s {
 // FUNCTION: LEGOBATMAN 0x0079c410
 i32 Unk_0079c410_s::Get() { return value; }
 
+struct Unk_0079c4a0_Link {
+  u8 unknown_00[0x2c];
+  Unk_0079c4a0_Link *next;     // 0x2c
+  Unk_0079c4a0_Link *previous; // 0x30
+};
+
+struct Unk_0079c4a0_List {
+  Unk_0079c4a0_Link *first; // 0x0
+  Unk_0079c4a0_Link *last;  // 0x4
+  i32 count;                // 0x8
+  void Remove(Unk_0079c4a0_Link *entry);
+};
+
+// saga: CSList<T>::Remove
+// FUNCTION: LEGOBATMAN 0x0079c4a0
+void Unk_0079c4a0_List::Remove(Unk_0079c4a0_Link *entry) {
+  if (entry->next != NULL) {
+    entry->next->previous = entry->previous;
+  } else {
+    last = entry->previous;
+  }
+  if (entry->previous != NULL) {
+    entry->previous->next = entry->next;
+  } else {
+    first = entry->next;
+  }
+  entry->next = NULL;
+  entry->previous = NULL;
+  count--;
+}
+
 struct Unk_0079c4f0_s {
   u8 unk_00[0x8];
   i32 value; // 0x8
@@ -1811,12 +1869,6 @@ struct Unk_0079c520_s {
 // FUNCTION: LEGOBATMAN 0x0079c520
 i32 Unk_0079c520_s::Get() { return value; }
 
-class EdInputStreamUnk : public EdStreamUnk {
-public:
-  EdInputStreamUnk(MemoryBuffer *buffer, MemoryBuffer *secondary);
-  virtual ~EdInputStreamUnk() {}
-};
-
 // FUNCTION: LEGOBATMAN 0x0079c600
 EdInputStreamUnk::EdInputStreamUnk(MemoryBuffer *buffer,
                                    MemoryBuffer *secondary)
@@ -1827,6 +1879,15 @@ EdInputStreamUnk::EdInputStreamUnk(MemoryBuffer *buffer,
 // SYNTHETIC: LEGOBATMAN 0x0079c630 Unk0079c630Obj::`scalar deleting destructor'
 
 // SYNTHETIC: LEGOBATMAN 0x0079c680 Unk0079c680Obj::`scalar deleting destructor'
+
+// FUNCTION: LEGOBATMAN 0x0079c6a0
+EdFileInputStream::EdFileInputStream(MemoryBuffer *buffer,
+                                     MemoryBuffer *secondary)
+    : EdInputStreamUnk(buffer, secondary) {
+  file = 0;
+  name_length = 0;
+  pending = 0;
+}
 
 // SYNTHETIC: LEGOBATMAN 0x0079c6f0 Unk0079c6f0Obj::`scalar deleting destructor'
 
@@ -2393,7 +2454,7 @@ struct BaseEditor {
   virtual void unknown_slot4();
   virtual void unknown_slot5();
   virtual void unknown_slot6(i32 scene);
-  virtual void unknown_slot7();
+  virtual void ClearLevel(i32 level);
   virtual void Flush();
   BaseEditor *next;     // 0x4
   BaseEditor *previous; // 0x8
@@ -2417,6 +2478,7 @@ struct LevelEditor {
   void RegisterEditor(BaseEditor *editor);
   void Flush();
   i32 AddScene(char *name, u32 value, u32 flag, u32 extra);
+  void ClearLevel(i32 index);
 };
 
 struct Unk_0079d060_s {
@@ -2469,6 +2531,15 @@ i32 LevelEditor::AddScene(char *name, u32 value, u32 flag, u32 extra) {
   for (BaseEditor *editor = editors; editor != NULL; editor = editor->next)
     editor->unknown_slot6(found);
   return found;
+}
+
+// FUNCTION: LEGOBATMAN 0x0079d1b0
+void LevelEditor::ClearLevel(i32 index) {
+  scenes[index].flag0 = 0;
+  scenes[index].value = 0;
+  for (BaseEditor *editor = editors; editor != NULL; editor = editor->next) {
+    editor->ClearLevel(index);
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x0079d200
