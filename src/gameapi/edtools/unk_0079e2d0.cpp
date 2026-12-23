@@ -739,6 +739,7 @@ inline void SplineKnot::operator delete(void *memory) {
 }
 
 struct SplineKnotList : public CSList<SplineKnot> {
+  i32 GetPoint(i32 index, VuVec &point);
   ~SplineKnotList() throw();
 };
 
@@ -964,14 +965,7 @@ public:
 class EdFileOutputStream : public EdOutputStream {
 public:
   EdFileOutputStream() { file = 0; }
-  void Open(i32 handle) {
-    file = handle;
-    version = 6;
-    if (BeginBlock("StreamInfo")) {
-      SerialiseBuffer(&version, sizeof(version), 1);
-      EndBlock();
-    }
-  }
+  void Open(i32 handle);
   void Close() { file = 0; }
   virtual i32 Eat(i32 size, i32 count);
   virtual i32 SerialiseBuffer(void *data, i32 size, i32 count);
@@ -1170,6 +1164,7 @@ struct SplineHelper : public EdClassInterface { // size 0x20
   void SerialiseObject(EdStream &stream, void *object);
   i32 GetObjectCount() const;
   void LoadSceneSplines(u32 slot);
+  SplineObject *Unk_0079ff10(const char *name);
 };
 
 struct KnotHelper { // size 0x14
@@ -1350,6 +1345,30 @@ void SplinePointList::Clear() {
       block->point_count = 0;
     }
   }
+}
+
+static inline void VuVecCopy(VuVec &destination, const VuVec &source) {
+  destination.x = source.x;
+  destination.y = source.y;
+  destination.z = source.z;
+  destination.w = source.w;
+}
+
+// FUNCTION: LEGOBATMAN 0x0079ef00
+i32 SplineKnotList::GetPoint(i32 index, VuVec &point) {
+  SplineKnot *knot = first;
+  while (index != 0) {
+    if (knot == NULL) {
+      return 0;
+    }
+    index--;
+    knot = knot->next;
+  }
+  if (knot != NULL) {
+    VuVecCopy(point, knot->position);
+    return 1;
+  }
+  return 0;
 }
 
 // Stand-in for 0x0079ca70 (lives in unk_007994c0.cpp): ReverseKnots keeps the
@@ -1534,7 +1553,9 @@ i32 SplineObject::ContainsPoint(VuVec *point) {
   return crossings & 1;
 }
 
-struct EdRefSpline : EdRef {
+struct EdRefSpline : EdRefConstruct {
+  EdRefSpline(char *type_name, char *member_name, i32 offset, i32 member_size,
+              i32 member_attributes, EdControl *member_control) throw();
   void GetMemberData(void *object, i32 type, void *data, i32 size);
   void SetMemberData(void *object, i32 type, void *data, i32 size,
                      i16 *changed);
@@ -1600,14 +1621,18 @@ void EdRefSpline::SetMemberData(void *object, i32 requested_type, void *data,
   }
 }
 
-static inline void VuVecCopy(VuVec &destination, const VuVec &source) {
-  destination.x = source.x;
-  destination.y = source.y;
-  destination.z = source.z;
-  destination.w = source.w;
-}
+struct EdRefPlaceable : EdRefConstruct {
+  EdRefPlaceable(char *type_name, char *member_name, i32 offset,
+                 i32 member_size, i32 member_attributes,
+                 EdControl *member_control) throw();
+  void GetMemberData(void *object, i32 type, void *data, i32 size);
+  void SetMemberData(void *object, i32 type, void *data, i32 size,
+                     i16 *changed);
+};
 
-struct EdRefKnot : EdRef {
+struct EdRefKnot : EdRefConstruct {
+  EdRefKnot(char *type_name, char *member_name, i32 offset, i32 member_size,
+            i32 member_attributes, EdControl *member_control) throw();
   void GetMemberData(void *object, i32 type, void *data, i32 size);
   void SetMemberData(void *object, i32 type, void *data, i32 size,
                      i16 *changed);
@@ -1884,6 +1909,18 @@ void SplineHelper::DestroyObject(void *object, i32) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x0079ff10
+SplineObject *SplineHelper::Unk_0079ff10(const char *name) {
+  SplineObject *spline = objects.first;
+  while (spline != NULL) {
+    if (NuStrICmp(name, spline->GetName()) == 0) {
+      return spline;
+    }
+    spline = spline->next;
+  }
+  return NULL;
+}
+
 // FUNCTION: LEGOBATMAN 0x0079ffa0
 i32 KnotHelper::GetObjectCount() {
   i32 total = 0;
@@ -2027,6 +2064,16 @@ void EdFileInputStream::EndBlock() {
   name_length = block.name_offset;
 }
 
+// FUNCTION: LEGOBATMAN 0x007a0460
+void EdFileOutputStream::Open(i32 handle) {
+  file = handle;
+  version = 6;
+  if (BeginBlock("StreamInfo")) {
+    SerialiseBuffer(&version, sizeof(version), 1);
+    EndBlock();
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x007a04a0
 char const *EdFileOutputStream::BeginBlock(char const *name) {
   i32 position = NuFilePos(file);
@@ -2052,6 +2099,33 @@ Unk_007a0570_s::Unk_007a0570_s() {
   field_00 = 0;
   field_04 = 0;
   field_08 = 0;
+}
+
+// saga EdSubSystem: slot 1 is SubInitialise; only that slot is evidenced here.
+struct EdSubSystem : CSListLink<EdSubSystem> {
+  virtual void Unk00();
+  virtual void SubInitialise(VARIPTR &buffer, VARIPTR &buffer_end,
+                             i32 from_front);
+};
+
+struct EdSystem {
+  CSList<EdSubSystem> subsystems;
+
+  void RegisterSubSystem(EdSubSystem *subsystem);
+  void Initalise(VARIPTR &buffer, VARIPTR &buffer_end, i32 from_front);
+};
+
+// FUNCTION: LEGOBATMAN 0x007a0580
+void EdSystem::RegisterSubSystem(EdSubSystem *subsystem) {
+  subsystems.InsertAfter(subsystem, NULL);
+}
+
+// FUNCTION: LEGOBATMAN 0x007a05b0
+void EdSystem::Initalise(VARIPTR &buffer, VARIPTR &buffer_end, i32 from_front) {
+  for (EdSubSystem *subsystem = subsystems.First(); subsystem != NULL;
+       subsystem = subsystem->next) {
+    subsystem->SubInitialise(buffer, buffer_end, from_front);
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x007a06f0
@@ -2098,6 +2172,27 @@ struct EdView : public CSListLink<EdView> { // size 0x54
   EdViewItem *current;             // 0x0c
   EdStack<EdViewItem *, 16> items; // 0x10
 };
+
+// FUNCTION: LEGOBATMAN 0x007a0780
+EdRefPlaceable::EdRefPlaceable(char *type_name, char *member_name, i32 offset,
+                               i32 member_size, i32 member_attributes,
+                               EdControl *member_control) throw()
+    : EdRefConstruct(type_name, member_name, offset, member_size,
+                     member_attributes, member_control, 0) {}
+
+// FUNCTION: LEGOBATMAN 0x007a07c0
+EdRefSpline::EdRefSpline(char *type_name, char *member_name, i32 offset,
+                         i32 member_size, i32 member_attributes,
+                         EdControl *member_control) throw()
+    : EdRefConstruct(type_name, member_name, offset, member_size,
+                     member_attributes, member_control, 0) {}
+
+// FUNCTION: LEGOBATMAN 0x007a0800
+EdRefKnot::EdRefKnot(char *type_name, char *member_name, i32 offset,
+                     i32 member_size, i32 member_attributes,
+                     EdControl *member_control) throw()
+    : EdRefConstruct(type_name, member_name, offset, member_size,
+                     member_attributes, member_control, 0) {}
 
 // FUNCTION: LEGOBATMAN 0x007a0870
 void SplineHelper::Unk54(i32 a, i32 b) { GeneratePoints(a, b); }
@@ -2472,17 +2567,6 @@ i32 LevelEditor::WriteStream(EdFileOutputStream &stream) {
 }
 
 // LB1's Placeable vtable layout (slots 3..9 as the callers below use them).
-struct EdRefPlaceable : EdRefConstruct {
-  EdRefPlaceable(char *type_name, char *member_name, i32 offset,
-                 i32 member_size, i32 member_attributes,
-                 EdControl *member_control, i32 group) throw()
-      : EdRefConstruct(type_name, member_name, offset, member_size,
-                       member_attributes, member_control, group) {}
-  void GetMemberData(void *object, i32 type, void *data, i32 size);
-  void SetMemberData(void *object, i32 type, void *data, i32 size,
-                     i16 *changed);
-};
-
 // FUNCTION: LEGOBATMAN 0x007a13e0
 void EdRefPlaceable::GetMemberData(void *object, i32 requested_type, void *data,
                                    i32 data_size) {
@@ -2987,14 +3071,14 @@ void SceneObjectHelper::Initialise() {
       new EdRefSpecialObject("Int", "Visible", 0x8000000a, 0, 0, NULL, 0));
   object_class->AddType(
       new EdRefSpecialObject("Int", "Collision", 0x8000000b, 0, 0, NULL, 0));
-  object_class->AddType(new EdRefPlaceable("Int", "Attributes", 0x80000003, 0,
-                                           0x10400000, NULL, 0));
-  object_class->AddType(new EdRefPlaceable("Short", "LEDFile", 0x80000001, 0,
-                                           0x10400000, NULL, 0));
-  object_class->AddType(new EdRefPlaceable("String", "Name", 0x80000004, 250,
-                                           0x10400000, NULL, 0));
   object_class->AddType(
-      new EdRefPlaceable("VuMtx", "Pos", 0x80000007, 0, 0x10400000, NULL, 0));
+      new EdRefPlaceable("Int", "Attributes", 0x80000003, 0, 0x10400000, NULL));
+  object_class->AddType(
+      new EdRefPlaceable("Short", "LEDFile", 0x80000001, 0, 0x10400000, NULL));
+  object_class->AddType(
+      new EdRefPlaceable("String", "Name", 0x80000004, 250, 0x10400000, NULL));
+  object_class->AddType(
+      new EdRefPlaceable("VuMtx", "Pos", 0x80000007, 0, 0x10400000, NULL));
   PlaceableObjectType *type =
       &g_unk02a12620.object_types[g_unk02a12620.object_type_count++];
   type->name = "Scene Object";
