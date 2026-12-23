@@ -65,7 +65,7 @@ extern float g_nuSoundVolumeTable[0x4000];
 
 // Inlined wherever the table is indexed.
 // FUNCTION: LEGOBATMAN 0x00533cd0
-float NuSoundVolume(int vol) {
+__forceinline float NuSoundVolume(int vol) {
   if (vol > 0x3fff)
     vol = 0;
   return g_nuSoundVolumeTable[vol];
@@ -1027,7 +1027,7 @@ static __declspec(noinline) void FUN_00533c60(void) {}
 void FUN_00534c90(int a, int b, int c);
 DWORD WINAPI FUN_00534e00(LPVOID p);
 
-// STUB: LEGOBATMAN 0x00534ff0
+// FUNCTION: LEGOBATMAN 0x00534ff0
 int NuSoundInitPS(UnkNuSoundInitParam *p) {
   g_nuSoundChannels = (UnkNuSoundChannel *)((*p->mem + 3) & ~3);
   *p->mem = (*p->mem + 3) & ~3;
@@ -1036,8 +1036,10 @@ int NuSoundInitPS(UnkNuSoundInitParam *p) {
     Unk_00533c40();
   memset(g_nuSoundChannels, 0, p->count * 0x40c);
   g_nuSoundUnk009e6de4 = p->count;
+  int args[2];
+  memset(args, 0, sizeof args);
   if (p->f0c)
-    FUN_00534c90(p->f0c, 0, 0);
+    FUN_00534c90(p->f0c, args[0], args[1]);
   InitializeCriticalSection((CRITICAL_SECTION *)g_unk009e6db4);
   InitializeCriticalSection((CRITICAL_SECTION *)g_unk009e6d98);
   g_nuSoundThreadEvent = CreateEventA(0, 0, 0, "SpotManager Event");
@@ -1045,7 +1047,7 @@ int NuSoundInitPS(UnkNuSoundInitParam *p) {
     g_nuSoundThreadRunning = (int)CreateThread(0, 0, FUN_00534e00, 0, 4, 0);
     if (!g_nuSoundThreadRunning) {
       Unk_00533c60();
-      CloseHandle(g_nuSoundThreadEvent);
+      DeleteObject(g_nuSoundThreadEvent);
       g_nuSoundThreadEvent = 0;
     }
     SetThreadPriority((HANDLE)g_nuSoundThreadRunning, -2);
@@ -1878,15 +1880,15 @@ struct Unk535f30Mgr {
 };
 extern int g_unk009e6e00;
 static int g_unk009e6e04;
-extern int g_unk009e6e08;
+static int g_unk009e6e08;
 extern float g_unk00adf688;
-extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+extern "C" __declspec(dllimport) unsigned long __stdcall timeGetTime(void);
 
 // STUB: LEGOBATMAN 0x00535f30
 void Unk535f30Mgr::Unk00535f30() {
   g_unk009e6e04 = 0;
   g_unk009e6e08 = 0;
-  g_unk009e6e00 = GetTickCount() & 0x7fffffff;
+  g_unk009e6e00 = timeGetTime() & 0x7fffffff;
   int i = 0x20;
   for (Unk535f30Ent *p = &e[i]; i < 0x40; i++, p++) {
     NuDSoundBuffer *o = p->a;
