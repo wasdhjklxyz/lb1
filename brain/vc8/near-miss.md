@@ -102,6 +102,12 @@ the diff shows. Right: what the source was. All seen on the address given.
   mask expression (0x005cc3e0).
 
 ## loads
+- [confirmed] **Old values kept on the x87 stack and read after stores through a pointer**: separate
+  file `static`s, not `extern`s or one struct, so VC8 knows the pointer can't alias them
+  (0x0071e2d0). The other way round (retail loads again after a store to the neighbour) is the
+  one-struct card above.
+- [confirmed] **`step + *acc` operand order set by a parameter**: a parameter's position sets its
+  symbol number; try other positions (0x0071e2d0).
 - [confirmed] **`mov cl, [p+off]; shr cl, 2; and cl, 1`**: a test of a one-bit `u8` bitfield
   member; `& 4` on the byte gives `test byte` (0x004fe0c0).
 - [confirmed] **An "unused" argument beside a 32-bit mask, `xor eax,eax; or eax,ecx` in the
@@ -504,6 +510,12 @@ the diff shows. Right: what the source was. All seen on the address given.
   in the call (0x00564da0, 95 to 99.3).
 - [confirmed] **`eax` for every load where ours rotates**: one local reused for all of them
   (0x00592eb0).
+- [confirmed] **An argument loaded again after a call, scratch registers rotated**: assign it to
+  the same local again (`data = p->next;`), not the expression in the call (0x00721a80).
+- [confirmed] **A spelling can lower the score and be right**: check "stack operands off" before
+  calling it a dead end (0x00721a80: 73.8 to 62.4, 38 to 22 off; exact with the reload).
+- [confirmed] **A flags argument chosen between two constants**: assign the local with `if`/`else`,
+  then pass it (0x00572d90).
 - [confirmed] **A swapped `fld`/`fadd` pair with nothing wrong near it**: the function's one-bit flag
   tests read bitfield members, not `flags & MASK`. The `test` is the same either way, the only trace
   is hundreds of lines further down. Convert every test in the function, some is not enough
