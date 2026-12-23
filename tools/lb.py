@@ -573,7 +573,7 @@ def paired_globals(addr, facts=None):
     import diffclass
     import match
     facts = tool("fingerprint", f"{addr:#x}", keep=40000) if facts is None else facts
-    loaded = re.findall(r"only original reads global (\S+) dword x", facts)
+    loaded = re.findall(r"only original reads global (\S+) dword\b", facts)
     if not loaded:
         return ""
     original = diffclass.Original()
