@@ -121,6 +121,10 @@ class TU:
         return coff.parse(self.path)
 
     @cached_property
+    def real(self):
+        return self.src.resolve()
+
+    @cached_property
     def secs(self):
         return self.obj.sections
 
@@ -154,6 +158,11 @@ class TU:
 def digest8(b):
     """What consts.tsv publishes of a float constant or string: 64 bits of sha256."""
     return hashlib.sha256(bytes(b)).hexdigest()[:16]
+
+
+def demangle_all(tus):
+    """One llvm-undname run for every object instead of one per object."""
+    match.demangle({s.name for tu in tus for s in tu.obj.symbols})
 
 
 class Exe:
@@ -238,7 +247,7 @@ class Checker:
                 self.mismatch[name] += 1
             return next(iter(a)) if len(a) == 1 else "ambiguous" if a else "unverified"
         k = data_key(d, raw)
-        mine = self.local.get((tu.src.resolve(), k), set())
+        mine = self.local.get((tu.real, k), set())
         if len(mine) > 1:
             return "ambiguous"
         if mine:
@@ -316,6 +325,7 @@ def main(argv):
             print(f"reloccheck: skipping {src.relative_to(match.ROOT)}, which doesn't compile", file=sys.stderr)
         else:
             tus.append(TU(src, obj))
+    demangle_all(tus)
     ck = Checker(tus, Exe())
     nbad, funcs = 0, set()
     for tu in tus:
