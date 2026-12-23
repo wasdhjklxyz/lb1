@@ -2,6 +2,7 @@
 
 #include "AIBugPit.h"
 #include "../../../nu2api/nu3d/nu3d_types.h"
+#include "../../../nu2api/nu3d/nuspecial.h"
 #include "../../../nu2api/nucore/nufile.h"
 #include "../../../nu2api/nucore/numem.h"
 #include "../../../nu2api/nucore/nustring.h"
@@ -2742,6 +2743,7 @@ struct ChainNodeB {
 
 struct ChainOwnerB {
   void Release(ChainNodeB *node, i32 size, char keep);
+  char *Alloc(i32 size, i32 clear, i32 a3, i32 a4);
 };
 
 struct UnkPool00591f90 {
@@ -2853,6 +2855,147 @@ void Unk_006b08c0(Unk6b08c0Set *set, nuvec_s *min, nuvec_s *max) {
     NuVecMin(min, min, &point);
     NuVecMax(max, max, &point);
   }
+}
+
+struct BioVec4 {
+  f32 x, y, z, w;
+};
+
+// Runtime form of a spline: bounds, centre, then the point, segment, normal and
+// length arrays that follow it in the same block.
+struct BioSpline {
+  BioVec4 min;    // 0x00
+  BioVec4 max;    // 0x10
+  BioVec4 centre; // 0x20
+  i32 size;       // 0x30
+  i32 count;      // 0x34
+  u32 loop : 1;   // 0x38
+  char *source_name;
+  char name[0x40];  // 0x40
+  BioVec4 *points;  // 0x80
+  BioVec4 *dirs;    // 0x84
+  BioVec4 *normals; // 0x88
+  f32 *length;      // 0x8c
+  f32 *length_sq;   // 0x90
+  i32 flags;        // 0x94
+  char pad98[8];
+};
+
+static inline void BioVec4Copy(BioVec4 &d, const BioVec4 &s) {
+  d.x = s.x;
+  d.y = s.y;
+  d.z = s.z;
+  d.w = s.w;
+}
+
+static inline void BioVec3Add(BioVec4 &d, const BioVec4 &a, const BioVec4 &b) {
+  d.x = a.x + b.x;
+  d.y = a.y + b.y;
+  d.z = a.z + b.z;
+}
+
+static inline void BioVec3Scale(BioVec4 &d, f32 s) {
+  f32 k = s;
+  d.x *= k;
+  d.y *= k;
+  d.z *= k;
+}
+
+static inline void BioVec3Sub(BioVec4 &d, const BioVec4 &a, const BioVec4 &b) {
+  d.x = a.x - b.x;
+  d.y = a.y - b.y;
+  d.z = a.z - b.z;
+}
+
+static inline f32 BioVec3LenSq(const BioVec4 &v) {
+  return v.x * v.x + v.y * v.y + v.z * v.z;
+}
+
+// STUB: LEGOBATMAN 0x006b0950
+BioSpline *GenerateBioSpline(nugspline_s *spline, int a2, int loop,
+                             int points_only, f32 pad_height, int flags) {
+  if (!spline) {
+    Unk_006a10b0();
+    return 0;
+  }
+  i32 n = spline->length;
+  if (n < 2) {
+    Unk_006a10b0();
+    return 0;
+  }
+  i32 count = n;
+  if (loop) {
+    count = n + 1;
+  }
+  i32 size = (count + 10) * 16;
+  if (!points_only) {
+    size += (count - 1) * 40;
+  }
+  BioSpline *bio = (BioSpline *)((ChainOwnerB *)g_memPool)
+                       ->Alloc(size, 1,
+                               (i32) "c:\\tt\\legobatman1_clean\\batman_resub2"
+                                     "\\gameapi\\ai\\aisys\\AISupport.cpp",
+                               0x165);
+  if (!bio) {
+    Unk_006a10a0();
+    return 0;
+  }
+  memset(bio, 0, size);
+  bio->size = size;
+  bio->flags = flags;
+  bio->count = count;
+  bio->source_name = spline->name;
+  NuStrCpy(bio->name, bio->source_name);
+  bio->points = (BioVec4 *)(bio + 1);
+  if (!points_only) {
+    bio->dirs = bio->points + bio->count;
+    bio->normals = bio->dirs + bio->count - 1;
+    bio->length = (f32 *)(bio->normals + bio->count - 1);
+    bio->length_sq = bio->length + bio->count - 1;
+  }
+  for (i32 i = 0; i < n; i++) {
+    GenSplineGetPoint((BugPitPointList *)spline, a2, i,
+                      (BugPitVec4 *)&bio->points[i], n);
+  }
+  BioVec4Copy(bio->min, bio->points[0]);
+  BioVec4Copy(bio->max, bio->points[0]);
+  BioVec4Copy(bio->centre, bio->points[0]);
+  for (i32 i = 1; i < n; i++) {
+    BioVec3Add(bio->centre, bio->centre, bio->points[i]);
+    NuVecMin((nuvec_s *)&bio->min, (nuvec_s *)&bio->min,
+             (nuvec_s *)&bio->points[i]);
+    NuVecMax((nuvec_s *)&bio->max, (nuvec_s *)&bio->max,
+             (nuvec_s *)&bio->points[i]);
+  }
+  if (n) {
+    BioVec3Scale(bio->centre, 1.0f / n);
+  }
+  if (pad_height == 0.0f) {
+    bio->min.y = -FLT_MAX;
+    bio->max.y = FLT_MAX;
+  } else {
+    bio->min.y -= pad_height;
+    bio->max.y += pad_height;
+  }
+  if (loop) {
+    BioVec4Copy(bio->points[n], bio->points[0]);
+  }
+  bio->loop = loop;
+  if (!points_only) {
+    i32 segments = bio->count - 1;
+    for (i32 i = 0; i < segments; i++) {
+      BioVec3Sub(bio->dirs[i], bio->points[i + 1], bio->points[i]);
+      bio->length_sq[i] = BioVec3LenSq(bio->dirs[i]);
+      bio->length[i] = NuFsqrt(bio->length_sq[i]);
+      bio->normals[i].x = -bio->dirs[i].z;
+      bio->normals[i].y = 0.0f;
+      bio->normals[i].z = bio->dirs[i].x;
+      BioVec4 *normal = &bio->normals[i];
+      NuVecNorm((nuvec_s *)normal, (nuvec_s *)normal);
+      normal->w = 1.0f;
+    }
+  }
+  return bio;
 }
 
 // FUNCTION: LEGOBATMAN 0x006b0cc0
