@@ -32,6 +32,12 @@ static f32 NuFabs(f32 f);
 static f32 NuFsign(f32 f);
 // FUNCTION: LEGOBATMAN 0x004921c0
 static i32 NuASin(f32 sin);
+// The original's NuASin returns i16; the shared header's copy returns i32, so
+// call it through the i16 signature.
+// FUNCTION: LEGOBATMAN 0x00492350
+static i16 NuACos(f32 cos) { return 0x4000 - ((i16 (*)(f32))NuASin)(cos); }
+// Keeps NuACos alive and static until its caller is known.
+i32 Unk_InlineUser_00492350(f32 a, f32 b) { return NuACos(a) + NuACos(b); }
 // FUNCTION: LEGOBATMAN 0x00492380
 static f32 NuSinApprox(i32 angle);
 // FUNCTION: LEGOBATMAN 0x00492440
@@ -844,6 +850,11 @@ void Unk_00494350(MENU *menu) {
   }
 }
 
+extern i32 g_unk009c9088;
+extern i32 g_unk009c916c;
+extern i32 g_unk009c9170;
+extern i32 g_unk009c96c4;
+
 // FUNCTION: LEGOBATMAN 0x004943c0
 extern "C" void Arcade_DrawEndMenu(MENU *menu) {
   if (MenuStopDraw != 0) {
@@ -851,6 +862,15 @@ extern "C" void Arcade_DrawEndMenu(MENU *menu) {
   }
   SmartTextEx(TTab[dat_0088075c], 0.0f, STATSPOSY, 1.0f, 1.0f, 1.0f, 1.0f, 0, 0,
               menu_flash ? 191 : 255, 0, 1.7f, 1, NULL, 0, 128);
+}
+
+// FUNCTION: LEGOBATMAN 0x00494450
+void Unk_00494450(void) {
+  g_unk009c9170 = 0;
+  g_unk009c916c = *(char *)(LDataList + hub_new_level * 0x150 + 0xab);
+  g_unk009c9088 = *(char *)(ADataList + g_unk009c916c * 0xbc + 0x8e);
+  g_unk009c96c4 = 0;
+  g_unk009c90a4 = 0;
 }
 
 struct APICHARACTERMODELLIST { // size 0x4
@@ -2865,6 +2885,15 @@ void Unk_00499250(void) {
                         g_unk009cd8c0, -1, g_unk009cda70, HubMissionActive1,
                         g_unk009cd8bc, 1.0f, -1, g_unk009cd8c0, -1,
                         g_unk009cda70);
+}
+
+// FUNCTION: LEGOBATMAN 0x00499860
+void Unk_00499860(void) {
+  g_unk009c9170 = 0;
+  g_unk009c916c = *(char *)(LDataList + hub_new_level * 0x150 + 0xab);
+  g_unk009c9088 = *(char *)(ADataList + g_unk009c916c * 0xbc + 0x8e);
+  g_unk009c96c4 = 0;
+  g_unk009c90a4 = 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x004998c0
