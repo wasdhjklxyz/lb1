@@ -218,9 +218,9 @@ extern "C" void SaveSystemInitialiseExHeader(i32 slots,
   }
 }
 
-void Text3DEx(char *text, f32 x, f32 y, f32 z, f32 x_scale, f32 y_scale,
-              f32 z_scale, u32 alignment, u8 red, u8 green, u8 blue, u8 alpha,
-              i32 limit, u8 a14);
+void Text3DExLimit(char *text, f32 x, f32 y, f32 z, f32 x_scale, f32 y_scale,
+                   f32 z_scale, u32 alignment, u8 red, u8 green, u8 blue,
+                   u8 alpha, i32 limit, u8 a14);
 
 // from saga-pc gameapi/gamemenuall.cpp
 // FUNCTION: LEGOBATMAN 0x006c16b0
@@ -489,8 +489,7 @@ unsigned char *NuUnicodeCharFromUTF8(unsigned short *dst, unsigned char *src);
 i32 Unk_006c1d80(void) { return saveload_status; }
 
 // FUNCTION: LEGOBATMAN 0x006c1d90
-void MatrixTextStringEncodeSpace_006c1d90(unsigned char *source,
-                                          u16 *destination, void *font) {
+void Text3DStringEncodeEx(unsigned char *source, u16 *destination, void *font) {
   u16 *dst2 = destination;
   u16 character;
   if (*source != '\0') {
@@ -530,11 +529,11 @@ void Text3DStringEncode(char *source, u16 *destination) {
   if (font == 0) {
     font = g_unk00ad7434;
   }
-  MatrixTextStringEncodeSpace_006c1d90((u8 *)source, destination, font);
+  Text3DStringEncodeEx((u8 *)source, destination, font);
 }
 
 // FUNCTION: LEGOBATMAN 0x006c1e80
-void SetUnk00ad746c(i32 v) {
+void TextRegisterButtonMapFn(i32 v) {
   if (v) {
     g_unk00ad746c = v;
   }
@@ -638,8 +637,8 @@ void NuQFntSetScale(VUFNT *font, f32 x, f32 y);
 void NuQFntSetColour(VUFNT *font, u32 colour);
 void NuQFntMove(VUFNT *font, f32 x, f32 y, f32 z);
 void NuQFntPrintW(VUFNT *font, u16 *text);
-void FUN_006c1d90(void *text, u16 *dst, void *font);
-f32 FUN_007105a0(void *font, u16 *text);
+void Text3DStringEncodeEx(void *text, u16 *dst, void *font);
+f32 NuQFntPrintLenW(void *font, u16 *text);
 
 // from saga gameapi/gamemenuall.cpp
 // FUNCTION: LEGOBATMAN 0x006c2150
@@ -724,8 +723,8 @@ f32 FUN_006c2370(void *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, u32 colour,
   NuQFntSet((VUFNT *)font);
   NuQFntSetScale((VUFNT *)font, sx * g_unk0099efec * relative_scale,
                  sy * g_unk0099eff0 * relative_scale);
-  FUN_006c1d90(text, encoded, font);
-  width = FUN_007105a0(font, encoded);
+  Text3DStringEncodeEx(text, encoded, font);
+  width = NuQFntPrintLenW(font, encoded);
   NuQFntSetColour((VUFNT *)font, colour);
   NuQFntMove((VUFNT *)font, x, y, z);
   NuQFntPrintW((VUFNT *)font, encoded);
@@ -777,9 +776,9 @@ f32 NuQFntBaseline(VUFNT *font);
    ((d)[i] == 0xd5 && (d)[(i) + 1] == 0x80))
 
 // FUNCTION: LEGOBATMAN 0x006c24b0
-void Text3DEx(char *text, f32 x, f32 y, f32 z, f32 x_scale, f32 y_scale,
-              f32 z_scale, u32 alignment, u8 red, u8 green, u8 blue, u8 alpha,
-              i32 limit, u8 a14) {
+void Text3DExLimit(char *text, f32 x, f32 y, f32 z, f32 x_scale, f32 y_scale,
+                   f32 z_scale, u32 alignment, u8 red, u8 green, u8 blue,
+                   u8 alpha, i32 limit, u8 a14) {
   u8 alpha_byte = alpha;
   i32 chars;
   f32 width;
@@ -834,8 +833,8 @@ void Text3DEx(char *text, f32 x, f32 y, f32 z, f32 x_scale, f32 y_scale,
   Text3DStringEncode((char *)decoded, encoded);
   NuQFntSetScale((SmartTextFont != NULL ? SmartTextFont : QFont2D),
                  g_unk0099efec * x_scale, g_unk0099eff0 * y_scale);
-  text3d_width =
-      FUN_007105a0((SmartTextFont != NULL ? SmartTextFont : QFont2D), encoded);
+  text3d_width = NuQFntPrintLenW(
+      (SmartTextFont != NULL ? SmartTextFont : QFont2D), encoded);
   width = text3d_width;
   text3d_height =
       NuQFntHeight((SmartTextFont != NULL ? SmartTextFont : QFont2D));
@@ -892,14 +891,14 @@ void Text3DEx(char *text, f32 x, f32 y, f32 z, f32 x_scale, f32 y_scale,
       NuQFntSetScale((SmartTextFont != NULL ? SmartTextFont : QFont2D),
                      g_unk0099efec * button_scale,
                      g_unk0099eff0 * button_scale);
-      button_width = FUN_007105a0(
+      button_width = NuQFntPrintLenW(
           (SmartTextFont != NULL ? SmartTextFont : QFont2D), button_encoded);
     }
     if (normal_count != 0) {
       Text3DStringEncode((char *)normal, normal_encoded);
       NuQFntSetScale((SmartTextFont != NULL ? SmartTextFont : QFont2D),
                      g_unk0099efec * x_scale, g_unk0099eff0 * y_scale);
-      normal_width = FUN_007105a0(
+      normal_width = NuQFntPrintLenW(
           (SmartTextFont != NULL ? SmartTextFont : QFont2D), normal_encoded);
     }
     if (normal_width != 0.0f) {
@@ -1039,10 +1038,10 @@ void Text3DEx(char *text, f32 x, f32 y, f32 z, f32 x_scale, f32 y_scale,
 #undef IS_BUTTON
 
 // FUNCTION: LEGOBATMAN 0x006c2fd0
-void FUN_006c2fd0(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
-                  u32 alignment, u32 red, u32 green, u32 blue, u8 alpha) {
-  Text3DEx(text, x, y, z, sx, sy, sz, alignment, red, green, blue, alpha, -1,
-           0);
+void Text3DEx(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
+              u32 alignment, u32 red, u32 green, u32 blue, u8 alpha) {
+  Text3DExLimit(text, x, y, z, sx, sy, sz, alignment, red, green, blue, alpha,
+                -1, 0);
 }
 
 // FUNCTION: LEGOBATMAN 0x006c3030
@@ -1051,7 +1050,7 @@ void Text3DEx2(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
   if (QFont2DLower != NULL) {
     VUFNT *saved_font = SmartTextFont;
     SmartTextFont = QFont2DLower;
-    FUN_006c2fd0(text, x, y, z, sx, sy, sz, alignment, red, green, blue, alpha);
+    Text3DEx(text, x, y, z, sx, sy, sz, alignment, red, green, blue, alpha);
     SmartTextFont = saved_font;
   }
 }
@@ -1501,7 +1500,7 @@ extern "C" i32 PcControlWrapText(char *string, f32 max_width) {
 }
 
 // FUNCTION: LEGOBATMAN 0x006c3c00
-int FUN_006c3c00(void *src) {
+int TextTrueCharLength(void *src) {
   u8 buf[0x200];
   FUN_006c2150(src, buf);
   return NuStrLenU(buf);
@@ -1660,7 +1659,7 @@ void FUN_006c3f10(Fnt006c3f10 *dst, Fnt006c3f10 *src) {
 }
 
 extern "C" char *PcInput_GetInputName(int pad, int ctrl, int a3, int a4);
-int NuPadUnk006d5df0(int i);
+int NuPadGetPort(int i);
 extern char g_getbutton_buf[];
 
 // GLOBAL: LEGOBATMAN 0x00851479
@@ -1683,8 +1682,8 @@ void Unk_006c4010(void) {}
 extern "C" char *_getbutton(int ctrl, int pad0, int pad1) {
   char a[32] = {g_str00851479[0]};
   char b[32] = {g_str00851479[0]};
-  int p0 = NuPadUnk006d5df0(0);
-  int p1 = NuPadUnk006d5df0(1);
+  int p0 = NuPadGetPort(0);
+  int p1 = NuPadGetPort(1);
   if (pad0 != 0 && p0 >= 0) {
     NuStrCpy(a, PcInput_GetInputName(p0, ctrl, 0, 0));
   }
@@ -1800,8 +1799,8 @@ void MenuText3DShadow(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
     Text3DEx2(text, shadow_x, shadow_y, z, sx, sy, sz, alignment, 0, 0, 0,
               (u8)alpha >> 2);
   }
-  Text3DEx(text, x, y, z, sx, sy, sz, alignment, red, green, blue, alpha, -1,
-           0);
+  Text3DExLimit(text, x, y, z, sx, sy, sz, alignment, red, green, blue, alpha,
+                -1, 0);
 }
 
 extern char *g_unk0099e480;
@@ -1829,7 +1828,7 @@ void DrawMenuButtonPromptsEx(i32 confirm, i32 cancel, i32 flags, i32 enabled,
   f32 y;
   f32 scale;
   f64 x;
-  device = NuPadUnk006d5df0(PcInput_GetCtrlStringPlayer());
+  device = NuPadGetPort(PcInput_GetCtrlStringPlayer());
   if (PcInput_PortIsKeyboard(device)) {
     keys = (char **)PcInput_GetValue_0051ff60();
     accept = keys[0x70 / 4];
@@ -2131,13 +2130,13 @@ void loadsaveCallEachFrame(void) {
   }
 }
 
-// Batman's Text3DEx takes two more arguments than saga's.
+// Text3DExLimit takes two more arguments than saga's Text3DEx.
 // FUNCTION: LEGOBATMAN 0x006c53b0
 extern "C" void Text3D(char *text, f32 x, f32 y, f32 z, f32 x_scale,
                        f32 y_scale, f32 z_scale, u32 alignment, u8 red,
                        u8 green, u8 blue) {
-  Text3DEx(text, x, y, z, x_scale, y_scale, z_scale, alignment, red, green,
-           blue, 128, -1, 0);
+  Text3DExLimit(text, x, y, z, x_scale, y_scale, z_scale, alignment, red, green,
+                blue, 128, -1, 0);
 }
 
 extern "C" void SmartTextExLimit(char *text, f32 x, f32 y, f32 z, f32 x_scale,
@@ -2275,9 +2274,8 @@ extern "C" void SmartTextExLimit(char *text, f32 x, f32 y, f32 z, f32 x_scale,
       }
       NuMemCpy(lines[line], decoded + begin, length);
       lines[line][length] = '\0';
-      MatrixTextStringEncodeSpace_006c1d90(
-          lines[line], encoded,
-          (SmartTextFont != NULL ? SmartTextFont : QFont2D));
+      Text3DStringEncodeEx(lines[line], encoded,
+                           (SmartTextFont != NULL ? SmartTextFont : QFont2D));
       width = NuQFntPrintLenW((SmartTextFont != NULL ? SmartTextFont : QFont2D),
                               encoded);
       if (width > longest) {
@@ -2322,7 +2320,7 @@ extern "C" void SmartTextExLimit(char *text, f32 x, f32 y, f32 z, f32 x_scale,
             }
             NuMemCpy(candidate, decoded + begin, length);
             candidate[length] = '\0';
-            MatrixTextStringEncodeSpace_006c1d90(
+            Text3DStringEncodeEx(
                 candidate, encoded,
                 (SmartTextFont != NULL ? SmartTextFont : QFont2D));
             break_width = NuQFntPrintLenW(
@@ -2439,18 +2437,19 @@ extern "C" void SmartTextExLimit(char *text, f32 x, f32 y, f32 z, f32 x_scale,
         if (line != 0) {
           followon_line = 1;
         }
-        Text3DEx((char *)(lines[line]), x, line_y, z, draw_x_scale, y_scale,
-                 z_scale, alignment, red, green, blue, alpha, limit, a18);
+        Text3DExLimit((char *)(lines[line]), x, line_y, z, draw_x_scale,
+                      y_scale, z_scale, alignment, red, green, blue, alpha,
+                      limit, a18);
         if (limit != -1) {
-          limit -= FUN_006c3c00(lines[line]);
+          limit -= TextTrueCharLength(lines[line]);
           if (limit < 0) {
             limit = 0;
           }
         }
       }
     } else {
-      Text3DEx((char *)(decoded), x, y, z, draw_x_scale, y_scale, z_scale,
-               alignment, red, green, blue, alpha, limit, a18);
+      Text3DExLimit((char *)(decoded), x, y, z, draw_x_scale, y_scale, z_scale,
+                    alignment, red, green, blue, alpha, limit, a18);
     }
   }
   TextScaleX = saved_x_scale;
@@ -2592,9 +2591,9 @@ void _DrawMenuEntryEx(MENU *menu, char *text, u8 alpha) {
       blue.byte = g_unk0099e3d3;
     }
     if (view->item_offsets != NULL) {
-      FUN_006c2fd0(text, view->draw_x, view->draw_y, view->draw_z,
-                   (f32)((f64)scale * g_unk0099e3dc), scale, scale,
-                   g_unk00ad735c, red.slot, green.slot, blue.slot, alpha);
+      Text3DEx(text, view->draw_x, view->draw_y, view->draw_z,
+               (f32)((f64)scale * g_unk0099e3dc), scale, scale, g_unk00ad735c,
+               red.slot, green.slot, blue.slot, alpha);
     } else {
       MenuSmartTextEx(text, view->draw_x, view->draw_y, view->draw_z,
                       (f32)((f64)scale * g_unk0099e3dc), scale, scale,

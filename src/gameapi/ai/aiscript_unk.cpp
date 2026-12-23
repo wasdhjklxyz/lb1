@@ -1383,8 +1383,8 @@ struct AiSlotSrc {
 };
 
 // FUNCTION: LEGOBATMAN 0x006a3c90
-f32 AiSlotMaskCheck(AiMaskCtx *ctx, AiSlotSrc *src, int a2, int a3,
-                    AiSlot *slot) {
+f32 Condition_EitherPlayerInTriggerArea(AiMaskCtx *ctx, AiSlotSrc *src, int a2,
+                                        int a3, AiSlot *slot) {
   if (ctx != 0) {
     if (slot == 0) {
       slot = src->slot;
@@ -1514,8 +1514,7 @@ void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc gameapi/aisysall.c
 // FUNCTION: LEGOBATMAN 0x006a4a90
-i32 AIPointWithinFacingAngle(NUVEC *target, NUVEC *origin, i32 facing,
-                             i32 degrees) {
+i32 IsFacingTarget(NUVEC *target, NUVEC *origin, i32 facing, i32 degrees) {
   NUVEC direction;
   i32 half_angle = (degrees << 15) / 360;
   i32 difference;

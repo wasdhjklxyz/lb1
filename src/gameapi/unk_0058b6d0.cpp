@@ -1798,7 +1798,7 @@ void rtlSaveSet(char *path, RTL_SET *set) {
 }
 
 // FUNCTION: LEGOBATMAN 0x0058bf70
-void FUN_0058bf70(char *o, i32 flag) {
+void rtlResetEx(char *o, i32 flag) {
   Unk58bf70Vec zero;
   zero.x = 0.0f;
   zero.y = 0.0f;
@@ -2262,7 +2262,7 @@ void Unk_InlineUser_0058cb50(RTL_SET *set, RTL_LIGHT *light, i8 *indices,
 }
 
 // FUNCTION: LEGOBATMAN 0x0058cba0
-f32 Unk_0058cba0(char *p) {
+f32 rtlSpecularValue(char *p) {
   if (p != 0)
     return *(f32 *)(p + 0x2e8);
   return 0.0f;
@@ -2296,7 +2296,7 @@ struct RtlSrchView {
   u32 pad5[(0x2ec - 0x2dc) / 4];
 };
 extern char DAT_0086841c[];
-void FUN_0058bf70(void *a, i32 b);
+void rtlResetEx(void *a, i32 b);
 void FUN_0058cc00(void *a, void *b, void *c, i32 d, i32 e, void *f, i32 g,
                   i32 h);
 static void FUN_0058c560(nuvec_s *ref, char *view, numtx_s *mtx, f32 scale);
@@ -2529,15 +2529,15 @@ static void FUN_0058dad0(RtlSrchView *data) {
 }
 
 // STUB: LEGOBATMAN 0x0058dce0
-void FUN_0058dce0(void *a, RtlSrchView *p, void *c, i32 d, void *e, f32 f,
-                  i32 g) {
+void rtlApplySetScale(void *a, RtlSrchView *p, void *c, i32 d, void *e, f32 f,
+                      i32 g) {
   RtlSrchView buf;
   NuTimeBarSlotBegin(0, 6, DAT_0086841c);
   if (p == 0) {
     p = &buf;
-    FUN_0058bf70(p, 1);
+    rtlResetEx(p, 1);
   } else {
-    FUN_0058bf70(p, 0);
+    rtlResetEx(p, 0);
     if (p->f84 != 0 && ((RtlSrchView *)p->f84)->f6a != p->fac) {
       p->f84 = 0;
       p->f94 = 0.0f;
@@ -2562,9 +2562,9 @@ void FUN_0058dde0(void *a, RtlSrchView *p, i32 d, i32 e, void *mtx,
   NuTimeBarSlotBegin(0, 6, DAT_0086841c);
   if (p == 0) {
     p = &buf;
-    FUN_0058bf70(p, 1);
+    rtlResetEx(p, 1);
   } else {
-    FUN_0058bf70(p, 0);
+    rtlResetEx(p, 0);
     if (p->f84 != 0 && ((RtlSrchView *)p->f84)->f6a != p->fac) {
       p->f84 = 0;
       p->f94 = 0.0f;
@@ -2614,9 +2614,9 @@ i32 FUN_0058df00(void *a, Unk58df00View *p, void *obj, void *v) {
   i32 i;
   i32 j;
   i32 hit = 0;
-  FUN_0058bf70(p, 1);
+  rtlResetEx(p, 1);
   if (a != 0) {
-    FUN_0058dce0(a, (RtlSrchView *)p, v, 0, (void *)-1, 1.0f, 0);
+    rtlApplySetScale(a, (RtlSrchView *)p, v, 0, (void *)-1, 1.0f, 0);
     if (p->o0 != 0 && p->o0->kind != 3 && p->o0->kind != 8) {
       p->dirs[0].x = 0.0f;
       p->dirs[0].y = 0.0f;

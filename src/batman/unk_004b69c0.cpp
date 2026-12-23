@@ -325,8 +325,8 @@ extern i16 HubFreePlayModel[2];
 
 void Hub_DrawImportantBrick(i32 object, f32 x, f32 y, f32 alpha, i32 count,
                             i32 total);
-void FUN_006c2fd0(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
-                  u32 alignment, u32 red, u32 green, u32 blue, u8 alpha);
+void Text3DEx(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
+              u32 alignment, u32 red, u32 green, u32 blue, u8 alpha);
 extern "C" void SmartTextEx(char *text, f32 x, f32 y, f32 z, f32 x_scale,
                             f32 y_scale, f32 z_scale, u32 alignment, u8 red,
                             u8 green, u8 blue, f32 max_width, i32 max_lines,
@@ -378,9 +378,9 @@ void MenuDrawMissions(MENU *menu) {
       Text_MakeTime(g_unk009c59cc->best_times[MissionMenuSelection], 0, 1, 1,
                     time);
       NuSPrintf(text, "~0(~2%s~0)", time);
-      FUN_006c2fd0(text, MissionBestTimeX, MissionBestTimeY, 1.0f,
-                   MissionBestTimeScale, MissionBestTimeScale,
-                   MissionBestTimeScale, 0, 0, 255, 0, (u8)(opacity * 128.0f));
+      Text3DEx(text, MissionBestTimeX, MissionBestTimeY, 1.0f,
+               MissionBestTimeScale, MissionBestTimeScale, MissionBestTimeScale,
+               0, 0, 255, 0, (u8)(opacity * 128.0f));
     }
   }
   for (i = 0; i < MissionSys->count; ++i) {

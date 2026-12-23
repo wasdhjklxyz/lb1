@@ -306,7 +306,7 @@ struct Unk48bf70Obj {
   Unk48bf70Packet *packet;
 };
 struct MENU;
-MENU *NewMenu(i32 menu_id, i32 menu_y, i32 unused);
+MENU *NewMenuBatte(i32 menu_id, i32 menu_y, i32 unused);
 void IncreaseScore(u32 *total, unsigned __int64 amount, i32 apply_multiplier);
 void SetBonusWinner(i32 player);
 void ClearUnk5d31f0Slots(void);
@@ -374,7 +374,7 @@ void EndScoreMessage(Unk48bf70Msg *message) {
             g_unk00ab0870 = g_unkab0880;
             SetBonusWinner(message->player_index);
             BonusWinFlag = 0;
-            NewMenu(0x16, -1, -1);
+            NewMenuBatte(0x16, -1, -1);
             GameAudio_PlaySfx(0x39, 0, 0, 0);
             ClearUnk5d31f0Slots();
           }
@@ -404,7 +404,7 @@ void EndScoreMessage(Unk48bf70Msg *message) {
         player->packet->coins = 1000000;
         SetBonusWinner(message->player_index);
         BonusWinFlag = 0;
-        NewMenu(0x15, -1, -1);
+        NewMenuBatte(0x15, -1, -1);
         GameAudio_PlaySfx(0x39, 0, 0, 0);
         ClearUnk5d31f0Slots();
       }
@@ -882,7 +882,7 @@ struct PART_s;
 void PartStop_Flickerer(PART_s *part);
 i32 FUN_005f7d00(PART_s *part);
 void FUN_00401a0a(void);
-void FUN_00636080(struct Unk00636080Obj *o);
+void PartUpdate_Heart(struct Unk00636080Obj *o);
 void FUN_005f8a00(void);
 void FUN_005f8a10(void);
 i32 FUN_006338d0(void *o);
@@ -909,7 +909,7 @@ void FUN_0048d480(void *a, void *b, void *c, f32 d, f32 e) {
   if (VehicleArea == 0) {
     p.f40 = (void *)FUN_005f8a10;
   }
-  p.f4c = (u32)FUN_00636080;
+  p.f4c = (u32)PartUpdate_Heart;
   p.f3c = (void *)FUN_00401a0a;
   p.flags = 0x256;
   if (FUN_006338d0(w) != 0 &&
@@ -1019,7 +1019,7 @@ u32 GizmoBlowups_TotalScore(void *world);
 u32 GizBuildIts_TotalScore(void *world);
 i32 FUN_004028c4(void *world);
 i32 FUN_005b9aa0(void *world);
-i32 TurretSumCounts(void *world);
+i32 GizTurrets_TotalScore(void *world);
 i32 FUN_00401aaf(void);
 
 extern f32 g_unk0093e578;
@@ -1080,7 +1080,7 @@ i32 FUN_0048da20(char *world, i32 *o1, i32 *o2, i32 *o3, i32 *o4, i32 *o5,
   total += v;
   if (o5)
     *o5 = v;
-  v = TurretSumCounts(world);
+  v = GizTurrets_TotalScore(world);
   total += v;
   if (o6)
     *o6 = v;

@@ -78,7 +78,7 @@ i32 FindSfxByName(const char *name, i32 n) {
 void SetSfxGlobalF32(f32 v) { debris_render_global_time = v; }
 
 // FUNCTION: LEGOBATMAN 0x00558ee0
-i32 GetSfxFlag15(i32 id) {
+i32 IsSfxLooping(i32 id) {
   if (id == -1 || g_soundInfo == 0)
     return -1;
   return (g_soundInfo[id].pad4[0] >> 15) & 1;
@@ -1883,13 +1883,13 @@ void DebrisTrashableSetup(VARIPTR *buffer, VARIPTR *end) {
   }
 }
 
-i32 FUN_006e6060(char *path, VARIPTR *buf, VARIPTR buf_end);
+i32 NuTexRead(char *path, VARIPTR *buf, VARIPTR buf_end);
 
 // FUNCTION: LEGOBATMAN 0x0055d0c0
 static CopyMtl *FUN_0055d0c0(char *path, VARIPTR *buffer, VARIPTR buffer_end,
                              i32 disable_depth_write, i32 alpha_mode,
                              i32 sort_priority, i32 depth_mode) {
-  i32 texture_id = FUN_006e6060(path, buffer, buffer_end);
+  i32 texture_id = NuTexRead(path, buffer, buffer_end);
   CopyMtl *material;
   buffer->addr = (buffer->addr + 15) & ~15;
   material = NuMtlCreate3D(1);

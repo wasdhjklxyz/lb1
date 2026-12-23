@@ -566,7 +566,7 @@ extern int g_Unk0099e398;
 extern int g_Unk0099e39c;
 
 // FUNCTION: LEGOBATMAN 0x006bf590
-void SetUnk006bf590(int a, int b, int c, int d) {
+void MenuRegisterSoundFX(int a, int b, int c, int d) {
   g_Unk0099e390 = a;
   g_Unk0099e394 = b;
   g_Unk0099e398 = c;
@@ -603,7 +603,7 @@ extern i32 CurrentMenuId;
 typedef void (*MENUEXITFN)(MENU *);
 
 // FUNCTION: LEGOBATMAN 0x006bf620
-MENU *NewMenu(i32 menu_id, i32 menu_y, i32 unused) {
+MENU *NewMenuBatte(i32 menu_id, i32 menu_y, i32 unused) {
   MENU *menu = 0;
   i32 index;
   i32 selected = -1;
@@ -987,7 +987,7 @@ i32 FUN_006bfaf0(u32 primary_held, u32 primary_pressed, u32 alternate_held,
     if (menu->transition_time >= menu->transition_duration) {
       menu->transition_time = menu->transition_duration;
       if (menu->flags_17 != -1) {
-        NewMenu(menu->flags_17, -1, -1);
+        NewMenuBatte(menu->flags_17, -1, -1);
       }
     }
   } else {
@@ -1180,16 +1180,16 @@ void MenuEnterSave(MENU *menu) {
   header_r = MENUHEADERR;
   header_g = MENUHEADERG;
   if (saveload_cardtype != 2) {
-    NewMenu(0x3ea, -1, -1);
+    NewMenuBatte(0x3ea, -1, -1);
   } else if (saveload_filecorrupt != 0) {
-    NewMenu(0x3fc, -1, -1);
+    NewMenuBatte(0x3fc, -1, -1);
   } else if (saveload_cardformatted == 0) {
-    NewMenu(0x3ee, 1, -1);
+    NewMenuBatte(0x3ee, 1, -1);
   } else if (saveload_savepresent == 0 && saveload_freespace < SAVESIZE) {
-    NewMenu(0x3eb, -1, -1);
+    NewMenuBatte(0x3eb, -1, -1);
   } else if (Menu_InHeaderSave != 0) {
     memcard_slot = -1;
-    NewMenu(0x3f0, 1, -1);
+    NewMenuBatte(0x3f0, 1, -1);
   }
 }
 
@@ -1246,11 +1246,11 @@ void FUN_006c0480(MENU *menu) {
   MenuLoadOccurred = 0;
   MenuLoadStarted = 0;
   if (saveload_filecorrupt != 0) {
-    NewMenu(0x3fc, -1, -1);
+    NewMenuBatte(0x3fc, -1, -1);
   } else if (saveload_cardtype != 2) {
-    NewMenu(0x3ec, -1, -1);
+    NewMenuBatte(0x3ec, -1, -1);
   } else if (saveload_savepresent == 0 || saveload_cardformatted == 0) {
-    NewMenu(0x3ed, -1, -1);
+    NewMenuBatte(0x3ed, -1, -1);
   }
 }
 
@@ -1316,7 +1316,7 @@ void MenuUpdateNotEnoughSpace(MENU *menu) {
   if (menu->confirm_pressed != 0 && menu->selected_row == menu->last_row) {
     MenuSFX = g_Unk0099e394;
     BackupMenuNoFn();
-    NewMenu(0x3f8, 1, -1);
+    NewMenuBatte(0x3f8, 1, -1);
   }
 }
 
@@ -1329,13 +1329,13 @@ void MenuUpdateNoMemoryCard(MENU *menu) {
       BackupMenu();
     } else {
       BackupMenuNoFn();
-      NewMenu(0x3f9, 1, -1);
+      NewMenuBatte(0x3f9, 1, -1);
     }
   }
   if (menu->cancel_pressed != 0) {
     MenuSFX = g_Unk0099e394;
     BackupMenuNoFn();
-    NewMenu(0x3f9, 1, -1);
+    NewMenuBatte(0x3f9, 1, -1);
   }
 }
 
@@ -1377,7 +1377,7 @@ void MenuUpdateDeleteConfirm(MENU *menu) {
       memcard_deletestarted = 0;
       BackupMenuNoFn();
       BackupMenuNoFn();
-      NewMenu(0x3f7, 0, -1);
+      NewMenuBatte(0x3f7, 0, -1);
     }
   } else if (menu->cancel_pressed != 0) {
     MenuSFX = g_Unk0099e394;
@@ -1414,7 +1414,7 @@ void MenuUpdateSaveConfirm(MENU *menu) {
       memcard_savestarted = 0;
       memcard_savefailed = 0;
       BackupMenuNoFn();
-      NewMenu(0x3f1, 0, -1);
+      NewMenuBatte(0x3f1, 0, -1);
     }
   } else if (menu->cancel_pressed != 0) {
     BackupMenu();
@@ -1452,7 +1452,7 @@ void MenuUpdateSaving(MENU *menu) {
     } else if (g_saveUnk00ad7414 != 0 && g_saveSlotPrev != -1) {
       BackupMenuNoFn();
       BackupMenuNoFn();
-      NewMenu(0x3f2, 1, -1);
+      NewMenuBatte(0x3f2, 1, -1);
     } else {
       BackupMenuNoFn();
       BackupMenu();
@@ -1478,12 +1478,12 @@ void FUN_006c0c20(MENU *menu) {
     if (menu->selected_row == 0) {
       g_unk00ad7368 = menu->selected_column - menu->first_column;
       if (g_unk00ad33f0[g_unk00ad7368] != 0) {
-        NewMenu(0x3f5, 1, -1);
+        NewMenuBatte(0x3f5, 1, -1);
       } else {
         MenuSFX = g_Unk0099e39c;
       }
     } else if (menu->selected_row == menu->last_row) {
-      NewMenu(0x3f9, 1, -1);
+      NewMenuBatte(0x3f9, 1, -1);
     }
   }
 }
@@ -1502,7 +1502,7 @@ void MenuUpdateLoadConfirm(MENU *menu) {
       memcard_loadfailed = 0;
       memcard_loadcorrupt = 0;
       BackupMenuNoFn();
-      NewMenu(0x3f6, 0, -1);
+      NewMenuBatte(0x3f6, 0, -1);
     }
   } else if (menu->cancel_pressed != 0) {
     MenuSFX = g_Unk0099e394;
@@ -1535,7 +1535,7 @@ void MenuUpdateLoading(MENU *menu) {
       if (g_saveUnk00ad7414 != 0 && g_saveSlotPrev != -1) {
         BackupMenuNoFn();
         BackupMenuNoFn();
-        NewMenu(0x3f2, 1, -1);
+        NewMenuBatte(0x3f2, 1, -1);
         return;
       }
       BackupMenuNoFn();
@@ -1587,23 +1587,23 @@ void FUN_006c0e90(MENU *menu) {
       if ((i32)MenuInfo[((MENU *)&GameMenu[GameMenuLevel - 1])->menu].data[0] ==
           0x3e8) {
         BackupMenuNoFn();
-        NewMenu(0x3f8, 1, -1);
+        NewMenuBatte(0x3f8, 1, -1);
       } else if ((i32)MenuInfo[((MENU *)&GameMenu[GameMenuLevel - 1])->menu]
                      .data[0] == 0x3f4) {
         BackupMenuNoFn();
-        NewMenu(0x3f9, 1, -1);
+        NewMenuBatte(0x3f9, 1, -1);
       } else {
         BackupMenu();
       }
     } else {
       MenuSFX = g_Unk0099e394;
       BackupMenuNoFn();
-      NewMenu(0x3ee, 1, -1);
+      NewMenuBatte(0x3ee, 1, -1);
     }
   } else if (menu->cancel_pressed != 0) {
     MenuSFX = g_Unk0099e394;
     BackupMenuNoFn();
-    NewMenu(0x3ee, 1, -1);
+    NewMenuBatte(0x3ee, 1, -1);
   }
 }
 
