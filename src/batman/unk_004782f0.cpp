@@ -418,7 +418,7 @@ extern f32 g_unk0093d7a0;
 // GLOBAL: LEGOBATMAN 0x0093d7a4
 extern f32 g_unk0093d7a4;
 // GLOBAL: LEGOBATMAN 0x0093d7a8
-extern f32 g_unk0093d7a8;
+static f32 g_unk0093d7a8 = 1.0f;
 // GLOBAL: LEGOBATMAN 0x009c620c
 extern f32 g_unk009c620c;
 // GLOBAL: LEGOBATMAN 0x008510b8
@@ -1163,7 +1163,7 @@ void MiniKit_Update(Unk47e300State *stage, void *pkt, f32 dt) {
   }
 }
 
-// STUB: LEGOBATMAN 0x0047ae20
+// FUNCTION: LEGOBATMAN 0x0047ae20
 void FUN_0047ae20(Unk47e300State *ctx, Unk47e300Player *player, f32 x) {
   f32 b = 1.0f;
   f32 a = 1.0f;
@@ -1185,18 +1185,18 @@ void FUN_0047ae20(Unk47e300State *ctx, Unk47e300Player *player, f32 x) {
   case 1:
     a = ctx->time / ctx->duration;
     b = a;
-    b = (f32)(1.0 - (NuSinApprox(0x4000 - (i32)(a * -32768.0)) + 1.0) * 0.5);
-    d = b;
+    a = (f32)(1.0 - (NuSinApprox(0x4000 - (i32)(a * -32768.0)) + 1.0) * 0.5);
+    c = a;
     {
       f32 s = NuSinApprox(0x4000 -
                           (i32)(NuFdiv(ctx->time, ctx->duration) * -32768.0));
       g_unk0093d7a8 =
           (f32)(1.0 + (1.0 - (1.0 - (s + 1.0) * 0.5)) * g_unk0093d7a0);
     }
-    if (player->fa0 > 0) {
-      idx = g_unk00ad1274;
-    } else {
+    if (player->fa0 <= 0) {
       idx = g_unk009c59cc[player->chr->index * 12 + 0x77dd];
+    } else {
+      idx = g_unk00ad1274;
     }
     if (idx < 0) {
       idx = 0;
@@ -1207,44 +1207,42 @@ void FUN_0047ae20(Unk47e300State *ctx, Unk47e300Player *player, f32 x) {
     b = 1.0f;
     c = 1.0f;
     {
-      f32 lim = ctx->duration - 0.25;
-      if (ctx->time > lim) {
-        g_unk0093d7a8 = g_unk00858948;
-      } else {
+      if (ctx->time < ctx->duration - 0.25) {
         g_unk0093d7a8 =
             (f32)(NuSinApprox(
-                      (i32)(NuFdiv(ctx->time, lim) * 16384.0 + 49152.0) +
+                      (i32)(NuFdiv(ctx->time, ctx->duration - 0.25) * 16384.0 +
+                            49152.0) +
                       0x4000) *
                   (f64)0.333f);
+      } else {
+        g_unk0093d7a8 = g_unk00858948;
       }
     }
-    if (player->fa0 > 0) {
-      idx = g_unk00ad1274;
-    } else {
+    if (player->fa0 <= 0) {
       idx = g_unk009c59cc[player->chr->index * 12 + 0x77dd];
+    } else {
+      idx = g_unk00ad1274;
     }
     if (idx < 0) {
       idx = 0;
     }
     break;
   case 3:
+    c = 1.0f;
     a = 1.0f;
     b = 1.0f;
-    c = 1.0f;
     {
-      f32 g = g_unk00966b48;
-      f32 lim = ctx->duration - g;
-      f32 r = 0.0f;
-      if (ctx->time > lim) {
-        r = (ctx->time - lim) / g;
+      if (ctx->time > ctx->duration - g_unk00966b48) {
+        d = (ctx->time - (ctx->duration - g_unk00966b48)) / g_unk00966b48;
+      } else {
+        d = 0.0f;
       }
-      d = r;
       g_unk0093d7a8 = 1.0f;
     }
-    if (player->fa0 > 0) {
-      idx = g_unk00ad1274;
-    } else {
+    if (player->fa0 <= 0) {
       idx = g_unk009c59cc[player->chr->index * 12 + 0x77dd];
+    } else {
+      idx = g_unk00ad1274;
     }
     idx = idx + 1;
     if (idx < 0) {
@@ -1253,18 +1251,19 @@ void FUN_0047ae20(Unk47e300State *ctx, Unk47e300Player *player, f32 x) {
     {
       f32 s = NuSinApprox(0x4000 - (i32)(d * -32768.0));
       s = NuFabs(s);
-      d = (f32)(1.0 + (1.0 - s) * 0.25);
+      d = (f32)(1.0 + (f32)(1.0 - s) * 0.25);
     }
     break;
   case 4: {
     i32 t = g_unk00ad1274;
-    f32 q = ctx->time / (ctx->duration * 0.5) - 1.0;
+    b = 1.0f;
+    f32 q = (f32)(ctx->time / (ctx->duration * 0.5)) - 1.0;
     a = NuFabs(q);
     c = 1.0f;
-    if (player->fa0 > 0) {
-      idx = t;
-    } else {
+    if (player->fa0 <= 0) {
       idx = g_unk009c59cc[player->chr->index * 12 + 0x77dd];
+    } else {
+      idx = t;
     }
     if (t == 0) {
       g_unk0093d7a8 = 1.0f;
@@ -1279,13 +1278,13 @@ void FUN_0047ae20(Unk47e300State *ctx, Unk47e300Player *player, f32 x) {
     a = 1.0f;
     c = 1.0f;
     {
-      f32 r = ctx->time / ctx->duration;
-      b = 1.0f - r;
+      f64 r = ctx->time / ctx->duration;
+      b = (f32)(1.0f - r);
       g_unk0093d7a8 = 1.0f;
-      if (player->fa0 > 0) {
-        idx = g_unk00ad1274;
-      } else {
+      if (player->fa0 <= 0) {
         idx = g_unk009c59cc[player->chr->index * 12 + 0x77dd];
+      } else {
+        idx = g_unk00ad1274;
       }
       if (ctx->time < ctx->duration) {
         f32 y = g_unk0094380c + (g_unk00943808 - g_unk0094380c) *
