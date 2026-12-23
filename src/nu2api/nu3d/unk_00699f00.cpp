@@ -26,6 +26,12 @@ struct Unk_0069a240 {
   u32 FUN_0069a280();
   u32 FUN_0069a2a0();
   u32 FUN_0069a360();
+  u32 FUN_0069a380();
+  u32 FUN_0069a3a0();
+  u32 FUN_0069a3c0();
+  u32 FUN_0069a440();
+  u32 FUN_0069a4a0();
+  u32 FUN_0069a4c0();
   char *p;
   char pad[0xc];
   u8 flag;
@@ -298,6 +304,34 @@ u32 Unk_0069a350::FUN_0069a350() { return f15 != 0; }
 // FUNCTION: LEGOBATMAN 0x0069a360
 u32 Unk_0069a240::FUN_0069a360() { return ~(*(u32 *)(p + 0x1bc) >> 8) & 1; }
 
+// FUNCTION: LEGOBATMAN 0x0069a380
+u32 Unk_0069a240::FUN_0069a380() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1b8) >> 18) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a3a0
+u32 Unk_0069a240::FUN_0069a3a0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1b8) >> 30) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a3c0
+u32 Unk_0069a240::FUN_0069a3c0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1b8) >> 9) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a440
+u32 Unk_0069a240::FUN_0069a440() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1bc) >> 17) & 1;
+}
+
 class PC_SHADER_MATERIAL_FILTER {
 public:
   u32 HasUnfilteredLayerFlag22() const;
@@ -310,6 +344,20 @@ public:
 // FUNCTION: LEGOBATMAN 0x0069a460
 u32 PC_SHADER_MATERIAL_FILTER::HasUnfilteredLayerFlag22() const {
   return (*(u32 *)(descriptor + 0x1b8) >> 22) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a4a0
+u32 Unk_0069a240::FUN_0069a4a0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1b8) >> 28) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a4c0
+u32 Unk_0069a240::FUN_0069a4c0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1bc) >> 7) & 1;
 }
 
 // name is a pairing hint (saga-pc-guess): verify
