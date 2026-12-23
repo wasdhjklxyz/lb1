@@ -2595,6 +2595,129 @@ i32 SockSysCamera(SOCKSYS *sock_sys, NUVEC *fallback_camera_position,
   return 1;
 }
 
+struct SockCameraResult { // size 0x64
+  SOCKPOSITION socket;    // 0x00
+  NUVEC position;         // 0x38
+  NUVEC target;           // 0x44
+  f32 blend;              // 0x50
+  f32 position_seek;      // 0x54
+  f32 angle_seek;         // 0x58
+  f32 shake;              // 0x5c
+  f32 separation;         // 0x60
+};
+
+// GLOBAL: LEGOBATMAN 0x009693f4
+extern i32 LastSingleSockWeWereIn;
+
+// from saga-pc nu2api/socksysall.c
+// FUNCTION: LEGOBATMAN 0x006839d0
+i32 SockSysCameraWithOverlapBlend(
+    SOCKSYS *sock_sys, NUVEC *fallback_camera_position, i32 socket_changed,
+    NUVEC *player_camera_positions, NUVEC *player_positions, i32 player_count,
+    SOCKPOSITION *camera_socket_position, NUVEC *camera_position,
+    NUVEC *camera_target, f32 *overlap_blend, f32 *position_seek,
+    f32 *angle_seek, f32 *camera_shake, f32 *separation_scale) {
+  f32 blend;
+  SockCameraResult *from;
+  SockCameraResult *to;
+  i32 i;
+  i32 j;
+  i32 found_first = 0;
+  i32 found_second = 0;
+
+  ComplexSockPosition(sock_sys, player_camera_positions,
+                      camera_socket_position->sock_index,
+                      camera_socket_position->segment, camera_socket_position);
+  if (TempSPosCount > 1) {
+    i32 first_index = TempSPosList[0].sock_index;
+    i32 second_index = TempSPosList[1].sock_index;
+    SOCK *first_sock = &sock_sys->socks[first_index];
+    SOCK *second_sock = &sock_sys->socks[second_index];
+    i32 reverse;
+    f32 distances[2];
+    SockCameraResult first;
+    SockCameraResult second;
+
+    first.socket = second.socket = *camera_socket_position;
+    for (i = 0; i < first_sock->blend_count; ++i) {
+      if (first_sock->blend_entries[i].value == TempSPosList[1].sock_index) {
+        distances[0] = CalculateDistanceToSpecificSideOrEnd(
+            (u8)first_sock->blend_entries[i].edge, player_camera_positions,
+            TempSPosList, 0, sock_sys);
+        found_first = 1;
+      }
+    }
+    for (j = 0; j < second_sock->blend_count; ++j) {
+      if (second_sock->blend_entries[j].value == TempSPosList[0].sock_index) {
+        distances[1] = CalculateDistanceToSpecificSideOrEnd(
+            (u8)second_sock->blend_entries[j].edge, player_camera_positions,
+            &TempSPosList[1], 0, sock_sys);
+        found_second = 1;
+      }
+    }
+    if (found_first && found_second) {
+      Unk_00681380((Unk681ca0Sock **)sock_sys, first_index);
+      SockSysCamera(sock_sys, fallback_camera_position, socket_changed,
+                    player_camera_positions, player_positions, player_count,
+                    &first.socket, &first.position, &first.target, &first.blend,
+                    &first.position_seek, &first.angle_seek, &first.shake,
+                    &first.separation);
+      FUN_006814b0((Unk681ca0Sock **)sock_sys);
+      Unk_00681380((Unk681ca0Sock **)sock_sys, second_index);
+      SockSysCamera(sock_sys, fallback_camera_position, socket_changed,
+                    player_camera_positions, player_positions, player_count,
+                    &second.socket, &second.position, &second.target,
+                    &second.blend, &second.position_seek, &second.angle_seek,
+                    &second.shake, &second.separation);
+      FUN_006814b0((Unk681ca0Sock **)sock_sys);
+      reverse = LastSingleSockWeWereIn != first_index;
+      blend = distances[reverse] / (distances[1] + distances[0]);
+      if (blend < 0.5f) {
+        blend = (blend * blend) * 2.0f;
+      } else {
+        blend = 1.0f - blend;
+        blend = 1.0f - (blend * blend) * 2.0f;
+      }
+      if (reverse == 0) {
+        from = &second;
+        to = &first;
+      } else {
+        from = &first;
+        to = &second;
+      }
+      camera_position->x =
+          (to->position.x - from->position.x) * blend + from->position.x;
+      camera_position->y =
+          (to->position.y - from->position.y) * blend + from->position.y;
+      camera_position->z =
+          (to->position.z - from->position.z) * blend + from->position.z;
+      camera_target->x =
+          (to->target.x - from->target.x) * blend + from->target.x;
+      camera_target->y =
+          (to->target.y - from->target.y) * blend + from->target.y;
+      camera_target->z =
+          (to->target.z - from->target.z) * blend + from->target.z;
+      *overlap_blend = (to->blend - from->blend) * blend + from->blend;
+      *position_seek = (to->position_seek - from->position_seek) * blend +
+                       from->position_seek;
+      *angle_seek =
+          (to->angle_seek - from->angle_seek) * blend + from->angle_seek;
+      *camera_shake = (to->shake - from->shake) * blend + from->shake;
+      if (separation_scale) {
+        *separation_scale =
+            (to->separation - from->separation) * blend + from->separation;
+      }
+      return 1;
+    }
+  }
+  LastSingleSockWeWereIn = TempSPosCount > 0 ? TempSPosList[0].sock_index : -1;
+  return SockSysCamera(sock_sys, fallback_camera_position, socket_changed,
+                       player_camera_positions, player_positions, player_count,
+                       camera_socket_position, camera_position, camera_target,
+                       overlap_blend, position_seek, angle_seek, camera_shake,
+                       separation_scale);
+}
+
 // FUNCTION: LEGOBATMAN 0x00683f50
 void Unk_00683f50(void) {}
 
