@@ -1382,7 +1382,7 @@ struct Unk5f0720 {
   u8 flag;
 };
 
-// STUB: LEGOBATMAN 0x005f0720
+// FUNCTION: LEGOBATMAN 0x005f0720
 void FUN_005f0720(Unk5f0720 *o, f32 dt) {
   nuvec_s p;
   p.x = o->pos.x;
@@ -1391,17 +1391,19 @@ void FUN_005f0720(Unk5f0720 *o, f32 dt) {
   nuvec_s v;
   nuvec_s n;
   u16 a;
+  u16 b;
   if (o->flag) {
     n.x = -o->vel.x;
     n.y = -o->vel.y;
     n.z = -o->vel.z;
     a = NuAtan2D(n.x, n.z);
     NuVecRotateY(&v, &n, -(i32)a);
+    b = (u16)(NuAtan2D(-v.y, v.z) + 0x4000);
   } else {
     a = NuAtan2D(o->vel.x, o->vel.z);
     NuVecRotateY(&v, &o->vel, -(i32)a);
+    b = (u16)(NuAtan2D(-v.y, v.z) + 0x4000);
   }
-  u16 b = (u16)(NuAtan2D(-v.y, v.z) + 0x4000);
   NuMtxSetRotationX((numtx_s *)o, b);
   NuMtxRotateY((numtx_s *)o, a);
   o->ang += (u16)(i32)(FRAMETIME * 131072.0);
@@ -2599,18 +2601,17 @@ void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 i32 PlayerItems_DontPickUpItemType(void *obj, void *type);
 
-// STUB: LEGOBATMAN 0x005f2270
-u8 *FUN_005f2270(u8 *obj, u8 *only) {
-  nuvec_s rot;
+// FUNCTION: LEGOBATMAN 0x005f2270
+static u8 *FUN_005f2270(u8 *obj, u8 *only) {
   nuvec_s diff;
+  nuvec_s rot;
   NuVecRotateY(&rot, &v001, *(u16 *)(obj + 0x5a));
   u8 *p = Part;
-  u8 *sel = only;
   u8 *result = NULL;
   f32 best = g_unk00851344;
   for (i32 i = 0; i < MAXPARTS; i++, p += 0x250) {
-    if (sel != NULL) {
-      p = sel;
+    if (only != NULL) {
+      p = only;
       i = MAXPARTS;
     }
     if ((*(u32 *)(p + 0x148) & 1) && (*(u32 *)(p + 0x148) & 2) &&
@@ -2624,7 +2625,7 @@ u8 *FUN_005f2270(u8 *obj, u8 *only) {
             NuVecDistSqr((nuvec_s *)(p + 0x30), (nuvec_s *)(obj + 0x80), &diff);
         if (dist < best) {
           f32 r = *(f32 *)(obj + 0x1dc) + *(f32 *)(p + 0xe0) + 0.25;
-          if (r * r > dist && rot.z * diff.z + rot.x * diff.x > 0.0) {
+          if (r * r > dist && diff.x * rot.x + diff.z * rot.z > 0.0) {
             best = dist;
             result = p;
           }
@@ -3787,63 +3788,63 @@ int PlayerItems_CanAddItem_005f3e70(GameObject_s *obj, Unk5f3e70Type *type,
   return result;
 }
 
+struct Unk5f3f00Bits {
+  u32 lo : 25;
+  u32 b25 : 1;
+};
+
 // STUB: LEGOBATMAN 0x005f3f00
 u8 *Unk_005f3f00(u8 *obj, u8 *item, i32 c, i32 b) {
-  bool held = c != 0;
-  if (obj == 0 || item == 0)
-    return 0;
-  if (g_playeritem_962148 > 0.0f &&
-      ((*(u64 *)(*(u8 **)(item + 8) + 0x30)) & 1) != 0 &&
-      (item[0x25] & 1) == 0 && item[0x24] == 0)
-    return 0;
-  if (Unk_005edb40((Unk5edb40Item *)item) != 0)
-    return 0;
-  FUN_005f3bf0(obj);
-  item[0x27] |= 2;
-  if (*(i16 *)(*(u8 **)(item + 8) + 0x5c) == -1)
-    return 0;
-  FUN_005f3bf0(obj);
-  if (item[0x26] == 2) {
-    *(f32 *)(item + 0x18) = *(f32 *)(*(u8 **)(item + 8) + 0x38);
-  } else {
-    if (PlayerItems_CanAddItem_005f3e70((GameObject_s *)obj,
-                                        *(Unk5f3e70Type **)(item + 8),
-                                        (PLAYERITEM_s *)item) != 0) {
-      i16 sfx;
-      if (b != 0) {
-        FUN_005f3420(obj, item, 3);
-        obj[0x9db] = g_unk00960550;
-        obj[0x9d9] = 5;
-        *(u8 **)(obj + 0x9bc) = item;
-        obj[0x9e1] = (u8)c;
-        u16 anim = *(u16 *)(*(u8 **)(item + 8) + 0xd2);
-        if (anim != 0xffff)
-          *(u16 *)(obj + 0x9d0) = anim;
-        else
-          *(i16 *)(obj + 0x9d0) = g_unk00961aa8;
-        f32 d = AnimDuration(*(i16 *)(obj + 0x15b0), *(i16 *)(obj + 0x9d0),
-                             0.0f, 0.0f, 1);
-        *(f32 *)(obj + 0x98c) = d;
-        if (d <= 0.0f)
-          *(f32 *)(obj + 0x98c) = 0.5f;
-        sfx = *(i16 *)(*(u8 **)(item + 8) + 0xf2);
-        if (sfx != -1)
-          GameAudio_PlaySfxById(sfx, (nuvec_s *)(obj + 0x80), 0, 0);
-      } else {
-        FUN_005f3420(obj, item, 2);
-        u8 *type = *(u8 **)(item + 8);
-        *(u8 **)(item + 0x14) = type + 0x5c;
-        *(f32 *)(item + 0x18) = *(f32 *)(type + 0x38);
-        sfx = *(i16 *)(type + 0xf2);
-        if (sfx != -1)
-          GameAudio_PlaySfxById(sfx, (nuvec_s *)(obj + 0x80), 0, 0);
+  if (obj != 0 && item != 0 &&
+      !(g_playeritem_962148 > 0.0f &&
+        ((*(u64 *)(*(u8 **)(item + 8) + 0x30)) & 1) != 0 &&
+        (item[0x25] & 1) == 0 && item[0x24] == 0) &&
+      Unk_005edb40((Unk5edb40Item *)item) == 0) {
+    FUN_005f3bf0(obj);
+    ((Unk5f3f00Bits *)(item + 0x24))->b25 = 1;
+    if (*(i16 *)(*(u8 **)(item + 8) + 0x5c) != -1) {
+      FUN_005f3bf0(obj);
+      if (item[0x26] == 2) {
+        *(f32 *)(item + 0x18) = *(f32 *)(*(u8 **)(item + 8) + 0x38);
+      } else if (PlayerItems_CanAddItem_005f3e70((GameObject_s *)obj,
+                                                 *(Unk5f3e70Type **)(item + 8),
+                                                 (PLAYERITEM_s *)item) != 0) {
+        i16 sfx;
+        if (b != 0) {
+          FUN_005f3420(obj, item, 3);
+          obj[0x9db] = g_unk00960550;
+          obj[0x9d9] = 5;
+          *(u8 **)(obj + 0x9bc) = item;
+          obj[0x9e1] = (u8)c;
+          u16 anim = *(u16 *)(*(u8 **)(item + 8) + 0xd2);
+          if (anim != 0xffff)
+            *(u16 *)(obj + 0x9d0) = anim;
+          else
+            *(i16 *)(obj + 0x9d0) = g_unk00961aa8;
+          f32 d = AnimDuration(*(i16 *)(obj + 0x15b0), *(i16 *)(obj + 0x9d0),
+                               0.0f, 0.0f, 1);
+          *(f32 *)(obj + 0x98c) = d;
+          if (d <= 0.0f)
+            *(f32 *)(obj + 0x98c) = 0.5f;
+          sfx = *(i16 *)(*(u8 **)(item + 8) + 0xf2);
+          if (sfx != -1)
+            GameAudio_PlaySfxById(sfx, (nuvec_s *)(obj + 0x80), 0, 0);
+        } else {
+          FUN_005f3420(obj, item, 2);
+          u8 *type = *(u8 **)(item + 8);
+          *(u8 **)(item + 0x14) = type + 0x5c;
+          *(f32 *)(item + 0x18) = *(f32 *)(type + 0x38);
+          sfx = *(i16 *)(type + 0xf2);
+          if (sfx != -1)
+            GameAudio_PlaySfxById(sfx, (nuvec_s *)(obj + 0x80), 0, 0);
+        }
+      }
+      if (item[0x26] == 2) {
+        if (c != 0)
+          *(u8 **)(obj + 0xb20) = item;
+        return item;
       }
     }
-  }
-  if (item[0x26] == 2) {
-    if (held)
-      *(u8 **)(obj + 0xb20) = item;
-    return item;
   }
   return 0;
 }
@@ -4320,6 +4321,12 @@ static void FUN_005f4730(Unk5f4730Obj *o) {
         o->b9db = -1;
     }
   }
+}
+
+// Keeps FUN_005f2270 alive and static until its caller (0x005f56d0) is in
+// this file.
+u8 *Unk_InlineUser_005f2270(u8 *obj, u8 *only) {
+  return FUN_005f2270(obj, only);
 }
 
 // Keeps FUN_005f4730 alive and static until its caller (0x005f56d0) is in
