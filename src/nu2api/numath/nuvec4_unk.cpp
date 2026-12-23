@@ -434,6 +434,16 @@ struct Unk_00692ad0_s {
   u8 data[4];    // 0x8
 };
 
+// FUNCTION: LEGOBATMAN 0x00692ab0
+static __declspec(noinline) void Unk_00692ab0(Unk_00692ad0_s *p) {
+  p->ref_count++;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692ac0
+static __declspec(noinline) void Unk_00692ac0(Unk_00692ad0_s *p) {
+  p->ref_count--;
+}
+
 // FUNCTION: LEGOBATMAN 0x00692ad0
 static __declspec(noinline) i32 Unk_00692ad0(Unk_00692ad0_s *p) {
   return p->ref_count;
@@ -458,6 +468,16 @@ void Unk_00692b00(void) {}
 // FUNCTION: LEGOBATMAN 0x00692b10
 void Unk_00692b10(void) {}
 
+// FUNCTION: LEGOBATMAN 0x00692b20
+static __declspec(noinline) void Unk_00692b20(Unk_00692ad0_s *p) {
+  p->ref_count++;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692b30
+static __declspec(noinline) void Unk_00692b30(Unk_00692ad0_s *p) {
+  p->ref_count--;
+}
+
 // FUNCTION: LEGOBATMAN 0x00692b40
 static __declspec(noinline) i32 Unk_00692b40(Unk_00692ad0_s *p) {
   return p->ref_count;
@@ -478,6 +498,16 @@ i32 Unk_00692b60_s::Get() { return value >= 0; }
 
 // FUNCTION: LEGOBATMAN 0x00692b90
 void Unk_00692b90(void) {}
+
+// FUNCTION: LEGOBATMAN 0x00692ba0
+static __declspec(noinline) void Unk_00692ba0(Unk_00692ad0_s *p) {
+  p->ref_count++;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692bb0
+static __declspec(noinline) void Unk_00692bb0(Unk_00692ad0_s *p) {
+  p->ref_count--;
+}
 
 // FUNCTION: LEGOBATMAN 0x00692bc0
 static __declspec(noinline) u8 *Unk_00692bc0(Unk_00692ad0_s *p) {
@@ -506,6 +536,12 @@ void Unk_InlineUser_00692ad0(Unk_00692ad0_s **p, i32 *v, u8 **d) {
   d[1] = Unk_00692b50(p[3]);
   d[2] = Unk_00692bc0(p[4]);
   v[2] = Unk_00692bd0(p[5]);
+  Unk_00692ab0(p[6]);
+  Unk_00692ac0(p[7]);
+  Unk_00692b20(p[8]);
+  Unk_00692b30(p[9]);
+  Unk_00692ba0(p[10]);
+  Unk_00692bb0(p[11]);
 }
 
 // FUNCTION: LEGOBATMAN 0x00692c00
@@ -570,6 +606,19 @@ struct Unk_00692c50_s {
   i32 value; // 0x4
   i32 Get();
 };
+
+struct NuShaderObject {
+  i32 marker;    // 0x0
+  i32 ref_count; // 0x4
+  void IncRefCount();
+  void DecRefCount();
+};
+
+// FUNCTION: LEGOBATMAN 0x00692c30
+void NuShaderObject::IncRefCount() { ref_count++; }
+
+// FUNCTION: LEGOBATMAN 0x00692c40
+void NuShaderObject::DecRefCount() { ref_count--; }
 
 // FUNCTION: LEGOBATMAN 0x00692c50
 i32 Unk_00692c50_s::Get() { return value; }
@@ -769,6 +818,9 @@ void FUN_00692d70(i32 a, i32 b, i32 c, i32 d) {
   ((Unk00695920Obj *)g_unk00ad3c1c)->FUN_00695920(a, b, c, d);
 }
 
+// FUNCTION: LEGOBATMAN 0x00692d90
+char *FUN_00692d90(void) { return g_unk00ad3c1c; }
+
 // FUNCTION: LEGOBATMAN 0x006930b0
 char *Unk_006930b0(u32 index) {
   if (index <= 1000) {
@@ -889,6 +941,10 @@ bool PC_SHADER_MATERIAL_FILTER::HasVertexSkinAlt() {
 }
 
 extern i32 g_unk009d10c4;
+
+// FUNCTION: LEGOBATMAN 0x00693330
+i32 FUN_00693330(void) { return g_unk009d10c4; }
+
 struct Unk693340Desc {
   char pad0[0x13c];
   u32 vf;
