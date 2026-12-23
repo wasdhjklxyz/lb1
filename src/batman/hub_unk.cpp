@@ -2841,7 +2841,7 @@ void FUN_0061f8f0(i32 id, IconDrawName *name, f32 x, f32 y, f32 z, f32 scale,
 i32 DrawPlayerIconPrompts(i32 a, i32 b, f32 c, i32 d, i32 e, i32 f, i32 g,
                           i32 h, i32 i, f32 j, i32 k, i32 l, i32 m, i32 n);
 
-// STUB: LEGOBATMAN 0x00499250
+// FUNCTION: LEGOBATMAN 0x00499250
 void Unk_00499250(void) {
   if (MenuStopDraw != 0) {
     return;
@@ -2883,7 +2883,8 @@ void Unk_00499250(void) {
   } else {
     f32 y = (f32)(0.0 - (g_unk00acb6c8->inner->count - 1) *
                             -0.20000000298023224 * 0.5);
-    for (i32 i = 0; i < g_unk00acb6c8->inner->count; i++) {
+    for (i32 i = 0; i < g_unk00acb6c8->inner->count;
+         i++, y = (f32)(y - 0.20000000298023224)) {
       i32 red;
       i32 green;
       i32 blue;
@@ -2911,26 +2912,27 @@ void Unk_00499250(void) {
         blue = MENUENTRYB;
       }
       i32 a = g_unk00acb6c8->inner->areas[i];
-      HubFreeArea *areas = (HubFreeArea *)ADataList;
-      i32 id = *(i16 *)(areas[a].pad0 + 0x78);
-      char *text =
-          (id != -1 && TTab[id] != 0) ? TTab[id] : (char *)areas[a].pad0 + 0x40;
+      i32 id = *(i16 *)(((HubFreeArea *)ADataList)[a].pad0 + 0x78);
+      char *text = (id != -1 && TTab[id] != 0)
+                       ? TTab[id]
+                       : (char *)((HubFreeArea *)ADataList)[a].pad0 + 0x40;
       i32 opacity = *(u8 *)(g_unk009c59cc + a * 12 + 0x77da) != 0 ? 0x80 : 0x20;
       SmartTextEx(text, 0.0f, y, 1.0f, 0.7f, 0.7f, 0.7f, 0, red, green, blue,
                   1.7f, 1, NULL, 0, (i32)(f32)opacity);
-      y = (f32)(y - 0.20000000298023224);
     }
   }
-  f32 a0 = HubMissionActive0 != 0 ? 1.0f : g_unk009437e8;
+  f64 d0 = HubMissionActive0 != 0 ? 1.0f : g_unk009437e8;
+  f32 a = (f32)d0;
   FUN_0061f8f0(
       PlayerID[0],
       Player[0] != 0 ? *(IconDrawName **)((u8 *)Player[0] + 0x1144) : 0,
-      -g_unk00943814, STATSPOSY, 0.0f, g_unk00943810, 0x85, a0, a0, 1, 0);
-  f32 a1 = HubMissionActive1 != 0 ? 1.0f : g_unk009437e8;
-  FUN_0061f8f0(
-      PlayerID[1],
-      Player[1] != 0 ? *(IconDrawName **)((u8 *)Player[1] + 0x1144) : 0,
-      g_unk00943814, STATSPOSY, 0.0f, g_unk00943810, 0x84, a1, a1, 1, 0);
+      -g_unk00943814, STATSPOSY, 0.0f, g_unk00943810, 0x85, a, a, 1, 0);
+  f64 d1 = HubMissionActive1 != 0 ? 1.0f : g_unk009437e8;
+  a = (f32)d1;
+  FUN_0061f8f0(PlayerID[1],
+               Player[1] != 0 ? *(IconDrawName **)((u8 *)Player[1] + 0x1144)
+                              : 0,
+               g_unk00943814, STATSPOSY, 0.0f, g_unk00943810, 0x84, a, a, 1, 0);
   DrawPlayerIconPrompts(HubMissionActive0, g_unk009cd8bc, 1.0f, -1,
                         g_unk009cd8c0, -1, g_unk009cda70, HubMissionActive1,
                         g_unk009cd8bc, 1.0f, -1, g_unk009cd8c0, -1,
@@ -6572,7 +6574,7 @@ void HubUpdateSelectMode(void) {
               FUN_00640aa0(collection, 0, 0, ids, &first, &second, 0);
           if (count == 1) {
             g_unk009c90ac = count;
-            HubFreePlayModel[1] = HubFreePlayModel[0] = ids[0];
+            HubFreePlayModel[0] = HubFreePlayModel[1] = ids[0];
             break;
           }
           g_unk009c96ac = 0;
