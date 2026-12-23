@@ -102,6 +102,9 @@ the diff shows. Right: what the source was. All seen on the address given.
   mask expression (0x005cc3e0).
 
 ## loads
+- [confirmed] **The buffer end loaded before the start pointer is copied to its register**:
+  `VARIPTR *cursor = &buffer_cursor; VARIPTR *limit = &buffer_end;`, then
+  `room = limit->addr - cursor->addr` and `data = cursor->void_ptr` (0x007a3550).
 
 - [confirmed] **Two `add esp` in straight-line code**: an `if`/`else` whose arms make the same call; the
   branch left no code (0x006ec180). See "Argument pops" in
