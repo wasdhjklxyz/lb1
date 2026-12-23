@@ -2455,6 +2455,16 @@ i32 ParticlesPerFrame(f32 particles_per_frame, f32 frame_time);
 i32 AddGameDebrisMom(void *system, i32 type, nuvec_s *position, i32 count,
                      nuvec_s *momentum);
 
+struct APIDEBRISSYS_s;
+i32 AddGameDebris(APIDEBRISSYS_s *system, i32 type, nuvec_s *position);
+void FUN_00436ad0(char *obj, i32 mode);
+void NewRumbleAllPlayers(float strength, float duration, i32 frames, i32);
+
+// GLOBAL: LEGOBATMAN 0x0095f624
+extern GAMECAMERA_s *GameCam;
+void GameCam_Judder(GAMECAMERA_s *camera, f32 amount, i32 axis,
+                    nuvec_s *source);
+
 // FUNCTION: LEGOBATMAN 0x0045ef10
 void GuidedMissile_Move(Unk0045ef10Part *part, f32 time) {
   nuvec_s position;
@@ -2507,6 +2517,17 @@ void GuidedMissile_Move(Unk0045ef10Part *part, f32 time) {
                        &momentum);
     }
   }
+}
+
+// FUNCTION: LEGOBATMAN 0x0045f290
+void GuidedMissile_Kill(Unk0045ef10Part *part, i32 reason) {
+  AddGameDebris(*(APIDEBRISSYS_s **)((u8 *)WORLD + 0x138), 0x40,
+                &part->position);
+  AddGameDebris(*(APIDEBRISSYS_s **)((u8 *)WORLD + 0x138), 0x10,
+                &part->position);
+  GameCam_Judder(GameCam, 0.2f, 0, NULL);
+  FUN_00436ad0((char *)part, reason);
+  NewRumbleAllPlayers(0.7f, 0.1f, 0, 0);
 }
 
 // FUNCTION: LEGOBATMAN 0x0045f9e0
@@ -4044,6 +4065,97 @@ i32 Action_GetLocatorFromSet(AISYS_s *sys, AISCRIPTPROCESS_s *process,
     }
   }
   return 1;
+}
+
+// AILOCATOR view for Action_ProbeDroid.
+struct Unk0046c380Locator {
+  u8 pad0[0x10];
+  nuvec_s pos; // 0x10
+  u8 pad1c[0x20 - 0x1c];
+  AIPATHINFO path_info; // 0x20
+};
+
+// GLOBAL: LEGOBATMAN 0x00936040
+extern f32 g_unk00936040;
+
+struct CABLE_s {
+  GameObject_s *source; // 0x00
+  GameObject_s *target; // 0x04
+};
+
+f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+CABLE_s *CreateCable(GameObject_s *source, GameObject_s *target, i32 sfx,
+                     i32 flags);
+
+// FUNCTION: LEGOBATMAN 0x0046c380
+i32 Action_ProbeDroid(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
+                      AIPACKET_s *packet, char **params, i32 param_count,
+                      i32 first_time, f32 delta) {
+  GameObject_s *object;
+  GameObject_s *bomb;
+  GameObject_s *towing_player;
+  nuvec_s difference;
+  f32 distance;
+  char *engage_params[3];
+  if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL) {
+    return 1;
+  }
+  object = packet->pd0->obj;
+  if (player->cable157c != NULL && player->cable157c->target != NULL &&
+      (player->cable157c->target->p54->p24->flags144 & 8)) {
+    bomb = player->cable157c->target;
+    towing_player = player;
+  } else if (player2 != NULL && player2->cable157c != NULL &&
+             player2->cable157c->target != NULL &&
+             (player2->cable157c->target->p54->p24->flags144 & 8)) {
+    bomb = player2->cable157c->target;
+    towing_player = player2;
+  } else {
+    bomb = NULL;
+    towing_player = NULL;
+  }
+  if (bomb != NULL && towing_player != NULL) {
+    if (object->cable157c != NULL && object->cable157c->target != bomb) {
+      object->cable157c->source = NULL;
+      object->cable157c = NULL;
+    }
+    if (object->cable157c == NULL) {
+      distance = NuVecXZDistSqr(&object->v80, &bomb->v80, &difference);
+      if (distance < (f64)g_unk00936040 * g_unk00936040 * 0.5) {
+        object->cable157c = CreateCable(object, bomb, 1, 0);
+      }
+    }
+    if (object->cable157c != NULL) {
+      Unk0046c380Locator *locator =
+          *(Unk0046c380Locator **)((u8 *)object + 0x338);
+      if (locator != NULL) {
+        AIMoveInstruction(packet, &locator->pos, 0.0f, &locator->path_info, 1,
+                          0.0f);
+      } else {
+        AIPACKET_s *towing_packet = (AIPACKET_s *)towing_player->process290;
+        AIMoveInstruction(packet, &towing_packet->last_path_position,
+                          towing_packet->mover_height,
+                          (AIPATHINFO *)&towing_packet->path_set, 2, 99.0f);
+      }
+    } else {
+      AIPACKET_s *bomb_packet = (AIPACKET_s *)bomb->process290;
+      AIMoveInstruction(packet, &bomb_packet->last_path_position,
+                        bomb_packet->mover_height,
+                        (AIPATHINFO *)&bomb_packet->path_set, 1, 0.0f);
+    }
+  } else {
+    if (object->cable157c != NULL) {
+      object->cable157c->source = NULL;
+      object->cable157c = NULL;
+    }
+    AIMoveInstruction(packet, NULL, 0.0f, NULL, 4, packet->movement_param);
+  }
+  engage_params[0] = "goalrange 10";
+  engage_params[1] = "firerange 15";
+  engage_params[2] = "fireinterval 1.5";
+  Action_EngageOpponent(sys, processor, packet, engage_params, 3, first_time,
+                        delta);
+  return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x0046c630
@@ -10945,6 +11057,81 @@ i32 Action_UseTriggerSet(AISYS_s *sys, AISCRIPTPROCESS_s *process,
     Action_HelpWithTriggers(sys, process, packet, args, argc, flags, time);
   }
   return 0;
+}
+
+// GIZPANEL view for Action_UsePanel.
+struct Unk0046a3c0Panel {
+  u8 pad0[0x50];
+  nuvec_s position; // 0x50
+  u8 pad5c[0x62 - 0x5c];
+  u8 flags62; // 0x62, bit 1: output (used)
+  u8 pad63;
+  nuvec_s floor_position; // 0x64
+};
+
+struct SwObj;
+struct SwOther;
+i32 Unk_ObjectWeirdTest(SwObj *obj, SwOther *other);
+// GLOBAL: LEGOBATMAN 0x0093e710
+extern i32 panel_gizmotype_id;
+
+// FUNCTION: LEGOBATMAN 0x0046a3c0
+i32 Action_UsePanel(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                    AIPACKET_s *packet, char **args, int argc, int flags,
+                    f32 time) {
+  GameObject_s *object;
+  Unk0046a3c0Panel *panel;
+  if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL) {
+    return 1;
+  }
+  object = packet->pd0->obj;
+  if (flags != 0) {
+    for (i32 i = 0; i < argc; i++) {
+      char *name = NuStrIStr(args[i], "name=");
+      if (name == NULL) {
+        continue;
+      }
+      GIZMO_s *gizmo = GizmoFindByName(g_unk00960894->gizmoSys2b0c,
+                                       panel_gizmotype_id, name + 5);
+      if (gizmo == NULL || gizmo->object == NULL) {
+        continue;
+      }
+      Unk0046a3c0Panel *found = (Unk0046a3c0Panel *)gizmo->object;
+      process->action_data_3 = found;
+      if (found->flags62 & 2) {
+        continue;
+      }
+      process->action_pos = found->floor_position;
+      f32 h = GameShadow(0, &process->action_pos, g_unk009ca98c, -1);
+      if (h != 2000000.0) {
+        process->action_pos.y = h;
+      }
+      AISysGetPathPos2(sys, &process->action_pos, &process->path_info,
+                       &process->action_pos, packet->path_set, 0xff);
+    }
+  }
+  panel = (Unk0046a3c0Panel *)process->action_data_3;
+  if (panel == NULL || (panel->flags62 & 2)) {
+    return 1;
+  }
+  AIMoveInstruction(packet, &process->action_pos, 0.0f, &process->path_info, 1,
+                    0.0f);
+  if (Unk_ObjectWeirdTest((SwObj *)object, (SwOther *)panel) == 0) {
+    if (FreePlay != 0) {
+      process->action_timer -= time;
+      if (process->action_timer < 0.0f) {
+        process->action_timer = 0.5f;
+        object->p112c->buttons8 |= g_unk0095f73c;
+      }
+    }
+  } else {
+    f32 distance = NuVecDistSqr(&packet->pos14c, &process->action_pos, NULL);
+    if (distance < ai_moveradius * ai_moveradius) {
+      packet->look_target = &panel->position;
+      object->p112c->buttons8 |= g_unk0095f730;
+    }
+  }
+  return object->b9db == 0xb && object->techno == (struct TECHNO_s *)panel;
 }
 
 // FUNCTION: LEGOBATMAN 0x0046a670
