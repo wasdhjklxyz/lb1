@@ -2723,6 +2723,17 @@ void Unk_006c6eb0(void) {
                   MenuA);
 }
 
+// GLOBAL: LEGOBATMAN 0x0099e440
+extern char *apitxt_GAMELOADED;
+
+// FUNCTION: LEGOBATMAN 0x006c6f30
+void Unk_006c6f30(void) {
+  f32 scale = MenuTextScale;
+  MenuSmartTextEx(apitxt_GAMELOADED, 0.0f, -0.4f, 1.0f, scale, scale, scale, 0,
+                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0,
+                  MenuA);
+}
+
 // GLOBAL: LEGOBATMAN 0x0099e450
 extern char *g_unk0099e450;
 
@@ -2731,6 +2742,17 @@ void Unk_006c70b0(void) {
   f32 scale = MenuTextScale;
   MenuSmartTextEx(g_unk0099e450, 0.0f, 0.0f, 1.0f, scale, scale, scale, 0,
                   MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3, NULL, 0,
+                  MenuA);
+}
+
+// GLOBAL: LEGOBATMAN 0x0099e448
+extern char *apitxt_FORMATTING;
+
+// FUNCTION: LEGOBATMAN 0x006c7120
+static void MenuDrawFormattingMessage(void) {
+  f32 scale = MenuTextScale;
+  MenuSmartTextEx(apitxt_FORMATTING, 0.0f, 0.2f, 1.0f, scale, scale, scale, 0,
+                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0,
                   MenuA);
 }
 
@@ -2743,6 +2765,17 @@ static void MenuDrawFormattedMessage(void) {
   MenuSmartTextEx(apitxt_FORMATTINGCOMPLETE, 0.0f, 0.0f, 1.0f, scale, scale,
                   scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3,
                   NULL, 0, MenuA);
+}
+
+// GLOBAL: LEGOBATMAN 0x0099e444
+extern char *apitxt_DELETING;
+
+// FUNCTION: LEGOBATMAN 0x006c7210
+static void MenuDrawDeletingMessage(void) {
+  f32 scale = MenuTextScale;
+  MenuSmartTextEx(apitxt_DELETING, 0.0f, 0.2f, 1.0f, scale, scale, scale, 0,
+                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0,
+                  MenuA);
 }
 
 // GLOBAL: LEGOBATMAN 0x0099e4d4
@@ -2764,15 +2797,6 @@ void MenuDrawNotEnoughSpace(MENU *menu) {
     sprintf(message, "");
   }
   MenuDrawNotEnoughSpaceMessage();
-}
-
-extern char *apitxt_FORMATTING;
-
-static void MenuDrawFormattingMessage(void) {
-  f32 scale = MenuTextScale;
-  MenuSmartTextEx(apitxt_FORMATTING, 0.0f, 0.2f, 1.0f, scale, scale, scale, 0,
-                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0,
-                  MenuA);
 }
 
 static i32 MenuFormattingResultShown = 0;
@@ -2800,15 +2824,6 @@ extern "C" void MenuDrawFormatting(MENU *menu) {
     MenuFormattingResultShown = 1;
   }
   MenuDrawFormattedMessage();
-}
-
-extern char *apitxt_DELETING;
-
-static void MenuDrawDeletingMessage(void) {
-  f32 scale = MenuTextScale;
-  MenuSmartTextEx(apitxt_DELETING, 0.0f, 0.2f, 1.0f, scale, scale, scale, 0,
-                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0,
-                  MenuA);
 }
 
 static i32 MenuDeleteResultShown = 0;
@@ -2866,6 +2881,15 @@ void MenuDrawDeleting(MENU *menu) {
     }
     MenuDrawDeletedMessage();
   }
+}
+
+// FUNCTION: LEGOBATMAN 0x006c7550
+void MenuDrawFileCorrupt(MENU *menu) {
+  char message[1024];
+  sprintf(message, g_unk0099e450);
+  MenuSmartTextEx(message, 0.0f, 0.0f, 1.0f, MenuTextScale, MenuTextScale,
+                  MenuTextScale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.7f,
+                  4, NULL, 0, MenuA);
 }
 
 extern char *apitxt_FAILEDTOSAVE;
