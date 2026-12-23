@@ -27,6 +27,8 @@ void Unk_InlineUser_0067e270(f32 *v, f32 a, i32 i) {
 
 #include "../nucore/common.h"
 #include "../nufile/nufpar.h"
+#include "../numath/numath_types.h"
+#include "../numath/numtx.h"
 #include <stddef.h>
 
 #include "../numath/nuvec.h"
@@ -1746,6 +1748,185 @@ void FUN_006814b0(Unk681ca0Sock **socks) {
       (*socks)[i + 2].flags &= ~0x100;
     if (g_unk00ad39bc[(u32)(i + 3) >> 5] & (1 << ((i + 3) & 0x1f)))
       (*socks)[i + 3].flags &= ~0x100;
+  }
+}
+
+void NuVecCross(nuvec_s *out, const nuvec_s *left, const nuvec_s *right);
+float NuVecNorm(nuvec_s *out, nuvec_s *v);
+void NuMtxSetIdentity(numtx_s *m);
+void NuMtxToQuat(NUMTX *m, NUQUAT *out);
+void NuQuatToMtx(NUQUAT *quat, NUMTX *out);
+void NuQuatLerp(NUQUAT *out, NUQUAT *from, NUQUAT *to, f32 t);
+void NuQuatSlerp(NUQUAT *out, NUQUAT *from, NUQUAT *to, f32 t);
+void NuQuatCubicInterpolation(NUQUAT *out, NUQUAT *q0, NUQUAT *q1, NUQUAT *q2,
+                              NUQUAT *q3, f32 t);
+void NuQuatHermiteInterpolation(NUQUAT *out, NUQUAT *q0, NUQUAT *q1, NUQUAT *q2,
+                                NUQUAT *q3, f32 t);
+
+#define SOCK_FLAG_SCALE_LATERAL_OFFSET 0x200
+
+// FUNCTION: LEGOBATMAN 0x00681590
+void SockRotationMatrix(SOCKSYS *system, SOCKPOSITION *position, NUMTX *out,
+                        i32 stride, i32 mode) {
+  i32 first;
+  i32 last;
+  i32 i;
+  SOCK *sock;
+  i32 segment;
+  NUVEC *a;
+  NUVEC *b;
+  NUVEC *c;
+  NUVEC *d;
+  f32 base_width;
+  f32 base_height;
+  f32 ratio;
+  f32 first_width;
+  f32 second_width;
+  f32 width;
+  f32 first_height;
+  f32 second_height;
+  f32 height;
+  SOCKSEGMENT *segments[4];
+  i32 samples[4];
+  NUVEC right;
+  NUVEC up;
+  NUVEC forward;
+  NUQUAT result;
+  f32 widths[4];
+  f32 heights[4];
+  NUMTX matrices[4];
+  NUQUAT quats[4];
+
+  NuMtxSetIdentity(out);
+  if (position->sock_index == -1) {
+    return;
+  }
+  if (mode == 4 || mode == 5) {
+    first = 0;
+    last = 3;
+  } else {
+    first = 1;
+    last = 2;
+  }
+  sock = &system->socks[position->sock_index];
+  segment = position->segment;
+  samples[1] = position->segment;
+  samples[1] -= segment % stride;
+  samples[2] = samples[1] + stride;
+  samples[3] = samples[2] + stride;
+  samples[0] = samples[1] - stride;
+  if (samples[0] < 0) {
+    samples[0] = 0;
+  }
+  if (samples[2] > sock->length) {
+    samples[2] = sock->length;
+  }
+  if (samples[3] > sock->length) {
+    samples[3] = sock->length;
+  }
+  for (i = first; i <= last; ++i) {
+    segments[i] = &sock->segments[samples[i]];
+  }
+  for (i = first; i <= last; ++i) {
+    NuMtxSetIdentity(&matrices[i]);
+    a = &sock->a->pts[samples[i]];
+    b = &sock->b->pts[samples[i]];
+    c = &sock->c->pts[samples[i]];
+    d = &sock->d->pts[samples[i]];
+    right.x = (b->x - a->x) + (c->x - d->x);
+    right.y = (b->y - a->y) + (c->y - d->y);
+    right.z = (b->z - a->z) + (c->z - d->z);
+    up.x = (b->x - c->x) + (a->x - d->x);
+    up.y = (b->y - c->y) + (a->y - d->y);
+    up.z = (b->z - c->z) + (a->z - d->z);
+    widths[i] = NuVecMag(&right);
+    heights[i] = NuVecMag(&up);
+    NuVecNorm(&right, &right);
+    NuVecNorm(&up, &up);
+    NuVecCross(&forward, &right, &up);
+    NuVecNorm(&forward, &forward);
+    NuVecCross(&up, &forward, &right);
+    NuVecNorm(&up, &up);
+    *(NUVEC *)&matrices[i].m00 = right;
+    *(NUVEC *)&matrices[i].m10 = up;
+    *(NUVEC *)&matrices[i].m20 = forward;
+    NuMtxToQuat(&matrices[i], &quats[i]);
+  }
+  a = &sock->a->pts[0];
+  b = &sock->b->pts[0];
+  c = &sock->c->pts[0];
+  d = &sock->d->pts[0];
+  right.x = (b->x - a->x) + (c->x - d->x);
+  right.y = (b->y - a->y) + (c->y - d->y);
+  right.z = (b->z - a->z) + (c->z - d->z);
+  up.x = (b->x - c->x) + (a->x - d->x);
+  up.y = (b->y - c->y) + (a->y - d->y);
+  up.z = (b->z - c->z) + (a->z - d->z);
+  base_width = NuVecMag(&right);
+  base_height = NuVecMag(&up);
+  ratio = position->ratio;
+  ratio += (f32)(segment % stride);
+  ratio /= (f32)stride;
+  if (sock->flags & SOCK_FLAG_SCALE_LATERAL_OFFSET) {
+    first_width = widths[1] / base_width;
+    second_width = widths[2] / base_width;
+    width = (1.0f - ratio) * first_width + second_width * ratio;
+    if (width <= 1.0f) {
+      sock->camera_local_x_ratio = sock->camera_lateral_ratio * width;
+    } else {
+      sock->camera_local_x_ratio =
+          sock->camera_lateral_ratio +
+          (1.0f - sock->camera_lateral_ratio) * (1.0f - 1.0f / width);
+    }
+    first_height = heights[1] / base_height;
+    second_height = heights[2] / base_height;
+    height = (1.0f - ratio) * first_height + second_height * ratio;
+    if (height <= 1.0f) {
+      sock->camera_vertical_ratio = sock->camera_lateral_ratio * height;
+    } else {
+      sock->camera_vertical_ratio =
+          sock->camera_lateral_ratio +
+          (1.0f - sock->camera_lateral_ratio) * (1.0f - 1.0f / height);
+    }
+    if (width > 1.0f) {
+      sock->look_ratio_xz = sock->look_width / width;
+    }
+    if (height > 1.0f) {
+      sock->look_ratio_y = sock->look_height / height;
+    }
+  } else {
+    sock->camera_vertical_ratio = sock->camera_lateral_ratio;
+    sock->camera_local_x_ratio = sock->camera_vertical_ratio;
+  }
+  if (mode == 1) {
+    out->m00 = matrices[1].m00 + (matrices[2].m00 - matrices[1].m00) * ratio;
+    out->m01 = matrices[1].m01 + (matrices[2].m01 - matrices[1].m01) * ratio;
+    out->m02 = matrices[1].m02 + (matrices[2].m02 - matrices[1].m02) * ratio;
+    out->m10 = matrices[1].m10 + (matrices[2].m10 - matrices[1].m10) * ratio;
+    out->m11 = matrices[1].m11 + (matrices[2].m11 - matrices[1].m11) * ratio;
+    out->m12 = matrices[1].m12 + (matrices[2].m12 - matrices[1].m12) * ratio;
+    out->m20 = matrices[1].m20 + (matrices[2].m20 - matrices[1].m20) * ratio;
+    out->m21 = matrices[1].m21 + (matrices[2].m21 - matrices[1].m21) * ratio;
+    out->m22 = matrices[1].m22 + (matrices[2].m22 - matrices[1].m22) * ratio;
+    NuVecNorm((NUVEC *)&out->m00, (NUVEC *)&out->m00);
+    NuVecNorm((NUVEC *)&out->m10, (NUVEC *)&out->m10);
+    NuVecNorm((NUVEC *)&out->m20, (NUVEC *)&out->m20);
+  } else if (mode == 2) {
+    NuQuatLerp(&result, &quats[1], &quats[2], ratio);
+    NuQuatToMtx(&result, out);
+  } else if (mode == 3) {
+    NuQuatSlerp(&result, &quats[1], &quats[2], ratio);
+    NuQuatToMtx(&result, out);
+  } else if (mode == 4) {
+    NuQuatCubicInterpolation(&result, &quats[0], &quats[1], &quats[2],
+                             &quats[3], ratio);
+    NuQuatToMtx(&result, out);
+  } else if (mode == 5) {
+    NuQuatHermiteInterpolation(&result, &quats[0], &quats[1], &quats[2],
+                               &quats[3], ratio);
+    NuQuatToMtx(&result, out);
+  } else {
+    *out = matrices[1];
   }
 }
 
