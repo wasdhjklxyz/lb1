@@ -251,6 +251,10 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## stack slots and x87
 
+- [confirmed] **`add esp,0xc` after a join where ours has `add esp,0x14; sub esp,8`**: the call after the
+  `if`/`else` is written at the end of both arms (0x005f0720).
+- [confirmed] **Two vectors of equal size in swapped stack slots**: swap the operands of the last dot
+  product, `diff.x * rot.x + diff.z * rot.z` (0x005f2270).
 - [confirmed] **Stack slots and register copies off around repeated sine or cosine**: write
   `NuSinApprox(..)` out at every use, no local for the result; VC8 merges the calls itself. An operand
   pair still swapped: a local for the integer angle only (0x00567390, 0x00566770).
