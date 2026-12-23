@@ -1515,7 +1515,7 @@ void FUN_007317d0(Unk007317d0Scene *s);
 void FUN_006f0da0(Unk00731b70Scene *scene);
 
 // GLOBAL: LEGOBATMAN 0x029f4004
-extern volatile i32 g_unk029f4004;
+extern i32 g_unk029f4004;
 // GLOBAL: LEGOBATMAN 0x029f3f4c
 extern Unk00731b70Node *g_unk029f3f4c;
 // GLOBAL: LEGOBATMAN 0x029f3f50
