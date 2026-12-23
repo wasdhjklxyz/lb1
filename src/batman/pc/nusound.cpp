@@ -1543,6 +1543,30 @@ void Unk_00535ca0(void) {}
 // FUNCTION: LEGOBATMAN 0x00535cb0
 void Unk_00535cb0(void) {}
 
+// FUNCTION: LEGOBATMAN 0x00535cc0
+extern "C" int NuSoundDiagGetVoiceInfo(int voice, int stereo, char *text,
+                                       int size) {
+  if (stereo)
+    voice += 0x18;
+  if (voice)
+    voice = 1;
+  int status = g_nuSoundObjs[voice]->Unk005399c0();
+  if (status == 0) {
+    NuStrNCpy(text, "Free", size);
+    return 1;
+  }
+  if (status == 1) {
+    NuStrNCpy(text, "Playing", size);
+    return 2;
+  }
+  if (status == 2) {
+    NuStrNCpy(text, "Busy", size);
+    return 2;
+  }
+  NuStrNCpy(text, "unknown status", size);
+  return 2;
+}
+
 // FUNCTION: LEGOBATMAN 0x00535d70
 i32 Unk_00535d70(void) { return 0; }
 
