@@ -1688,8 +1688,8 @@ void NuMtxPreTranslate(numtx_s *m, nuvec_s *t);
 void NuMtxMul(numtx_s *m, numtx_s *m0, numtx_s *m1);
 
 // FUNCTION: LEGOBATMAN 0x006cae70
-static void CutSceneLocatorVfxUpdate(CUT_LOAD_LOCATOR *locator,
-                                     CUT_LOAD_LOCATOR_SYSTEM *system,
+static void CutSceneLocatorVfxUpdate(CUT_LOAD_LOCATOR_SYSTEM *system,
+                                     CUT_LOAD_LOCATOR *locator,
                                      CUT_LOAD_LOCATOR_INSTANCE *instance,
                                      f32 frame, NUMTX *parent) {
   i32 effect = system->types[locator->type_index].function_index;
@@ -1733,7 +1733,7 @@ void Unk_KeepCutSceneLocatorVfxUpdate(CUT_LOAD_LOCATOR *locator,
                                       CUT_LOAD_LOCATOR_SYSTEM *system,
                                       CUT_LOAD_LOCATOR_INSTANCE *instance,
                                       f32 frame, NUMTX *parent) {
-  CutSceneLocatorVfxUpdate(locator, system, instance, frame, parent);
+  CutSceneLocatorVfxUpdate(system, locator, instance, frame, parent);
 }
 
 // FUNCTION: LEGOBATMAN 0x006cafd0
