@@ -97,10 +97,16 @@ class Search:
         return [i[1:3] for i in self.original.target(addr, self.original.size(addr))[1]]
 
     def around(self, target, i1, i2):
-        """(from, to, hits) for the longest window over target[i1:i2] that is found."""
+        """(from, to, hits) for the longest window over target[i1:i2] that is found, or, if the whole
+        of it is nowhere, for the longest shorter run of it (two instructions or more) with target[i1]."""
         a, b = max(0, i1 - 1), min(len(target), max(i2, i1 + 1) + 1)
-        best = None
-        got = self.hits(target[a:b])
+        best, got = None, []
+        for n in range(b - a, 1, -1):
+            tries = [(x, x + n, self.hits(target[x:x + n])) for x in range(a, b - n + 1) if x <= i1 < x + n]
+            x, y, found = max(tries, key=lambda t: len(t[2]), default=(a, b, []))
+            if found:
+                a, b, got = x, y, found
+                break
         while got:
             best = (a, b, got)
             if b - a >= LONGEST:
@@ -150,7 +156,7 @@ def main():
         if tag == "regstack" and registers(target[i1:i2 + 1]) == registers(base[j1:j2 + 1]):
             i1, j1 = max(0, i1 - 2), max(0, j1 - 2)
         got = search.around(target, i1, i2)
-        if not got or got[1] - got[0] < 3:
+        if not got:
             print("  no matched function has these instructions")
             continue
         a, b, hits = got

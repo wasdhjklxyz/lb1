@@ -39,6 +39,8 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## stores
 
+- [confirmed] **A float-to-`u16` result added with no `movzx`, the field an `i16`**:
+  `*(u16 *)&o->f = (u16)(x) + o2->g;` (0x004758e0).
 - [confirmed] **`xor ecx, ecx; mov [o+4], ecx` for an immediate 0**: `memset(o, 0, sizeof *o)`
   (0x006cc7f0). A -1 store after a `push`: `memset(&p->mask, -1, sizeof p->mask)`
   (0x0066edc0).
@@ -159,6 +161,9 @@ the diff shows. Right: what the source was. All seen on the address given.
   (0x00534180).
 - [confirmed] **`test 3` with the index in a lower register**: `(f & 1) || (f & 2)`, not
   `(f & 3) != 0` (0x004cab90).
+- [confirmed] **`mov dl,1; test [m],dl` where ours has `test [m],1`**: the source tests the flag
+  twice and VC8 merges the tests late: `while (p && !(p->f & 1)) {...} if (p && (p->f & 1))
+  return p;` (0x00461f70).
 - [confirmed] **`add eax, -N` in ours, `sub eax, N` as a `switch` bias in the original**: switch on an
   inline getter written `if (c) return x; return K;`, not on a local or a `?:` (0x00674010).
 - [confirmed] **The `return 0` block placed elsewhere**: one `if (..) return 0;` for each half of an
