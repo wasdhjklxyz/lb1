@@ -398,7 +398,9 @@ extern char *g_unk009d58c4;
 
 struct OPTIONSSAVE_s {
   i32 field_0;
-  u8 pad4[3];
+  u8 sfx_volume;    // 0x4
+  u8 music_volume;  // 0x5
+  u8 master_volume; // 0x6
   u8 music_enabled; // 0x7
   i32 field_8;
   i32 field_c;
@@ -448,6 +450,116 @@ void FUN_004b22b0(void) {
   if (parent == 2 || parent == 1) {
     *(OPTIONSSAVE_s *)g_9c59f0 = *(OPTIONSSAVE_s *)(g_unk009c59cc + 4);
   }
+}
+
+f32 SetSfxVolumeFromOptions0059f430(OPTIONSSAVE_s *options);
+f32 SetMusicVolumeFromOptions0059f3c0(OPTIONSSAVE_s *options);
+i32 GameAudio_GetSfxId(i32 sfx);
+MENU *NewMenuBatte(i32 menu_id, i32 menu_y, i32 unused);
+void BackupMenu(void);
+extern "C" int memcmp(const void *a, const void *b, unsigned int n);
+extern char *g_unk009c59cc;
+extern i32 pause_i_pad;
+// GLOBAL: LEGOBATMAN 0x00960894
+extern char *g_unk00960894;
+// GLOBAL: LEGOBATMAN 0x00aca8a8
+extern i32 g_unk00aca8a8;
+// GLOBAL: LEGOBATMAN 0x0094106c
+extern f32 g_unk0094106c;
+// GLOBAL: LEGOBATMAN 0x00a95fe0
+extern f32 g_unk00a95fe0;
+// GLOBAL: LEGOBATMAN 0x009cae50
+extern i32 g_unk009cae50;
+// GLOBAL: LEGOBATMAN 0x0099e380
+extern i32 g_unk0099e380;
+// GLOBAL: LEGOBATMAN 0x00ad343c
+extern i32 g_unk00ad343c;
+// GLOBAL: LEGOBATMAN 0x0094c070
+extern u32 g_unk0094c070;
+// GLOBAL: LEGOBATMAN 0x009d0efc
+extern u32 g_unk009d0efc;
+
+struct PcCfgLoadView {
+  char pad000[0x440];
+  i32 sfx_volume;    // 0x440
+  i32 music_volume;  // 0x444
+  i32 master_volume; // 0x448
+  u8 music_enabled;  // 0x44c
+
+  void SetSfxVolume(i32 value) { sfx_volume = value; }
+  void SetMusicVolume(i32 value) { music_volume = value; }
+  void SetMasterVolume(i32 value) { master_volume = value; }
+  void SetMusicEnabled(bool value) { music_enabled = value; }
+  void FUN_00524330();
+};
+// GLOBAL: LEGOBATMAN 0x0094bc40
+extern PcCfgLoadView g_PCSettings;
+
+static inline u32 Unk_004b2300_State() {
+  return g_unk0094c070 == 3 ? g_unk009d0efc : g_unk0094c070;
+}
+
+// from saga-pc legogame/menu.cpp (MenuUpdateOptions)
+// STUB: LEGOBATMAN 0x004b2300
+void FUN_004b2300(MENU *menu) {
+  OPTIONSSAVE_s *options = (OPTIONSSAVE_s *)g_9c59f0;
+
+  SetSfxVolumeFromOptions0059f430(options);
+  if (*(i32 *)(g_unk00960894 + 0x12c) == g_unk00aca8a8) {
+    f32 volume = OptionsMusicVolume(options);
+    legoSetMusicVolume(volume);
+  } else {
+    SetMusicVolumeFromOptions0059f3c0(options);
+  }
+
+  g_unk0094106c -= g_unk00a95fe0;
+  if (g_unk0094106c <= 0.0f) {
+    g_unk0094106c += 1.5;
+    g_unk009cae50++;
+    if (g_unk009cae50 == 1) {
+      g_unk009cae50 = 0;
+    }
+  }
+
+  if (menu->cancel_pressed != 0) {
+    BackupMenu();
+    g_unk0099e380 = GameAudio_GetSfxId(0x44);
+  } else if (menu->selected_item == 0) {
+    menu->selected_item_column = options->master_volume;
+    if (menu->left_pressed != 0 && options->master_volume > 0) {
+      --options->master_volume;
+    } else if (menu->right_pressed != 0 && options->master_volume < 10) {
+      ++options->master_volume;
+    }
+  } else if (menu->selected_item == 1) {
+    if (menu->confirm_pressed != 0) {
+      options->music_enabled = options->music_enabled == 0;
+      g_unk0099e380 = GameAudio_GetSfxId(0x43);
+    }
+  } else if (menu->selected_item == 2) {
+    if (menu->confirm_pressed != 0) {
+      NewMenuBatte(0x17, 0, -1);
+    }
+  } else if (menu->selected_item == 3 && menu->confirm_pressed != 0) {
+    NewMenuBatte(0x401, 0, -1);
+  } else if (menu->selected_item == 4 && menu->confirm_pressed != 0) {
+    NewMenuBatte(0x402, 0, -1);
+  } else if (menu->selected_item == 5 && menu->confirm_pressed != 0) {
+    i32 different = memcmp(options, g_unk009c59cc + 4, sizeof(OPTIONSSAVE_s));
+    i32 sound = GameAudio_GetSfxId(different == 0 ? 0x44 : 0x43);
+    *(OPTIONSSAVE_s *)(g_unk009c59cc + 4) = *options;
+    g_unk00ad343c = ((u8 *)options)[pause_i_pad] == 0;
+    g_PCSettings.SetSfxVolume(options->sfx_volume);
+    g_PCSettings.SetMusicVolume(options->music_volume);
+    g_PCSettings.SetMasterVolume(options->master_volume);
+    g_PCSettings.SetMusicEnabled(options->music_enabled != 0);
+    g_PCSettings.FUN_00524330();
+    BackupMenu();
+    g_unk0099e380 = sound;
+  }
+
+  g_unk009c59cc[0x10] = Unk_004b2300_State() != 0;
+  g_9c59f0[0xc] = Unk_004b2300_State() != 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x004b2710
@@ -727,8 +839,6 @@ extern u32 g_unk0095f744;
 extern u32 g_unk0095f748;
 // GLOBAL: LEGOBATMAN 0x0095f74c
 extern u32 g_unk0095f74c;
-// GLOBAL: LEGOBATMAN 0x0099e380
-extern i32 g_unk0099e380;
 // GLOBAL: LEGOBATMAN 0x00941070
 extern i32 g_unk00941070;
 // GLOBAL: LEGOBATMAN 0x00960310
