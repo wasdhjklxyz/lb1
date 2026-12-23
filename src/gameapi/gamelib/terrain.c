@@ -1681,6 +1681,74 @@ void TerrDraw(TERRAIN_SHAPE *terrain, i16 index) {
   }
 }
 
+// STUB: LEGOBATMAN 0x00565120
+void TerrDrawSitu(TERRAIN_SHAPE *terrain, NUVEC *situation) {
+  i32 i;
+  f32 t;
+
+  if (terrain->normals[1].y > 65535.0) {
+    for (i = 0; i <= 1; ++i) {
+      t = (f32)i;
+      NuRndrLine3dDbg(situation->x + terrain->vectors[0].x,
+                      situation->y + terrain->vectors[0].y,
+                      situation->z + terrain->vectors[0].z,
+                      situation->x + terrain->vectors[1].x +
+                          (terrain->vectors[2].x - terrain->vectors[1].x) * t,
+                      situation->y + terrain->vectors[1].y +
+                          (terrain->vectors[2].y - terrain->vectors[1].y) * t,
+                      situation->z + terrain->vectors[1].z +
+                          (terrain->vectors[2].z - terrain->vectors[1].z) * t,
+                      0x003f7f80);
+    }
+    for (i = 0; i <= 1; ++i) {
+      t = (f32)i;
+      NuRndrLine3dDbg(situation->x + terrain->vectors[1].x,
+                      situation->y + terrain->vectors[1].y,
+                      situation->z + terrain->vectors[1].z,
+                      situation->x + terrain->vectors[0].x +
+                          (terrain->vectors[2].x - terrain->vectors[0].x) * t,
+                      situation->y + terrain->vectors[0].y +
+                          (terrain->vectors[2].y - terrain->vectors[0].y) * t,
+                      situation->z + terrain->vectors[0].z +
+                          (terrain->vectors[2].z - terrain->vectors[0].z) * t,
+                      0x003f7f80);
+    }
+  } else {
+    for (i = 0; i <= 1; ++i) {
+      t = (f32)i;
+      NuRndrLine3dDbg(situation->x + terrain->vectors[0].x +
+                          (terrain->vectors[1].x - terrain->vectors[0].x) * t,
+                      situation->y + terrain->vectors[0].y +
+                          (terrain->vectors[1].y - terrain->vectors[0].y) * t,
+                      situation->z + terrain->vectors[0].z +
+                          (terrain->vectors[1].z - terrain->vectors[0].z) * t,
+                      situation->x + terrain->vectors[2].x +
+                          (terrain->vectors[3].x - terrain->vectors[2].x) * t,
+                      situation->y + terrain->vectors[2].y +
+                          (terrain->vectors[3].y - terrain->vectors[2].y) * t,
+                      situation->z + terrain->vectors[2].z +
+                          (terrain->vectors[3].z - terrain->vectors[2].z) * t,
+                      0xffff7f80);
+    }
+    for (i = 0; i <= 1; ++i) {
+      t = (f32)i;
+      NuRndrLine3dDbg(situation->x + terrain->vectors[0].x +
+                          (terrain->vectors[2].x - terrain->vectors[0].x) * t,
+                      situation->y + terrain->vectors[0].y +
+                          (terrain->vectors[2].y - terrain->vectors[0].y) * t,
+                      situation->z + terrain->vectors[0].z +
+                          (terrain->vectors[2].z - terrain->vectors[0].z) * t,
+                      situation->x + terrain->vectors[1].x +
+                          (terrain->vectors[3].x - terrain->vectors[1].x) * t,
+                      situation->y + terrain->vectors[1].y +
+                          (terrain->vectors[3].y - terrain->vectors[1].y) * t,
+                      situation->z + terrain->vectors[1].z +
+                          (terrain->vectors[3].z - terrain->vectors[1].z) * t,
+                      0xffff7f80);
+    }
+  }
+}
+
 void TerrDrawPlat(TERRAIN_SHAPE *terrain, i16 index);
 void SphereDrawEx(NUVEC *centre, f32 radius, f32 vertical_scale, i32 colour);
 void NuVec4MtxTransformVU0(struct nuvec4_s *out, struct nuvec4_s *in,
