@@ -2945,6 +2945,29 @@ void Game_KillPart(char *obj, i32 mode) {
   }
 }
 
+void NewRumbleAllPlayers(f32 strength, f32 duration, i32 frames, i32 flags);
+void GameCam_NewShake(GAMECAMERA_s *camera, f32 amount, f32 duration,
+                      f32 speed);
+
+// GLOBAL: LEGOBATMAN 0x008510b8
+extern f32 g_unk008510b8;
+// GLOBAL: LEGOBATMAN 0x008510bc
+extern f32 g_unk008510bc;
+// GLOBAL: LEGOBATMAN 0x008539cc
+extern f32 g_unk008539cc;
+// GLOBAL: LEGOBATMAN 0x00851108
+extern f32 g_unk00851108;
+
+// FUNCTION: LEGOBATMAN 0x00436bc0
+void PartKill_ForceThrow(PART_s *part, i32 reason) {
+  WorldInfo_CurrentlyActive();
+  NewRumbleAllPlayers(g_unk008510b8, 0.0f, 0, 0);
+  f32 amount = qrand() < 0x8000 ? g_unk008510bc : g_unk008539cc;
+  GameCam_Judder((GAMECAMERA_s *)GameCam, amount, 2, 0);
+  GameCam_NewShake((GAMECAMERA_s *)GameCam, g_unk00851108, g_unk00851108, 1.0f);
+  GameAudio_PlaySfx(0x83, &part->position, 0, 0);
+}
+
 extern "C" char *ADataList;
 extern "C" i32 AREACOUNT;
 extern "C" void FUN_00496420(char *world);
