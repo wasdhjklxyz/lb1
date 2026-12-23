@@ -767,10 +767,6 @@ struct ShaderParserNode {
   int pad0;
   ShaderParserNode *next;
 };
-union ShaderParseValue {
-  i32 value;
-  u8 byte;
-};
 struct VirtualStackAllocator;
 class ShaderCompilerParser { // size 0x45c
 public:
@@ -793,7 +789,7 @@ public:
   void ClearIncludes();
   void FlushText();
   void BeginElse();
-  void AddFlagNode(ShaderParseValue flag);
+  void AddFlagNode(u8 flag);
   void AddValueNode(int value);
   void AddTextNode(const char *text);
   void AddCmdNode(int a, int b, const char *text);
@@ -838,7 +834,7 @@ struct ShaderParserTextNode {
 };
 
 // FUNCTION: LEGOBATMAN 0x0069ea40
-void ShaderCompilerParser::AddFlagNode(ShaderParseValue flag) {
+void ShaderCompilerParser::AddFlagNode(u8 flag) {
   FlushText();
   VirtualStackAllocator *a = arena;
   int p = (a->cursor + 3) & ~3;
@@ -848,7 +844,7 @@ void ShaderCompilerParser::AddFlagNode(ShaderParseValue flag) {
     n = (ShaderParserTextNode *)p;
     n->type = 5;
     n->next = NULL;
-    n->flag = flag.byte;
+    n->flag = flag;
   } else {
     n = NULL;
   }
@@ -1072,30 +1068,24 @@ struct GraphBuilder {
 };
 extern "C" u32 ShaderDeclarationFlags(u8 shared, u8 vertex, u8 pixel);
 
+static inline bool ShaderFlagsUniform(u32 flags) { return (flags & 0x20) != 0; }
+
 // from saga-pc nu2api/shader_parser.cpp
-// STUB: LEGOBATMAN 0x0069f350
+// FUNCTION: LEGOBATMAN 0x0069f350
 void ShaderCompilerParser::ParseDeclaration(
     ShaderCompilerBufferAllocator *input, i32 *cursor) {
   char temporary[200];
   VirtualStackAllocator memory(temporary, sizeof(temporary));
-  ShaderParseValue count;
-  count.value = -1;
+  i32 count = -1;
   i32 vertex = -1;
-  i32 pixel = -1;
-  i32 state = 0;
-  union {
-    u32 value;
-    struct {
-      u32 low : 5;
-      u32 uniform : 1;
-    } bits;
-  } flags;
-  flags.value = 1;
-  i32 type = 0;
   i32 depth = 0;
   char *name = NULL;
   char *custom = NULL;
+  i32 pixel = -1;
   i32 semantic = 1;
+  u32 flags = 1;
+  i32 state = 0;
+  i32 type = 0;
   u8 shared = 0;
   ShaderLexicalSlice token(NULL, 0);
   while (state != 26 &&
@@ -1115,18 +1105,17 @@ void ShaderCompilerParser::ParseDeclaration(
         state = 26;
       }
       break;
-    case 1:
+    case 1: {
+      u8 show;
       if (token.Equals("true")) {
-        count.byte = 1;
-        AddFlagNode(count);
-      } else {
-        if (token.Equals("false")) {
-          count.byte = 0;
-        }
-        AddFlagNode(count);
+        show = 1;
+      } else if (token.Equals("false")) {
+        show = 0;
       }
+      AddFlagNode(show);
       state = 26;
       break;
+    }
     case 2:
       if (token.Equals("(")) {
         state = 3;
@@ -1136,15 +1125,15 @@ void ShaderCompilerParser::ParseDeclaration(
       break;
     case 3:
       if (token.Equals("vs_local")) {
-        flags.value = 0x2002;
+        flags = 0x2002;
       } else if (token.Equals("fs_local")) {
-        flags.value = 0x1004;
+        flags = 0x1004;
       } else if (token.Equals("varying")) {
-        flags.value = 0x3008;
+        flags = 0x3008;
       } else if (token.Equals("attribute")) {
-        flags.value = 0x2010;
+        flags = 0x2010;
       } else if (token.Equals("uniform")) {
-        flags.value = 0x3020;
+        flags = 0x3020;
       } else {
         state = 26;
         break;
@@ -1165,7 +1154,7 @@ void ShaderCompilerParser::ParseDeclaration(
       break;
     case 6:
       if (token.Equals(")")) {
-        AddCmdNode(flags.value, depth, name);
+        AddCmdNode(flags, depth, name);
       }
       state = 26;
       break;
@@ -1175,19 +1164,19 @@ void ShaderCompilerParser::ParseDeclaration(
       break;
     case 8:
       if (token.Equals("vs_local")) {
-        flags.value = 0x2002;
+        flags = 0x2002;
         state = 12;
       } else if (token.Equals("fs_local")) {
-        flags.value = 0x1004;
+        flags = 0x1004;
         state = 12;
       } else if (token.Equals("varying")) {
-        flags.value = 0x3008;
+        flags = 0x3008;
         state = 12;
       } else if (token.Equals("attribute")) {
-        flags.value = 0x2010;
+        flags = 0x2010;
         state = 12;
       } else if (token.Equals("uniform")) {
-        flags.value = 0x3020;
+        flags = 0x3020;
         state = 10;
       } else if (token.Equals("shared")) {
         state = 9;
@@ -1198,7 +1187,7 @@ void ShaderCompilerParser::ParseDeclaration(
       break;
     case 9:
       if (token.Equals("uniform")) {
-        flags.value = 0x3020;
+        flags = 0x3020;
         state = 10;
       } else {
         state = 26;
@@ -1206,7 +1195,7 @@ void ShaderCompilerParser::ParseDeclaration(
       break;
     case 10:
       if (token.Equals(",")) {
-        flags.value = 0x3020 | (shared ? 0x4000 : 0);
+        flags = 0x3020 | (shared ? 0x4000 : 0);
         state = 13;
       } else {
         if (token.StartsWith("vreg")) {
@@ -1219,8 +1208,8 @@ void ShaderCompilerParser::ParseDeclaration(
       break;
     case 11:
       if (token.Equals(",")) {
-        flags.value = ShaderDeclarationFlags(shared, vertex >= 0, pixel >= 0);
         state = 13;
+        flags = ShaderDeclarationFlags(shared, vertex >= 0, pixel >= 0);
       } else {
         if (token.StartsWith("vreg")) {
           vertex = token.AsInteger(4);
@@ -1230,13 +1219,14 @@ void ShaderCompilerParser::ParseDeclaration(
         state = 12;
       }
       break;
-    case 12:
+    case 12: {
       token.Equals(",");
-      if (flags.bits.uniform) {
-        flags.value = ShaderDeclarationFlags(shared, vertex >= 0, pixel >= 0);
+      if (ShaderFlagsUniform(flags)) {
+        flags = ShaderDeclarationFlags(shared, vertex >= 0, pixel >= 0);
       }
       state = 13;
       break;
+    }
     case 13:
       if (token.Equals("1")) {
         type = 1;
@@ -1304,10 +1294,10 @@ void ShaderCompilerParser::ParseDeclaration(
       break;
     case 15:
       if (token.Equals("]")) {
-        count.value = -2;
+        count = -2;
         state = 17;
       } else {
-        count.value = token.AsInteger(0);
+        count = token.AsInteger(0);
         state = 16;
       }
       break;
@@ -1344,8 +1334,8 @@ void ShaderCompilerParser::ParseDeclaration(
     case 21:
       if (token.Equals(")")) {
         ((ShaderParseBigOwner *)this)
-            ->PushBig(flags.value, type, (const char *)count.value, (u32)name,
-                      semantic, custom, vertex, pixel);
+            ->PushBig(flags, type, (const char *)count, (u32)name, semantic,
+                      custom, vertex, pixel);
       }
       state = 26;
       break;
@@ -1355,15 +1345,15 @@ void ShaderCompilerParser::ParseDeclaration(
       break;
     case 23:
       if (token.Equals("uniform")) {
-        flags.value = 0x3020;
+        flags = 0x3020;
       } else if (token.Equals("attribute")) {
-        flags.value = 0x2010;
+        flags = 0x2010;
       } else if (token.Equals("varying")) {
-        flags.value = 0x3008;
+        flags = 0x3008;
       } else if (token.Equals("vs_local")) {
-        flags.value = 0x2002;
+        flags = 0x2002;
       } else if (token.Equals("fs_local")) {
-        flags.value = 0x1004;
+        flags = 0x1004;
       } else {
         state = 26;
         break;
@@ -1372,9 +1362,11 @@ void ShaderCompilerParser::ParseDeclaration(
       break;
     case 24:
       if (token.Equals(")")) {
-        AddValueNode(flags.value);
+        AddValueNode(flags);
       }
       state = 26;
+      break;
+    default:
       break;
     }
   }
