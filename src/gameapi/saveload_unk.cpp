@@ -3695,6 +3695,99 @@ extern "C" void MenuPCVideoSettingsDraw(MENU *menu) {
   _DrawMenuEntryEx(menu, text, (u8)MenuA);
 }
 
+// GLOBAL: LEGOBATMAN 0x0094c09c
+extern i32 g_shadowMethod;
+
+static inline bool MenuShadowsChangeable(void) {
+  return g_unk009d0f40 == 0 || g_shadowMethod == 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x006c8510
+extern "C" void MenuPCEffectsSettingsDraw(MENU *menu) {
+  char text[256];
+  const char *value;
+  if (g_unk0094c0bb) {
+    if (g_unk009d0f40 == 6) {
+      value = MenuSettingsString(31);
+      NuSPrintf(text, "%s: %s", MenuSettingsString(30), value);
+    } else if (g_unk00ad7294.f20) {
+      value = MenuSettingsString(37);
+      NuSPrintf(text, "%s: %s", MenuSettingsString(30), value);
+    } else {
+      value = MenuSettingsString(16);
+      NuSPrintf(text, "%s: %s", MenuSettingsString(30), value);
+    }
+    _DrawMenuEntryEx(menu, text, (u8)(g_unk00ad7300 * 255.0));
+  } else {
+    switch (g_unk009d0f40) {
+    case 1:
+      NuSPrintf(text, "%s: 2X", MenuSettingsString(30));
+      break;
+    case 2:
+      NuSPrintf(text, "%s: 4X", MenuSettingsString(30));
+      break;
+    case 3:
+      NuSPrintf(text, "%s: 8X", MenuSettingsString(30));
+      break;
+    case 4:
+      NuSPrintf(text, "%s: 16X", MenuSettingsString(30));
+      break;
+    case 6:
+      value = MenuSettingsString(31);
+      NuSPrintf(text, "%s: %s", MenuSettingsString(30), value);
+      break;
+    default:
+      value = MenuSettingsString(16);
+      NuSPrintf(text, "%s: %s", MenuSettingsString(30), value);
+      break;
+    }
+    _DrawMenuEntryEx(
+        menu, text,
+        (u8)(((u8)MenuCanChangeMultisample() ? 255 : 64) * g_unk00ad7300));
+  }
+  if (MenuShadowsChangeable() && g_unk00ad7294.f4) {
+    value = MenuSettingsString(15);
+  } else {
+    value = MenuSettingsString(16);
+  }
+  NuSPrintf(text, "%s: %s", MenuSettingsString(32), value);
+  _DrawMenuEntryEx(menu, text,
+                   (u8)((MenuShadowsChangeable() ? 255 : 64) * g_unk00ad7300));
+  if (g_unk00ad7294.fc) {
+    value = MenuSettingsString(15);
+  } else {
+    value = MenuSettingsString(16);
+  }
+  NuSPrintf(text, "%s: %s", MenuSettingsString(33), value);
+  _DrawMenuEntryEx(menu, text,
+                   (u8)((g_unk0094c096 ? 255 : 64) * g_unk00ad7300));
+  if (g_unk00ad7294.f10) {
+    value = MenuSettingsString(15);
+  } else {
+    value = MenuSettingsString(16);
+  }
+  NuSPrintf(text, "%s: %s", MenuSettingsString(34), value);
+  _DrawMenuEntryEx(menu, text,
+                   (u8)((g_unk0094c099 ? 255 : 64) * g_unk00ad7300));
+  if (g_unk00ad7294.f24) {
+    value = MenuSettingsString(15);
+  } else {
+    value = MenuSettingsString(16);
+  }
+  NuSPrintf(text, "%s: %s", MenuSettingsString(38), value);
+  _DrawMenuEntryEx(menu, text,
+                   (u8)((g_unk0094c0b7 ? 255 : 64) * g_unk00ad7300));
+  if (!g_unk009d08d0.HaveVideoChangesPending() && !g_unk00ad7294.Differs()) {
+    NuSPrintf(text, "%s", MenuSettingsString(10));
+    _DrawMenuEntryEx(menu, text, (u8)MenuA);
+  } else {
+    NuSPrintf(text, "%s", MenuSettingsString(8));
+    _DrawMenuEntryEx(menu, text, (u8)((menu_flash ? 255 : 0) * g_unk00ad7300));
+  }
+  NuSPrintf(text, "%s", MenuSettingsString(17));
+  _DrawMenuEntryEx(menu, text, (u8)MenuA);
+}
+
 // from saga-pc gameapi/gamemenuall.cpp
 // FUNCTION: LEGOBATMAN 0x006c8bb0
 extern "C" void MenuPCConfirmSettingsDraw(MENU *menu) {
