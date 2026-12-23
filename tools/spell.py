@@ -93,7 +93,8 @@ def score(job):
             out["aside"] = round(200 * sum(b.size for b in blocks) / (len(left) + len(right)), 1)
             out["slots"] = sum(STACK.findall(sides[0][i + k][1]) != STACK.findall(sides[1][j + k][1]) for i, j, n in blocks for k in range(n))
             raw = [diffclass.normalize(side) for side in sides]
-            right = {theirs[i + k][0] for i, j, n in blocks for k in range(n) if raw[0][i + k] == raw[1][j + k]}
+            paired = {theirs[i + k][0]: ours[j + k] for i, j, n in blocks for k in range(n) if raw[0][i + k] == raw[1][j + k]}
+            right = paired.keys() - astray(theirs, paired, addr)
             out["at"] = [f"{o:#x}" for o in wanted() if o in right]
             out["differs"] = tuple(x[0] for x in theirs if x[0] not in right)
             if (spot := shown_at()) is not None:
@@ -101,6 +102,17 @@ def score(job):
                 i, j, _ = max((b for b in blocks if b.a <= k), key=lambda b: b.a, default=(0, 0, 0))
                 j = min(j + k - i, next((b.b for b in blocks if b.a > k), len(ours)))
                 out["near"] = tuple(x[3] for x in ours[max(j - NEAR[0], 0):j + NEAR[1]])
+    return out
+
+
+def astray(theirs, paired, addr):
+    """Offsets of the paired jumps that go elsewhere: normalize() blanks every jump target."""
+    out = set()
+    for off, mnemonic, operands, _ in theirs:
+        if mnemonic.startswith("j") and operands.startswith("0x") and off in paired:
+            there = paired.get(int(operands, 16) - addr)
+            if there and there[0] != int(paired[off][2], 16) - addr:
+                out.add(off)
     return out
 
 
