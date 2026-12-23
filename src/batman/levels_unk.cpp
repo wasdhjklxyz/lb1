@@ -4971,7 +4971,7 @@ struct SeekSixAt514880 {
   void Update(f32 dt);
 };
 
-// STUB: LEGOBATMAN 0x00516830
+// FUNCTION: LEGOBATMAN 0x00516830
 void ShopComputer::Update(f32 dt) {
   char *base = (char *)this;
 #define menus ((Unk516830Menu *)(base + 0x38c))
@@ -4983,12 +4983,9 @@ void ShopComputer::Update(f32 dt) {
     i32 hov = GetUnk009ccce8();
     if (hov >= 0) {
       i32 cnt = menus[0].count;
-      i32 clamped = cnt - 1;
       *(i32 *)(base + 0x3ac) = hov;
-      if (clamped < hov)
-        hov = clamped;
-      *(i32 *)(base + 0x3ac) = hov;
-      f32 r = (f32)hov / cnt;
+      *(i32 *)(base + 0x3ac) = cnt - 1 < hov ? cnt - 1 : hov;
+      f32 r = (f32) * (i32 *)(base + 0x3ac) / cnt;
       *(f32 *)(base + 0x3a4) = r;
       *(f32 *)(base + 0x3a0) = r;
     }
@@ -5001,27 +4998,23 @@ void ShopComputer::Update(f32 dt) {
   Unk516830Menu *m = (Unk516830Menu *)menu;
   if (IsInteractiveMode()) {
     if (FUN_004e5960()) {
-      Unk516830Menu *target = &menus[1] + GetUnk009ccce8();
-      m = (Unk516830Menu *)menu;
-      if (m != target) {
-        m->mode = 2;
-        m = (Unk516830Menu *)menu;
-        if (!(m->f8 > 0.001f)) {
-          m = &menus[1] + GetUnk009ccce8();
-          menu = (SHOPMENU_s *)m;
-          m->mode = 1;
+      i32 ix = GetUnk009ccce8();
+      if ((Unk516830Menu *)menu != &menus[1] + ix) {
+        ((Unk516830Menu *)menu)->mode = 2;
+        if (!(((Unk516830Menu *)menu)->f8 > 0.001f)) {
+          menu = (SHOPMENU_s *)(&menus[1] + GetUnk009ccce8());
+          ((Unk516830Menu *)menu)->mode = 1;
         }
       }
     } else {
-      m = (Unk516830Menu *)menu;
-      if (m != menus) {
-        m->mode = 2;
+      if ((Unk516830Menu *)menu != menus) {
+        ((Unk516830Menu *)menu)->mode = 2;
         if (!(((Unk516830Menu *)menu)->f8 > 0.001f)) {
           menu = (SHOPMENU_s *)menus;
-          menus->mode = 1;
+          ((Unk516830Menu *)menu)->mode = 1;
         }
-      } else if (!(m->f8 > 0.001f)) {
-        m->mode = 3;
+      } else if (!(((Unk516830Menu *)menu)->f8 > 0.001f)) {
+        ((Unk516830Menu *)menu)->mode = 3;
         i32 v;
         if ((Unk516830Menu *)menu == menus)
           v = GetUnk009ccce8();
@@ -5042,10 +5035,7 @@ void ShopComputer::Update(f32 dt) {
   i32 sel = (m == menus) ? g_unk009ccce8 : g_unk009ccbd4;
   if (sel >= 0) {
     m->i20 = sel;
-    i32 mx = m->count - 1;
-    if (mx < sel)
-      sel = mx;
-    m->i20 = sel;
+    m->i20 = m->count - 1 < sel ? m->count - 1 : sel;
   }
   ((Unk00511b40 *)menu)->Update(dt);
   f32 a = FUN_004e5960() ? 0.3f : 0.5f;
@@ -5070,12 +5060,8 @@ void ShopComputer::Update(f32 dt) {
     char *str = base + 0x4b8;
     NuStrCpy(str, TTab[g_unk009cd700]);
     i32 n = (i32)(i64)(f4b4 + f4b4) % 4;
-    if (n > 0) {
-      do {
-        NuStrCat(str, g_unk0085f768);
-        n--;
-      } while (n != 0);
-    }
+    for (i32 i = 0; i < n; i++)
+      NuStrCat(str, g_unk0085f768);
   }
   if (FUN_004e5960() && g_unk00aca68c != 0) {
     f4cc = 0.0f;
@@ -5083,9 +5069,7 @@ void ShopComputer::Update(f32 dt) {
   } else {
     f32 v = f4cc + dt;
     f4cc = v;
-    if (f4d4 <= v)
-      v = f4d4;
-    f4cc = v;
+    f4cc = f4d4 > v ? v : f4d4;
   }
   i32 chosen = FUN_004e8b50();
   for (i32 i = 0; i < 6; i++) {

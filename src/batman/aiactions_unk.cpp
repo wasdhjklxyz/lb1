@@ -9251,19 +9251,19 @@ struct HeadlightCfg {
 // NuSinApprox's header-static copy, folded by the linker onto 0x0044c5d0.
 f32 FUN_0044c5d0(i32 angle);
 
-// STUB: LEGOBATMAN 0x00472a70
+// FUNCTION: LEGOBATMAN 0x00472a70
 i32 Action_SetHeadlights(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                          AIPACKET_s *packet, char **args, int argc, int flags,
                          f32 time) {
-  HeadlightCfg *light = NULL;
-  GameObject_s *obj;
-  i32 i;
   if (flags != 0 && packet != NULL && packet->pd0 != NULL &&
-      packet->pd0->obj != NULL && (obj = packet->pd0->obj) != NULL) {
-    for (i = 0; i < argc; i++) {
-      char *arg = args[i];
+      packet->pd0->obj != NULL) {
+    GameObject_s *obj = packet->pd0->obj;
+    HeadlightCfg *light = NULL;
+    if (obj == NULL)
+      return 1;
+    for (i32 i = 0; i < argc; i++) {
       char *s;
-      if ((s = NuStrIStr(arg, "headlight_ix")) != NULL) {
+      if ((s = NuStrIStr(args[i], "headlight_ix")) != NULL) {
         s += NuStrLen("headlight_ix") + 1;
         u32 ix = (u32)(i64)AIParamToFloatEx(packet, process, s);
         if (ix <= 1)
@@ -9271,32 +9271,29 @@ i32 Action_SetHeadlights(AISYS_s *sys, AISCRIPTPROCESS_s *process,
       }
       if (light != NULL) {
         if ((s = NuStrIStr(args[i], "red")) != NULL) {
-          light->red =
-              AIParamToFloatEx(packet, process, s + NuStrLen("red") + 1);
+          s += NuStrLen("red") + 1;
+          light->red = AIParamToFloatEx(packet, process, s);
         } else if ((s = NuStrIStr(args[i], "green")) != NULL) {
-          light->green =
-              AIParamToFloatEx(packet, process, s + NuStrLen("green") + 1);
+          s += NuStrLen("green") + 1;
+          light->green = AIParamToFloatEx(packet, process, s);
         } else if ((s = NuStrIStr(args[i], "blue")) != NULL) {
-          light->blue =
-              AIParamToFloatEx(packet, process, s + NuStrLen("blue") + 1);
+          s += NuStrLen("blue") + 1;
+          light->blue = AIParamToFloatEx(packet, process, s);
         } else if ((s = NuStrIStr(args[i], "arc")) != NULL) {
-          light->arc =
-              FUN_0044c5d0(((i32)(u16)AIParamToFloatEx(
-                                packet, process, NuStrLen("arc") + s + 1) *
-                            0x10000) /
-                               0x168 +
-                           0x4000);
+          s += NuStrLen("arc") + 1;
+          light->arc = FUN_0044c5d0(
+              ((i32)(u16)AIParamToFloatEx(packet, process, s) * 0x10000) /
+                  0x168 +
+              0x4000);
         } else if ((s = NuStrIStr(args[i], "x_ang")) != NULL) {
           s += NuStrLen("x_ang") + 1;
-          f32 v = AIParamToFloatEx(packet, process, s);
-          light->x_ang = (i16)(i32)v;
+          *(u16 *)&light->x_ang = (u16)AIParamToFloatEx(packet, process, s);
         } else if ((s = NuStrIStr(args[i], "flash_on_time")) != NULL) {
-          light->flash_on = AIParamToFloatEx(packet, process,
-                                             NuStrLen("flash_on_time") + s + 1);
+          s += NuStrLen("flash_on_time") + 1;
+          light->flash_on = AIParamToFloatEx(packet, process, s);
         } else if ((s = NuStrIStr(args[i], "flash_off_time")) != NULL) {
-          f32 v = AIParamToFloatEx(packet, process,
-                                   NuStrLen("flash_off_time") + s + 1);
-          light->x_ang = (i16)(i32)v;
+          s += NuStrLen("flash_off_time") + 1;
+          *(u16 *)&light->x_ang = (u16)AIParamToFloatEx(packet, process, s);
         }
       }
     }
@@ -10797,7 +10794,9 @@ extern i32 g_unk009c5830;
 i32 Action_TagHint(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
                    char **args, int argc, int first_time, f32 time) {
   i32 use_two_player = 0;
-  if (packet != 0 && packet->pd0 != 0 && packet->pd0->obj != 0) {
+  if (packet == 0 || packet->pd0 == 0 || packet->pd0->obj == 0)
+    return 0;
+  {
     GameObject_s *obj = packet->pd0->obj;
     if (first_time != 0) {
       process->action_data_4 = 1.0f;
@@ -10822,9 +10821,11 @@ i32 Action_TagHint(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
             if (area != 0) {
               for (i32 j = 0; j < 8; j++) {
                 GameObject_s *p = Player[j];
-                if (p != 0 && (p->flags1fc & 0x80) == 0 && area->owner != 0 &&
-                    (p->area_mask & ((unsigned __int64)1
-                                     << (area - area->owner->areas))) != 0) {
+                if (p != 0 && (p->flags1fc & 0x80) == 0 &&
+                    (area->owner != 0 ? (p->area_mask &
+                                         ((unsigned __int64)1
+                                          << (area - area->owner->areas))) != 0
+                                      : 0)) {
                   ((u8 *)obj)[0x9ef] = p->b24c;
                   break;
                 }
@@ -10837,7 +10838,9 @@ i32 Action_TagHint(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
             g_unk009c5830 = 0;
         }
       }
-      if (player == 0 || player2 == 0 || use_two_player != 0) {
+      if (player != 0 && player2 != 0 && use_two_player == 0)
+        return 0;
+      {
         nuvec_s position = obj->upper_position;
         f32 amplitude = (f32)(obj->radius * (f64)0.05f);
         u8 id = obj->b259 & 7;
