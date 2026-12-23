@@ -79,9 +79,6 @@ static void UpdateMissionIconX(MISSIONSYS *system, i32 initialize) {
   }
 }
 
-// Keeps UpdateMissionIconX alive until its real callers are matched.
-void Unk_Caller_004b6a70(MISSIONSYS *system) { UpdateMissionIconX(system, 1); }
-
 struct MS_MISSION {
   u8 pad00[0x10];
   u16 time;
@@ -149,6 +146,21 @@ extern MS_LDATA *LDataList;
 extern MS_LDATA *NewLData;
 static f32 MissionsAlpha;        // 0x009cb020
 static f32 MissionIconScale[20]; // 0x009caf30
+
+// from saga-pc legogame/missions.cpp
+// FUNCTION: LEGOBATMAN 0x004b6b80
+void MenuInitMissions(MENU *menu) {
+  MISSIONSYS *system = (MISSIONSYS *)MissionSys;
+  i32 index;
+  MissionsAlpha = 0.0f;
+  if (system == 0) {
+    return;
+  }
+  for (index = 0; index < system->count; ++index) {
+    MissionIconScale[index] = index == MissionMenuSelection ? 1.0f : 0.0f;
+  }
+  UpdateMissionIconX(system, 1);
+}
 
 void InitMission(MISSIONSYS *system, i32 index);
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
