@@ -598,3 +598,63 @@ u32 Unk_00531d50(void) {
   CpuEnsureDetected();
   return CpuHasMmx;
 }
+
+// FUNCTION: LEGOBATMAN 0x00531d70
+u32 Unk_00531d70(void) {
+  CpuEnsureDetected();
+  return CpuHasTsc;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531d90
+u32 Unk_00531d90(void) {
+  CpuEnsureDetected();
+  return CpuHasDe;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531db0
+u32 Unk_00531db0(void) {
+  CpuEnsureDetected();
+  return CpuHasApic;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531dd0
+u32 Unk_00531dd0(void) {
+  CpuEnsureDetected();
+  return CpuHasCmov;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531df0
+u32 Unk_00531df0(void) {
+  CpuEnsureDetected();
+  return CpuHasVme;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531e10
+u32 Unk_00531e10(void) {
+  CpuEnsureDetected();
+  return CpuHasPse;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531e30
+u32 Unk_00531e30(void) {
+  CpuEnsureDetected();
+  return CpuHasMsr;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531e50
+u32 Unk_00531e50(void) {
+  CpuEnsureDetected();
+  return CpuHasPae;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531e70
+u32 Unk_00531e70(void) {
+  CpuEnsureDetected();
+  return CpuHasMce;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531e90
+u32 Unk_00531e90(void) {
+  CpuEnsureDetected();
+  return CpuHasCx8;
+}
