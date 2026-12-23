@@ -531,6 +531,59 @@ void NuCameraTransformScreenClip(NUVEC *screen, NUVEC *world, i32 count,
   }
 }
 
+// GLOBAL: LEGOBATMAN 0x009a7010
+extern NUMTX g_unk009a7010;
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x007166f0
+void FUN_007166f0(NUVEC *screen, NUVEC *world, i32 count, NUMTX *matrix) {
+  NUMTX transform;
+  NUVEC *end = world + count;
+  if (matrix != NULL) {
+    NuMtxMulH(&transform, matrix, &g_unk009a7010);
+  } else {
+    transform = g_unk009a7010;
+  }
+  while (world < end) {
+    NuVecMtxTransformH(screen++, world++, &transform);
+  }
+}
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x00716770
+void FUN_00716770(NUVEC *screen, NUVEC *world, i32 count, NUMTX *matrix) {
+  NUMTX transform;
+  NUVEC *end = world + count;
+  if (matrix != NULL) {
+    NuMtxMulH(&transform, matrix, (NUMTX *)g_unk009a70d0);
+  } else {
+    transform = *(NUMTX *)g_unk009a70d0;
+  }
+  while (world < end) {
+    NuVecMtxTransformH(screen++, world++, &transform);
+  }
+}
+
+// 0x00692950 is a jmp thunk to NuVec4MtxTransformVU0.
+void FUN_00692950(NUVEC4 *out, NUVEC4 *in, NUMTX *m);
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x007167f0
+extern "C" void NuCameraTransformScreenVU0(NUVEC4 *screen, NUVEC4 *world,
+                                           i32 count, NUMTX *matrix) {
+  NUMTX transform;
+  NUVEC4 *end = world + count;
+  if (matrix != NULL) {
+    NuMtxMulVU0(&transform, matrix, (NUMTX *)g_unk009a70d0);
+  } else {
+    transform = *(NUMTX *)g_unk009a70d0;
+  }
+  while (world < end) {
+    FUN_00692950(screen++, world++, &transform);
+  }
+}
+
 extern f32 g_unk029f3d70;
 extern NUMTX g_unk009a7150;
 void NuVec4MtxTransform(NUVEC4 *out, const NUVEC *v, const NUMTX *m);
@@ -812,6 +865,36 @@ void BoxTreeRndrRec(NUVISIBOXTREE *tree, u8 *results, NUVISIBOXTREENODE *node,
       BoxTreeRndrRec(tree, results, &tree->nodes[node->children[1]],
                      instance_count, far_clip, scene);
     }
+  }
+}
+
+// GLOBAL: LEGOBATMAN 0x029f3fc8
+extern i32 g_unk029f3fc8;
+
+struct NuBoxTreeVisibility {
+  i32 instance_count;  // 0x00
+  u32 unknown_04;      // 0x04
+  NUVISIBOXTREE *tree; // 0x08
+  u32 unknown_0c[5];   // 0x0c
+  u8 *clip_results;    // 0x20
+  u32 unknown_24;      // 0x24
+  u32 state;           // 0x28
+};
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x00717300
+void NuVisiBoxTree(NuBoxTreeVisibility *visibility, NUGSCN *scene) {
+  if (visibility->tree != NULL && g_unk029f3fc8 != 0) {
+    for (u32 i = 0; i < visibility->tree->root_count; ++i) {
+      NUVISIBOXTREE *tree = visibility->tree;
+      BoxTreeRndrRec(tree, visibility->clip_results,
+                     &tree->nodes[tree->roots[i]], visibility->instance_count,
+                     tree->far_clip[i], scene);
+    }
+    visibility->state |= 8;
+  } else {
+    visibility->state &= ~8;
   }
 }
 
