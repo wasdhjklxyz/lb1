@@ -418,10 +418,10 @@ void InitGameBeforeConfig(void) {
 
 // GLOBAL: LEGOBATMAN 0x009cb090
 extern f32 g_unk009cb090;
-f32 FUN_004ce100(void);
+f32 FUN_004b9f70(void);
 
 // FUNCTION: LEGOBATMAN 0x004321c0
-void Unk_004321c0(void) { g_unk009cb090 = FUN_004ce100(); }
+void Unk_004321c0(void) { g_unk009cb090 = FUN_004b9f70(); }
 
 struct Unk4321d0Obj {
   char pad0[0x94];
