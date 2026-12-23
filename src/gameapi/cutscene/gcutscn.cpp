@@ -2867,8 +2867,25 @@ extern void *g_Defrag_ad7528;
 extern void *g_Defrag_ad752c;
 // GLOBAL: LEGOBATMAN 0x00ad7530
 extern INSTNUGCUTSCENE *(*g_Defrag_ad7530)(void *);
+// GLOBAL: LEGOBATMAN 0x00ad7538
+extern CUT_CLEANUP_ENTRY *g_Defrag_ad7538;
 // GLOBAL: LEGOBATMAN 0x00ad75d8
 extern i32 g_Defrag_ad75d8;
+// FUNCTION: LEGOBATMAN 0x006ccb60
+void instNuGCutSceneAddCleanUpItem(void *handle, i32 enabled) {
+  INSTNUGCUTSCENE *instance = g_Defrag_ad7530(handle);
+  CUT_CLEANUP_ENTRY *entry;
+  if ((instance->flags_88 & 2) != 0) {
+    FUN_006c8d20();
+  }
+  entry = g_Defrag_ad7538++;
+  entry->handle = handle;
+  entry->scene = instance->scene;
+  entry->accumulated_duration = instance->accumulated_duration;
+  entry->flags = enabled ? 7 : 0;
+  ++g_Defrag_ad75d8;
+}
+
 void FUN_006f5b20(i32 a, i32 b, void *c);
 void NuPrim2DAddXYZ(f32 x, f32 y, f32 z);
 void NuPrimFlushCount(void);
@@ -3511,6 +3528,18 @@ int CutTriggerIsPulled(Unk006ce780 *cs, const char *name) {
       return cs->states[i].b3 & 1;
   }
   return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x006ce830
+void CutTriggerPull(Unk006ce780 *cs, const char *name) {
+  Unk006ce780Defs *d = cs->defs;
+  int i;
+  for (i = 0; i < d->count; i++) {
+    if (NuStrICmp(d->triggers[i].name, name) == 0) {
+      cs->states[i].b3 |= 1;
+      return;
+    }
+  }
 }
 
 struct CutSceneFixView {
@@ -4745,6 +4774,25 @@ void Unk_KeepCutSceneLocatorLookAtUpdate(CUT_LOAD_LOCATOR_INSTANCE *instance,
                                          NUMTX *parent,
                                          INSTNUGCUTSCENE *owner) {
   CutSceneLocatorLookAtUpdate(instance, locator, frame, parent, owner);
+}
+
+void NuMemCpy(void *destination, const void *source, u32 count);
+
+// FUNCTION: LEGOBATMAN 0x006d02e0
+CUT_SCENE_LOAD *RelocateCutScene(CUT_SCENE_LOAD *source, VARIPTR *buffer) {
+  CUT_SCENE_LOAD *scene;
+  i32 delta;
+  buffer->addr = (buffer->addr + 3) & ~3;
+  scene = (CUT_SCENE_LOAD *)buffer->void_ptr;
+  delta = (i32)scene - (i32)source;
+  if (delta != 0) {
+    source->string_delta = delta;
+    source->relocation_delta = delta;
+    NuMemCpy(scene, source, source->loaded_size);
+    NuGCutSceneFixPtrs((CutSceneFixView *)scene, delta, 1);
+  }
+  buffer->addr += scene->loaded_size;
+  return scene;
 }
 
 // FUNCTION: LEGOBATMAN 0x006d0330
