@@ -194,6 +194,14 @@ void SetKillPartMom(NUVEC *momentum) {
 struct APIDEBRISSYS_s;
 i32 AddGameDebris(APIDEBRISSYS_s *system, i32 type, nuvec_s *position);
 
+// FUNCTION: LEGOBATMAN 0x0043d8f0
+static void FUN_0043d8f0(void *part) {
+  nuvec_s *position = (nuvec_s *)((char *)part + 0x30);
+  AddGameDebris((APIDEBRISSYS_s *)g_unk00960894->p138, 0x78, position);
+  AddGameDebris((APIDEBRISSYS_s *)g_unk00960894->p138, 0x79, position);
+  AddGameDebris((APIDEBRISSYS_s *)g_unk00960894->p138, 0x7a, position);
+}
+
 // from saga-pc legogame/game_obj.cpp (TiePart_KillExplode)
 // FUNCTION: LEGOBATMAN 0x0043d950
 static void FUN_0043d950(void *part) {
@@ -688,7 +696,6 @@ void FUN_0043de90(GameObject_s *go, i32 animation, i32 excluded, i32 mode,
 }
 
 void FUN_0043d8c0(void *);
-void FUN_0043d8f0(void *);
 void FUN_0043d9a0(void *);
 extern nuvec_s g_unk0095fd20;
 extern nuvec_s v000;
