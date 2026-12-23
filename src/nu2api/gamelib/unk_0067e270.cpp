@@ -1342,6 +1342,11 @@ void SockParCamDistToTarget(NUFPAR *parser, void *) {
   sockpar_sock->camera_distance_to_target = NuFParGetFloat(parser);
 }
 
+// FUNCTION: LEGOBATMAN 0x006805f0
+void Unk_006805f0(NUFPAR *parser, void *) {
+  sockpar_sock->camera_pullback_ratio = NuFParGetFloat(parser);
+}
+
 // from saga-pc nu2api/socksysall.c
 // FUNCTION: LEGOBATMAN 0x00680610
 void SockParYLimits(NUFPAR *, void *) { sockpar_sock->flags |= 0x20; }
@@ -1366,6 +1371,21 @@ void SockParCamBehind(NUFPAR *parser, void *) {
   sockpar_sock->camera_lateral_ratio = ratio;
 }
 
+// FUNCTION: LEGOBATMAN 0x006806c0
+void Unk_006806c0(NUFPAR *parser, void *) {
+  sockpar_sock->overlap_blend_ratio = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x006806e0
+void Unk_006806e0(NUFPAR *parser, void *) {
+  sockpar_sock->single_player_pullback = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680700
+void Unk_00680700(NUFPAR *parser, void *) {
+  sockpar_sock->two_player_pullback = NuFParGetFloat(parser);
+}
+
 int NuAToI(const char *s);
 
 // from saga-pc nu2api/socksysall.c
@@ -1379,6 +1399,11 @@ void SockParPullbackRatioXZ(NUFPAR *parser, void *) {
 // FUNCTION: LEGOBATMAN 0x00680750
 void SockParCamHeightAboveTerrain(NUFPAR *parser, void *) {
   sockpar_sock->camera_height_above_ground = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680770
+void Unk_00680770(NUFPAR *parser, void *) {
+  sockpar_sock->camera_shake = NuFParGetFloat(parser);
 }
 
 // from saga-pc nu2api/socksysall.c
@@ -1462,6 +1487,31 @@ void SockParBlend(NUFPAR *parser, void *) {
   edge = GetSockEdgeEnum(parser->word_buf);
   sockpar_sock->blend_entries[sockpar_sock->blend_count].edge = (i8)edge;
   sockpar_sock->blend_entries[sockpar_sock->blend_count++].value = (u8)value;
+}
+
+// FUNCTION: LEGOBATMAN 0x00680a10
+void Unk_00680a10(NUFPAR *parser, void *) {
+  sockpar_sock->f108 = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680a30
+void Unk_00680a30(NUFPAR *parser, void *) {
+  sockpar_sock->f10c = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680a50
+void Unk_00680a50(NUFPAR *parser, void *) {
+  sockpar_sock->f110 = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680a70
+void Unk_00680a70(NUFPAR *parser, void *) {
+  sockpar_sock->f114 = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680a90
+void Unk_00680a90(NUFPAR *parser, void *) {
+  sockpar_sock->f118 = NuFParGetFloat(parser);
 }
 
 struct SockEdgeView {
