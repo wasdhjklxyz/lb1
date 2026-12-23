@@ -500,13 +500,13 @@ static inline u32 Unk_004b2300_State() {
 }
 
 // from saga-pc legogame/menu.cpp (MenuUpdateOptions)
-// STUB: LEGOBATMAN 0x004b2300
+// FUNCTION: LEGOBATMAN 0x004b2300
 void FUN_004b2300(MENU *menu) {
   OPTIONSSAVE_s *options = (OPTIONSSAVE_s *)g_9c59f0;
 
   SetSfxVolumeFromOptions0059f430(options);
   if (*(i32 *)(g_unk00960894 + 0x12c) == g_unk00aca8a8) {
-    f32 volume = OptionsMusicVolume(options);
+    f64 volume = OptionsMusicVolume(options);
     legoSetMusicVolume(volume);
   } else {
     SetMusicVolumeFromOptions0059f3c0(options);
@@ -855,7 +855,7 @@ i32 GameAudio_GetSfxId(i32 sfx);
 MENU *NewMenuBatte(i32 menu_id, i32 menu_y, i32 unused);
 
 // from saga-pc legogame/menu.cpp
-// STUB: LEGOBATMAN 0x004b2f10
+// FUNCTION: LEGOBATMAN 0x004b2f10
 void FUN_004b2f10(MENU *menu) {
   if (MenuLoadOccurred != 0) {
     MenuLoadOccurred = 0;
@@ -870,7 +870,7 @@ void FUN_004b2f10(MENU *menu) {
       g_unk009c59cc[0x11] = 10;
     }
     f32 brightness = (f32)((u8)g_unk009c59cc[0x11] / 10.0);
-    NuVideoSetBrightness(brightness);
+    NuVideoSetBrightness(((f32)((u8)g_unk009c59cc[0x11] / 10.0)));
     SuperCounters_SetFromSave((char *)g_unk00ab096c,
                               (u16 *)(g_unk009c59cc + 0x7e10), 1);
     return;
