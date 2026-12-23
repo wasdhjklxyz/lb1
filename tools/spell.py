@@ -30,7 +30,8 @@ one line, "24x" with the shortest of them. Of the best, the ones that call and
 use what the original does come first; `WRONG TARGET` says what is still wrong.
 "slots aside" is the score that forgives registers and stack slots: a right merge
 of two locals can lower the plain score and still be right.
---keep writes the best one to src/ if it beats what is there. --slots puts the
+--keep writes the best one to src/ if it beats what is there and is not below the
+best score src/ has had for this row. --slots puts the
 ones with the fewest stack operands off first, --at those where the original's
 instructions at these offsets come out right: then --keep keeps by that too,
 unless "slots aside" falls. Under each line, "differs at" names the offsets of the original's
@@ -42,6 +43,7 @@ candidate in one run.
 import difflib
 import functools
 import itertools
+import json
 import os
 import re
 import shutil
@@ -54,6 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "loop"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import attempt  # noqa: E402
 import diffclass  # noqa: E402
+import lb  # noqa: E402
 import match  # noqa: E402
 import reloccheck  # noqa: E402
 import targets  # noqa: E402
@@ -254,6 +257,8 @@ def main():
         return " + ".join(dict.fromkeys(f"spot {block[n]}: #{typed[n].index(places[n][2][i])}" for n, i in enumerate(pick) if i)) or "as it is"
 
     rank = lambda r: (r.get("exact", False), goal(r), r.get("score", 0), -len(r.get("wrong", ())))
+    rounds = lb.Rounds(addr)  # the best src/ has had: what `lb.py why` saw, and every earlier run here
+    row_best = max(*rounds.known["scores"], rounds.known.get("spelled", 0), now.get("score", 0), 0)
 
     def refused(r):
         """Why --keep passes over a spelling that ranks above what is there, else None."""
@@ -265,6 +270,8 @@ def main():
         gain = r.get("score", 0) - now.get("score", 0)
         if fell > 0 and (gain < 5 or fell > max(1, gain / 10)):  # a big gain outweighs a small fall
             return f"`slots aside` falls {now.get('aside', 0):g} -> {r.get('aside', 0):g}"
+        if r.get("score", 0) < row_best:
+            return f"this row has scored {row_best:g}: put that source back first"
 
     above = [g for g in good if any(g[0]) and rank(g[2]) > rank(now)]
     best = next((g for g in above if not refused(g[2])), None)
@@ -274,6 +281,9 @@ def main():
         print(f"kept {said(best[0])}" + ("; mark it // FUNCTION: and run lb.py end" if best[2]["exact"] else ". The source now reads:"))
         if not best[2]["exact"]:
             print("\n  --\n".join(dict.fromkeys(new[i] for (*_, new, _), i in zip(places, best[0]) if i)))
+    rounds.known["spelled"] = max(row_best, best[2]["score"] if "--keep" in sys.argv and best else 0)
+    rounds.path.parent.mkdir(parents=True, exist_ok=True)
+    rounds.path.write_text(json.dumps(rounds.known))  # not `save`: the file's digest stays the one `why` last saw
     print(f"now {now.get('score', '?')}; {len(good)} compiled, {len(broken)} did not")
     if (spot := shown_at()) is not None:
         theirs = original.target(addr, original.size(addr))[1]

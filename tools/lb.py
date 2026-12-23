@@ -166,8 +166,8 @@ class Rounds:
         return line
 
 
-def twin(r):
-    """The twin's body, by the name before its parameter list."""
+def twin_body(r, least):
+    """(head, path, lines, first, last, short name) of the twin, else why there is no body to show."""
     decl, _, src = r.get("saga_pc_twin", "").rpartition(":")
     if not decl:
         return "none" if (ROOT / "build/sagapc-map.tsv").exists() else "not known: run tools/twinmap.py once"
@@ -181,7 +181,7 @@ def twin(r):
         return f"{decl} in ref/saga-pc/{src}, ratio {r['ratio']}: an operator"
     name = m[1]
     head = f"{name} in ref/saga-pc/{src}, ratio {r['ratio']}"
-    if float(r["ratio"]) < 0.7:
+    if float(r["ratio"]) < least:
         return head + " (too far off to print)"
     path, (owner, _, last) = SAGA_PC / src, name.rpartition("::")
     lines = path.read_text(errors="replace").splitlines()
@@ -201,6 +201,15 @@ def twin(r):
             return head + ": body not found, grep the file"
     want = decl[decl.index("("):].count(",") if "(" in decl else None  # an overload: by its number of parameters
     i, end = next(((i, k) for i, k in found if want is not None and "\n".join(lines[i:k + 1]).split("{")[0].count(",") == want), found[0])
+    return head, path, lines, i, end, short
+
+
+def twin(r):
+    """The twin's body, by the name before its parameter list."""
+    got = twin_body(r, 0.7)
+    if isinstance(got, str):
+        return got
+    head, path, lines, i, end, short = got
     body = "\n".join(lines[i:end + 1])
     ours = ROOT / r.get("file", "")
     ours = ours.read_text(errors="replace") if ours.is_file() else ""
@@ -369,6 +378,51 @@ def declared(facts, own, addr):
     return "\n".join(out)
 
 
+TYPEDEFS = {"i32": "int", "u32": "unsigned int", "i16": "short", "u16": "unsigned short", "i8": "signed char",
+            "u8": "unsigned char", "f32": "float", "f64": "double", "i64": "__int64", "u64": "unsigned __int64"}
+
+
+def parameters(text):
+    """A parameter list as types alone: names and `struct` dropped, our typedefs spelled one way."""
+    out = []
+    for p in re.split(r",(?![^()]*\))", " ".join(re.sub(r"/\*.*?\*/|//[^\n]*", "", text).split())):
+        words = re.findall(r"\w+|[^\w\s]", p)
+        words = [w for w in words if w not in ("struct", "union", "enum", "const", "volatile")]
+        if len(words) > 1 and re.match(r"[A-Za-z_]", words[-1]) and words[-1] not in ("int", "char", "short", "long"):
+            del words[-1]  # the name
+        out.append(" ".join(TYPEDEFS.get(w, w) for w in words))
+    return [] if out in ([""], ["void"]) else out
+
+
+def otherwise(defined, got):
+    """Does a declaration pass other values than the definition takes? One pointer type for another
+    (`void *`, a local struct name) is normal here; a named one at another position is not."""
+    kind = lambda p: "*" if "*" in p or "&" in p or "[" in p else p.split()[-1].replace("long", "int").replace("unsigned", "int")
+    return (list(map(kind, defined)) != list(map(kind, got))
+            or any(a != b and b in defined and not b.startswith("void") for a, b in zip(defined, got) if "*" in b))
+
+
+def disagreeing(addr, own):
+    """Declarations in src/ whose parameters differ from the row's definition, one line each."""
+    path = ROOT / own
+    if not own or not path.is_file():
+        return ""
+    m = re.search(rf"^// (?:FUNCTION|STUB): LEGOBATMAN 0x{addr:08x}\n(?://.*\n)*([^{{;]*)\{{", path.read_text(errors="replace"), re.M)
+    if not m or not (head := re.search(r"(?<![\w:])(\w+)\s*\((.*)\)\s*$", m[1].strip(), re.S)) or head[1] == "operator":
+        return ""
+    name, defined = head[1], parameters(head[2])
+    decl = re.compile(rf"^[ \t]*(?!(?:return|else)\b)(?:extern[ \t]+(?:\"C\"[ \t]+)?)?[A-Za-z_][\w \t*&]*?[ \t*&]{name}\s*"
+                      r"\(((?:[^;{}()]|\([^()]*\))*)\)\s*;", re.M)
+    out = []
+    for f in sorted(p for e in ("*.cpp", "*.c", "*.h") for p in (ROOT / "src").rglob(e)):
+        text = f.read_text(errors="replace")
+        if name in text:
+            out += [f"{f.relative_to(ROOT)}:{text.count(chr(10), 0, d.start()) + 1}: ({', '.join(got)})"
+                    for d in decl.finditer(text)
+                    if not d[0].lstrip().startswith("static") and otherwise(defined, got := parameters(d[1]))]
+    return out and "\n".join([f"the definition has ({', '.join(defined)}); these declare otherwise, and one of them is wrong:", *out[:8]]) or ""
+
+
 def define(names):
     """Whole definitions out of src/, from FILE if it has one, then headers; a bare declaration if there is no more."""
     first = [ROOT / n for n in names if "/" in n]
@@ -477,6 +531,8 @@ def row(addr):
         print("\n## types in the file\n" + ("as listed above for this file" if shown else types))
     if known := declared("\n".join(brief), r.get("file", ""), addr):
         print("\n## declared in src\n" + known)
+    if odd := disagreeing(addr, r.get("file", "")):
+        print("\n## declarations that disagree\n" + odd)
     body = (theirs(r) if r.get("ratio", "-") not in ("-", "") and float(r["ratio"]) >= 0.7 else "") + twin(r)
     print("\n## twin\n" + body)
     line, named = goes(r.get("file", ""), addr), set(re.findall(r"\w+", "\n".join(brief) + known + body))
@@ -490,6 +546,7 @@ def row(addr):
     rounds = Rounds(addr)
     rounds.known["fine"] = fine(r.get("file", ""))
     rounds.known["scores"], rounds.known["distances"] = [], []  # earlier rounds were on another body
+    rounds.known.pop("spelled", None)
     rounds.known["capped"] = True
     rounds.save()
 
@@ -517,15 +574,37 @@ def puzzle(addr):
     note = ROOT / f"brain/fn/{addr:08x}.md"
     if note.exists():
         print("\n## note\n" + note.read_text()[:2500])
-    print("\n## where ours differs from the original\n" + spots(addr)[:SHOWN])
+    differing = spots(addr)
+    print("\n## where ours differs from the original\n" + differing[:SHOWN])
+    if said := built_differently(addr, r, differing):
+        print("\n## built differently in the twin (a lead, not a proof: its names and types are not ours)\n" + said)
     targets(addr)
+    if odd := disagreeing(addr, r.get("file", "")):
+        print("\n## declarations that disagree\n" + odd)
     permuted(addr)
     print("\n## matched functions with the original's instructions at those spots\n" + tool("like", f"{addr:#x}", keep=5000))
     rounds = Rounds(addr)
     rounds.known["fine"] = fine(r.get("file", ""))
     rounds.known["scores"], rounds.known["distances"] = [], []
+    rounds.known.pop("spelled", None)
     rounds.known["capped"] = False  # here the calls of spell.py count, not the rounds
     rounds.save()
+
+
+def built_differently(addr, r, differing):
+    """Where the twin's statements are put together otherwise than ours, nearest the spots first."""
+    got = twin_body(r, 0.5)  # a twin too far off to copy still says how its game wrote a step
+    if isinstance(got, str):
+        return ""
+    import twinshape
+    _, _, lines, i, end, _ = got
+    ours = ROOT / r["file"]
+    mine = ours.read_text(errors="replace").splitlines()
+    mark = next(k for k, line in enumerate(mine) if re.match(rf"// (?:FUNCTION|STUB): LEGOBATMAN 0x{addr:08x}\b", line))
+    first = next(k for k in range(mark + 1, len(mine)) if not mine[k].startswith("//"))
+    last = next(k for k in range(first, len(mine)) if mine[k].startswith("}"))
+    near = [int(n) for n in re.findall(rf"-> {re.escape(ours.name)}:(\d+):", differing)]
+    return twinshape.compare(mine[first:last + 1], first + 1, lines[i:end + 1], near)
 
 
 PAGE = 10500  # agent harnesses drop the middle of a long output, omp past 12 KB
