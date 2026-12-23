@@ -8996,6 +8996,183 @@ i32 TerrainSkinCreateInfoCurrent(NUMTX *matrix, void *blend, void *sample_rows,
                                source_scene_index, mode, CurTerr);
 }
 
+// from saga-pc gameapi/gameliball.cpp _TerrainSkinRebuildIndex
+// STUB: LEGOBATMAN 0x00579010
+u8 *TerrainSkinRebuildIndex(i32 pool_slots) {
+  TERRSET *terrain = CurTerr;
+  TERRAIN_GROUP *group;
+  SKINMEMINFO *use;
+  u32 cursor;
+  i16 *selectors;
+  f32 *min_x;
+  f32 *max_x;
+  f32 *min_z;
+  f32 *max_z;
+  f32 world_min_x = 200000000.0f;
+  f32 world_min_y = 200000000.0f;
+  f32 world_min_z = 200000000.0f;
+  f32 world_max_x = -200000000.0f;
+  f32 world_max_y = -200000000.0f;
+  f32 world_max_z = -200000000.0f;
+  i32 i;
+  i32 cell_index;
+  TERRAIN_GROUP *main_group;
+  TERRAIN_GROUP *cell_group;
+  TERRAIN_GROUP *platform_group;
+  cursor = (u32)PlatSkinMemEnd;
+  cursor &= ~1u;
+  cursor -= terrain->max_groups * 2u;
+  selectors = (i16 *)cursor;
+  cursor &= ~3u;
+  cursor -= terrain->max_groups * 4u;
+  min_x = (f32 *)cursor;
+  cursor -= terrain->max_groups * 4u;
+  max_x = (f32 *)cursor;
+  cursor -= terrain->max_groups * 4u;
+  min_z = (f32 *)cursor;
+  cursor -= terrain->max_groups * 4u;
+  max_z = (f32 *)cursor;
+  for (i = 0, group = terrain->groups; i < terrain->group_count; ++group, ++i) {
+    if (group->chunk_type == 0) {
+      if (group->bounds_min.x < world_min_x) {
+        world_min_x = group->bounds_min.x;
+      }
+      if (group->bounds_min.y < world_min_y) {
+        world_min_y = group->bounds_min.y;
+      }
+      if (group->bounds_min.z < world_min_z) {
+        world_min_z = group->bounds_min.z;
+      }
+      if (group->bounds_max.x > world_max_x) {
+        world_max_x = group->bounds_max.x;
+      }
+      if (group->bounds_max.y > world_max_y) {
+        world_max_y = group->bounds_max.y;
+      }
+      if (group->bounds_max.z > world_max_z) {
+        world_max_z = group->bounds_max.z;
+      }
+    }
+    if (group->chunk_type == 1) {
+      if (group->bounds_min.x < world_min_x) {
+        world_min_x = group->bounds_min.x + group->origin.x;
+      }
+      if (group->bounds_min.y < world_min_y) {
+        world_min_y = group->origin.y + group->bounds_min.y;
+      }
+      if (group->bounds_min.z < world_min_z) {
+        world_min_z = group->origin.z + group->bounds_min.z;
+      }
+      if (group->bounds_max.x > world_max_x) {
+        world_max_x = group->bounds_max.x + group->origin.x;
+      }
+      if (group->bounds_max.y > world_max_y) {
+        world_max_y = group->origin.y + group->bounds_max.y;
+      }
+      if (group->bounds_max.z > world_max_z) {
+        world_max_z = group->origin.z + group->bounds_max.z;
+      }
+    }
+  }
+  terrain->group_index_count = 0;
+  for (i = 0, main_group = terrain->groups; i < terrain->group_count;
+       ++main_group, ++i) {
+    if (main_group->chunk_type == 0) {
+      i32 x;
+      i32 z;
+      min_z[i] = min_x[i] = 200000000.0f;
+      max_z[i] = max_x[i] = -200000000.0f;
+      if (main_group->bounds_min.x < min_x[i]) {
+        min_x[i] = main_group->bounds_min.x;
+      }
+      if (main_group->bounds_min.z < min_z[i]) {
+        min_z[i] = main_group->bounds_min.z;
+      }
+      if (main_group->bounds_max.x > max_x[i]) {
+        max_x[i] = main_group->bounds_max.x;
+      }
+      if (main_group->bounds_max.z > max_z[i]) {
+        max_z[i] = main_group->bounds_max.z;
+      }
+      x = (i32)((f64)((i32)(((f64)min_x[i] + max_x[i]) * 0.5 - world_min_x) *
+                      7) /
+                ((f64)world_max_x - world_min_x));
+      if (x < 0) {
+        x = 0;
+      } else if (x > 6) {
+        x = 6;
+      }
+      z = (i32)((f64)((i32)(((f64)min_z[i] + max_z[i]) * 0.5 - world_min_z) *
+                      7) /
+                ((f64)world_max_z - world_min_z));
+      if (z < 0) {
+        z = 0;
+      } else if (z > 6) {
+        z = 6;
+      }
+      selectors[i] = (i16)(z * 7 + x);
+    }
+  }
+  // The clear runs one past cells[256].
+  for (i = 0; i < 257; ++i) {
+    terrain->cells[i].group_count = 0;
+  }
+  terrain->used_cell_count = 0;
+  for (cell_index = 0; cell_index < 49; ++cell_index) {
+    world_min_x = 200000000.0f;
+    world_min_z = 200000000.0f;
+    world_max_x = -200000000.0f;
+    world_max_z = -200000000.0f;
+    terrain->cells[terrain->used_cell_count].first_group =
+        (i16)terrain->group_index_count;
+    cell_group = terrain->groups;
+    for (i = 0; i < terrain->group_count; ++cell_group, ++i) {
+      if (selectors[i] == cell_index && cell_group->chunk_type == 0) {
+        if (min_x[i] < world_min_x) {
+          world_min_x = min_x[i];
+        }
+        if (min_z[i] < world_min_z) {
+          world_min_z = min_z[i];
+        }
+        if (max_x[i] > world_max_x) {
+          world_max_x = max_x[i];
+        }
+        if (max_z[i] > world_max_z) {
+          world_max_z = max_z[i];
+        }
+        ++terrain->cells[terrain->used_cell_count].group_count;
+        terrain->group_indices[terrain->group_index_count++] = (i16)i;
+      }
+    }
+    if (terrain->cells[terrain->used_cell_count].group_count != 0) {
+      terrain->cells[terrain->used_cell_count].min_x = world_min_x;
+      terrain->cells[terrain->used_cell_count].min_z = world_min_z;
+      terrain->cells[terrain->used_cell_count].max_x = world_max_x;
+      terrain->cells[terrain->used_cell_count].max_z = world_max_z;
+      ++terrain->used_cell_count;
+    }
+  }
+  terrain->cells[256].first_group = (i16)terrain->group_index_count;
+  platform_group = terrain->groups;
+  for (i = 0; i < terrain->group_count; ++i) {
+    if (platform_group->chunk_type == 1) {
+      terrain->group_indices[terrain->group_index_count++] = (i16)i;
+      ++terrain->cells[256].group_count;
+      terrain->platforms[platform_group->scene_index].terrain_group_index =
+          (i16)i;
+      ++platform_group; // Advances only on the platform branch.
+    }
+  }
+  use = (SKINMEMINFO *)(PlatSkinMem + PlatSkinMaxSize * pool_slots);
+  SkinMemInfo = use;
+  for (i = 0; i < pool_slots; ++i) {
+    use[i].last_use = 0;
+    use[i].skin_index = -1;
+  }
+  PlatSkinMaxStore = pool_slots;
+  return (u8 *)(use + pool_slots);
+}
+
 // FUNCTION: LEGOBATMAN 0x00579600
 TERRAIN_GROUP *TerrainGetModelByInst(i32 instance) {
   i32 i;
