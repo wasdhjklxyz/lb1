@@ -2946,7 +2946,7 @@ extern i32 g_unk00968a7c; // declared with its GLOBAL note further down
 // Moves the cursor of the sliding puzzle one step (dir 0..3) and swaps the
 // piece under it with the picked one. The original takes obj in eax, dir in
 // esi (/GL register convention); the same-file caller is Unk_PuzzleShuffle.
-// STUB: LEGOBATMAN 0x00676780
+// FUNCTION: LEGOBATMAN 0x00676780
 static void Unk_PuzzleStep(Unk676780Obj *o, i32 dir) {
   if (o == NULL) {
     return;
@@ -2955,31 +2955,36 @@ static void Unk_PuzzleStep(Unk676780Obj *o, i32 dir) {
   signed char oldb = o->f8d;
   if (g_unk00968a7c != 0) {
     if (dir == 0) {
-    dec_c:
       o->f8c = o->f8c - 1 > 0 ? o->f8c - 1 : 0;
-    } else if (dir == 1) {
-      o->f8c = o->f8c + 1 < 2 ? o->f8c + 1 : 2;
-    } else if (dir == 2) {
-      goto dec_d;
-    } else if (dir == 3) {
-      o->f8d = o->f8d + 1 < 2 ? o->f8d + 1 : 2;
-    } else {
-      return;
+      goto moved;
     }
+    if (dir == 1) {
+      o->f8c = o->f8c + 1 < 2 ? o->f8c + 1 : 2;
+      goto moved;
+    }
+    if (dir == 2) {
+      o->f8d = o->f8d - 1 > 0 ? o->f8d - 1 : 0;
+      goto moved;
+    }
+    if (dir == 3) {
+      o->f8d = o->f8d + 1 < 2 ? o->f8d + 1 : 2;
+      goto moved;
+    }
+    return;
   } else {
     if (dir == 0) {
       o->f8c = o->f8c + 1 < 2 ? o->f8c + 1 : 2;
     } else if (dir == 1) {
-      goto dec_c;
+      o->f8c = o->f8c - 1 > 0 ? o->f8c - 1 : 0;
     } else if (dir == 2) {
       o->f8d = o->f8d + 1 < 2 ? o->f8d + 1 : 2;
     } else if (dir == 3) {
-    dec_d:
       o->f8d = o->f8d - 1 > 0 ? o->f8d - 1 : 0;
     } else {
       return;
     }
   }
+moved:
   if (o->f8c == oldc && o->f8d == oldb) {
     return;
   }
