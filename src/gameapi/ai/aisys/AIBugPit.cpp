@@ -3012,6 +3012,77 @@ f32 FUN_006b0ce0(f32 period, f32 time) {
   return 1.0f - 1.0f / NuPowCached(2.0f, time);
 }
 
+// GLOBAL: LEGOBATMAN 0x00ad4384
+extern f32 g_ad4384;
+// GLOBAL: LEGOBATMAN 0x00ad434c
+extern f32 g_ad434c;
+// GLOBAL: LEGOBATMAN 0x00ad43b4
+extern f32 g_ad43b4;
+// GLOBAL: LEGOBATMAN 0x00ad44ec
+extern f32 g_ad44ec;
+// GLOBAL: LEGOBATMAN 0x00ad43b8
+extern f32 g_ad43b8;
+// GLOBAL: LEGOBATMAN 0x00ad4378
+extern f32 g_ad4378;
+// GLOBAL: LEGOBATMAN 0x00ad438c
+extern f32 g_ad438c;
+// GLOBAL: LEGOBATMAN 0x00ad4354
+extern f32 g_ad4354;
+// GLOBAL: LEGOBATMAN 0x00ad43bc
+extern f32 g_ad43bc;
+// GLOBAL: LEGOBATMAN 0x00ad44e0
+extern f32 g_ad44e0;
+// GLOBAL: LEGOBATMAN 0x00ad4390
+extern f32 g_ad4390;
+// GLOBAL: LEGOBATMAN 0x00ad4368
+extern f32 g_ad4368;
+// GLOBAL: LEGOBATMAN 0x00ad44e4
+extern f32 g_ad44e4;
+// GLOBAL: LEGOBATMAN 0x00ad44e8
+extern f32 g_ad44e8;
+// GLOBAL: LEGOBATMAN 0x00ad4348
+extern f32 g_ad4348;
+// GLOBAL: LEGOBATMAN 0x00ad4358
+extern f32 g_ad4358;
+// GLOBAL: LEGOBATMAN 0x00ad4350
+extern f32 g_ad4350;
+// GLOBAL: LEGOBATMAN 0x00ad4374
+extern f32 g_ad4374;
+
+// Frame-rate independent blend factors for a set of half-lives, from the
+// clamped frame time.
+// FUNCTION: LEGOBATMAN 0x006b0d20
+void Unk_006b0d20(f32 timeScale, f32 dt, f32 maxDt, f32 minDt) {
+  f32 step = dt;
+  if (minDt != 0.0f && minDt > step) {
+    step = minDt;
+  }
+  if (timeScale < 1.0f && step > 0.1f) {
+    step = 0.1f;
+  }
+  if (maxDt != 0.0f && step > maxDt) {
+    step = maxDt;
+  }
+  g_ad4384 = 0.0f;
+  g_ad434c = FUN_006b0ce0(0.03f, step);
+  g_ad43b4 = FUN_006b0ce0(0.05f, step);
+  g_ad44ec = FUN_006b0ce0(0.075f, step);
+  g_ad43b8 = FUN_006b0ce0(0.1f, step);
+  g_ad4378 = FUN_006b0ce0(0.1125f, step);
+  g_ad438c = FUN_006b0ce0(0.125f, step);
+  g_ad4354 = FUN_006b0ce0(0.2f, step);
+  g_ad43bc = FUN_006b0ce0(0.25f, step);
+  g_ad44e0 = FUN_006b0ce0(0.3f, step);
+  g_ad4390 = FUN_006b0ce0(0.4f, step);
+  g_ad4368 = FUN_006b0ce0(0.5f, step);
+  g_ad44e4 = FUN_006b0ce0(0.75f, step);
+  g_ad44e8 = FUN_006b0ce0(1.0f, step);
+  g_ad4348 = FUN_006b0ce0(1.5f, step);
+  g_ad4358 = FUN_006b0ce0(2.0f, step);
+  g_ad4350 = FUN_006b0ce0(3.0f, step);
+  g_ad4374 = FUN_006b0ce0(4.0f, step);
+}
+
 // FUNCTION: LEGOBATMAN 0x006b10f0
 i32 Unk6b10f0::Clip(BugPitVec4 *point, nuvec_s *dir, f32 *tmin, f32 *tmax) {
   for (i32 i = 0; i < 5; i++) {
