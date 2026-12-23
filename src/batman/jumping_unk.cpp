@@ -1152,7 +1152,7 @@ void FUN_004b9a00(Unk4b9a00Obj *obj, i32 check_x, i32 check_near,
                   i32 check_far) {
   f32 dist;
   obj->flags |= 0x40000000;
-  if (g_unk00a95fa4 >= 1.0f) {
+  if (!(g_unk00a95fa4 < 1.0f)) {
     if (check_x != 0) {
       OnOrInsidePlane(&obj->pos, &g_unk00a960b0, &g_unk00a960bc, 0, 0.0f,
                       &dist);
