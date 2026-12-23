@@ -4334,14 +4334,14 @@ u8 *Unk_InlineUser_005f2270(u8 *obj, u8 *only) {
 void Unk_InlineUser_005f4730(Unk5f4730Obj *o) { FUN_005f4730(o); }
 
 struct Unk5f4b50Slot {
+  PLAYERITEMTYPE_s *type;
   u32 id;
   u32 f4;
   f32 f8;
   u16 fc;
   i16 player;
   u16 flags;
-  u16 pad12;
-  void *type_next;
+  u16 pad16;
 };
 struct Unk5f4b50Obj {
   char pad0[0x1fc];
@@ -4369,22 +4369,20 @@ struct Unk5f4b50Res {
 // GLOBAL: LEGOBATMAN 0x00960584
 extern i8 g_unk00960584b;
 
-// GLOBAL: LEGOBATMAN 0x00ac9cec
-extern Unk5f4b50Slot g_unk00ac9cec[32];
-
-// STUB: LEGOBATMAN 0x005f4b50
+// FUNCTION: LEGOBATMAN 0x005f4b50
 void FUN_005f4b50(Unk5edc20World *world) {
-  Unk5f4b50Slot *slot = g_unk00ac9cec;
+  Unk5f4b50Slot *slot = (Unk5f4b50Slot *)g_unk00ac9ce8;
   for (i32 i = 0; i < 32; i++, slot++) {
+    u32 *id = &slot->id;
     if (slot->flags & 1) {
-      char *item = FUN_005edc20(world, &slot->id);
+      char *item = FUN_005edc20(world, id);
       if (g_unk00aca008 != 0 && slot->player != -1) {
+        GameObject_s *obj = (GameObject_s *)Player[slot->player];
         Unk5f4b50Res *r = (Unk5f4b50Res *)PlayerItems_AddItem(
-            (GameObject_s *)Player[slot->player],
-            *(PLAYERITEMTYPE_s **)((char *)slot - 4), (GIZMOBLOWUP_s *)item,
-            (slot->flags >> 2) & 1, (slot->flags >> 3) & 1, 0, slot->f8);
+            obj, slot->type, (GIZMOBLOWUP_s *)item, (slot->flags >> 2) & 1,
+            (slot->flags >> 3) & 1, 0, slot->f8);
         if (r != 0) {
-          r->fc = slot->id;
+          r->fc = *id;
           r->f10 = slot->f4;
         }
       }
@@ -4397,7 +4395,7 @@ void FUN_005f4b50(Unk5edc20World *world) {
     char *base = (char *)g_unk00ab364c;
     for (i = 0; i < HIGHGAMEOBJECT; i++) {
       char *e = base + i * 0x1648;
-      if ((e[0x1fc] & 1) && (u8)e[0x24c] == 0xff) {
+      if ((e[0x1fc] & 1) && (i8)e[0x24c] == -1) {
         NULISTHDR *list = (NULISTHDR *)(e + 0xb18);
         NULISTLNK *node = NuListGetHead(list);
         while (node != 0) {
