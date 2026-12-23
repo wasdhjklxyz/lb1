@@ -164,6 +164,23 @@ struct Unk_006e4440_s {
 // FUNCTION: LEGOBATMAN 0x006e4440
 i32 Unk_006e4440_s::Get() { return value; }
 
+struct PC_DEVICE_BACKEND { // size 0x700
+  u8 unk_00[0x638];
+  i32 multisample_index; // 0x638
+  u8 unk_63c[4];
+  i32 multisample_quality[5]; // 0x640
+  u8 unk_654[0x90];
+  IDirect3DVertexDeclaration9 *decl; // 0x6e4
+
+  i32 GetMultisampleQuality();
+  void Unk_006e44f0();
+};
+
+// FUNCTION: LEGOBATMAN 0x006e4450
+i32 PC_DEVICE_BACKEND::GetMultisampleQuality() {
+  return multisample_quality[multisample_index];
+}
+
 struct Unk_006e4470_s {
   u8 unk_00[0x728];
   i32 value; // 0x728
@@ -217,6 +234,28 @@ struct Unk_006e44e0_s {
 
 // FUNCTION: LEGOBATMAN 0x006e44e0
 u8 Unk_006e44e0_s::Get() { return value; }
+
+extern "C" void PCDeviceSetVertexDeclaration(IDirect3DVertexDeclaration9 *decl);
+
+// FUNCTION: LEGOBATMAN 0x006e44f0
+void PC_DEVICE_BACKEND::Unk_006e44f0() { PCDeviceSetVertexDeclaration(decl); }
+
+struct Unk_006e4500_s {
+  char *name;
+  i32 value;
+};
+
+// GLOBAL: LEGOBATMAN 0x012449d0
+extern char g_unk012449d0[];
+
+// FUNCTION: LEGOBATMAN 0x006e4500
+static __declspec(noinline) void FUN_006e4500(Unk_006e4500_s *tuple) {
+  tuple->value = 0;
+  tuple->name = g_unk012449d0;
+}
+
+// Keeps FUN_006e4500 alive and static: its callers are not known.
+void Unk_InlineUser_006e4500(Unk_006e4500_s *tuple) { FUN_006e4500(tuple); }
 
 // FUNCTION: LEGOBATMAN 0x006e45b0
 static i32 PCGraphicsFormatToD3d(i32 format) {
@@ -884,6 +923,16 @@ extern i32 g_unk009d10c4;
 
 // FUNCTION: LEGOBATMAN 0x006e54b0
 i32 Unk_006e54b0(void) { return g_unk009d10c4; }
+
+extern "C" void FUN_00692d10(i32 a, i32 b);
+
+// FUNCTION: LEGOBATMAN 0x006e54c0
+static __declspec(noinline) void FUN_006e54c0(i32 value) {
+  FUN_00692d10(0x11, value);
+}
+
+// Keeps FUN_006e54c0 alive and static: its callers are not known.
+void Unk_InlineUser_006e54c0(i32 value) { FUN_006e54c0(value); }
 
 // GLOBAL: LEGOBATMAN 0x00b10a48
 extern u8 g_unk00b10a48[];
@@ -2084,6 +2133,9 @@ void Unk_006e7090(void) {
   g_nutex_029dcbec = 0;
   g_nutex_029dcbf0 = 0;
 }
+
+// FUNCTION: LEGOBATMAN 0x006e7100
+void Unk_006e7100(void **pair) { FUN_006e7020(pair); }
 
 // FUNCTION: LEGOBATMAN 0x006e7110
 void Unk_006e7110(void) {
