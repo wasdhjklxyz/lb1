@@ -6235,6 +6235,117 @@ i32 Action_WalkBackwards(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 0;
 }
 
+// WORLDINFO_s+0x2c00 entry.
+struct LEVELSCRIPTPROCESS_s {
+  char name[0x10]; // 0x00
+  union {
+    AISCRIPTPROCESS_s processor; // 0x10
+    u8 pad10[0xcc];
+  };
+};
+
+struct GIZFLOW_s;
+void GizmoSysAddGizmos(GIZMOSYS_s *gizmo_sys, GIZFLOW_s *giz_flow, void *world);
+void LevelScriptReStoreProgress(WORLDINFO_s *world,
+                                LEVELSCRIPTPROCESS_s *process);
+AISCRIPT *AIScriptFind(AISYS_s *sys, char *name, i32 can_use_default,
+                       i32 search_level, i32 search_global);
+struct nugspline_s *NuSplineFind(nugscn_s *scene, char *name);
+
+// FUNCTION: LEGOBATMAN 0x0046ea00
+i32 Action_AddScriptProcessor(AISYS_s *system, AISCRIPTPROCESS_s *processor,
+                              AIPACKET_s *packet, char **params, i32 count,
+                              i32 first_time, f32 elapsed) {
+  i32 set = 0;
+  char *script_name = NULL;
+  char *name = NULL;
+  AILOCATORSET_s *locator_set = NULL;
+  AILOCATOR_s *locator = NULL;
+  AIAREA_s *area = NULL;
+  struct nugspline_s *spline = NULL;
+  i32 override_count = 0;
+  char override_names[4][32];
+  f32 override_values[4];
+  i32 index;
+  i32 slot;
+  char *value;
+  char *separator;
+  AISCRIPTPROCESS_s *created;
+  if (first_time != 0) {
+    for (index = 0; index < count; ++index) {
+      if ((value = NuStrIStr(params[index], "script=")) != NULL) {
+        value += 7;
+        if (AIScriptFind(g_unk00960894->aiSys2bf8, value, 0, 1, 1) != NULL) {
+          script_name = value;
+        }
+      } else if ((value = NuStrIStr(params[index], "name=")) != NULL) {
+        name = value + 5;
+      } else if ((value = NuStrIStr(params[index], "area=")) != NULL) {
+        area = AISysFindArea(system, value + 5);
+      } else if ((value = NuStrIStr(params[index], "locator_set=")) != NULL) {
+        locator_set = AIPathFindLocatorSet(system, value + 12);
+      } else if ((value = NuStrIStr(params[index], "locator=")) != NULL) {
+        locator = AIPathFindLocator(system, value + 8);
+      } else if ((value = NuStrIStr(params[index], "set=")) != NULL) {
+        set = (i32)AIParamToFloat(processor, value + 4);
+        if (set < 0 || set > 16) {
+          set = 0;
+        }
+      } else if ((value = NuStrIStr(params[index], "spline=")) != NULL) {
+        spline = NuSplineFind(g_unk00960894->scn140, value + 7);
+      } else if ((value = NuStrIStr(params[index], "param")) != NULL) {
+        if (override_count < 4) {
+          NuStrNCpy(override_names[override_count], value + 6,
+                    sizeof(override_names[override_count]));
+          separator = NuStrIStr(override_names[override_count], "=");
+          if (separator != NULL) {
+            override_values[override_count] =
+                AIParamToFloat(processor, separator + 1);
+            *separator = '\0';
+            ++override_count;
+          }
+        }
+      }
+    }
+    if (script_name != NULL && g_unk00960894->processor_count < 32) {
+      created = &((LEVELSCRIPTPROCESS_s *)
+                      g_unk00960894->processors)[g_unk00960894->processor_count]
+                     .processor;
+      AIScriptProcessorInit(system, NULL, created, NULL, script_name, NULL, 0,
+                            NULL, NULL);
+      created->locator_set = locator_set;
+      created->locator = locator;
+      created->unknown_a0 = area;
+      created->creature_set = (u8)set;
+      created->unknown_ac = (NUGSPLINE *)spline;
+      if (name != NULL) {
+        NuStrCpy(((LEVELSCRIPTPROCESS_s *)
+                      g_unk00960894->processors)[g_unk00960894->processor_count]
+                     .name,
+                 name);
+      }
+      LevelScriptReStoreProgress(
+          g_unk00960894, &((LEVELSCRIPTPROCESS_s *)g_unk00960894
+                               ->processors)[g_unk00960894->processor_count]);
+      if (override_count != 0 && created->script != NULL) {
+        for (index = 0; index < override_count; ++index) {
+          for (slot = 0; slot < 4; ++slot) {
+            if (NuStrICmp(override_names[index],
+                          created->script->params[slot].name) == 0) {
+              created->params[slot] = override_values[index];
+              break;
+            }
+          }
+        }
+      }
+      ++g_unk00960894->processor_count;
+      GizmoSysAddGizmos(g_unk00960894->gizmoSys2b0c,
+                        (GIZFLOW_s *)g_unk00960894->p2b10, g_unk00960894);
+    }
+  }
+  return 1;
+}
+
 // FUNCTION: LEGOBATMAN 0x0046f160
 i32 Action_SetUseOneAtOnce(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                            AIPACKET_s *packet, char **args, int argc, int flags,
