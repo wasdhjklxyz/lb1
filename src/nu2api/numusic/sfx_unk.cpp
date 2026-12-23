@@ -1017,6 +1017,54 @@ extern i32 PCStereoChannel1B;
 void NuSound3PauseStereoStream(i32 index);
 int NuSoundUnk00535680(int which);
 void FUN_005360e0(void);
+void Unk_00535c00(void);
+int NuSoundUnk005356a0(int which);
+int NuSoundUnk00535740(int flag);
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0055ada0
+i32 PlayCutMusic(i32 track, i32 state, void *context) {
+  i32 started = 0;
+  if (g_unk00a28b4c != 0 || g_unk00a28b50 != 0) {
+    return 0;
+  }
+  if (track >= 0 && track <= g_sfxFileCount - 1) {
+    Music.transition_frames = 0;
+    Music.queued_track = (i16)track;
+    (&Music.stream_ready)[1 - Music.primary_stream] = 6;
+    Unk_00535c00();
+    NuSoundUnk005356a0(Music.primary_stream);
+    NuSoundUnk005356c0(Music.primary_stream,
+                       (i32)((f32)g_sfxFileTable[track].index * g_unk0095d90c));
+    if (Music.requested_track == track && Music.pause_requested == 0 &&
+        NuSoundUnk00535740(1 - Music.primary_stream) != 2) {
+      NuSoundUnk00535680(1 - Music.primary_stream);
+      NuSoundUnk005356c0(
+          1 - Music.primary_stream,
+          (i32)((f32)g_sfxFileTable[track].index * g_unk0095d90c));
+      FUN_005360e0();
+    } else {
+      started = 1;
+      PlayAMusic(1 - Music.primary_stream, track,
+                 (i32)((f32)g_sfxFileTable[track].index * g_unk0095d90c), 0);
+    }
+    Music.transition = 1.0f;
+    Music.requested_track = -1;
+    Music.pause_requested = 0;
+    if (state == MUSIC_PLAYBACK_DUAL_STREAM_PENDING) {
+      Music.state = MUSIC_PLAYBACK_DUAL_STREAM_PENDING;
+    } else if (state == MUSIC_PLAYBACK_DUAL_STREAM_THEN_STOP) {
+      Music.state = MUSIC_PLAYBACK_DUAL_STREAM_THEN_STOP;
+    } else {
+      Music.state = Music.state != MUSIC_PLAYBACK_STOPPED
+                        ? MUSIC_PLAYBACK_DUAL_STREAM
+                        : MUSIC_PLAYBACK_DUAL_STREAM_THEN_STOP;
+    }
+    Music.track_data = context;
+  }
+  return started;
+}
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc gameapi/gameliball.cpp
@@ -1155,6 +1203,73 @@ void PauseGameSfx(void) {
 }
 
 int NuSoundUnk005356a0(int which);
+int NuSoundUnk00535660(int which);
+// GLOBAL: LEGOBATMAN 0x0094eac0
+extern int g_unk0094eac0;
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0055b270
+void PlayMusic(i32 track, i32 mode) {
+  if (g_unk00a28b4c != 0 || g_unk00a28b50 != 0) {
+    return;
+  }
+  if (track < 0 || track > g_sfxFileCount - 1) {
+    Music.primary_stream = (i16)(1 - Music.primary_stream);
+    Music.restore_requested = 0;
+    Music.state =
+        mode == 3 ? MUSIC_PLAYBACK_CROSSFADE_FAST : MUSIC_PLAYBACK_CROSSFADE;
+    Music.queued_track = Music.current_track;
+    Music.current_track = (i16)track;
+    Music.transition = 0.0f;
+    return;
+  }
+  Music.queued_track = Music.current_track;
+  Music.current_track = (i16)track;
+  Music.transition_frames = 0;
+  if (Music.state != MUSIC_PLAYBACK_STOPPED && mode != 1 &&
+      g_unk0094eac0 != -1) {
+    Music.primary_stream = (i16)(1 - Music.primary_stream);
+    (&Music.stream_ready)[Music.primary_stream] = 0;
+    if (Music.requested_track == track && Music.pause_requested == 0) {
+      Music.state =
+          mode == 3 ? MUSIC_PLAYBACK_CROSSFADE_FAST : MUSIC_PLAYBACK_CROSSFADE;
+      NuSoundUnk00535680(Music.primary_stream);
+      NuSoundUnk005356c0(Music.primary_stream, 0);
+      FUN_005360e0();
+    } else {
+      Music.state = mode == 3 ? MUSIC_PLAYBACK_CROSSFADE_FAST_START
+                              : MUSIC_PLAYBACK_CROSSFADE_START;
+      PlayAMusic(Music.primary_stream, track, 0, 0);
+    }
+    Music.pause_requested = 0;
+    Music.transition = 0.0f;
+    Music.restore_requested = 0;
+    Music.requested_track = -1;
+    return;
+  }
+  (&Music.stream_ready)[Music.primary_stream] = 0;
+  if (Music.requested_track == track &&
+      Music.state != MUSIC_PLAYBACK_DUAL_STREAM) {
+    Music.primary_stream = (i16)(1 - Music.primary_stream);
+  }
+  NuSoundUnk00535660(1 - Music.primary_stream);
+  if (Music.requested_track == track && Music.pause_requested == 0 &&
+      NuSoundUnk00535740(Music.primary_stream) != 2) {
+    NuSoundUnk00535680(Music.primary_stream);
+    NuSoundUnk005356c0(Music.primary_stream,
+                       (i32)((f32)g_sfxFileTable[track].index * MusicVolume));
+    FUN_005360e0();
+  } else {
+    PlayAMusic(Music.primary_stream, track,
+               (i32)((f32)g_sfxFileTable[track].index * MusicVolume), 0);
+  }
+  Music.pause_requested = 0;
+  Music.transition = 1.0f;
+  Music.restore_requested = 0;
+  Music.state = MUSIC_PLAYBACK_PLAYING;
+  Music.requested_track = -1;
+}
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc gameapi/gameliball.cpp
