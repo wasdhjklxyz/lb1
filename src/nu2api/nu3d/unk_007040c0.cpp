@@ -180,11 +180,7 @@ struct OccluderSet { // size 0xa0
   u32 GetCapacity();
   bool QueriesPrepared();
   void ResetQueries();
-  void Clear() {
-    count = 0;
-    valid_count = 0;
-    queries_prepared = false;
-  }
+  void Clear();
 };
 
 struct PC_OCCLUDER_RECORD { // size 0xa0
@@ -204,6 +200,13 @@ static inline void OccluderVertexSet(NUVEC4 *v, f32 x, f32 y, f32 z, f32 w) {
   v->y = y;
   v->z = z;
   v->w = w;
+}
+
+// FUNCTION: LEGOBATMAN 0x007042b0
+void OccluderSet::Clear() {
+  count = 0;
+  valid_count = 0;
+  queries_prepared = false;
 }
 
 // from saga-pc nu2api/nu3d_includes.cpp
@@ -317,6 +320,24 @@ void Unk_InlineUser_007050b0(DlItem *item) { Unk_007050b0(item); }
 __declspec(noinline) static void Nu3dIncludesAddMaterialState(DlItem *item,
                                                               void *material);
 
+// FUNCTION: LEGOBATMAN 0x00705180
+static __declspec(noinline) void Unk_00705180(DlItem *item) {
+  item->type = 0x87;
+  item->next = 0;
+  item->id = 0;
+}
+
+void Unk_InlineUser_00705180(DlItem *item) { Unk_00705180(item); }
+
+// FUNCTION: LEGOBATMAN 0x00705190
+static __declspec(noinline) void Unk_00705190(DlItem *item) {
+  item->type = 0x87;
+  item->next = 0;
+  item->id = 0;
+}
+
+void Unk_InlineUser_00705190(DlItem *item) { Unk_00705190(item); }
+
 // FUNCTION: LEGOBATMAN 0x007051a0
 static void Nu3dIncludesAddMaterialState(DlItem *item, void *material) {
   item->type = 0x80;
@@ -327,6 +348,24 @@ static void Nu3dIncludesAddMaterialState(DlItem *item, void *material) {
 void Unk_InlineUser_007051a0(DlItem *item, void *material) {
   Nu3dIncludesAddMaterialState(item, material);
 }
+
+// FUNCTION: LEGOBATMAN 0x007051b0
+static __declspec(noinline) void Unk_007051b0(DlItem *item) {
+  item->type = 0x87;
+  item->next = 0;
+  item->id = 0;
+}
+
+void Unk_InlineUser_007051b0(DlItem *item) { Unk_007051b0(item); }
+
+// FUNCTION: LEGOBATMAN 0x007051c0
+static __declspec(noinline) void Unk_007051c0(DlItem *item) {
+  item->type = 0x87;
+  item->next = 0;
+  item->id = 0;
+}
+
+void Unk_InlineUser_007051c0(DlItem *item) { Unk_007051c0(item); }
 
 // FUNCTION: LEGOBATMAN 0x007051d0
 void Unk_007051d0(void) {}
@@ -1550,8 +1589,40 @@ struct VuVec00707bc0 {
   }
 };
 
+// FUNCTION: LEGOBATMAN 0x00707b40
+static __declspec(noinline) Unk707da0Mtx *Unk_00707b40(Unk707da0Mtx *mi,
+                                                       Unk707da0Mtx *m0) {
+  NuMtxInvH(mi, m0);
+  return mi;
+}
+
+Unk707da0Mtx *Unk_InlineUser_00707b40(Unk707da0Mtx *mi, Unk707da0Mtx *m0) {
+  return Unk_00707b40(mi, m0);
+}
+
+// FUNCTION: LEGOBATMAN 0x00707b50
+static __declspec(noinline) Unk707da0Mtx *Unk_00707b50(Unk707da0Mtx *m,
+                                                       Unk707da0Mtx *m0) {
+  NuMtxInv(m, m0);
+  return m;
+}
+
+Unk707da0Mtx *Unk_InlineUser_00707b50(Unk707da0Mtx *m, Unk707da0Mtx *m0) {
+  return Unk_00707b50(m, m0);
+}
+
 // FUNCTION: LEGOBATMAN 0x00707b60
 void Unk_00707b60(void) {}
+
+// FUNCTION: LEGOBATMAN 0x00707b70
+static __declspec(noinline) NUVEC *Unk_00707b70(NUVEC *out, NUVEC *v) {
+  NuVecNeg(out, v);
+  return out;
+}
+
+NUVEC *Unk_InlineUser_00707b70(NUVEC *out, NUVEC *v) {
+  return Unk_00707b70(out, v);
+}
 
 float NuVecDot(nuvec_s *a, nuvec_s *b);
 
@@ -2234,12 +2305,22 @@ void OccluderSet::ResetQueries() { queries_prepared = false; }
 // GLOBAL: LEGOBATMAN 0x009a7330
 extern OcclusionManager g_OcclusionManager;
 
+// FUNCTION: LEGOBATMAN 0x00704fa0
+extern "C" i32 NuOcclusionManagerIsInitialized(void) {
+  return g_OcclusionManager.initialized != 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x00704fb0
 extern "C" i32 NuOcclusionManagerIsEnabled(void) {
   // The int ternary narrowed to bool gives `mov eax, 1` / `test al, al`.
   return (bool)(g_OcclusionManager.initialized && g_OcclusionManager.enabled
                     ? 1
                     : 0) != 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x00704fe0
+extern "C" void NuOcclusionManagerSetEnabled(i32 value) {
+  g_OcclusionManager.enabled = value != 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x00705210
