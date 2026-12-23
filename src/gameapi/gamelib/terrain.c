@@ -7917,6 +7917,57 @@ void ScanTerrainHandel(i32 terrain_mask, i16 *handle) {
   TerrPlatDis = -1;
 }
 
+// FUNCTION: LEGOBATMAN 0x00577170
+i32 NewRayCastSetHandel(NUVEC *position, NUVEC *movement, f32 radius,
+                        f32 separation_epsilon, f32 compare_epsilon,
+                        i16 *handle, i32 scan_type) {
+  plathitid = -1;
+  TerrPolyObj = -1;
+  TerrPoly = NULL;
+  TerrWallInfo = 0;
+  castnum = -1;
+  if (CurTerr == NULL) {
+    return 0;
+  }
+  if (handle == NULL) {
+    return 0;
+  }
+  TerI = (TerrainQuery_s *)NuScratchAlloc32(sizeof(TerrainQuery_s));
+  TerI->object_scale = 1.0f;
+  TerI->object_scale_sq = 1.0f;
+  TerI->inverse_object_scale = 1.0f;
+  TerI->inverse_object_scale_sq = 1.0f;
+  TerrOverRideScan = NULL;
+  TerI->collision_radius = radius;
+  if (radius == 0.0f) {
+    TerI->inverse_collision_radius = 0.0f;
+  } else {
+    TerI->inverse_collision_radius = NuFdiv(1.0f, radius);
+  }
+  TerI->collision_radius_sq = TerI->collision_radius * TerI->collision_radius;
+  TerI->start_position.x = TerI->position.x = position->x;
+  TerI->start_position.y = TerI->position.y = position->y;
+  TerI->start_position.z = TerI->position.z = position->z;
+  TerI->movement = *movement;
+  TerI->start_movement = *movement;
+  TerI->separation_epsilon = separation_epsilon;
+  TerI->compare_epsilon = compare_epsilon;
+  TerI->object_index = -1;
+  TerI->hit_flags = NULL;
+  TerI->scan_result = 1;
+  ScanTerrainHandel(scan_type, handle);
+  DerotateMovementVector();
+  HitTerrain();
+  if (TerI->hit_type != 0) {
+    RayImpact(movement);
+    TerrainImpactNorm();
+    ShadNorm = TerI->movement_normal;
+    TerrPoly = TerI->surface;
+  }
+  NuScratchRelease();
+  return TerI->hit_type;
+}
+
 // FUNCTION: LEGOBATMAN 0x00577320
 f32 NewShadowHandelEx(NUVEC *position, f32 a, f32 height_above,
                       f32 height_below, i32 terrain_mask, i16 *handle) {
@@ -7973,6 +8024,76 @@ void TerrainPlatGetMtx(i32 index, f32 **previous, void **current) {
     *previous = &CurTerr->platforms[index].previous_matrix.m00;
     *current = CurTerr->platforms[index].scene_object;
   }
+}
+
+// FUNCTION: LEGOBATMAN 0x005774d0
+i32 TerrainTrackBack(NUVEC *position, NUVEC *direction, f32 radius, f32 backoff,
+                     NUVEC *result) {
+  TerrainQuery_s *query;
+  f32 inverse_radius;
+
+  if (CurTerr == NULL) {
+    return 0;
+  }
+  if (TerrPolyObj == -1) {
+    return 0;
+  }
+  query = (TerrainQuery_s *)NuScratchAlloc32(sizeof(TerrainQuery_s));
+  query->object_scale = 1.0f;
+  query->object_scale_sq = 1.0f;
+  query->inverse_object_scale = 1.0f;
+  TerI = query;
+  query->inverse_object_scale_sq = 1.0f;
+  query->collision_radius = radius;
+  if (radius != 0.0f) {
+    inverse_radius = 1.0f / radius;
+  } else {
+    inverse_radius = 0.0f;
+  }
+  query->inverse_collision_radius = inverse_radius;
+  query->collision_radius_sq = radius * radius;
+  {
+    const f64 forward_radius = (f64)radius + 0.5;
+    query->position.x = direction->x * forward_radius + position->x;
+    query->position.y = direction->y * forward_radius + position->y;
+    query->position.z = direction->z * forward_radius + position->z;
+  }
+  {
+    const f64 reverse_radius = (f64)radius + (f64)0.8f;
+    query->movement.x = -direction->x * reverse_radius;
+    query->movement.y = -direction->y * reverse_radius;
+    query->movement.z = -direction->z * reverse_radius;
+  }
+  query->object_index = -1;
+  query->hit_flags = NULL;
+  DerotateMovementVector();
+  HitTerrPoly(TerrPoly, TerrPolyObj);
+  query = TerI;
+  switch (query->hit_type) {
+  case 1:
+  case 2:
+  case 3:
+  case 4:
+    query->hit_time -= backoff;
+    if (query->hit_time < 0.0f) {
+      query->hit_time = 0.0f;
+    }
+    result->x = query->movement.x * query->hit_time + query->position.x;
+    result->y = query->movement.y * query->hit_time + query->position.y;
+    result->z = query->movement.z * query->hit_time + query->position.z;
+    break;
+  case 0:
+  case 0x11:
+  case 0x12:
+  case 0x13:
+  case 0x14:
+    result->x = query->position.x;
+    result->y = query->position.y;
+    result->z = query->position.z;
+    break;
+  }
+  NuScratchRelease();
+  return TerI->hit_type;
 }
 
 // STUB: LEGOBATMAN 0x00577680
@@ -8384,6 +8505,54 @@ void ScanTerrainPlatform(i32 group_index, i32 terrain_mask) {
   NuScratchRelease();
   group_header->header.shape_count = 0;
   group_header->header.terrain_group = 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x00578480
+i32 NewRayCastPlatForm(NUVEC *position, NUVEC *movement, f32 radius,
+                       f32 separation_epsilon, i32 platform_index,
+                       i32 terrain_mask) {
+  plathitid = -1;
+  TerrPolyObj = -1;
+  TerrPoly = NULL;
+  TerrWallInfo = 0;
+  castnum = -1;
+  if (CurTerr == NULL) {
+    return 0;
+  }
+  TerI = (TerrainQuery_s *)NuScratchAlloc32(sizeof(TerrainQuery_s));
+  TerI->object_scale = 1.0f;
+  TerI->object_scale_sq = 1.0f;
+  TerI->inverse_object_scale = 1.0f;
+  TerI->inverse_object_scale_sq = 1.0f;
+  TerrOverRideScan = NULL;
+  TerI->collision_radius = radius;
+  if (radius == 0.0f) {
+    TerI->inverse_collision_radius = 0.0f;
+  } else {
+    TerI->inverse_collision_radius = NuFdiv(1.0f, radius);
+  }
+  TerI->collision_radius_sq = radius * radius;
+  TerI->start_position.x = TerI->position.x = position->x;
+  TerI->start_position.y = TerI->position.y = position->y;
+  TerI->start_position.z = TerI->position.z = position->z;
+  TerI->movement = *movement;
+  TerI->start_movement = *movement;
+  TerI->object_index = -1;
+  TerI->hit_flags = NULL;
+  TerI->scan_result = 1;
+  TerI->separation_epsilon = separation_epsilon;
+  TerI->compare_epsilon = 0.0f;
+  ScanTerrainPlatform(CurTerr->platforms[platform_index].terrain_group_index,
+                      terrain_mask);
+  DerotateMovementVector();
+  HitTerrain();
+  if (TerI->hit_type != 0) {
+    RayImpact(movement);
+    TerrainImpactNorm();
+    ShadNorm = TerI->movement_normal;
+  }
+  NuScratchRelease();
+  return TerI->hit_type;
 }
 
 // FUNCTION: LEGOBATMAN 0x00578620
