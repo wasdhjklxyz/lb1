@@ -1133,7 +1133,7 @@ static __forceinline f32 Unk0050e0d0Rand(f32 hi, f32 lo) {
   return qrand() * ((hi - lo) / 65535.0) + lo;
 }
 
-// STUB: LEGOBATMAN 0x0050e0d0
+// FUNCTION: LEGOBATMAN 0x0050e0d0
 void ChemicalWorks_C_Update(WORLDINFO_s *world) {
   nuvec_s draw;
   nuvec_s diff;
@@ -1187,7 +1187,11 @@ void ChemicalWorks_C_Update(WORLDINFO_s *world) {
     {
       Unk0050e0d0Set *&set = ((Unk0050e0d0Obstacle *)g_unk009ca128)->set;
       if (((Unk0050e0d0Obstacle *)g_unk009ca128)->set->playing &&
-          GameAnimSet_GetCurrentFrame((GAMEANIMSET *)set) != set->frame) {
+          GameAnimSet_GetCurrentFrame((GAMEANIMSET *)((
+              Unk0050e0d0Set *&)(((Unk0050e0d0Obstacle *)g_unk009ca128)
+                                     ->set))) !=
+              ((Unk0050e0d0Set *&)(((Unk0050e0d0Obstacle *)g_unk009ca128)->set))
+                  ->frame) {
         goto sliders_done;
       }
       if (NuFabs(g_unk009cefe4.x - g_unk009ceff0) > 0.0005f) {
@@ -1200,8 +1204,12 @@ void ChemicalWorks_C_Update(WORLDINFO_s *world) {
         g_unk009ceff5 = 0;
         g_unk00aca840 -= FRAMETIME;
       } else if (g_unk00aca840 < 0.0f) {
-        f32 lo = set->f14;
-        f32 hi = set->f10;
+        f32 lo =
+            ((Unk0050e0d0Set *&)(((Unk0050e0d0Obstacle *)g_unk009ca128)->set))
+                ->f14;
+        f32 hi =
+            ((Unk0050e0d0Set *&)(((Unk0050e0d0Obstacle *)g_unk009ca128)->set))
+                ->f10;
         f32 frame;
         if (near_player) {
           numtx_s mtx;
