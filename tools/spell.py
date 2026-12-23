@@ -170,13 +170,19 @@ def check(src, addr, name, ties):
     ck, _ = targets.checker()
     original = diffclass.Original()
     for _, text, r in ties:
-        _, relocs = match.find(match.functions_in_obj(r["obj"]), name, match.SIG.get((src, addr)))[0]
-        r["calls"] = [h for h in dict.fromkeys(re.findall(r"inline\s[^;{}()=]*?(\w+)\s*\(", text))
-                      if any(re.search(rf"\b{h}\b", t or "") for t in relocs.values())]
         try:
             r["wrong"] = [f"+{off:#x} {why}" for off, why in sorted(targets.wrong(ck, reloccheck.TU(src, r["obj"]), addr, name, original))]
         except LookupError as e:
             r["wrong"] = [f"not checked: {e}"]
+
+
+def stayed_calls(src, addr, name, got):
+    """Puts in every compiled result which inline helpers of its text it still calls."""
+    for _, text, r in got:
+        helpers = dict.fromkeys(re.findall(r"inline\s[^;{}()=]*?(\w+)\s*\(", text))
+        if helpers and "error" not in r:
+            _, relocs = match.find(match.functions_in_obj(r["obj"]), name, match.SIG.get((src, addr)))[0]
+            r["calls"] = [h for h in helpers if any(re.search(rf"\b{h}\b", t or "") for t in relocs.values())]
 
 
 def main():
@@ -235,6 +241,7 @@ def main():
         good.sort(key=lambda g: (g[2]["exact"], not lost(g[2]), goal(g[2]), g[2]["score"], -sum(map(bool, g[0]))), reverse=True)
         ties = [g for g in good if g[2]["score"] == good[0][2]["score"] and g[2]["exact"] == good[0][2]["exact"]][:TIES]
         check(src, addr, name, ties)
+        stayed_calls(src, addr, name, good)
         good[:len(ties)] = sorted(ties, key=lambda g: len(g[2]["wrong"]))
     finally:
         shutil.rmtree(WORK, ignore_errors=True)
@@ -255,7 +262,8 @@ def main():
         if lost(r):
             return "it calls more or less than the original"
         fell = now.get("aside", 0) - r.get("aside", 0)
-        if fell > 0 and (fell > 1 or r.get("score", 0) - now.get("score", 0) < 5):  # a big gain outweighs a small fall
+        gain = r.get("score", 0) - now.get("score", 0)
+        if fell > 0 and (gain < 5 or fell > max(1, gain / 10)):  # a big gain outweighs a small fall
             return f"`slots aside` falls {now.get('aside', 0):g} -> {r.get('aside', 0):g}"
 
     above = [g for g in good if any(g[0]) and rank(g[2]) > rank(now)]
@@ -273,7 +281,12 @@ def main():
         print(f"original around +{spot:#x}:\n" + "\n".join("          " + x[3] for x in theirs[max(k - NEAR[0], 0):k + NEAR[1]]))
     fine = {(n, i) for pick, *_ in good for n, i in enumerate(pick)}
     broken = [(pick, r) for pick, r in broken if not fine.issuperset(enumerate(pick))]  # a helper without its use is no news
-    for pick, r in broken[:3]:
+    bad = {}  # each alternative that never compiled, in the pick with the fewest others
+    for pick, r in sorted(broken, key=lambda b: sum(map(bool, b[0]))):
+        for alternative in enumerate(pick):
+            if alternative not in fine:
+                bad.setdefault(alternative, (pick, r))
+    for pick, r in list({said(p): (p, r) for p, r in bad.values()}.values())[:SHOWN]:
         print(f" error  {said(pick)}  {r['error'][:160]}")
     same = {}
     for pick, _, r in good:
