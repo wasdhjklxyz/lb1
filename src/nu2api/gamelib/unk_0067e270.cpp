@@ -1514,6 +1514,11 @@ void Unk_00680a90(NUFPAR *parser, void *) {
   sockpar_sock->f118 = NuFParGetFloat(parser);
 }
 
+// FUNCTION: LEGOBATMAN 0x00680ab0
+void Unk_00680ab0(NUFPAR *parser, void *) {
+  sockpar_sock->f11c = NuFParGetFloat(parser);
+}
+
 struct SockEdgeView {
   char pad0[0x138];
   i32 count; // 0x138
@@ -1535,8 +1540,18 @@ void SockCamATSTTILTRATE(NUFPAR *parser, void *) {
   sockpar_sock->camera_tilt_angle_rate = NuFParGetFloat(parser);
 }
 
+// FUNCTION: LEGOBATMAN 0x00680b10
+void Unk_00680b10(NUFPAR *parser, void *) {
+  sockpar_sock->f128 = NuFParGetFloat(parser);
+}
+
 // FUNCTION: LEGOBATMAN 0x00680b30
 void Unk_00680b30(NUFPAR *, void *) { sockpar_sock->f12c = 1; }
+
+// FUNCTION: LEGOBATMAN 0x00680b40
+void Unk_00680b40(NUFPAR *parser, void *) {
+  sockpar_sock->f130 = NuFParGetFloat(parser);
+}
 
 // FUNCTION: LEGOBATMAN 0x00680b60
 i32 SockParCamCutPlayerReset(NUFPAR *parser, void *) {
