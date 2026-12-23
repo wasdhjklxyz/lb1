@@ -78,6 +78,25 @@ extern u32 g_stream_used_2993f78;
 extern u32 g_stream_max_used_29d1060;
 void Unk_006e40d0(void);
 extern "C" __declspec(dllimport) void __stdcall DebugBreak(void);
+// GLOBAL: LEGOBATMAN 0x029dcac4
+extern int g_unk029dcac4;
+
+// FUNCTION: LEGOBATMAN 0x006ebba0
+void NuRndrResetStreamBuffer(void) {
+  switch (g_stream_29dcc58) {
+  case 0:
+    *(u32 *)g_unk00b05ffc = g_stream_b1bf68.addr;
+    g_unk029dcac4 = g_stream_b1bf68.addr + g_stream_29dcc54;
+    break;
+  case 1:
+    *(u32 *)g_unk00b05ffc = g_stream_29d1074.addr;
+    g_unk029dcac4 = g_stream_29d1074.addr + g_stream_29dcc54;
+    break;
+  }
+  if (*(u32 *)g_unk00b05ffc & 15) {
+    *(u32 *)g_unk00b05ffc = (*(u32 *)g_unk00b05ffc + 15) & ~15u;
+  }
+}
 
 // from saga-pc nu2api/nu3d_pc_includes.cpp
 // FUNCTION: LEGOBATMAN 0x006ebc00
@@ -986,6 +1005,46 @@ void NuRndrFx(i32 paused) {
     NuRndrFxPreviousHeight = NuRndrFxHeight;
   }
   NuRndrFxClearFlags = 1;
+}
+
+// GLOBAL: LEGOBATMAN 0x029dccf4
+extern void *g_unk029dccf4;
+// GLOBAL: LEGOBATMAN 0x029dccf8
+extern i32 g_unk029dccf8;
+// GLOBAL: LEGOBATMAN 0x02996598
+extern void *g_unk02996598;
+// GLOBAL: LEGOBATMAN 0x00b09888
+extern void *g_unk00b09888;
+// GLOBAL: LEGOBATMAN 0x00b09890
+extern u8 g_unk00b09890[];
+// GLOBAL: LEGOBATMAN 0x00b09a90
+extern u8 g_unk00b09a90[];
+// GLOBAL: LEGOBATMAN 0x029d1078
+extern u8 g_unk029d1078[];
+// GLOBAL: LEGOBATMAN 0x00b05ff0
+extern void *g_unk00b05ff0;
+// GLOBAL: LEGOBATMAN 0x00b05ff8
+extern void *g_unk00b05ff8;
+// GLOBAL: LEGOBATMAN 0x00b05f88
+extern i32 g_unk00b05f88;
+// GLOBAL: LEGOBATMAN 0x029dcba8
+extern void *g_unk029dcba8;
+
+// from saga-pc nu2api/nu3d_pc_includes.cpp
+// FUNCTION: LEGOBATMAN 0x006ed150
+i32 fun_005fe8b0(void *owner, i32 value) {
+  if (g_unk029dccf4 != NULL) {
+    Unk_006e40d0();
+  }
+  g_unk029dccf4 = owner;
+  g_unk02996598 = g_unk00b09a90;
+  g_unk00b09888 = g_unk00b09a90;
+  g_unk00b05ff0 = g_unk029d1078;
+  g_unk00b05ff8 = g_unk029d1078;
+  g_unk029dccf8 = value;
+  g_unk00b05f88 = 0;
+  g_unk029dcba8 = g_unk00b09890;
+  return 1;
 }
 
 // FUNCTION: LEGOBATMAN 0x006ed210

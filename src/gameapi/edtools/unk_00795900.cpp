@@ -666,7 +666,7 @@ struct EdClassIfaceView {
   virtual void V18() = 0;
   virtual void V19(i32 a) = 0;
   virtual void V20(i32 a) = 0;
-  virtual void V21() = 0;
+  virtual void V21(MemoryBuffer *a, MemoryBuffer *b) = 0;
   virtual void V22(MemoryBuffer *a, MemoryBuffer *b) = 0;
   virtual void V23(MemoryBuffer *a, MemoryBuffer *b) = 0;
   virtual void V24() = 0;
@@ -691,6 +691,7 @@ struct ClassEditorView {
   void Unk796800();
   void Unk796840();
   void Unk796880();
+  void Unk7968c0(MemoryBuffer *a, MemoryBuffer *b);
   void Unk796910(MemoryBuffer *a, MemoryBuffer *b);
   void Unk796960(MemoryBuffer *a, MemoryBuffer *b);
   void Unk7969b0();
@@ -755,6 +756,17 @@ void ClassEditorView::Unk796880() {
   for (i = 0; i < g_unk009a9330; i++) {
     if (g_unk009a930c[i].object_interface != NULL) {
       g_unk009a930c[i].object_interface->V16();
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x007968c0
+void ClassEditorView::Unk7968c0(MemoryBuffer *a, MemoryBuffer *b) {
+  i32 i;
+  for (i = 0; i < g_unk009a9330; i++) {
+    EdClassView *c = &g_unk009a930c[i];
+    if (c->object_interface != NULL) {
+      c->object_interface->V21(a, b);
     }
   }
 }
