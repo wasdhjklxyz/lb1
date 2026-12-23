@@ -102,6 +102,8 @@ the diff shows. Right: what the source was. All seen on the address given.
   mask expression (0x005cc3e0).
 
 ## loads
+- [confirmed] **`ecx` reloaded, or not, after a call** tells whether the callee's body was in the
+  same file: VC8 keeps `ecx` across a call it has seen leave it alone (0x005ebf50).
 - [confirmed] **Old values kept on the x87 stack and read after stores through a pointer**: separate
   file `static`s, not `extern`s or one struct, so VC8 knows the pointer can't alias them
   (0x0071e2d0). The other way round (retail loads again after a store to the neighbour) is the
@@ -314,6 +316,13 @@ the diff shows. Right: what the source was. All seen on the address given.
   0x00649410).
 
 ## stack slots and x87
+- [confirmed] **A slot offset that looks wrong can be a wrong variable**: allow for arguments still
+  on the stack at each load before blaming the frame (0x00425ed0, a local re-read where ours
+  read a matrix field).
+- [confirmed] **Only x87 stack depths differ**: follow the original's stack by hand; the formula
+  itself may be wrong, not its spelling (0x0079f210).
+- [confirmed] **An EXACT helper can still read a table one element off** (`tab[n]; n--` against
+  `n--; tab[n]`); in the caller that inlines it the sign is a misplaced `add esp` (0x00709550).
 - [likely] **A float stored twice, `fstp t; fld t; fstp v`**: a scale of one as a named constant,
   `v = (f32)((f32)(x * 0.5) * kScale);` with `static const f32 kScale = 1.0f;` (0x00713f50).
 - [confirmed] **Frame 12 short, scratch registers one turn off**: a local pointer array filled by
