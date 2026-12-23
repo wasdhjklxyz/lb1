@@ -16,6 +16,11 @@ the diff shows. Right: what the source was. All seen on the address given.
 - [confirmed] **A load or store that ours moves past a global**: the file defines the
   global and the original only declared it; make it `extern` (0x005d0ab0, 0x006ab640).
   The other way round: define it `static` with its value (0x0066c3e0).
+- [confirmed] **A tuning float kept on the x87 stack across a loop**: a float that only this
+  function reads is a file `static` there, not `extern` (0x00449ff0). Read its value from the
+  exe: the match does not check initialised data, so a wrong value still scores EXACT.
+- [confirmed] **A scratch-register rotation far below a call**: pass `PLAYERS[index]` to the
+  helper again instead of the cached `object` (0x0042e500).
 - [confirmed] **Every field written through a reloaded pointer**: no local; assign the
   global and write `g->field` each time (0x00649e40).
 - [confirmed] **A bump allocator**: the global cursor itself is rounded and advanced,
