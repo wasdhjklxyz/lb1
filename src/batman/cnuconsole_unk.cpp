@@ -504,6 +504,14 @@ extern "C" void PCDeviceClear(u32 count, const RECT *rectangles, u32 flags,
                                 colour, depth, stencil);
 }
 
+// FUNCTION: LEGOBATMAN 0x0052ff60
+extern "C" void PCDeviceColorFill(IDirect3DSurface9 *surface, const RECT *rect,
+                                  u32 colour) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->ColorFill(surface, rect, colour);
+}
+
 // FUNCTION: LEGOBATMAN 0x0052ff90
 extern "C" void
 PCDeviceCreateAdditionalSwapChain(D3DPRESENT_PARAMETERS *parameters,
@@ -796,6 +804,14 @@ extern "C" void PCDeviceGetPixelShader(IDirect3DPixelShader9 **shader) {
   g_unk009d6970 = device->GetPixelShader(shader);
 }
 
+// FUNCTION: LEGOBATMAN 0x00530620
+extern "C" void PCDeviceGetPixelShaderConstantBPc(u32 start, BOOL *data,
+                                                  u32 count) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->GetPixelShaderConstantB(start, data, count);
+}
+
 // FUNCTION: LEGOBATMAN 0x005306b0
 extern "C" void PCDeviceGetRasterStatus(u32 swap_chain,
                                         D3DRASTER_STATUS *status) {
@@ -874,6 +890,14 @@ extern "C" void PCDeviceGetTexture(u32 stage, IDirect3DBaseTexture9 **texture) {
   g_unk009d6970 = device->GetTexture(stage, texture);
 }
 
+// FUNCTION: LEGOBATMAN 0x00530860
+extern "C" void PCDeviceGetTransform(D3DTRANSFORMSTATETYPE state,
+                                     D3DMATRIX *matrix) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->GetTransform(state, matrix);
+}
+
 // FUNCTION: LEGOBATMAN 0x00530880
 extern "C" void
 PCDeviceGetVertexDeclaration(IDirect3DVertexDeclaration9 **declaration) {
@@ -904,6 +928,21 @@ extern "C" void NuPs2GetViewport(PC_VIEWPORT *viewport) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x00530990
+extern "C" void PCDeviceLightEnable(u32 index, i32 enable) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->LightEnable(index, enable);
+}
+
+// FUNCTION: LEGOBATMAN 0x005309b0
+extern "C" void PCDeviceMultiplyTransform(D3DTRANSFORMSTATETYPE state,
+                                          const D3DMATRIX *matrix) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->MultiplyTransform(state, matrix);
+}
+
 // FUNCTION: LEGOBATMAN 0x005309d0
 extern "C" void PCDeviceProcessVertices(u32 source_start, u32 destination_index,
                                         u32 vertex_count, void *destination,
@@ -914,6 +953,13 @@ extern "C" void PCDeviceProcessVertices(u32 source_start, u32 destination_index,
       source_start, destination_index, vertex_count,
       (IDirect3DVertexBuffer9 *)destination,
       (IDirect3DVertexDeclaration9 *)declaration, flags);
+}
+
+// FUNCTION: LEGOBATMAN 0x00530a10
+extern "C" void PCDeviceSetClipPlane(u32 index, const f32 *plane) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->SetClipPlane(index, plane);
 }
 
 // FUNCTION: LEGOBATMAN 0x00530a30
@@ -936,6 +982,14 @@ extern "C" void PCDeviceSetCursorPositionEx(i32 x, i32 y, u32 flags) {
   device->SetCursorPosition(x, y, flags);
 }
 
+// FUNCTION: LEGOBATMAN 0x00530a90
+extern "C" void PCDeviceSetCursorProperties(u32 x_hot_spot, u32 y_hot_spot,
+                                            IDirect3DSurface9 *bitmap) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->SetCursorProperties(x_hot_spot, y_hot_spot, bitmap);
+}
+
 // FUNCTION: LEGOBATMAN 0x00530ac0
 extern "C" void PCDeviceSetDepthStencilSurface(IDirect3DSurface9 *surface) {
   IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
@@ -948,6 +1002,13 @@ extern "C" void PCDeviceSetDialogBoxMode(i32 enable) {
   IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
   extern i32 g_unk009d6970;
   g_unk009d6970 = device->SetDialogBoxMode(enable);
+}
+
+// FUNCTION: LEGOBATMAN 0x00530b70
+extern "C" void PCDeviceSetLight(u32 index, const D3DLIGHT9 *light) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->SetLight(index, light);
 }
 
 // FUNCTION: LEGOBATMAN 0x00530b90
@@ -1168,6 +1229,13 @@ i32 FUN_00531560(Unk_VtObj *o) { return o->vt->fn(o); }
 // FUNCTION: LEGOBATMAN 0x00531570
 void Unk_00531570(void) {}
 
+// FUNCTION: LEGOBATMAN 0x00531580
+extern "C" void PCDeviceSetVertexShaderMatrix(u32 start, const f32 *matrix) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->SetVertexShaderConstantF(start, matrix, 4);
+}
+
 // FUNCTION: LEGOBATMAN 0x005315b0
 extern "C" void PCDeviceSetVertexShaderRows(u32 start, const f32 *rows) {
   extern i32 g_unk009d6970;
@@ -1201,6 +1269,13 @@ extern u8 g_unk0094e324;
 extern "C" void PCDeviceSetNPatchMode(f32 segments) {
   IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
   g_unk009d6970 = device->SetNPatchMode(segments);
+}
+
+// FUNCTION: LEGOBATMAN 0x00530bd0
+extern "C" void PCDeviceSetPaletteEntries(u32 palette,
+                                          const PALETTEENTRY *entries) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  g_unk009d6970 = device->SetPaletteEntries(palette, entries);
 }
 
 // FUNCTION: LEGOBATMAN 0x00530bf0
