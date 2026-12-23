@@ -903,15 +903,16 @@ i32 FUN_006204d0(u32 mask, u8 *list, i32 flag) {
   return -1;
 }
 
-// STUB: LEGOBATMAN 0x00620640
+// FUNCTION: LEGOBATMAN 0x00620640
 i32 FUN_00620640(u32 mask, i32 want) {
   i16 ids[500];
   i32 n = 0;
   CHARACTERDATA *c = CDataList;
   GCDATA *g = GCDataList;
   for (i32 i = 0; i < CHARCOUNT; i++, c++, g++) {
-    if (g_unk00acad34 != NULL &&
-        (i == g_unk00acad34->a || i == g_unk00acad34->b))
+    CharPlayerView *value4;
+    value4 = g_unk00acad34;
+    if (value4 != NULL && (i == value4->a || i == value4->b))
       continue;
     if ((u32)c->move_fn == 0x401433)
       continue;
