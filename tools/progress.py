@@ -669,9 +669,10 @@ def area_of(path):
 
 
 def credits(funcs, lib, people, who=({}, {})):
-    """(table, recent): who got each function to FUNCTION, from main's history.
-    A function counts for the commit (a squash-merged PR) that last turned it
-    into a non-STUB annotation and is credited to that commit's author, which
+    """(table, recent, sources): who got each function to FUNCTION, from main's
+    history. A function counts for the commit (a squash-merged PR) that first
+    gave it a non-STUB annotation, or did so again after it went back to STUB
+    (moving it later changes nothing), and is credited to that commit's author, which
     is the PR's opener: the account GitHub ties to the commit, else the PR's
     opener (who: authors()), else a contributor of the same name. models_of
     adds the models. Only functions matched at HEAD count. table: [[name, login or
@@ -690,18 +691,18 @@ def credits(funcs, lib, people, who=({}, {})):
         return [], [], []
     agent, (by_sha, by_pr) = agent_patterns(), who
     logins = {p[0].lower(): p[0] for p in people}
-    line = re.compile(r"^([+-])\s*//\s*(FUNCTION|STUB|SYNTHETIC):\s*LEGOBATMAN\s+0x([0-9a-fA-F]+)")
+    line = re.compile(r"^\+\s*//\s*(FUNCTION|STUB|SYNTHETIC):\s*LEGOBATMAN\s+0x([0-9a-fA-F]+)")
     owner, commits = {}, []  # addr -> index into commits, while matched
     for chunk in out.split("\x01")[1:]:
         sha, t, name, email, subject, message, diff = chunk.split("\x1f", 6)
-        add, rem = set(), set()
+        add, stub = set(), set()
         for l in diff.splitlines():
             m = line.match(l)
-            if m and (a := int(m.group(3), 16)) in funcs and a not in lib and m.group(2) != "STUB":
-                (add if m.group(1) == "+" else rem).add(a)
-        for a in rem - add:  # un-annotated or regressed to STUB
+            if m and (a := int(m.group(2), 16)) in funcs and a not in lib:
+                (stub if m.group(1) == "STUB" else add).add(a)
+        for a in stub - add:  # regressed
             owner.pop(a, None)
-        won = [a for a in add - rem if a not in owner]
+        won = [a for a in add if a not in owner]
         if not won:
             continue
         m = re.match(r"(?:\d+\+)?([\w-]+)@users\.noreply\.github\.com$", email)
@@ -811,7 +812,6 @@ def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist
         "text": GAME, "total": total, "pct": round(pct, 3),
         "counts": {k: by[k][0] for k in (MATCHED, STUB, NAMED, UNKNOWN)},
         "bytes": {k: by[k][1] for k in (MATCHED, STUB, NAMED, UNKNOWN)},
-        "anchors": anchors(),
         "claims": {n: who for n, who in set(claims.values())},
         # a function row: addr, size, state (m s n u l), name, unit it is
         # annotated in, saga body, how its name was paired, stub's fuzzy %,
