@@ -1225,6 +1225,14 @@ typedef struct OBSTACLEGIZMOSET_s {
 struct BoltTypeKw_s {
   u8 pad0[0x3a];
   u8 b3a; // 0x3a
+  u8 pad3b[0x58 - 0x3b];
+  u64 flags58; // 0x58
+  u8 pad60[0x64 - 0x60];
+  f32 near_distance; // 0x64
+  f32 mid_distance;  // 0x68
+  u16 near_angle;    // 0x6c
+  u16 mid_angle;     // 0x6e
+  u16 far_angle;     // 0x70
 };
 
 struct BTWorld_s;
@@ -1282,6 +1290,112 @@ extern const f32 g_unk00851344;
 // GLOBAL: LEGOBATMAN 0x008510bc
 extern f32 g_unk008510bc;
 extern char *WORLD;
+
+i32 NuAtan2D(f32 dx, f32 dy);
+float NuVecDot(nuvec_s *a, nuvec_s *b);
+float NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+// GLOBAL: LEGOBATMAN 0x0095fd2c
+extern nuvec_s v001;
+
+// FUNCTION: LEGOBATMAN 0x005b9260
+GIZMO *GizObstacles_GetBestBoltTarget(void *set_ptr, f32 *output_distance,
+                                      nuvec_s *output_position,
+                                      nuvec_s *output_velocity,
+                                      GameObject_s *object, nuvec_s *origin,
+                                      nuvec_s *direction, f32 radius,
+                                      f32 range_squared, i32 directional,
+                                      i32 planar, i32 bolt_id) {
+  GIZOBSTACLESYS *set = (GIZOBSTACLESYS *)set_ptr;
+  BoltTypeKw_s *type = BoltType_FindByID(bolt_id, (BTWorld_s *)g_unk00960894);
+  if (set != NULL && set->pool != NULL && type != NULL) {
+    f32 best_distance = 1000000000.0f;
+    GIZMO *best = NULL;
+    GIZMO *previous = NULL;
+    nuvec_s *previous_position = NULL;
+    nuvec_s *best_position = NULL;
+    nuvec_s aim = *direction;
+    nuvec_s minimum;
+    nuvec_s maximum;
+    minimum.x = origin->x - radius;
+    minimum.z = origin->z - radius;
+    maximum.x = origin->x + radius;
+    maximum.z = origin->z + radius;
+    if (directional != 0 && (type->flags58 & 0x20000) != 0) {
+      aim.y = 0.0f;
+      NuVecNorm(&aim, &aim);
+    }
+    OBSTACLEGIZMOSET *system = (OBSTACLEGIZMOSET *)set->pool;
+    for (i32 index = 0; index < system->count; ++index) {
+      GIZMO *gizmo = system->gizmos[index];
+      GIZOBSTACLE *obstacle = (GIZOBSTACLE *)gizmo->object;
+      nuvec_s *target;
+      nuvec_s delta;
+      f32 distance;
+      f32 dot;
+      u16 angle;
+      if (!obstacle->visible || !obstacle->active || obstacle->b18) {
+        continue;
+      }
+      target = &obstacle->v28;
+      if (obstacle->v28.x < minimum.x || obstacle->v28.x > maximum.x ||
+          obstacle->v28.z < minimum.z || obstacle->v28.z > maximum.z) {
+        continue;
+      }
+      distance = planar == 0 ? NuVecDistSqr(target, origin, &delta)
+                             : NuVecXZDistSqr(target, origin, &delta);
+      if (!(distance < range_squared)) {
+        continue;
+      }
+      if (directional == 0) {
+        NuVecRotateY(
+            &aim, &v001,
+            NuAtan2D(obstacle->v28.x - origin->x, obstacle->v28.z - origin->z));
+      }
+      if ((type->flags58 & 0x20000) != 0) {
+        delta.y = 0.0f;
+      }
+      NuVecNorm(&delta, &delta);
+      dot = NuVecDot(&delta, &aim);
+      if (distance < type->near_distance && directional != 0) {
+        angle = type->near_angle;
+      } else if (type->mid_distance > distance) {
+        angle = type->mid_angle;
+      } else {
+        angle = type->far_angle;
+      }
+      if (!(dot > NuCosApprox(angle))) {
+        continue;
+      }
+      if (distance < best_distance) {
+        if (object != NULL && (GameObject_s *)gizmo == object->target1150) {
+          previous = gizmo;
+          previous_position = target;
+        } else {
+          best_distance = distance;
+          best = gizmo;
+          best_position = target;
+        }
+      }
+    }
+    if (best != NULL) {
+      *output_position = *best_position;
+      *output_distance = best_distance;
+      output_velocity->x = 0.0f;
+      output_velocity->y = 0.0f;
+      output_velocity->z = 0.0f;
+      return best;
+    }
+    if (previous != NULL) {
+      *output_position = *previous_position;
+      *output_distance = 1000000000.0f;
+      output_velocity->x = 0.0f;
+      output_velocity->y = 0.0f;
+      output_velocity->z = 0.0f;
+      return previous;
+    }
+  }
+  return NULL;
+}
 
 // FUNCTION: LEGOBATMAN 0x005b95d0
 i32 GizObstacles_BoltHit(void *world, void *set_ptr, GameObject_s *attacker,
@@ -1354,7 +1468,6 @@ i32 GizObstacles_BoltHit(void *world, void *set_ptr, GameObject_s *attacker,
 
 void GizmoObstacle_Activate(GIZMO *gizmo, i32 active);
 i32 GizmoObstacle_ActivateRev(GIZMO *gizmo, i32 value, i32 query);
-void GizObstacles_GetBestBoltTarget(void);
 
 // GLOBAL: LEGOBATMAN 0x0095ff24
 i32 obstacle_gizmotype_id = -1;
