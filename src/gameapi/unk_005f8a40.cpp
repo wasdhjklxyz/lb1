@@ -345,21 +345,26 @@ struct Unk5f9000View {
   char f24f;
 };
 
-// STUB: LEGOBATMAN 0x005f9000
+static __forceinline i32 SurfaceIsWater(char s) {
+  if (s < 0) {
+    return 0;
+  }
+  if (s >= 0x11) {
+    return 0;
+  }
+  if (!(g_unk0096274c[s].flags & 8)) {
+    return 0;
+  }
+  return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x005f9000
 i32 Unk_005f9000(Unk5f9000View *o) {
   char s = o->f24f;
-  if (s != 9) {
-    if (s < 0) {
-      return 0;
-    }
-    if (s >= 0x11) {
-      return 0;
-    }
-    if (!(g_unk0096274c[s].flags & 8)) {
-      return 0;
-    }
+  if ((s != 9 && !SurfaceIsWater(s)) || o->f188 < o->f220) {
+    return 0;
   }
-  if (o->f188 < o->f220 || o->f17c > o->f220) {
+  if (o->f17c > o->f220) {
     return 0;
   }
   return 1;
