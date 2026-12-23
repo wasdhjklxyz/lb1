@@ -272,6 +272,55 @@ void EvilHarbourA_End(WORLDINFO_s *world) {
   FreeTorpedoPacket((TORPEDOPACKET **)&g_unk009cebf4);
 }
 
+// GLOBAL: LEGOBATMAN 0x009ceb88
+extern GIZTURRET_s *g_unk009ceb88;
+// GLOBAL: LEGOBATMAN 0x009ceb8c
+extern struct GIZOBSTACLE_s *g_unk009ceb8c;
+// GLOBAL: LEGOBATMAN 0x009ceb90
+extern GIZAIMESSAGE_s *g_unk009ceb90;
+// GLOBAL: LEGOBATMAN 0x009ceb94
+extern nuhspecial_s g_unk009ceb94;
+// GLOBAL: LEGOBATMAN 0x009ceba0
+extern AIAREA_s *g_unk009ceba0;
+// GLOBAL: LEGOBATMAN 0x009ceba4
+extern void *g_unk009ceba4;
+// GLOBAL: LEGOBATMAN 0x009cebb0
+extern GIZTURRET_s *g_unk009cebb0;
+// GLOBAL: LEGOBATMAN 0x009cebb4
+extern struct GIZOBSTACLE_s *g_unk009cebb4;
+// GLOBAL: LEGOBATMAN 0x009cebb8
+extern GIZAIMESSAGE_s *g_unk009cebb8;
+// GLOBAL: LEGOBATMAN 0x009cebbc
+extern nuhspecial_s g_unk009cebbc;
+// GLOBAL: LEGOBATMAN 0x009cebc8
+extern AIAREA_s *g_unk009cebc8;
+// GLOBAL: LEGOBATMAN 0x009cebcc
+extern void *g_unk009cebcc;
+
+// FUNCTION: LEGOBATMAN 0x005078b0
+void EvilHarbourB_Reset(WORLDINFO_s *world) {
+  g_unk009ceb88 = GizTurret_FindByName(
+      *(GIZTURRETSYS_s **)((u8 *)world + 0x47cc), "BEAM_TURR1");
+  g_unk009ceb8c =
+      GizObstacle_FindByName(g_unk00960894->giz_obstacle_sys, "PUSHSWITCH_3");
+  g_unk009ceb90 = CheckGizAIMessage(gizaimessagesys, "Onspotlight1", 0);
+  g_unk009ceba0 = AISysFindArea(world->aiSys2bf8, "Spot1");
+  NuSpecialFind(world->scn140, &g_unk009ceb94, "detect1", 1);
+  if (g_unk009ceba4 == 0) {
+    g_unk009ceba4 = GetTorpedoPacket();
+  }
+  g_unk009cebb0 = GizTurret_FindByName(
+      *(GIZTURRETSYS_s **)((u8 *)world + 0x47cc), "BEAM_TERR2");
+  g_unk009cebb4 =
+      GizObstacle_FindByName(g_unk00960894->giz_obstacle_sys, "PUSHSWITCH_4");
+  g_unk009cebb8 = CheckGizAIMessage(gizaimessagesys, "Onspotlight2", 0);
+  g_unk009cebc8 = AISysFindArea(world->aiSys2bf8, "Spot2");
+  NuSpecialFind(world->scn140, &g_unk009cebbc, "detect2", 1);
+  if (g_unk009cebcc == 0) {
+    g_unk009cebcc = GetTorpedoPacket();
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00507d50
 void EvilHarbourB_End(void *) {
   FUN_00401a28((void *)0x9ceba4);
@@ -615,10 +664,6 @@ void EvilHarbourC_End(void *) {
   FUN_00401a28((void *)0x9ceb5c);
 }
 
-extern GIZTURRET_s *g_unk009ceb88;
-extern void *g_unk009ceba4;
-extern GIZTURRET_s *g_unk009cebb0;
-extern void *g_unk009cebcc;
 extern GIZTURRET_s *g_unk009ceaf0;
 extern void *g_unk009ceb0c;
 extern GIZTURRET_s *g_unk009ceb18;
