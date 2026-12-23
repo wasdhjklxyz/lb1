@@ -3070,11 +3070,6 @@ struct Fwd521f40View {
                      i32 auxiliary, i32 bank, u32 excluded);
 };
 
-// GLOBAL: LEGOBATMAN 0x009d02bc
-extern u8 PcInputAxisRemap[16];
-// GLOBAL: LEGOBATMAN 0x009d02cc
-extern u32 PcInputAxisRemapInitialized;
-
 struct TextLabels005219d0 {
   char *indexed_names[4];      // 0x00
   char *button_prefix;         // 0x10
@@ -3307,8 +3302,8 @@ void PC_INPUT_RUNTIME::AddInputRecord(i32 a, i32 b, i32 c, u16 d) {
 void Fwd521f40View::AssignBinding(i32 action, i32 port, i32 kind, i32 value,
                                   i32 unused, i32 auxiliary, i32 bank,
                                   u32 excluded) {
-  i32 simple;
   AssignBindingBinding *bindings;
+  i32 simple;
   if (auxiliary) {
     simple = (u32)port <= 3;
     bindings = auxiliary_bindings[bank];
@@ -3316,20 +3311,35 @@ void Fwd521f40View::AssignBinding(i32 action, i32 port, i32 kind, i32 value,
     simple = (u32)port <= 3;
     bindings = devices[port].bindings;
   }
-  AssignBindingCommand *command = &commands[action];
-  i32 active = command->active;
-  bool mouse = kind == 5 || kind == 6;
-  i32 negative = mouse ? 6 : 3;
-  i32 positive = mouse ? 5 : 2;
-  if (!(PcInputAxisRemapInitialized & 1)) {
-    PcInputAxisRemapInitialized |= 1;
-    PcInputAxisRemap[10] = (u8)positive;
-    PcInputAxisRemap[11] = (u8)positive;
-    PcInputAxisRemap[12] = (u8)negative;
-    PcInputAxisRemap[13] = (u8)negative;
-    PcInputAxisRemap[14] = 0;
-    PcInputAxisRemap[15] = 0;
+  i32 active = commands[action].active;
+  i32 positive;
+  i32 negative;
+  if (kind == 5 || kind == 6) {
+    positive = 5;
+    negative = 6;
+  } else {
+    positive = 2;
+    negative = 3;
   }
+  // GLOBAL: LEGOBATMAN 0x009d02bc
+  static u8 axis_remap[16] = {
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      (u8)positive,
+      (u8)positive,
+      (u8)negative,
+      (u8)negative,
+      0,
+      0,
+  };
   if (kind != positive && kind != negative) {
     for (i32 i = 0; i < 32; ++i) {
       if (bindings[i].kind == kind && bindings[i].value == value &&
@@ -3345,16 +3355,15 @@ void Fwd521f40View::AssignBinding(i32 action, i32 port, i32 kind, i32 value,
   if (active == 3) {
     bindings[action].kind = (u8)kind;
     bindings[action].value = (u16)value;
-    i32 i = 0;
-    do {
-      i32 other_kind = bindings[i].kind;
-      if (i != action && (other_kind == positive || other_kind == negative) &&
+    for (i32 i = 0; i < 32; ++i) {
+      if (i != action &&
+          (bindings[i].kind == positive || bindings[i].kind == negative) &&
           bindings[i].value == value) {
         i32 index = 0;
         if (kind == positive) {
           index = 4;
         }
-        if (other_kind == positive) {
+        if (bindings[i].kind == positive) {
           index += 2;
         }
         if (commands[i].active == 2) {
@@ -3363,16 +3372,17 @@ void Fwd521f40View::AssignBinding(i32 action, i32 port, i32 kind, i32 value,
         if (commands[i].active == 3) {
           index += 8;
         }
-        u8 remapped_kind = PcInputAxisRemap[index];
-        bindings[i].kind = remapped_kind;
-        bindings[i].value = (u16)(remapped_kind ? value : 0);
+        bindings[i].kind = axis_remap[index];
+        if (bindings[i].kind != 0) {
+          bindings[i].value = (u16)value;
+        } else {
+          bindings[i].value = 0;
+        }
       }
-    } while (++i < 32);
+    }
     return;
   }
-  if (positive == kind && active == 2) {
-    kind = positive;
-  } else if (negative == kind && active == 1) {
+  if ((kind == positive && active == 2) || (kind == negative && active == 1)) {
     kind = positive;
   } else {
     kind = negative;
