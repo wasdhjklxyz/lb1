@@ -54,6 +54,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from claims import files, spans, text_of
+from manifest import LAYOUT_EXEMPT
 
 ROOT = Path(__file__).resolve().parent.parent
 # Game code in .text (docs/recon.md). The CRT and the other static libraries
@@ -914,6 +915,8 @@ def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist
         # claim issue, stub's blocker, unit it probably belongs to, 1 when the
         # fuzzy % is from before its file last changed; trailing nulls dropped
         "units": units,
+        # the files that are not one run of addresses
+        "split": sorted(LAYOUT_EXEMPT),
         "functions": rows,
         "blockers": [list(b[:3]) for b in BLOCKERS],
         "notes": {a: n for a, (_, n) in notes.items() if n},
