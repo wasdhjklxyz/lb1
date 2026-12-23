@@ -1915,6 +1915,7 @@ struct KbOwner {
   void *factory;
   i32 mouse_axes;
   i32 mouse_buttons;
+  void *GetFactory() { return factory; }
 };
 
 struct PC_XINPUT_GAMEPAD {
@@ -3984,7 +3985,6 @@ void pcfull::PC_INPUT_RUNTIME::FormatConfigText(char *destination,
   NuStrCat(destination, text);
 }
 
-struct DiCom;
 struct InitKbView {
   void InitKeyboardProfiles();
 };
@@ -4005,21 +4005,34 @@ struct DiCaps {
   u32 povs;
   u32 rest[5];
 };
-struct DiVt {
-  char p0[0xc];
-  i32(__stdcall *get_caps_or_create)(DiCom *, const void *, void *, void *);
-  char p1[0x1c - 0x10];
-  i32(__stdcall *acquire)(DiCom *);
-  char p2[0x2c - 0x20];
-  i32(__stdcall *set_format)(DiCom *, const void *);
-  char p3[0x34 - 0x30];
-  i32(__stdcall *set_cooperative_level)(DiCom *, void *, u32);
+// IDirectInputDevice8A and IDirectInput8A, in vtable order.
+struct DiDevice {
+  virtual i32 __stdcall QueryInterface(const void *iid, void **object) = 0;
+  virtual u32 __stdcall AddRef() = 0;
+  virtual u32 __stdcall Release() = 0;
+  virtual i32 __stdcall GetCapabilities(DiCaps *caps) = 0;
+  virtual i32 __stdcall EnumObjects(void *callback, void *ref, u32 flags) = 0;
+  virtual i32 __stdcall GetProperty(const GUID &property, void *header) = 0;
+  virtual i32 __stdcall SetProperty(const GUID &property,
+                                    const void *header) = 0;
+  virtual i32 __stdcall Acquire() = 0;
+  virtual i32 __stdcall Unacquire() = 0;
+  virtual i32 __stdcall GetDeviceState(u32 size, void *data) = 0;
+  virtual i32 __stdcall GetDeviceData(u32 size, void *data, u32 *count,
+                                      u32 flags) = 0;
+  virtual i32 __stdcall SetDataFormat(const void *format) = 0;
+  virtual i32 __stdcall SetEventNotification(void *event) = 0;
+  virtual i32 __stdcall SetCooperativeLevel(void *window, u32 flags) = 0;
 };
-struct DiCom {
-  DiVt *methods;
+struct DiFactory {
+  virtual i32 __stdcall QueryInterface(const void *iid, void **object) = 0;
+  virtual u32 __stdcall AddRef() = 0;
+  virtual u32 __stdcall Release() = 0;
+  virtual i32 __stdcall CreateDevice(const GUID &guid, DiDevice **device,
+                                     void *outer) = 0;
 };
 // GLOBAL: LEGOBATMAN 0x0094aa9c
-extern i32 PcInputSelectedPort;
+static i32 PcInputSelectedPort = -1;
 // GLOBAL: LEGOBATMAN 0x009d02d0
 extern DiCaps PcKeyboardCapabilities;
 // GLOBAL: LEGOBATMAN 0x00909eb4
@@ -4030,13 +4043,14 @@ extern u8 PcKeyboardDataFormat[];
 extern GUID PcSystemKeyboardId;
 extern "C" i32 __stdcall XInputGetCapabilities(u32 port, u32 flags, void *caps);
 
-// STUB: LEGOBATMAN 0x00522fe0
+// FUNCTION: LEGOBATMAN 0x00522fe0
 i32 __stdcall InputEnumDevices(const DiInstance *instance, void *unused) {
   pcfull::PC_INPUT_RUNTIME *state = (pcfull::PC_INPUT_RUNTIME *)g_inputRemap;
   pcfull::PC_INPUT_DEVICE *devices = state->devices;
+  DiDevice *device;
   if (IsXInputProduct(&instance->product)) {
-    i32 port = PcXInputDeviceCount;
-    PcInputSelectedPort = port;
+    PcInputSelectedPort = PcXInputDeviceCount;
+    i32 port = PcInputSelectedPort;
     devices[port].product = instance->product;
     i32 length = (i32)strlen(instance->product_name);
     if (length > 63) {
@@ -4070,90 +4084,75 @@ i32 __stdcall InputEnumDevices(const DiInstance *instance, void *unused) {
     return 1;
   }
   u32 type = (u8)instance->device_type;
-  DiCom *keyboard_factory = (DiCom *)nu_keyboard_owner.factory;
-  if (type == 19) {
-    if (keyboard_factory->methods->get_caps_or_create(
-            keyboard_factory, &PcSystemKeyboardId, &nu_keyboard_owner.device,
-            NULL) != 0) {
-      return 1;
-    }
-    DiCom *device = (DiCom *)nu_keyboard_owner.device;
-    PcKeyboardCapabilities.size = sizeof(PcKeyboardCapabilities);
-    device->methods->set_cooperative_level(device, g_hwnd_0ad31c4, 22);
-    ((DiCom *)nu_keyboard_owner.device)
-        ->methods->set_format((DiCom *)nu_keyboard_owner.device,
-                              PcKeyboardDataFormat);
-    ((DiCom *)nu_keyboard_owner.device)
-        ->methods->acquire((DiCom *)nu_keyboard_owner.device);
-    ((DiCom *)nu_keyboard_owner.device)
-        ->methods->get_caps_or_create((DiCom *)nu_keyboard_owner.device,
-                                      &PcKeyboardCapabilities, NULL, NULL);
-    state->InitKeyboardProfiles();
-    *(void **)((u8 *)devices + 0xedc) = nu_keyboard_owner.device;
-    *(i16 *)((u8 *)devices + 0xef0) = (i16)PcKeyboardCapabilities.buttons;
-    *(void **)((u8 *)devices + 0x11d4) = nu_keyboard_owner.device;
-    *(i16 *)((u8 *)devices + 0x11e8) = (i16)PcKeyboardCapabilities.buttons;
-    *(void **)((u8 *)devices + 0x1058) = nu_keyboard_owner.device;
-    *(i16 *)((u8 *)devices + 0x106c) = (i16)PcKeyboardCapabilities.buttons;
-    *(void **)((u8 *)devices + 0x1350) = nu_keyboard_owner.device;
-    *(i16 *)((u8 *)devices + 0x1364) = (i16)PcKeyboardCapabilities.buttons;
-    nu_keyboard_owner.key_count = 256;
-    return 1;
-  }
+  DiFactory *factory = (DiFactory *)nu_keyboard_owner.GetFactory();
   if (type != 19) {
     if (type - 20 > 1) {
       return 1;
     }
-    DiCom *device;
-    DiCom *factory = (DiCom *)nu_keyboard_owner.factory;
-    if (factory->methods->get_caps_or_create(factory, &instance->instance,
-                                             &device, NULL) < 0) {
+    if (factory->CreateDevice(instance->instance, &device, NULL) < 0) {
       return 1;
     }
     i32 port;
     for (port = 4; port < 10; ++port) {
       if (devices[port].kind == PC_INPUT_DEVICE_NONE) {
+        if (PcInputSelectedPort == -1) {
+          PcInputSelectedPort = port;
+        }
+        DiCaps caps;
+        caps.size = sizeof(caps);
+        devices[port].capabilities_valid = device->GetCapabilities(&caps) == 0;
+        devices[port].button_count = (i8)caps.buttons;
+        devices[port].pov_count = (u8)caps.povs;
+        devices[port].axis_count = (u8)caps.axes;
+        devices[port].device = device;
+        devices[port].deadzone = 32;
+        devices[port].kind = PC_INPUT_DEVICE_DIRECTINPUT;
+        devices[port].config_dirty = 1;
+        devices[port].product = instance->product;
+        i32 length = (i32)strlen(instance->product_name);
+        if (length > 63) {
+          length = 63;
+        }
+        memset(devices[port].name, 0, 63);
+        NuMemCpy(devices[port].name, instance->product_name, length);
+        if (NuStrIStr((char *)instance->product_name, "Saitek") != NULL &&
+            (NuStrIStr((char *)instance->product_name, "P2600") != NULL ||
+             NuStrIStr((char *)instance->product_name, "P2900") != NULL)) {
+          devices[port].button_count -= 2;
+        }
+        device->SetDataFormat(PcJoystickDataFormat);
+        device->SetCooperativeLevel(g_hwnd_0ad31c4, 9);
+        device->Acquire();
+        ConfigureJoystickRanges(device);
+        ((BindCfgView *)state)->BindPreferredConfig(7, port);
+        ++nu_keyboard_owner.device_count;
         break;
       }
     }
-    if (port >= 10) {
-      return 1;
-    }
-    pcfull::PC_INPUT_DEVICE *record = &devices[port];
-    if (PcInputSelectedPort == -1) {
-      PcInputSelectedPort = port;
-    }
-    DiCaps caps;
-    caps.size = sizeof(caps);
-    i32 result = device->methods->get_caps_or_create(device, &caps, NULL, NULL);
-    record->button_count = (i8)caps.buttons;
-    record->capabilities_valid = result == 0;
-    record->pov_count = (u8)caps.povs;
-    record->device = device;
-    record->axis_count = (u8)caps.axes;
-    record->deadzone = 32;
-    record->kind = PC_INPUT_DEVICE_DIRECTINPUT;
-    record->config_dirty = 1;
-    record->product = instance->product;
-    i32 length = (i32)strlen(instance->product_name);
-    if (length > 63) {
-      length = 63;
-    }
-    memset(record->name, 0, 63);
-    NuMemCpy(record->name, instance->product_name, length);
-    if (NuStrIStr((char *)instance->product_name, "Saitek") != NULL &&
-        (NuStrIStr((char *)instance->product_name, "P2600") != NULL ||
-         NuStrIStr((char *)instance->product_name, "P2900") != NULL)) {
-      record->button_count -= 2;
-    }
-    device->methods->set_format(device, PcJoystickDataFormat);
-    device->methods->set_cooperative_level(device, g_hwnd_0ad31c4, 9);
-    device->methods->acquire(device);
-    ConfigureJoystickRanges(device);
-    ((BindCfgView *)state)->BindPreferredConfig(7, port);
-    ++nu_keyboard_owner.device_count;
     return 1;
   }
+  if (factory->CreateDevice(PcSystemKeyboardId,
+                            (DiDevice **)&nu_keyboard_owner.device,
+                            NULL) != 0) {
+    return 1;
+  }
+  PcKeyboardCapabilities.size = sizeof(PcKeyboardCapabilities);
+  ((DiDevice *)nu_keyboard_owner.device)
+      ->SetCooperativeLevel(g_hwnd_0ad31c4, 22);
+  ((DiDevice *)nu_keyboard_owner.device)->SetDataFormat(PcKeyboardDataFormat);
+  ((DiDevice *)nu_keyboard_owner.device)->Acquire();
+  ((DiDevice *)nu_keyboard_owner.device)
+      ->GetCapabilities(&PcKeyboardCapabilities);
+  state->InitKeyboardProfiles();
+  devices[10].device = nu_keyboard_owner.device;
+  devices[10].button_count = (i16)PcKeyboardCapabilities.buttons;
+  devices[12].device = nu_keyboard_owner.device;
+  devices[12].button_count = (i16)PcKeyboardCapabilities.buttons;
+  devices[11].device = nu_keyboard_owner.device;
+  devices[11].button_count = (i16)PcKeyboardCapabilities.buttons;
+  devices[13].device = nu_keyboard_owner.device;
+  devices[13].button_count = (i16)PcKeyboardCapabilities.buttons;
+  nu_keyboard_owner.key_count = 256;
   return 1;
 }
 
