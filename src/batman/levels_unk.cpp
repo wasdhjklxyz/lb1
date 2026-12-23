@@ -1639,30 +1639,6 @@ void Unk_00510500(void) {
 // FUNCTION: LEGOBATMAN 0x00510530
 void Unk_00510530(void) {}
 
-// FUNCTION: LEGOBATMAN 0x00510930
-void FUN_00510930(void) {
-  u8 flags[3];
-  i16 vols[3];
-  vols[0] = -1;
-  vols[1] = -1;
-  vols[2] = -1;
-  flags[0] = 0;
-  flags[1] = 0;
-  flags[2] = 0;
-  if (g_unk009ca268 != NULL && g_unk009ca268->value > 0.0f) {
-    if (g_unk009ced94 != NULL && g_unk009ced94->flags) {
-      flags[0] = g_unk009ced94->flags;
-    }
-    if (g_unk009cefc4 != NULL && g_unk009cefc4->flags) {
-      flags[1] = g_unk009cefc4->flags;
-    }
-    if (g_unk009cedf0 != NULL && g_unk009cedf0->flags) {
-      flags[2] = g_unk009cedf0->flags;
-    }
-    FUN_004e07b0((u16 *)vols, (NUVEC *)flags, NULL, 3, (i32)g_unk009ca300, 0);
-  }
-}
-
 struct Unk510a90W7 {
   u32 w[7];
 };
@@ -1708,6 +1684,119 @@ struct Unk510a90S {
   void *p20;
   GIZMO_s *p24;
 };
+
+// GLOBAL: LEGOBATMAN 0x009ced8c
+extern Unk510a90S g_unk009ced8c;
+// GLOBAL: LEGOBATMAN 0x009cefbc
+extern Unk510a90S g_unk009cefbc;
+// GLOBAL: LEGOBATMAN 0x009cede8
+extern Unk510a90S g_unk009cede8;
+// GLOBAL: LEGOBATMAN 0x009cedb4
+extern i32 g_unk009cedb4;
+// GLOBAL: LEGOBATMAN 0x009cef78
+extern nugscn_s *g_unk009cef78;
+// GLOBAL: LEGOBATMAN 0x00936510
+extern i16 g_unk00936510;
+extern i32 obstacle_gizmotype_id;
+extern char g_unk009ca300[];
+extern GIZAIMESSAGE_s *g_unk009ca264;
+extern Unk00503f10View *g_unk009ca268;
+GIZMO_s *GizmoFindByData(GIZMOSYS_s *gizmo_sys, i32 type_id, void *data);
+struct nugscn_s *IconScene_FindById(i32 id);
+
+// FUNCTION: LEGOBATMAN 0x00510540
+void EvilSlums_D_Reset(WORLDINFO_s *world) {
+  g_unk009ced8c.pad4 =
+      (u32)GizObstacle_FindByName(world->giz_obstacle_sys, "HATCH3");
+  g_unk009cefbc.pad4 =
+      (u32)GizObstacle_FindByName(world->giz_obstacle_sys, "HATCH2");
+  g_unk009cede8.pad4 =
+      (u32)GizObstacle_FindByName(world->giz_obstacle_sys, "HATCH1");
+  g_unk009ced8c.p8 =
+      (Unk510a90Blow *)GizmoBlowUp_FindByName(world, "Truck_blow_up3");
+  g_unk009cefbc.p8 =
+      (Unk510a90Blow *)GizmoBlowUp_FindByName(world, "Truck_blow_up2");
+  g_unk009cede8.p8 =
+      (Unk510a90Blow *)GizmoBlowUp_FindByName(world, "Truck_blow_up1");
+  g_unk009ced8c.pc =
+      (Unk510a90Blow *)GizmoBlowUp_FindByName(world, "truck_carcus1");
+  g_unk009cefbc.pc =
+      (Unk510a90Blow *)GizmoBlowUp_FindByName(world, "truck_carcus2");
+  g_unk009cede8.pc =
+      (Unk510a90Blow *)GizmoBlowUp_FindByName(world, "truck_carcus3");
+  g_unk009ced8c.p1c =
+      (Unk510a90Src *)GetNamedGameObject(world->aiSys2bf8, "CopCab_1");
+  g_unk009cefbc.p1c =
+      (Unk510a90Src *)GetNamedGameObject(world->aiSys2bf8, "CopCab_2");
+  g_unk009cede8.p1c =
+      (Unk510a90Src *)GetNamedGameObject(world->aiSys2bf8, "CopCab_3");
+  g_unk009ced8c.p20 = GetNamedGameObject(world->aiSys2bf8, "CopTrailer_1");
+  g_unk009cefbc.p20 = GetNamedGameObject(world->aiSys2bf8, "CopTrailer_2");
+  g_unk009cede8.p20 = GetNamedGameObject(world->aiSys2bf8, "CopTrailer_3");
+  g_unk009ced8c.p10 =
+      (Unk510a90State *)CheckGizAIMessage(gizaimessagesys, "SwapTrailer1", 0);
+  g_unk009cefbc.p10 =
+      (Unk510a90State *)CheckGizAIMessage(gizaimessagesys, "SwapTrailer2", 0);
+  g_unk009cede8.p10 =
+      (Unk510a90State *)CheckGizAIMessage(gizaimessagesys, "SwapTrailer3", 0);
+  g_unk009ced8c.p14 =
+      (Unk510a90State *)CheckGizAIMessage(gizaimessagesys, "Hatch3Invul", 0);
+  g_unk009cefbc.p14 =
+      (Unk510a90State *)CheckGizAIMessage(gizaimessagesys, "Hatch2Invul", 0);
+  g_unk009cede8.p14 =
+      (Unk510a90State *)CheckGizAIMessage(gizaimessagesys, "Hatch1Invul", 0);
+  g_unk009ced8c.p18 =
+      (Unk510a90State *)CheckGizAIMessage(gizaimessagesys, "CabBlownUp1", 0);
+  g_unk009cefbc.p18 =
+      (Unk510a90State *)CheckGizAIMessage(gizaimessagesys, "CabBlownUp2", 0);
+  g_unk009cede8.p18 =
+      (Unk510a90State *)CheckGizAIMessage(gizaimessagesys, "CabBlownUp3", 0);
+  g_unk009ced8c.p0 =
+      (Unk510a90Cam *)AIPathFindLocator(world->aiSys2bf8, "CabLoc1");
+  g_unk009cefbc.p0 =
+      (Unk510a90Cam *)AIPathFindLocator(world->aiSys2bf8, "CabLoc2");
+  g_unk009cede8.p0 =
+      (Unk510a90Cam *)AIPathFindLocator(world->aiSys2bf8, "CabLoc3");
+  g_unk009ced8c.p24 = GizmoFindByData(
+      world->gizmoSys2b0c, obstacle_gizmotype_id, (void *)g_unk009ced8c.pad4);
+  g_unk009cefbc.p24 = GizmoFindByData(
+      world->gizmoSys2b0c, obstacle_gizmotype_id, (void *)g_unk009cefbc.pad4);
+  g_unk009cede8.p24 = GizmoFindByData(
+      world->gizmoSys2b0c, obstacle_gizmotype_id, (void *)g_unk009cede8.pad4);
+  g_unk009ca264 = CheckGizAIMessage(gizaimessagesys, "Visible", 0);
+  g_unk009ca268 =
+      (Unk00503f10View *)CheckGizAIMessage(gizaimessagesys, "BeginConvoy", 0);
+  g_unk009ca26c = CheckGizAIMessage(gizaimessagesys, "StopPlayingHint", 0);
+  g_unk009cedb4 = g_unk00936510;
+  g_unk009cef78 = IconScene_FindById(g_unk009cedb4);
+  NuSpecialFind(g_unk009cef78, (nuhspecial_s *)g_unk009ca300,
+                "ICON_POLICETRUCK", 0);
+}
+
+// FUNCTION: LEGOBATMAN 0x00510930
+void FUN_00510930(void) {
+  u8 flags[3];
+  i16 vols[3];
+  vols[0] = -1;
+  vols[1] = -1;
+  vols[2] = -1;
+  flags[0] = 0;
+  flags[1] = 0;
+  flags[2] = 0;
+  if (g_unk009ca268 != NULL && g_unk009ca268->value > 0.0f) {
+    if (g_unk009ced94 != NULL && g_unk009ced94->flags) {
+      flags[0] = g_unk009ced94->flags;
+    }
+    if (g_unk009cefc4 != NULL && g_unk009cefc4->flags) {
+      flags[1] = g_unk009cefc4->flags;
+    }
+    if (g_unk009cedf0 != NULL && g_unk009cedf0->flags) {
+      flags[2] = g_unk009cedf0->flags;
+    }
+    FUN_004e07b0((u16 *)vols, (NUVEC *)flags, NULL, 3, (i32)g_unk009ca300, 0);
+  }
+}
+
 void GizmoSetVisibility(GIZMOSYS_s *sys, GIZMO_s *gizmo, i32 visible, i32 a);
 void GizmoBlowup_SetVisibility(GIZMOBLOWUP_s *blowup, i32 visible);
 void GizmoBlowupUpdateMatrix(GIZMOBLOWUP_s *blowup);
@@ -1782,12 +1871,6 @@ void FUN_00510a90(Unk510a90S *s, WORLDINFO_s *wi) {
     GizmoBlowup_SetVisibility((GIZMOBLOWUP_s *)s->pc, 0);
 }
 
-// GLOBAL: LEGOBATMAN 0x009ced8c
-extern Unk510a90S g_unk009ced8c;
-// GLOBAL: LEGOBATMAN 0x009cefbc
-extern Unk510a90S g_unk009cefbc;
-// GLOBAL: LEGOBATMAN 0x009cede8
-extern Unk510a90S g_unk009cede8;
 void Hint_SetComplete(i32 id);
 
 // FUNCTION: LEGOBATMAN 0x00510d90
