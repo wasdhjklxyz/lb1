@@ -414,6 +414,16 @@ i32 Unk_007053a0(Unk_007053a0_t *p) { return p->value; }
 // FUNCTION: LEGOBATMAN 0x007053b0
 void Unk_007053b0(void) {}
 
+// Lives in gameapi/lighting_unk.cpp.
+struct Light63dba0 {
+  void SetLookAt(NUVEC *eye, NUVEC *target, NUVEC *up);
+};
+
+// FUNCTION: LEGOBATMAN 0x007053c0
+void Unk_007053c0(Light63dba0 *light, NUVEC *eye, NUVEC *target, NUVEC *up) {
+  light->SetLookAt(eye, target, up);
+}
+
 // FUNCTION: LEGOBATMAN 0x00705420
 u8 *Unk_00705420(u8 *p) { return p + 0xe0; }
 
@@ -467,6 +477,17 @@ i32 Unk_007054b0(Unk_007054b0_t *p) { return p->value; }
 
 // FUNCTION: LEGOBATMAN 0x007054c0
 void Unk_007054c0(Unk_007054b0_t *p, i32 value) { p->value = value; }
+
+struct Unk007054d0 {
+  ~Unk007054d0();
+};
+
+Unk007054d0::~Unk007054d0() {}
+
+// SYNTHETIC: LEGOBATMAN 0x007054d0 Unk007054d0::`scalar deleting destructor'
+
+// The explicit destructor call that leaves the deleting destructor above.
+void Unk_InlineUser_007054d0(Unk007054d0 *p) { p->~Unk007054d0(); }
 
 struct Unk_007054f0_s {
   Unk_007054f0_s *Get();
