@@ -1701,11 +1701,69 @@ f32 *NuAnimCurveExtractAllNodeCurves_3(void *anim, i32 node, f32 frame,
   return values;
 }
 
-__declspec(noalias) f32 NuAnimCurveCalcVal2(NUANIM_LEGACY_CURVE *curve,
-                                            NUANIM_TIME2 *time);
+extern u8 NuAnimDataBitCount[256];
+
+// Stand-in for 0x0070a550 (lives in nuinstsurfgeom_gen.cpp): a visible callee
+// body lets NuAnimCurveSetApplyBlendToJoint2 keep the sets' pointers across
+// the calls.
+static f32 NuAnimCurveCalcVal2(NUANIM_LEGACY_CURVE *curve, NUANIM_TIME2 *time) {
+  i32 key = 0;
+  NUANIM_LEGACY_KEY *first;
+  f32 t;
+  f32 span;
+  f32 tangent0;
+  f32 tangent1;
+  f32 polynomial;
+  f32 result;
+  f64 delta;
+  switch (time->time_byte) {
+  case 0:
+    key = NuAnimDataBitCount[curve->key_mask[0] & time->time_mask];
+    break;
+  case 1:
+    key = NuAnimDataBitCount[curve->key_mask[1] & time->time_mask] +
+          NuAnimDataBitCount[curve->key_mask[0]];
+    break;
+  case 2:
+    key = NuAnimDataBitCount[curve->key_mask[2] & time->time_mask] +
+          NuAnimDataBitCount[curve->key_mask[1]] +
+          NuAnimDataBitCount[curve->key_mask[0]];
+    break;
+  case 3:
+    key = NuAnimDataBitCount[curve->key_mask[3] & time->time_mask] +
+          NuAnimDataBitCount[curve->key_mask[2]] +
+          NuAnimDataBitCount[curve->key_mask[1]] +
+          NuAnimDataBitCount[curve->key_mask[0]];
+    break;
+  }
+  first = &curve->keys[key - 1];
+  if (curve->flags & 1) {
+    if ((curve->flags & 2) && key - 1 < curve->key_count &&
+        (f64)time->time - first->time > (f64)first[1].time - time->time) {
+      result = first[1].value;
+    } else {
+      result = first->value;
+    }
+    return result;
+  }
+  t = (time->time - first->time) * first->reciprocal_span;
+  span = first[1].time - first->time;
+  tangent0 = first->tangent * span;
+  tangent1 = first[1].tangent * span;
+  delta = first->value - first[1].value;
+  polynomial = (delta * 2.0 + tangent0 + tangent1) * t - delta * 3.0 -
+               tangent0 * 2.0 - tangent1;
+  result = (polynomial * (f64)t + tangent0) * t + first->value;
+  return result;
+}
+
+// Its address taken, the stand-in keeps the stack arguments of 0x0070a550.
+f32 (*Unk_CurveEvalUser_0070e0a0(void))(NUANIM_LEGACY_CURVE *, NUANIM_TIME2 *) {
+  return NuAnimCurveCalcVal2;
+}
 
 // from saga-pc nu2api/nu3d_includes.cpp
-// STUB: LEGOBATMAN 0x0070e0a0
+// FUNCTION: LEGOBATMAN 0x0070e0a0
 void NuAnimCurveSetApplyBlendToJoint2(NUANIM_LEGACY_SET *first,
                                       NUANIM_TIME2 *first_time,
                                       NUANIM_LEGACY_SET *second,
@@ -1716,28 +1774,29 @@ void NuAnimCurveSetApplyBlendToJoint2(NUANIM_LEGACY_SET *first,
   f32 inverse_blend = 1.0f - blend;
   u8 flags = override_anim != NULL ? override_anim->flags : 0;
   NUANGVEC angles;
+  f32 r[3];
   f32 r0[3];
   f32 r1[3];
   f32 s0[3];
   f32 s1[3];
   NUVEC translation;
-  NUVEC temporary;
+  NUVEC negative_pivot;
   i32 component;
 
   if ((first->flags & ANI3_NODE_ROTATION) ||
       (second->flags & ANI3_NODE_ROTATION) || (flags & 1)) {
-    for (component = 0; component <= 2; ++component) {
-      if (first->curves[component + 3] != NULL) {
-        r0[component] =
-            NuAnimCurveCalcVal2(first->curves[component + 3], first_time);
+    for (component = 3; component <= 5; ++component) {
+      if (first->curves[component] != NULL) {
+        r0[component - 3] =
+            NuAnimCurveCalcVal2(first->curves[component], first_time);
       } else {
-        r0[component] = first->constants[component + 3];
+        r0[component - 3] = first->constants[component];
       }
-      if (second->curves[component + 3] != NULL) {
-        r1[component] =
-            NuAnimCurveCalcVal2(second->curves[component + 3], second_time);
+      if (second->curves[component] != NULL) {
+        r1[component - 3] =
+            NuAnimCurveCalcVal2(second->curves[component], second_time);
       } else {
-        r1[component] = second->constants[component + 3];
+        r1[component - 3] = second->constants[component];
       }
     }
     r0[0] -= ((f64)r0[0] - r1[0] > 3.1415927410125732) * 6.2831854820251465;
@@ -1746,16 +1805,16 @@ void NuAnimCurveSetApplyBlendToJoint2(NUANIM_LEGACY_SET *first,
     r1[1] -= ((f64)r1[1] - r0[1] > 3.1415927410125732) * 6.2831854820251465;
     r0[2] -= ((f64)r0[2] - r1[2] > 3.1415927410125732) * 6.2831854820251465;
     r1[2] -= ((f64)r1[2] - r0[2] > 3.1415927410125732) * 6.2831854820251465;
-    r0[0] = r0[0] * inverse_blend + r1[0] * blend;
-    r0[1] = r0[1] * inverse_blend + r1[1] * blend;
-    r0[2] = r0[2] * inverse_blend + r1[2] * blend;
+    r[0] = r0[0] * inverse_blend + r1[0] * blend;
+    r[1] = r0[1] * inverse_blend + r1[1] * blend;
+    r[2] = r0[2] * inverse_blend + r1[2] * blend;
     if (flags & 1) {
-      r0[0] += override_anim->rotation.x;
-      r0[1] += override_anim->rotation.y;
-      r0[2] += override_anim->rotation.z;
-      angles.x = (i32)(r0[0] * PC_NUANG_PER_RADIAN);
-      angles.y = (i32)(r0[1] * PC_NUANG_PER_RADIAN);
-      angles.z = (i32)(r0[2] * PC_NUANG_PER_RADIAN);
+      r[0] += override_anim->rotation.x;
+      r[1] += override_anim->rotation.y;
+      r[2] += override_anim->rotation.z;
+      angles.x = (i32)(r[0] * PC_NUANG_PER_RADIAN);
+      angles.y = (i32)(r[1] * PC_NUANG_PER_RADIAN);
+      angles.z = (i32)(r[2] * PC_NUANG_PER_RADIAN);
       if (flags & 8) {
         PC_LEGACY_LIMIT_ANGLE(angles.x, override_anim->rotation_max[0],
                               override_anim->rotation_min[0]);
@@ -1769,9 +1828,9 @@ void NuAnimCurveSetApplyBlendToJoint2(NUANIM_LEGACY_SET *first,
                               override_anim->rotation_min[2]);
       }
     } else {
-      angles.x = (i32)(r0[0] * PC_NUANG_PER_RADIAN);
-      angles.y = (i32)(r0[1] * PC_NUANG_PER_RADIAN);
-      angles.z = (i32)(r0[2] * PC_NUANG_PER_RADIAN);
+      angles.x = (i32)(r[0] * PC_NUANG_PER_RADIAN);
+      angles.y = (i32)(r[1] * PC_NUANG_PER_RADIAN);
+      angles.z = (i32)(r[2] * PC_NUANG_PER_RADIAN);
     }
     NuMtxSetRotateXYZVU0(matrix, &angles);
   } else {
@@ -1783,18 +1842,18 @@ void NuAnimCurveSetApplyBlendToJoint2(NUANIM_LEGACY_SET *first,
   }
   if ((first->flags & ANI3_NODE_SCALE) || (second->flags & ANI3_NODE_SCALE) ||
       (flags & 4)) {
-    for (component = 0; component < 3; ++component) {
-      if (first->curves[component + 6] != NULL) {
-        s0[component] =
-            NuAnimCurveCalcVal2(first->curves[component + 6], first_time);
+    for (component = 6; component <= 8; ++component) {
+      if (first->curves[component] != NULL) {
+        s0[component - 6] =
+            NuAnimCurveCalcVal2(first->curves[component], first_time);
       } else {
-        s0[component] = first->constants[component + 6];
+        s0[component - 6] = first->constants[component];
       }
-      if (second->curves[component + 6] != NULL) {
-        s1[component] =
-            NuAnimCurveCalcVal2(second->curves[component + 6], second_time);
+      if (second->curves[component] != NULL) {
+        s1[component - 6] =
+            NuAnimCurveCalcVal2(second->curves[component], second_time);
       } else {
-        s1[component] = second->constants[component + 6];
+        s1[component - 6] = second->constants[component];
       }
     }
     scale->x = blend * s0[0] + inverse_blend * s1[0];
@@ -1813,30 +1872,37 @@ void NuAnimCurveSetApplyBlendToJoint2(NUANIM_LEGACY_SET *first,
     *scale = *parent_scale;
   }
   if ((first->flags | second->flags) & ANI3_NODE_SCALE_COMPENSATE) {
+    NUVEC inverse_scale;
+
     if (parent_scale->x != 0.0f && parent_scale->y != 0.0f &&
         parent_scale->z != 0.0f) {
-      temporary.x = 1.0f / parent_scale->x;
-      temporary.y = 1.0f / parent_scale->y;
-      temporary.z = 1.0f / parent_scale->z;
+      inverse_scale.x = 1.0f / parent_scale->x;
+      inverse_scale.y = 1.0f / parent_scale->y;
+      inverse_scale.z = 1.0f / parent_scale->z;
     } else {
-      temporary.x = temporary.y = temporary.z = 0.0f;
+      inverse_scale.x = 0.0f;
+      inverse_scale.y = 0.0f;
+      inverse_scale.z = 0.0f;
     }
-    NuMtxScaleVU0(matrix, &temporary);
-    scale->x *= temporary.z;
-    scale->y *= temporary.y;
-    scale->z *= temporary.z;
+    NuMtxScaleVU0(matrix, &inverse_scale);
+    scale->x *= inverse_scale.x;
+    scale->y *= inverse_scale.y;
+    scale->z *= inverse_scale.z;
   }
-  for (component = 0; component < 3; ++component) {
-    (&translation.x)[component] =
-        (first->curves[component] != NULL
-             ? NuAnimCurveCalcVal2(first->curves[component], first_time)
-             : first->constants[component]) *
-        inverse_blend;
-    (&translation.x)[component] +=
-        (second->curves[component] != NULL
-             ? NuAnimCurveCalcVal2(second->curves[component], second_time)
-             : second->constants[component]) *
-        blend;
+  for (component = 0; component <= 2; ++component) {
+    if (first->curves[component] != NULL) {
+      (&translation.x)[component] =
+          NuAnimCurveCalcVal2(first->curves[component], first_time) *
+          inverse_blend;
+    } else {
+      (&translation.x)[component] = first->constants[component] * inverse_blend;
+    }
+    if (second->curves[component] != NULL) {
+      (&translation.x)[component] +=
+          NuAnimCurveCalcVal2(second->curves[component], second_time) * blend;
+    } else {
+      (&translation.x)[component] += second->constants[component] * blend;
+    }
   }
   if (flags & 2) {
     translation.x += override_anim->translation.x;
@@ -1845,12 +1911,10 @@ void NuAnimCurveSetApplyBlendToJoint2(NUANIM_LEGACY_SET *first,
   }
   NuMtxTranslate(matrix, &translation);
   if (joint->flags & 8) {
-    NUVEC negative_pivot;
-    NUVEC *pivot = &joint->pivot;
-    NuMtxPreTranslate(matrix, pivot);
-    negative_pivot.x = -pivot->x;
-    negative_pivot.y = -pivot->y;
-    negative_pivot.z = -pivot->z;
+    NuMtxPreTranslate(matrix, &joint->pivot);
+    negative_pivot.x = -joint->pivot.x;
+    negative_pivot.y = -joint->pivot.y;
+    negative_pivot.z = -joint->pivot.z;
     NuMtxTranslate(matrix, &negative_pivot);
   }
   Nu3dIncludesMtxFlipZ(matrix);
