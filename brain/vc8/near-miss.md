@@ -153,6 +153,10 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## loops and branches
 
+- [confirmed] **`add eax, -N` in ours, `sub eax, N` as a `switch` bias in the original**: switch on an
+  inline getter written `if (c) return x; return K;`, not on a local or a `?:` (0x00674010).
+- [confirmed] **The `return 0` block placed elsewhere**: one `if (..) return 0;` for each half of an
+  `a || b` test (0x006723e0, 0x00610df0).
 - [confirmed] **A dead `test reg, reg` with no jump**: two arms that each end in the same early exit,
   `if (n == 0) { if (!(t > 1.0f)) return; } else { if (!(t > 1.0f)) return; }` (0x00508e60).
 - [confirmed] **What reads as x87 scheduling, an `fld1` that looks early, then `fcom` and a later
