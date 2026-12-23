@@ -4927,8 +4927,34 @@ typedef struct Unk_006f6bc0_s {
 // FUNCTION: LEGOBATMAN 0x006f6bc0
 i32 Unk_006f6bc0(Unk_006f6bc0_t *p) { return p->value; }
 
+struct Unk_006f6bd0_Pair {
+  u32 a; // 0x0
+  u32 b; // 0x4
+};
+
+// FUNCTION: LEGOBATMAN 0x006f6bd0
+void __stdcall Unk_006f6bd0(Unk_006f6bd0_Pair *dst,
+                            const Unk_006f6bd0_Pair &src) {
+  if (dst != NULL) {
+    *dst = src;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x006f6bf0
 void __stdcall Unk_006f6bf0(i32 a) {}
+
+struct Unk_006f6c00_Pair {
+  u32 a; // 0x0
+  u32 b; // 0x4
+};
+
+// FUNCTION: LEGOBATMAN 0x006f6c00
+void __stdcall Unk_006f6c00(Unk_006f6c00_Pair *dst,
+                            const Unk_006f6c00_Pair &src) {
+  if (dst != NULL) {
+    *dst = src;
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x006f6c20
 void __stdcall Unk_006f6c20(i32 a) {}
