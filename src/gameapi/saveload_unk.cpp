@@ -1800,6 +1800,7 @@ extern u8 g_unk0094c0bb;
 extern u8 g_unk0094c0bc;
 
 struct CD3DCore {
+  char HaveVideoChangesPending();
   void FUN_0052a890();
   void FUN_0052a9a0();
   void FUN_0052aab0();
@@ -1819,6 +1820,7 @@ extern PC_DEVICE_BACKEND g_unk009d08d0;
 struct Unk6befa0 {
   i32 f0, f4, f8, fc, f10, f14, f18, f1c, f20, f24;
   void Fill();
+  bool Differs();
 };
 // GLOBAL: LEGOBATMAN 0x00ad7294
 extern Unk6befa0 g_unk00ad7294;
@@ -3616,6 +3618,83 @@ static inline const char *MenuSettingsString(i32 index) {
 }
 
 extern "C" int NuSPrintf(char *buf, char *fmt, ...);
+
+struct DisplayMode006c80d0 {
+  i32 width;
+  i32 height;
+  i32 refresh_rate;
+  i32 fc;
+};
+// GLOBAL: LEGOBATMAN 0x009d0eec
+extern DisplayMode006c80d0 *g_unk009d0eec;
+// GLOBAL: LEGOBATMAN 0x009d0f38
+extern i32 g_unk009d0f38;
+// GLOBAL: LEGOBATMAN 0x00ad7300
+extern f32 g_unk00ad7300;
+
+// FUNCTION: LEGOBATMAN 0x006c80d0
+extern "C" void MenuPCVideoSettingsDraw(MENU *menu) {
+  char text[256];
+  DisplayMode006c80d0 *mode = &g_unk009d0eec[g_unk009d0f38];
+  NuSPrintf(text, "%s: %d x %d", MenuSettingsString(19), mode->width,
+            mode->height);
+  _DrawMenuEntryEx(menu, text, (u8)MenuA);
+  NuSPrintf(text, "%s: %dHz", MenuSettingsString(20), mode->refresh_rate);
+  _DrawMenuEntryEx(menu, text, (u8)MenuA);
+  const char *value;
+  if (g_unk009d0f3c) {
+    value = MenuSettingsString(15);
+  } else {
+    value = MenuSettingsString(16);
+  }
+  NuSPrintf(text, "%s: %s", MenuSettingsString(21), value);
+  _DrawMenuEntryEx(menu, text, (u8)MenuA);
+  switch (g_unk00ad7294.f0) {
+  case 0:
+    NuSPrintf(text, "%s: 4:3", MenuSettingsString(22));
+    break;
+  case 1:
+    NuSPrintf(text, "%s: 16:9", MenuSettingsString(22));
+    break;
+  case 2:
+    NuSPrintf(text, "%s: 16:10", MenuSettingsString(22));
+    break;
+  case 3: {
+    const char *automatic = MenuSettingsString(24);
+    NuSPrintf(text, "%s: %s", MenuSettingsString(22), automatic);
+    break;
+  }
+  default:
+    NuSPrintf(text, "%s: ERROR", MenuSettingsString(22));
+    break;
+  }
+  _DrawMenuEntryEx(menu, text, (u8)MenuA);
+  if (g_unk00ad7294.f1c) {
+    value = MenuSettingsString(6);
+  } else {
+    value = MenuSettingsString(4);
+  }
+  NuSPrintf(text, "%s: %s", MenuSettingsString(26), value);
+  _DrawMenuEntryEx(menu, text, (u8)MenuA);
+  if (g_unk00ad7294.f18) {
+    value = MenuSettingsString(15);
+  } else {
+    value = MenuSettingsString(16);
+  }
+  NuSPrintf(text, "%s: %s", MenuSettingsString(23), value);
+  _DrawMenuEntryEx(menu, text,
+                   (u8)((g_unk0094c0bd ? 255 : 64) * g_unk00ad7300));
+  if (!g_unk009d08d0.HaveVideoChangesPending() && !g_unk00ad7294.Differs()) {
+    NuSPrintf(text, "%s", MenuSettingsString(10));
+    _DrawMenuEntryEx(menu, text, (u8)MenuA);
+  } else {
+    NuSPrintf(text, "%s", MenuSettingsString(8));
+    _DrawMenuEntryEx(menu, text, (u8)((menu_flash ? 255 : 0) * g_unk00ad7300));
+  }
+  NuSPrintf(text, "%s", MenuSettingsString(17));
+  _DrawMenuEntryEx(menu, text, (u8)MenuA);
+}
+
 // from saga-pc gameapi/gamemenuall.cpp
 // FUNCTION: LEGOBATMAN 0x006c8bb0
 extern "C" void MenuPCConfirmSettingsDraw(MENU *menu) {
