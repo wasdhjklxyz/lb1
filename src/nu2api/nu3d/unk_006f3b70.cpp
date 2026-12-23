@@ -45,6 +45,31 @@ static inline nueffecttex_s *NuEffectTexAlloc() {
 
 extern struct NUGSCN_s *PCRegisteredNativeScenes[100];
 
+// GLOBAL: LEGOBATMAN 0x029dcd38
+extern i32 g_unk029dcd38;
+// GLOBAL: LEGOBATMAN 0x029dcd3c
+static i32 *g_unk029dcd3c = 0;
+// GLOBAL: LEGOBATMAN 0x029dcd54
+extern u32 g_unk029dcd54;
+
+// The original's file starts earlier (nurndrstat_android_unk.cpp holds the
+// functions around these two): they share the static g_unk029dcd3c with
+// FUN_006f5b20.
+
+// FUNCTION: LEGOBATMAN 0x006ef210
+void NuPrimFlushCount(void) {
+  *g_unk029dcd3c = g_unk029dcd38;
+  g_unk029dcd54 += g_unk029dcd38;
+  g_unk029dcd38 = 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x006ef240
+void NuPrimFlushCount2(void) {
+  *g_unk029dcd3c = g_unk029dcd38;
+  g_unk029dcd54 += g_unk029dcd38;
+  g_unk029dcd38 = 0;
+}
+
 struct Unk006f0bb0Item {
   char pad0[0x74];
   i32 f74;
@@ -4381,8 +4406,6 @@ void FUN_005314f0(i32 a, i32 b, i32 c, i32 d, Unk_VtObj2 *o);
 
 // GLOBAL: LEGOBATMAN 0x029d1040
 extern void *g_unk029d1040;
-// GLOBAL: LEGOBATMAN 0x029dcd54
-extern u32 g_unk029dcd54;
 // GLOBAL: LEGOBATMAN 0x029dcd34
 extern void **g_unk029dcd34;
 // GLOBAL: LEGOBATMAN 0x029d106c
@@ -4405,14 +4428,10 @@ extern u8 g_unkb104a1;
 extern u8 g_unkb104a2;
 // GLOBAL: LEGOBATMAN 0x00b10534
 extern void *g_unkb10534;
-// GLOBAL: LEGOBATMAN 0x029dcd38
-extern i32 g_unk029dcd38;
-// GLOBAL: LEGOBATMAN 0x029dcd3c
-extern i32 *g_unk029dcd3c;
 // GLOBAL: LEGOBATMAN 0x009a1a2c
 static u32 g_unk009a1a2c = 10000;
 
-// STUB: LEGOBATMAN 0x006f5b20
+// FUNCTION: LEGOBATMAN 0x006f5b20
 void FUN_006f5b20(u32 primitive_type, u32 vertex_format, PrimMtl *material) {
   PartList_s *list;
   Unk006f16d0Cursor *primitive_buffer;

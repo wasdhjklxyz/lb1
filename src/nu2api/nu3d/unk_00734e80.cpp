@@ -4694,7 +4694,7 @@ static __declspec(noinline) void FUN_00707840(Unk707840Dest *dest,
   }
 }
 
-// STUB: LEGOBATMAN 0x007395c0
+// FUNCTION: LEGOBATMAN 0x007395c0
 static void FUN_007395c0(Src007395c0 *src, char **cursor, int arg, void **arr,
                          int *out) {
   *out = 0;
@@ -4719,7 +4719,7 @@ static void FUN_007395c0(Src007395c0 *src, char **cursor, int arg, void **arr,
     d->f124 = 1;
     d->f128 = (int *)new (cursor) u32[d->f124];
     *d->f128 = (int)FUN_00737320((Src007396f0 *)src, item, cursor, arg);
-    FUN_00707840((Unk707840Dest *)d, (Unk707840Light *)src, arg);
+    FUN_00707840((Unk707840Dest *)d, (Unk707840Light *)src, i);
   }
 }
 
