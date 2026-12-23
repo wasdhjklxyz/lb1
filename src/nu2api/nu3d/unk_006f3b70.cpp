@@ -1063,6 +1063,22 @@ struct Unk006f1c10Packet {
 };
 extern void FUN_00692d30(i32 a, i32 b, i32 c);
 
+struct Unk006f1bd0Packet {
+  i32 count;
+  i32 pad4;
+  NUVEC4 values[1];
+};
+
+// FUNCTION: LEGOBATMAN 0x006f1bd0
+void FUN_006f1bd0(void *arg) {
+  Unk006f1bd0Packet *packet = (Unk006f1bd0Packet *)arg;
+  NUVEC4 *values = packet->values;
+  i32 groups = (i32)((u32)packet->count + 3u) / 4;
+  for (i32 i = 0; i < groups && i < 32; ++i, ++values) {
+    FUN_00692d30(0x4e, i, (i32)values);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x006f1c10
 void FUN_006f1c10(void *arg) {
   Unk006f1c10Packet *packet = (Unk006f1c10Packet *)arg;
@@ -1223,6 +1239,41 @@ void NuCameraGetGlobalParameters(NUMTX *mtx, f32 *fov, f32 *aspect,
   *near_clip = global_camera.near_clip;
   *far_clip = global_camera.far_clip;
   *portal_nearclip = global_camera.portal_nearclip;
+}
+
+struct Unk006f1ff0Entry {
+  NUCAMERA camera;
+  i32 camera_id;
+};
+// GLOBAL: LEGOBATMAN 0x009a2010
+extern Unk006f1ff0Entry *g_unk009a2010;
+// GLOBAL: LEGOBATMAN 0x029941f8
+extern Unk006f1ff0Entry g_unk029941f8[64];
+// GLOBAL: LEGOBATMAN 0x00b102e0
+extern i16 g_unk00b102e0;
+
+// FUNCTION: LEGOBATMAN 0x006f1ff0
+void FUN_006f1ff0(void) {
+  if (g_unk009a2010 != g_unk029941f8 + 64) {
+    g_unk009a2010->camera = global_camera;
+    g_unk009a2010->camera_id = g_unk00b102e0;
+    g_unk009a2010++;
+  } else {
+    Unk_006e40d0();
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x006f2030
+void FUN_006f2030(void) {
+  if (g_unk009a2010 != g_unk029941f8) {
+    g_unk009a2010--;
+    if (g_unk009a2010->camera_id != g_unk00b102e0) {
+      FUN_0072ffc0((Unk6f1ed0Cam *)&g_unk009a2010->camera, 0);
+      g_unk00b102e0 = g_unk009a2010->camera_id;
+    }
+  } else {
+    Unk_006e40d0();
+  }
 }
 
 NUMTX *NuCameraGetClippingMtx(void);
@@ -4409,6 +4460,26 @@ void __stdcall Unk_006f6bf0(i32 a) {}
 // FUNCTION: LEGOBATMAN 0x006f6c20
 void __stdcall Unk_006f6c20(i32 a) {}
 
+struct Unk006f6c30Pair {
+  u32 a;
+  u32 b;
+};
+
+// FUNCTION: LEGOBATMAN 0x006f6c30
+template Unk006f6c30Pair *
+stdext::_Unchecked_move_backward<Unk006f6c30Pair *, Unk006f6c30Pair *>(
+    Unk006f6c30Pair *, Unk006f6c30Pair *, Unk006f6c30Pair *);
+
+struct Unk006f6c70Pair {
+  u32 a;
+  u32 b;
+};
+
+// FUNCTION: LEGOBATMAN 0x006f6c70
+template Unk006f6c70Pair *
+stdext::_Unchecked_move_backward<Unk006f6c70Pair *, Unk006f6c70Pair *>(
+    Unk006f6c70Pair *, Unk006f6c70Pair *, Unk006f6c70Pair *);
+
 // FUNCTION: LEGOBATMAN 0x006f6cb0
 u32 *CopyPairs(u32 *first, u32 *last, u32 *dest) {
   for (; first != last; first += 2, dest += 2) {
@@ -5771,8 +5842,28 @@ struct Unk006fa630Src {
 // FUNCTION: LEGOBATMAN 0x006fa530
 void Unk_006fa530(void) {}
 
+struct Unk006fa540Pair {
+  u32 a;
+  u32 b;
+};
+
+// FUNCTION: LEGOBATMAN 0x006fa540
+template Unk006fa540Pair *
+stdext::_Unchecked_move_backward<Unk006fa540Pair *, Unk006fa540Pair *>(
+    Unk006fa540Pair *, Unk006fa540Pair *, Unk006fa540Pair *);
+
 // FUNCTION: LEGOBATMAN 0x006fa580
 void Unk_006fa580(void) {}
+
+struct Unk006fa590Pair {
+  u32 a;
+  u32 b;
+};
+
+// FUNCTION: LEGOBATMAN 0x006fa590
+template Unk006fa590Pair *
+stdext::_Unchecked_move_backward<Unk006fa590Pair *, Unk006fa590Pair *>(
+    Unk006fa590Pair *, Unk006fa590Pair *, Unk006fa590Pair *);
 
 // The 6-argument view of CopyPairs/CopyPairs2 (defined above with the three
 // they read), as the STL's _Uninit_move passes them.
