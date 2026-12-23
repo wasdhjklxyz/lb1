@@ -1,6 +1,7 @@
 // batman/unk_0050bda0.cpp: TU of unknown name, found by its header-static
 // copies (the functions after them are not matched yet).
 
+#include "../gameapi/gameobject_unk.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "batman_types.h"
@@ -308,13 +309,6 @@ static i32 PickNextDiscoTile(i32 value, i32 exclude) {
   return -1;
 }
 
-// Keeps PickNextDiscoTile alive and static until its caller (0x0050c930) is in
-// this file.
-void Unk_InlineUser_0050c8d0(i32 *out, i32 a, i32 b) {
-  out[0] = PickNextDiscoTile(b, a);
-  out[1] = PickNextDiscoTile(a, b);
-}
-
 struct Unk0050d330Sp {
   char pad[0xc];
 };
@@ -395,8 +389,206 @@ static void SlumsB_Update(WORLDINFO_s *world_) {
   }
 }
 
-// Keeps the static above alive until its caller (0x0050cc30) is in this file.
-void Unk_InlineUser_0050c940(WORLDINFO_s *world) { SlumsB_Update(world); }
+// GLOBAL: LEGOBATMAN 0x0094582c
+extern f32 g_unk0094582c;
+// GLOBAL: LEGOBATMAN 0x00945830
+extern f32 g_unk00945830;
+// GLOBAL: LEGOBATMAN 0x00a95fe0
+extern f32 FRAMETIME;
+// GLOBAL: LEGOBATMAN 0x00ab3960
+extern GameObject_s *Player[8];
+// GLOBAL: LEGOBATMAN 0x00ab3980
+extern GameObject_s *player;
+// GLOBAL: LEGOBATMAN 0x00ab3984
+extern GameObject_s *player2;
+struct Byte71View;
+int IsByte71Two(Byte71View *p);
+nuvec_s *NuSpecialGetPos(nuhspecial_s *sp);
+struct Unk0050cc30Area {
+  char pad[0x40];
+};
+struct Unk0050cc30Obj {
+  char pad0[0x278];
+  unsigned __int64 area_mask; // 0x278
+};
+struct Unk0050cc30AiSys {
+  char pad0[0x244];
+  Unk0050cc30Area *areas; // 0x244
+  char pad248[0x1698 - 0x248];
+  Unk0050cc30Obj *p1698; // 0x1698
+  Unk0050cc30Obj *p169c; // 0x169c
+};
+
+// The disco floor state is one object: a store into tile[] makes the original
+// reload the count and the selection.
+struct Unk009cf3bc {
+  char tile[16];  // 0x9cf3bc
+  char count;     // 0x9cf3cc
+  char state;     // 0x9cf3cd
+  char select[2]; // 0x9cf3ce
+  f32 timer;      // 0x9cf3d0
+};
+// GLOBAL: LEGOBATMAN 0x009cf3bc
+extern Unk009cf3bc g_disco009cf3bc;
+
+// Both callers in the original test ai->p1698's mask, whichever slot they
+// checked first.
+static __forceinline i32 Unk0050cc30AreaSeen(Unk0050cc30AiSys *ai, void *area) {
+  return area != 0 && ((1i64 << ((Unk0050cc30Area *)area - ai->areas)) &
+                       ai->p1698->area_mask) != 0;
+}
+
+// STUB: LEGOBATMAN 0x0050cc30
+void FUN_0050cc30(WORLDINFO_s *world_) {
+  i32 i;
+  nuvec_s *pos = 0;
+  i32 tile;
+  i32 on[2];
+  g_unk009cf402 = 0;
+  SetGizAIMessageValue((GIZAIMESSAGESYS_s *)gizaimessagesys, "NextDiscoTile",
+                       0.0f, (GIZAIMESSAGE_s *)g_unk009cf3d8);
+  SetGizAIMessageValue((GIZAIMESSAGESYS_s *)gizaimessagesys, "DiscoComplete",
+                       0.0f, (GIZAIMESSAGE_s *)g_unk009cf3dc);
+  switch (g_disco009cf3bc.state) {
+  case 2:
+    SetGizAIMessageValue((GIZAIMESSAGESYS_s *)gizaimessagesys, "DiscoComplete",
+                         1.0f, (GIZAIMESSAGE_s *)g_unk009cf3dc);
+    g_unk009cf404 = 1;
+    for (i = 0; i < g_disco009cf3bc.count; i++) {
+      g_disco009cf3bc.tile[i] = 4;
+    }
+    g_disco009cf3bc.timer += FRAMETIME;
+    break;
+  case 1:
+    tile = -1;
+    for (i = 0; i < 2; i++) {
+      i32 old = g_disco009cf3bc.tile[g_disco009cf3bc.select[i]];
+      g_disco009cf3bc.tile[g_disco009cf3bc.select[i]] = 1;
+      on[i] = 0;
+      if (g_disco009cf3bc.select[0] != -1 && g_disco009cf3bc.select[1] != -1) {
+        pos = NuSpecialGetPos(
+            (nuhspecial_s *)&g_9cf0bc[g_disco009cf3bc.select[i]]);
+      }
+      for (i32 j = 0; j < 8; j++) {
+        GameObject_s *obj = Player[j];
+        if (pos != 0 && obj != 0 && (obj->flags1fc & 1) != 0 &&
+            (obj->flags1fc & 0x1000) != 0 && obj->b24d != 0) {
+          f32 dx = pos->x - obj->position.x;
+          f32 dy = pos->y - obj->position.y;
+          f32 dz = pos->z - obj->position.z;
+          f32 dist = dx * dx + dy * dy + dz * dz;
+          if (dist < g_unk00945830 * g_unk00945830) {
+            on[i] = 1;
+            g_disco009cf3bc.tile[g_disco009cf3bc.select[i]] = 2;
+            if (obj == player) {
+              tile = g_disco009cf3bc.select[i];
+            }
+            break;
+          }
+        }
+      }
+      if (old != g_disco009cf3bc.tile[g_disco009cf3bc.select[i]] &&
+          g_disco009cf3bc.tile[g_disco009cf3bc.select[i]] == 2) {
+        g_unk009cf402 |= 1 << g_disco009cf3bc.select[i];
+      }
+    }
+    if (on[0] != 0 && on[1] != 0) {
+      g_disco009cf3bc.timer = 0.0f;
+      g_disco009cf3bc.tile[g_disco009cf3bc.select[0]] = 3;
+      g_disco009cf3bc.tile[g_disco009cf3bc.select[1]] = 3;
+      g_disco009cf3bc.select[0] = PickNextDiscoTile(0, -1);
+      g_disco009cf3bc.select[1] =
+          PickNextDiscoTile(0, g_disco009cf3bc.select[0]);
+      if (g_disco009cf3bc.select[0] != -1 && g_disco009cf3bc.select[1] != -1) {
+        g_disco009cf3bc.tile[g_disco009cf3bc.select[0]] = 1;
+        g_disco009cf3bc.tile[g_disco009cf3bc.select[1]] = 1;
+      } else {
+        g_disco009cf3bc.state = 2;
+        for (i = 0; i < g_disco009cf3bc.count; i++) {
+          g_disco009cf3bc.tile[i] = 0;
+        }
+      }
+      break;
+    }
+    g_disco009cf3bc.timer += FRAMETIME;
+    if (g_disco009cf3bc.timer > g_unk0094582c) {
+      g_disco009cf3bc.timer = 0.0f;
+      for (i = 0; i < 2; i++) {
+        i32 r = PickNextDiscoTile(3, -1);
+        if (r != -1) {
+          g_disco009cf3bc.tile[r] = 0;
+        }
+      }
+    }
+    if (player2 == 0) {
+      GameObject_s *other = Player[0];
+      if (player == other) {
+        other = Player[1];
+      }
+      if (other != 0) {
+        if (tile == g_disco009cf3bc.select[0]) {
+          SetGizAIMessageValue((GIZAIMESSAGESYS_s *)gizaimessagesys,
+                               "NextDiscoTile",
+                               (f32)(g_disco009cf3bc.select[1] + 1),
+                               (GIZAIMESSAGE_s *)g_unk009cf3d8);
+        } else if (tile == g_disco009cf3bc.select[1]) {
+          SetGizAIMessageValue((GIZAIMESSAGESYS_s *)gizaimessagesys,
+                               "NextDiscoTile",
+                               (f32)(g_disco009cf3bc.select[0] + 1),
+                               (GIZAIMESSAGE_s *)g_unk009cf3d8);
+        }
+      }
+    }
+    break;
+  case 0:
+    if (IsByte71Two((Byte71View *)g_9c9fc0) &&
+        IsByte71Two((Byte71View *)g_9c9fc4) &&
+        IsByte71Two((Byte71View *)g_9c9fc8)) {
+      Unk0050cc30AiSys *ai =
+          (Unk0050cc30AiSys *)((Unk50c100World *)world_)->ai_sys;
+      if ((ai->p1698 != 0 && Unk0050cc30AreaSeen(ai, g_9ceff8)) ||
+          (ai->p169c != 0 && Unk0050cc30AreaSeen(ai, g_9ceff8))) {
+        g_disco009cf3bc.timer = 0.0f;
+        g_unk009cf404 = 0;
+        g_disco009cf3bc.state = 1;
+        g_disco009cf3bc.select[0] = PickNextDiscoTile(0, -1);
+        g_disco009cf3bc.select[1] =
+            PickNextDiscoTile(0, g_disco009cf3bc.select[0]);
+        if (g_disco009cf3bc.select[0] != -1 &&
+            g_disco009cf3bc.select[1] != -1) {
+          g_disco009cf3bc.tile[g_disco009cf3bc.select[0]] = 1;
+          g_disco009cf3bc.tile[g_disco009cf3bc.select[1]] = 1;
+        }
+      }
+    }
+    break;
+  }
+  g_unk009cf400 = 0;
+  g_unk009cf3f8 = 0;
+  g_unk009cf3fa = 0;
+  g_unk009cf3fc = 0;
+  g_unk009cf3fe = 0;
+  for (i = 0; i < g_disco009cf3bc.count; i++) {
+    switch (g_disco009cf3bc.tile[i]) {
+    case 0:
+      g_unk009cf3f8 |= 1 << i;
+      break;
+    case 1:
+      g_unk009cf3fa |= 1 << i;
+      break;
+    case 2:
+      g_unk009cf3fc |= 1 << i;
+      break;
+    case 3:
+      g_unk009cf400 |= 1 << i;
+      break;
+    case 4:
+      g_unk009cf3fe |= 1 << i;
+      break;
+    }
+  }
+  SlumsB_Update(world_);
+}
 extern i16 g_unk009cf3f8;
 extern i16 g_unk009cf3fa;
 extern i16 g_unk009cf3fc;
