@@ -12,10 +12,11 @@ the original as a section .lb1, then:
            room) or holding a catch block is left as it was, as is any that
            --skip or tools/hybrid-skip.txt names
   stub     // STUB: code whose symbols all resolve: a jmp to it. Not a static
-           one: VC8 picks a static function's registers itself, so only matched
-           bytes agree with the original's callers. Nor one under half the
-           original's size: that body is a placeholder. Any other that breaks
-           the game goes in tools/hybrid-skip.txt
+           one, nor one that calls another file's static function: VC8 picks a
+           static function's registers itself, so only matched bytes agree with
+           the original's. Nor one under half the original's size: that body is
+           a placeholder. Any other that breaks the game goes in
+           tools/hybrid-skip.txt
   missing  everything else runs the original's code. --crash: a message box at
            the first one no earlier log names
 
@@ -115,10 +116,17 @@ def link(blob, secs, roots, external):
 
 class Resolver:
     """Where in the original a stub's symbol is. matched: {address: (tu, name,
-    function symbol)}."""
+    function symbol)}, stubs: {address: (tu, name)}."""
 
-    def __init__(self, tus, exe, matched):
+    def __init__(self, tus, exe, matched, stubs):
         self.base, self.exe, self.matched = exe.base, exe, matched
+        self.statics = {a for a, (_, _, fs) in matched.items() if fs.storage_class == coff.STATIC}
+        for addr, (tu, name) in stubs.items():
+            try:
+                if tu.symbol(addr, name).storage_class == coff.STATIC:
+                    self.statics.add(addr)
+            except LookupError:  # not compiled
+                pass
         self.checker = reloccheck.Checker(tus, exe)
         # what the matched functions use each symbol for: per TU, and overall
         self.uses, self.everywhere = defaultdict(lambda: defaultdict(Counter)), defaultdict(Counter)
@@ -159,10 +167,15 @@ class Resolver:
             return True
         at = self.address(tu, sym, readonly)
         if at is not None:
-            # a static function takes its arguments where our copy wants them
-            if (sym.type == 32 and sym.section_idx > 0 and sym.storage_class == coff.STATIC
-                    and self.exe.thunk(at) not in self.matched):
-                return None
+            # VC8 picks the registers a static function takes its arguments in. A call
+            # from the file that declares it agrees with the original only if our copy
+            # matched; one through a plain extern pushes them and never does
+            if sym.type == 32:
+                if sym.storage_class != coff.STATIC:
+                    if self.exe.thunk(at) in self.statics:
+                        return None
+                elif sym.section_idx > 0 and self.exe.thunk(at) not in self.matched:
+                    return None
             return self.thunks.get(at, at) if kind == coff.DIR32 else at
         # ours to place if constant; a variable of our own would split the game's state
         return True if readonly else None
@@ -269,7 +282,7 @@ def load():
 
     b.names = {int(a, 16): n for a, n, *_ in listed(SYMBOLS / "confirmed.txt")} | match.load_names()
     b.scores = {int(f[0], 16): f[1] for f in listed(SYMBOLS / "fuzzy.tsv")}
-    b.resolver = Resolver(tus, b.exe, b.matched)
+    b.resolver = Resolver(tus, b.exe, b.matched, b.stubs)
 
     obj = match.BUILD / "hybrid_rt.obj"
     r = match.cl(RUNTIME, "/GS-", f"/FoZ:{obj}")

@@ -1,5 +1,3 @@
 # Functions `make hybrid` leaves to the original: each crashes or hangs the game
 # with ours in. One per line: address, reason.
 006deec0 NuDatOpenEx: no file opens, ConfigureCharacterList gets a NULL parser
-0073a000 NuDisplayListRndrSpecial: crash in FUN_006f18c0, from DisplayListProcessSkinPC
-0072b170 FUN_0072b170: crash in NuVecAdd, from PostShadowProjectBounds (Chapter1_IntroA)
