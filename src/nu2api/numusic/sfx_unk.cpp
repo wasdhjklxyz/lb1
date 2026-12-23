@@ -876,6 +876,53 @@ void MusicPreSeekNow(i32 track) {
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0055aab0
+void MusicSeekOffset(i32 track, f32 seek_offset) {
+  if (seek_offset < 0.0f) {
+    seek_offset = Music.seek_offset;
+  }
+  if (track < 0) {
+    return;
+  }
+  if (track <= SfxFileCount - 1 &&
+      (Music.state == MUSIC_PLAYBACK_DUAL_STREAM ||
+       Music.state == MUSIC_PLAYBACK_DUAL_STREAM_THEN_STOP ||
+       Music.state == MUSIC_PLAYBACK_DUAL_STREAM_PENDING)) {
+    if (Music.current_track != track || Music.pause_requested != 0) {
+      Music.current_track = (i16)track;
+      Music.queued_track = (i16)track;
+      Music.requested_track = -1;
+      Music.state = MUSIC_PLAYBACK_DUAL_STREAM;
+      (&Music.stream_ready)[Music.primary_stream] = 0;
+      if (Music.transition_frames >= 0x40) {
+        Music.pause_requested = 0;
+        MusicPlayStream(Music.primary_stream, track,
+                        (i32)((f32)g_sfxFileTable[track].index * MusicVolume),
+                        seek_offset, 1);
+        Music.seek_offset = 0.0f;
+        Music.transition_frames = 0;
+      } else {
+        Music.pause_requested = 1;
+      }
+    }
+    return;
+  }
+  if (track <= SfxFileCount - 1) {
+    Music.current_track = (i16)track;
+    Music.queued_track = (i16)track;
+    Music.requested_track = (i16)track;
+    Music.state = MUSIC_PLAYBACK_PLAYING;
+    Music.pause_requested = 0;
+    Music.transition_frames = 0;
+    (&Music.stream_ready)[Music.primary_stream] = 0;
+    MusicPlayStream(Music.primary_stream, track,
+                    (i32)((f32)g_sfxFileTable[track].index * MusicVolume),
+                    seek_offset, 1);
+  }
+}
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc gameapi/gameliball.cpp
 // FUNCTION: LEGOBATMAN 0x0055ac40
 void SoundStopMusic(void) {
   if (NOSOUND == 0 && NOMUSIC == 0) {
@@ -968,6 +1015,25 @@ void NuSound3ResumeStereoStream(i32 index);
 extern i32 PCStereoChannel1B;
 
 void NuSound3PauseStereoStream(i32 index);
+int NuSoundUnk00535680(int which);
+void FUN_005360e0(void);
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0055b060
+void PlayAltGameMusic(i32 track) {
+  Music.update_delay = 1;
+  if (Music.requested_track == track && Music.pause_requested == 0) {
+    NuSoundUnk00535680(1 - Music.primary_stream);
+    NuSoundUnk005356c0(1 - Music.primary_stream,
+                       (i32)((f32)g_sfxFileTable[track].index * MusicVolume));
+    FUN_005360e0();
+    Music.resume_track = -1;
+  } else {
+    PlayAMusic(1 - Music.primary_stream, track,
+               (i32)((f32)g_sfxFileTable[track].index * MusicVolume), 0);
+  }
+}
 
 void NuSound3CancelCheckStereo(void);
 
@@ -1086,6 +1152,44 @@ void PauseGameSfx(void) {
   NuSound3StopSFX();
   NuSound3FlushLoops();
   NuSound3SetSFXPitch(0);
+}
+
+int NuSoundUnk005356a0(int which);
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0055b520
+void SwapMusic(i32 mode) {
+  i32 previous_track;
+  i32 track;
+  if (NOSOUND != 0 || NOMUSIC != 0) {
+    return;
+  }
+  previous_track = Music.current_track;
+  Music.primary_stream = (i16)(1 - Music.primary_stream);
+  Music.current_track = Music.queued_track;
+  Music.queued_track = (i16)previous_track;
+  track = Music.current_track;
+  NuSoundUnk00535680(Music.primary_stream);
+  if (mode == 1) {
+    NuSoundUnk005356c0(Music.primary_stream,
+                       (i32)((f32)g_sfxFileTable[track].index * MusicVolume));
+    NuSoundUnk005356a0(1 - Music.primary_stream);
+    NuSoundUnk005356c0(1 - Music.primary_stream, 0);
+    Music.transition = 1.0f;
+    Music.state = MUSIC_PLAYBACK_PLAYING;
+  } else {
+    if (Music.state == 5 || Music.state == 6) {
+      Music.transition = 1.0f - Music.transition;
+    } else {
+      Music.transition = 0.0f;
+    }
+    NuSoundUnk005356c0(
+        Music.primary_stream,
+        (i32)((f32)g_sfxFileTable[track].index * Music.transition));
+    Music.state = mode == 3 ? 6 : 5;
+  }
+  FUN_005360e0();
 }
 
 extern "C" void NuSound3SetStreamVolume(i32 stream, i32 vol);
@@ -1456,6 +1560,39 @@ void DebrisTrashableSetup(VARIPTR *buffer, VARIPTR *end) {
   for (i = 0; i < 5; ++i) {
     ParticleChunkRenderStack[i] = NULL;
   }
+}
+
+i32 FUN_006e6060(char *path, VARIPTR *buf, VARIPTR buf_end);
+
+// FUNCTION: LEGOBATMAN 0x0055d0c0
+static CopyMtl *FUN_0055d0c0(char *path, VARIPTR *buffer, VARIPTR buffer_end,
+                             i32 disable_depth_write, i32 alpha_mode,
+                             i32 sort_priority, i32 depth_mode) {
+  i32 texture_id = FUN_006e6060(path, buffer, buffer_end);
+  CopyMtl *material;
+  buffer->addr = (buffer->addr + 15) & ~15;
+  material = NuMtlCreate3D(1);
+  material->dx = 1.0f;
+  material->dy = 1.0f;
+  material->dz = 1.0f;
+  material->opacity = 0.999f;
+  material->attr = (material->attr & 0xfffe2ff0) |
+                   (((u32)depth_mode & 3) << 14) | ((u32)alpha_mode & 15) |
+                   0x22000;
+  if (disable_depth_write != 0) {
+    material->flags |= 4;
+  }
+  material->tex = (u16)texture_id;
+  material->prio = (u16)sort_priority;
+  NuMtlUpdate(material);
+  return material;
+}
+
+// Keeps FUN_0055d0c0 alive and static until its caller is in this file.
+CopyMtl *Unk_InlineUser_0055d0c0(char *path, VARIPTR *buffer,
+                                 VARIPTR buffer_end, i32 a, i32 b, i32 c,
+                                 i32 d) {
+  return FUN_0055d0c0(path, buffer, buffer_end, a, b, c, d);
 }
 
 // STUB: LEGOBATMAN 0x0055d150

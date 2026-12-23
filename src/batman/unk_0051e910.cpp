@@ -130,6 +130,49 @@ struct PC_INPUT_RUNTIME_MOUSEVIEW {
   void SetMouseAxisModes(u8 x_mode, u8 y_mode, u8 wheel_mode);
 };
 
+struct PC_INPUT_BINDING {
+  u8 kind;
+  u8 pad;
+  i16 value;
+};
+
+struct PC_INPUT_DEVICE { // size 0x17c
+  u8 pad[0x18];
+  i16 button_count;
+  i8 axis_count;
+  i8 pov_count;
+  u8 deadzone;
+  u8 alternate_deadzone;
+  u8 pad2[0x6e - 0x1e];
+  PC_INPUT_BINDING bindings[32];
+  u8 pad3[0x17c - 0xee];
+};
+
+struct PC_INPUT_RECORD { // size 0x6
+  u8 state;
+  i8 key_a;
+  i8 key_b;
+  u8 pad;
+  u16 value;
+};
+
+struct PC_INPUT_RUNTIME {
+  u8 pad0[0x4e34];
+  PC_INPUT_DEVICE devices[14];
+  u8 pad[0x6358 - 0x4e34 - 14 * 0x17c];
+  PC_INPUT_BINDING auxiliary_bindings[4][32];
+  u8 pad1[0x67e4 - 0x6558];
+  i32 record_count;
+  u8 pad2[8];
+  PC_INPUT_RECORD records[32];
+  void GetDeviceCounts(i32 port, i32 *buttons, i32 *axes, i32 *povs);
+  i32 IsActionBound(i32 port, i32 action, i32 auxiliary, i32 bank);
+  void ResetInputRecords();
+  void AddInputRecord(i32 a, i32 b, i32 c, u16 d);
+  void InitializeDefaultRecords();
+  i32 HasBinding(i32 port, i32 kind, i32 value);
+};
+
 // from saga-pc nu2api/PCInput.cpp
 // FUNCTION: LEGOBATMAN 0x0051c890
 void PC_INPUT_RUNTIME_MOUSEVIEW::SetMouseAxisModes(u8 x_mode, u8 y_mode,
@@ -138,6 +181,14 @@ void PC_INPUT_RUNTIME_MOUSEVIEW::SetMouseAxisModes(u8 x_mode, u8 y_mode,
   PcMouseAxisModes[0] = x_mode;
   PcMouseAxisModes[1] = y_mode;
   PcMouseAxisModes[2] = wheel_mode;
+}
+
+// FUNCTION: LEGOBATMAN 0x0051c910
+void PC_INPUT_RUNTIME::GetDeviceCounts(i32 port, i32 *buttons, i32 *axes,
+                                       i32 *povs) {
+  *buttons = devices[port].button_count;
+  *axes = devices[port].axis_count;
+  *povs = devices[port].pov_count;
 }
 
 // FUNCTION: LEGOBATMAN 0x0051c9d0
@@ -162,8 +213,11 @@ struct PC_INPUT_CMD {
   u16 value;
 };
 struct PC_INPUT_RUNTIME_CMDVIEW {
-  char pad0[0x67f0];
+  char pad0[0x67e4];
+  i32 record_count;
+  char pad1[0x67f0 - 0x67e8];
   PC_INPUT_CMD commands[32];
+  i32 FindButtonCommand(i32 button);
   i32 GetCommand(i32 action, i32 *active, i32 *axis, i32 *button, i32 *value);
   void InsertInputRecord(i32 index, i32 unknown_00, i32 field_01,
                          i32 unknown_02, u16 unknown_04);
@@ -201,6 +255,22 @@ struct Rec9c {
   u16 f5e;
   char pad60[0x9c - 0x60];
 };
+
+struct PC_INPUT_RUNTIME_PRIMARYVIEW {
+  Rec9c primary[64];
+  i32 FindPrimaryConfig(Rec9c *config);
+};
+
+// FUNCTION: LEGOBATMAN 0x0051cab0
+i32 PC_INPUT_RUNTIME_PRIMARYVIEW::FindPrimaryConfig(Rec9c *config) {
+  for (i32 index = 0; index < 64; ++index) {
+    if (config->f40 == primary[index].f40 &&
+        config->f5e == primary[index].f5e) {
+      return index;
+    }
+  }
+  return -1;
+}
 
 // FUNCTION: LEGOBATMAN 0x0051caf0
 void __stdcall FUN_0051caf0(Rec9c *arr, i32 count, Rec9c *entry) {
@@ -420,6 +490,16 @@ struct Unk0051dc90View {
   u32 Fn(i32 port, u32 buttons);
 };
 
+// FUNCTION: LEGOBATMAN 0x0051dc00
+i32 PC_INPUT_RUNTIME_CMDVIEW::FindButtonCommand(i32 button) {
+  for (i32 index = 0; index < record_count; ++index) {
+    if (commands[index].active == 3 && commands[index].button == button) {
+      return index;
+    }
+  }
+  return -1;
+}
+
 // Clears the pad direction bits that the first four bindings map to joystick
 // buttons 0x80-0x83.
 // FUNCTION: LEGOBATMAN 0x0051dc90
@@ -492,6 +572,15 @@ struct Unk_0051e020_s {
   i32 value; // 0x6354
   void Set(i32 v);
 };
+
+// FUNCTION: LEGOBATMAN 0x0051dfe0
+i32 PC_INPUT_RUNTIME::IsActionBound(i32 port, i32 action, i32 auxiliary,
+                                    i32 bank) {
+  if (auxiliary) {
+    return auxiliary_bindings[bank][action].kind != 0;
+  }
+  return devices[port].bindings[action].kind != 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x0051e020
 void Unk_0051e020_s::Set(i32 v) { value = v; }
@@ -1190,6 +1279,20 @@ struct Unk0051efb0MouseRuntime {
   f32 motion_z;
 };
 
+// FUNCTION: LEGOBATMAN 0x0051eea0
+extern "C" i32 PcInputBindingKind(i32 device, i32 binding, i32 auxiliary,
+                                  i32 auxiliary_port) {
+  if (auxiliary != 0) {
+    return ((PC_INPUT_RUNTIME *)g_inputRemap)
+        ->auxiliary_bindings[auxiliary_port][binding]
+        .kind;
+  }
+  return ((PC_INPUT_RUNTIME *)g_inputRemap)
+      ->devices[device]
+      .bindings[binding]
+      .kind;
+}
+
 // FUNCTION: LEGOBATMAN 0x0051ef90
 void PcInputCopyCapture(i32 idx, i32 flag, i32 slot) {
   ((Unk0051ddb0View *)g_inputRemap)->CopyCapture(idx, flag, slot);
@@ -1441,6 +1544,14 @@ void PcInput_SetCtrlStringPlayer(signed char v) { g_pcInputUnk009d02a9 = v; }
 
 // FUNCTION: LEGOBATMAN 0x0051f540
 int PcInput_GetCtrlStringPlayer() { return g_pcInputUnk009d02a9; }
+
+f32 NuPowCached(f32 x, f32 y);
+
+// FUNCTION: LEGOBATMAN 0x0051f550
+extern "C" f32 PcInputRampCurve(f32 period, f32 time) {
+  time /= period;
+  return 1.0f - 1.0f / NuPowCached(2.0f, time);
+}
 
 // Keeps the header-static copies above alive until their real callers are
 // matched.
@@ -2680,6 +2791,15 @@ i32 pcfull::PC_INPUT_RUNTIME::ButtonName(i32 device, i32 button,
   return 0;
 }
 
+// FUNCTION: LEGOBATMAN 0x00521f00
+void PC_INPUT_RUNTIME::AddInputRecord(i32 a, i32 b, i32 c, u16 d) {
+  if (record_count < 32) {
+    ((PC_INPUT_RUNTIME_CMDVIEW *)this)
+        ->InsertInputRecord(record_count, a, b, c, d);
+    record_count++;
+  }
+}
+
 // STUB: LEGOBATMAN 0x00521f40
 void Fwd521f40View::AssignBinding(i32 action, i32 port, i32 kind, i32 value,
                                   i32 unused, i32 auxiliary, i32 bank,
@@ -3017,6 +3137,16 @@ extern "C" void TextInputSetKeyboardOverride(i32 value) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x00522690
+extern "C" i32 PcInputPadButtonName(i32 player, i32 button, char *destination,
+                                    i32, i32, i32 use_callback,
+                                    i32 alternate_labels, char *delimiters) {
+  pcfull::PC_INPUT_RUNTIME *manager = (pcfull::PC_INPUT_RUNTIME *)g_inputRemap;
+  i32 port = NuPadUnk006d5df0(player);
+  return manager->ButtonName(port, button, destination, 0, 0, use_callback,
+                             alternate_labels, delimiters);
+}
+
 // FUNCTION: LEGOBATMAN 0x005226d0
 extern "C" void FUN_005226d0(i32 bank, i32 bank_count) {
   ((PC_INPUT_RUNTIME_BANKVIEW *)g_inputRemap)
@@ -3039,21 +3169,6 @@ extern "C" i32 PcInput_RemapVirtualKeyboard(i32 port, i32 slot) {
   }
   return port;
 }
-
-struct PC_INPUT_BINDING {
-  u8 kind;
-  u8 pad;
-  i16 value;
-};
-
-struct PC_INPUT_DEVICE { // size 0x17c
-  u8 pad[0x1c];
-  u8 deadzone;
-  u8 alternate_deadzone;
-  u8 pad2[0x6e - 0x1e];
-  PC_INPUT_BINDING bindings[32];
-  u8 pad3[0x17c - 0xee];
-};
 
 static inline PC_INPUT_DEVICE *PcInputDevice(i32 port) {
   return (PC_INPUT_DEVICE *)((u8 *)g_inputRemap + 0x4e34) + port;
@@ -3078,27 +3193,6 @@ extern "C" void PcInputSetAlternateDeadzone(i32 port, i32 value) {
     device->alternate_deadzone = 0;
   }
 }
-
-struct PC_INPUT_RECORD { // size 0x6
-  u8 state;
-  i8 key_a;
-  i8 key_b;
-  u8 pad;
-  u16 value;
-};
-
-struct PC_INPUT_RUNTIME {
-  u8 pad0[0x4e34];
-  PC_INPUT_DEVICE devices[3];
-  u8 pad[0x67e4 - 0x4e34 - 3 * 0x17c];
-  i32 record_count;
-  u8 pad2[8];
-  PC_INPUT_RECORD records[32];
-  void ResetInputRecords();
-  void AddInputRecord(i32 a, i32 b, i32 c, i32 d);
-  void InitializeDefaultRecords();
-  i32 HasBinding(i32 port, i32 kind, i32 value);
-};
 
 // FUNCTION: LEGOBATMAN 0x0051e1e0
 i32 PC_INPUT_RUNTIME::HasBinding(i32 port, i32 kind, i32 value) {
@@ -3198,14 +3292,6 @@ extern i32 __stdcall InputEnumDevices(const DiInstance *instance, void *unused);
 // GLOBAL: LEGOBATMAN 0x009cff8c
 static i32 PcXInputDeviceCount = 0;
 extern RsCom *g_nuKeyboardDevice;
-
-void PC_INPUT_RUNTIME::AddInputRecord(i32 a, i32 b, i32 c, i32 d) {
-  if (record_count < 32) {
-    ((PC_INPUT_RUNTIME_CMDVIEW *)this)
-        ->InsertInputRecord(record_count, a, b, c, d);
-    record_count++;
-  }
-}
 
 // FUNCTION: LEGOBATMAN 0x005227b0
 void PcInput_Call520530(i32 a, i32 b) {
