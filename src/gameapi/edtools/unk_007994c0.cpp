@@ -1406,6 +1406,47 @@ struct Unk_0079bbd0_s {
 // FUNCTION: LEGOBATMAN 0x0079bbd0
 i32 Unk_0079bbd0_s::Get() { return value; }
 
+struct Unk_0079bbe0_Link {
+  i32 unk_00;                  // 0x0
+  Unk_0079bbe0_Link *next;     // 0x4
+  Unk_0079bbe0_Link *previous; // 0x8
+};
+
+struct Unk_0079bbe0_List {
+  Unk_0079bbe0_Link *first; // 0x0
+  Unk_0079bbe0_Link *last;  // 0x4
+  i32 count;                // 0x8
+  void InsertAfter(Unk_0079bbe0_Link *entry, Unk_0079bbe0_Link *position);
+};
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079bbe0
+void Unk_0079bbe0_List::InsertAfter(Unk_0079bbe0_Link *entry,
+                                    Unk_0079bbe0_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
+
 struct Unk_0079bc70_s {
   i32 value; // 0x0
   i32 Get();
@@ -1421,6 +1462,46 @@ struct Unk_0079bc80_s {
 
 // FUNCTION: LEGOBATMAN 0x0079bc80
 i32 Unk_0079bc80_s::Get() { return value; }
+
+struct Unk_0079bc90_Link {
+  Unk_0079bc90_Link *next;     // 0x0
+  Unk_0079bc90_Link *previous; // 0x4
+};
+
+struct Unk_0079bc90_List {
+  Unk_0079bc90_Link *first; // 0x0
+  Unk_0079bc90_Link *last;  // 0x4
+  i32 count;                // 0x8
+  void InsertAfter(Unk_0079bc90_Link *entry, Unk_0079bc90_Link *position);
+};
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079bc90
+void Unk_0079bc90_List::InsertAfter(Unk_0079bc90_Link *entry,
+                                    Unk_0079bc90_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 struct Unk_0079bd10_s {
   i32 field_00; // 0x0
@@ -1453,8 +1534,37 @@ struct Unk_0079bd90_List {
   Unk_0079bd90_Link *first; // 0x0
   Unk_0079bd90_Link *last;  // 0x4
   i32 count;                // 0x8
+  void InsertAfter(Unk_0079bd90_Link *entry, Unk_0079bd90_Link *position);
   void Remove(Unk_0079bd90_Link *entry);
 };
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079bd30
+void Unk_0079bd90_List::InsertAfter(Unk_0079bd90_Link *entry,
+                                    Unk_0079bd90_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 // saga: CSList<T>::Remove
 // FUNCTION: LEGOBATMAN 0x0079bd90
@@ -1486,6 +1596,46 @@ Unk_0079bdf0_s::Unk_0079bdf0_s() {
   field_00 = 0;
   field_04 = 0;
   field_08 = 0;
+}
+
+struct Unk_0079be00_Link {
+  Unk_0079be00_Link *next;     // 0x0
+  Unk_0079be00_Link *previous; // 0x4
+};
+
+struct Unk_0079be00_List {
+  Unk_0079be00_Link *first; // 0x0
+  Unk_0079be00_Link *last;  // 0x4
+  i32 count;                // 0x8
+  void InsertAfter(Unk_0079be00_Link *entry, Unk_0079be00_Link *position);
+};
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079be00
+void Unk_0079be00_List::InsertAfter(Unk_0079be00_Link *entry,
+                                    Unk_0079be00_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
 }
 
 struct Unk_0079be80_s {
@@ -1675,8 +1825,37 @@ struct Unk_0079c1c0_List {
   Unk_0079c1c0_Link *first; // 0x0
   Unk_0079c1c0_Link *last;  // 0x4
   i32 count;                // 0x8
+  void InsertAfter(Unk_0079c1c0_Link *entry, Unk_0079c1c0_Link *position);
   void Remove(Unk_0079c1c0_Link *entry);
 };
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079c160
+void Unk_0079c1c0_List::InsertAfter(Unk_0079c1c0_Link *entry,
+                                    Unk_0079c1c0_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 // saga: CSList<T>::Remove
 // FUNCTION: LEGOBATMAN 0x0079c1c0
