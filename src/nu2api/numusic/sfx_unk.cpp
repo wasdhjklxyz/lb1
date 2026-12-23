@@ -319,6 +319,8 @@ void PlaySfxAndSetVolume(char *name, nuvec_s *position, f32 volume) {
 i32 NuFParGetWord(NUFPAR *parser);
 f32 NuFParGetFloat(NUFPAR *parser);
 i32 NuFParPushCom(NUFPAR *parser, void *commands);
+i32 NuFParGetInt(NUFPAR *parser);
+void NuMemCpy(void *destination, const void *source, u32 count);
 void *NuSoundParseReverbEffect(NUFPAR *parser, void *buffer, void *ptr);
 void *NuSoundCreateReverbEffect(void *buffer, void *ptr);
 i32 GroupBuffer_MakeGroup(i32 sfx_id);
@@ -382,26 +384,27 @@ struct SfxEntryView {
   u32 flags;  // 0x04
   i32 f08;    // 0x08
   u8 f0c;     // 0x0c
-  u8 pad0d[5];
-  u16 f12; // 0x12
-  u16 f14; // 0x14
-  u16 f16; // 0x16
-  f32 f18; // 0x18
-  f32 f1c; // 0x1c
-  f32 f20; // 0x20
-  f32 f24; // 0x24
-  f32 f28; // 0x28
-  f32 f2c; // 0x2c
-  i32 f30; // 0x30
-  f32 f34; // 0x34
-  f32 f38; // 0x38
-  u8 pad3c[4];
+  u8 pad0d[3];
+  i16 f10;         // 0x10
+  u16 f12;         // 0x12
+  u16 f14;         // 0x14
+  u16 f16;         // 0x16
+  f32 f18;         // 0x18
+  f32 f1c;         // 0x1c
+  f32 f20;         // 0x20
+  f32 f24;         // 0x24
+  f32 f28;         // 0x28
+  f32 f2c;         // 0x2c
+  i32 f30;         // 0x30
+  f32 f34;         // 0x34
+  f32 f38;         // 0x38
+  const char *f3c; // 0x3c
 };
 
 // GLOBAL: LEGOBATMAN 0x009f7a34
 extern SfxEntryView *g_soundInfoDefaults;
 // GLOBAL: LEGOBATMAN 0x00a28b34
-extern i32 g_soundNameIndex;
+static i32 g_soundNameIndex = 0;
 // GLOBAL: LEGOBATMAN 0x00a02fa0
 extern char g_soundNames[];
 
@@ -441,6 +444,221 @@ void SfxResetEntry(i32 id) {
 // keyword "Audio" in table 0x0095da20
 // FUNCTION: LEGOBATMAN 0x00559690
 void fnAudioAudio(NUFPAR *fpar) { g_audioVersion = NuFParGetFloat(fpar); }
+
+// GLOBAL: LEGOBATMAN 0x00a0f9b8
+extern SFX_FILE_INFO *g_sfxFileInfo;
+// GLOBAL: LEGOBATMAN 0x00a28b44
+extern i32 g_sfxFileCount;
+// GLOBAL: LEGOBATMAN 0x00a28b30
+static i32 g_numSfxNames = 0;
+// GLOBAL: LEGOBATMAN 0x00a0fa50
+extern char g_sfxFilenameSlots[][64];
+// GLOBAL: LEGOBATMAN 0x00a28b2c
+static i32 g_unk00a28b2c = 0;
+// GLOBAL: LEGOBATMAN 0x009e9580
+extern i32 g_sfxRefCounts[];
+
+// Stand-in for 0x558440 (lives in ../gamelib/crc_unk.c): the original had the
+// hash in this translation unit, so VC8 knows the call leaves the sound
+// counters alone and keeps them in registers across it. External and noinline
+// to keep the stack convention.
+__declspec(noinline) u32 SfxNameHash(const char *str) {
+  u32 reg = 0;
+  u32 i = 0;
+  u32 top;
+  char c;
+
+  while (str[i] != '\0') {
+    top = reg >> 24;
+    c = str[i++];
+    if (c >= 'a' && c <= 'z') {
+      c -= 'a' - 'A';
+    }
+    top ^= c;
+    reg = (reg << 8) ^ g_crc_table[top];
+  }
+  return reg;
+}
+
+// keyword "Sample" in table 0x0095da20
+// FUNCTION: LEGOBATMAN 0x005596b0
+void fnAudioSample(NUFPAR *fpar) {
+  u32 hash;
+  i32 i;
+  f32 pan;
+  f32 pitch_rnd;
+  f32 volume_rnd;
+  f32 falloff_near;
+  f32 falloff_far;
+  f32 buzz_timer;
+  f32 rumble_sustain;
+  f32 rumble_release;
+  i32 priority;
+  i32 volume;
+  i32 rumble_strength;
+  i32 category;
+  char path[256];
+
+  if (g_soundInfo == 0) {
+    return;
+  }
+#define SFXE ((SfxEntryView *)g_soundInfo)[g_soundNameIndex]
+  SfxResetEntry(g_soundNameIndex);
+  while (NuFParGetWord(fpar) != 0) {
+    if (NuStrICmp(fpar->word_buf, "disable") == 0) {
+      SFXE.flags |= 0x40000;
+    } else if (NuStrICmp(fpar->word_buf, "comment") == 0) {
+      SFXE.flags |= 0x80000;
+    } else if (NuStrICmp(fpar->word_buf, "name") == 0) {
+      NuFParGetWord(fpar);
+      NuStrNCpy(g_soundNames + g_soundNameIndex * 32, fpar->word_buf, 0x20);
+
+      SFXE.name = g_soundNames + g_soundNameIndex * 32;
+      hash = SfxNameHash(g_soundNames + g_soundNameIndex * 32) & 0xff;
+
+      if (g_soundMap[hash] != -1) {
+        SFXE.f10 = g_soundMap[hash];
+        g_soundMap[hash] = g_soundNameIndex;
+      } else {
+        g_soundMap[hash] = g_soundNameIndex;
+        SFXE.f10 = -1;
+      }
+    } else if (NuStrICmp(fpar->word_buf, "fname") == 0) {
+      NuFParGetWord(fpar);
+      NuStrCpy(path, g_audioBasePath);
+      NuStrCat(path, fpar->word_buf);
+      NuStrCat(path, ".wav");
+
+      if ((SFXE.flags & 0xc0000) == 0) {
+        i = 0;
+        for (; i < g_unk00a28b2c; i++) {
+          if (NuStrICmp(g_sfxFileInfo[i].filename, path) == 0) {
+            SFXE.flags = (SFXE.flags & ~0x7fffu) | (i & 0x7fff);
+            SFXE.f3c = g_sfxFileInfo[i].filename;
+            g_sfxRefCounts[i]++;
+            break;
+          }
+        }
+        if (i == g_unk00a28b2c) {
+          g_sfxFileInfo[g_unk00a28b2c].filename =
+              g_sfxFilenameSlots[g_numSfxNames];
+          g_sfxFileInfo[g_unk00a28b2c].pitch = 0x75a;
+          g_sfxFileInfo[g_unk00a28b2c].index = i - g_sfxFileCount + 0x1000;
+          g_sfxFileInfo[g_unk00a28b2c].static_sample = 0;
+          NuStrNCpy(g_sfxFilenameSlots[g_numSfxNames++], path, 0x40);
+          g_sfxRefCounts[g_unk00a28b2c] = 1;
+          SFXE.f3c = g_sfxFileInfo[g_unk00a28b2c].filename;
+          SFXE.flags = (SFXE.flags & ~0x7fffu) | (g_unk00a28b2c & 0x7fff);
+          g_unk00a28b2c++;
+        }
+      } else {
+        SFXE.flags = (SFXE.flags & ~0x7fffu) | (-1 & 0x7fff);
+        i = 0;
+        for (; i < g_unk00a28b2c; i++) {
+          if (NuStrICmp(g_sfxFileInfo[i].filename, path) == 0) {
+            SFXE.f3c = g_sfxFileInfo[i].filename;
+            g_sfxRefCounts[i]++;
+            break;
+          }
+        }
+        if (i == g_unk00a28b2c) {
+          NuStrNCpy(g_sfxFilenameSlots[g_numSfxNames++], path, 0x40);
+          SFXE.f3c = g_sfxFilenameSlots[g_numSfxNames - 1];
+        }
+      }
+    } else if (NuStrICmp(fpar->word_buf, "pitch") == 0) {
+      SFXE.f08 = NuFParGetInt(fpar);
+    } else if (NuStrICmp(fpar->word_buf, "pan") == 0) {
+      pan = NuFParGetFloat(fpar);
+      if (pan < -1.0f) {
+        pan = -1.0f;
+      } else if (pan > 1.0f) {
+        pan = 1.0f;
+      }
+      SFXE.f18 = pan;
+    } else if (NuStrICmp(fpar->word_buf, "pri") == 0) {
+      priority = NuFParGetInt(fpar);
+      SFXE.f0c = priority < -128 ? -128 : priority > 127 ? 127 : priority;
+    } else if (NuStrICmp(fpar->word_buf, "loop") == 0) {
+      SFXE.flags |= 0x8000;
+    } else if (NuStrICmp(fpar->word_buf, "pitch_rnd") == 0) {
+      pitch_rnd = NuFParGetFloat(fpar);
+      if (pitch_rnd < 0.0f) {
+        pitch_rnd = 0.0f;
+      } else if (pitch_rnd > 1.0f) {
+        pitch_rnd = 1.0f;
+      }
+      SFXE.f1c = pitch_rnd;
+    } else if (NuStrICmp(fpar->word_buf, "volume") == 0) {
+      volume = NuFParGetInt(fpar);
+      SFXE.f12 = volume < 0 ? 0 : volume > 0x3fff ? 0x3fff : volume;
+    } else if (NuStrICmp(fpar->word_buf, "nofade") == 0) {
+      SFXE.flags |= 0x400000;
+    } else if (NuStrICmp(fpar->word_buf, "volume_rnd") == 0) {
+      volume_rnd = NuFParGetFloat(fpar);
+      if (volume_rnd < -1.0f) {
+        volume_rnd = -1.0f;
+      } else if (volume_rnd > 0.0f) {
+        volume_rnd = 0.0f;
+      }
+      SFXE.f20 = volume_rnd;
+    } else if (NuStrICmp(fpar->word_buf, "near") == 0) {
+      falloff_near = NuFParGetFloat(fpar);
+      if (falloff_near < 0.0f) {
+        falloff_near = 0.0f;
+      }
+      if (falloff_near > 250.0) {
+        falloff_near = 250.0f;
+      }
+      SFXE.f24 = falloff_near;
+    } else if (NuStrICmp(fpar->word_buf, "far") == 0) {
+      falloff_far = NuFParGetFloat(fpar);
+      if (falloff_far < 0.0f) {
+        falloff_far = 0.0f;
+      }
+      if (falloff_far > 250.0) {
+        falloff_far = 250.0f;
+      }
+      SFXE.f28 = falloff_far;
+    } else if (NuStrICmp(fpar->word_buf, "global") == 0) {
+      SFXE.flags |= 0x20000;
+    } else if (NuStrICmp(fpar->word_buf, "rumble") == 0) {
+      buzz_timer = NuFParGetFloat(fpar);
+      rumble_strength = NuFParGetInt(fpar);
+      if (buzz_timer < 0.0f) {
+        buzz_timer = 0.0f;
+      } else if (buzz_timer > 5.0f) {
+        buzz_timer = 5.0f;
+      }
+      SFXE.f2c = buzz_timer;
+      SFXE.f30 = rumble_strength < 0      ? 0
+                 : rumble_strength > 0xff ? 0xff
+                                          : rumble_strength;
+      rumble_sustain = NuFParGetFloat(fpar);
+      if (rumble_sustain < 0.0f) {
+        rumble_sustain = 0.0f;
+      } else if (rumble_sustain > 5.0f) {
+        rumble_sustain = 5.0f;
+      }
+      SFXE.f34 = rumble_sustain;
+      rumble_release = NuFParGetFloat(fpar);
+      if (rumble_release < 0.0f) {
+        rumble_release = 0.0f;
+      } else if (rumble_release > 5.0f) {
+        rumble_release = 5.0f;
+      }
+      SFXE.f38 = rumble_release;
+    } else if (NuStrICmp(fpar->word_buf, "fcat") == 0) {
+      category = NuFParGetInt(fpar);
+      SFXE.f16 = category < 0 ? 0 : category > 0xffff ? 0xffff : category;
+    }
+  }
+  SFXE.flags &= ~0x100000u;
+  SFXE.flags |= 0x200000u;
+  NuMemCpy(&g_soundInfoDefaults[g_soundNameIndex], &SFXE, 0x40);
+  g_soundNameIndex++;
+#undef SFXE
+}
 
 // keyword "Group" in table 0x0095da20
 // FUNCTION: LEGOBATMAN 0x0055a060
@@ -566,8 +784,6 @@ typedef struct sfxent_s {
 extern char g_reverbBase[];
 extern char *g_reverbBufPtr;
 extern char g_audioCom2[];
-// GLOBAL: LEGOBATMAN 0x00a0f9b8
-extern SFX_FILE_INFO *g_sfxFileInfo;
 extern i32 g_sfxEntIdx;
 extern i32 g_sfxFlag;
 extern char g_sfxClear[];
@@ -609,21 +825,14 @@ void LoadAudioConfig(char *filename, i32 a, i32 b) {
   FUN_005360e0();
 }
 
-// GLOBAL: LEGOBATMAN 0x00a28b44
-extern i32 g_sfxFileCount;
 // GLOBAL: LEGOBATMAN 0x00a28b40
 extern SFX_FILE_INFO *g_sfxFileTable;
-// GLOBAL: LEGOBATMAN 0x00a28b30
-extern i32 g_numSfxNames;
-// GLOBAL: LEGOBATMAN 0x00a0fa50
-extern char g_sfxFilenameSlots[][64];
 // GLOBAL: LEGOBATMAN 0x0095d918
 extern char g_sfxConfigFilename[];
 // GLOBAL: LEGOBATMAN 0x00a0f8f0
 extern u16 g_globalSfxBits[];
 // GLOBAL: LEGOBATMAN 0x009e9468
 extern u16 g_sfxBits[];
-void NuMemCpy(void *destination, const void *source, u32 count);
 
 // FUNCTION: LEGOBATMAN 0x0055a3b0
 void InitSfx(VARIPTR *cursor, VARIPTR end, const char *file) {
@@ -693,9 +902,6 @@ extern SFX_FILE_INFO *SfxFileTable;
 
 // FUNCTION: LEGOBATMAN 0x0055a620
 void Unk_0055a620(void) {}
-
-// GLOBAL: LEGOBATMAN 0x00a28b2c
-extern i32 g_unk00a28b2c;
 
 // FUNCTION: LEGOBATMAN 0x0055a630
 i32 Unk_0055a630(void) { return g_unk00a28b2c; }
