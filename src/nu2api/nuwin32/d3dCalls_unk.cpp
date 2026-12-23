@@ -263,6 +263,8 @@ extern u32 CpuHasSse2;
 extern u32 CpuExtendedLeafMax;
 // GLOBAL: LEGOBATMAN 0x009d6c74
 extern u32 CpuExtendedFeatures;
+// GLOBAL: LEGOBATMAN 0x009d6c78
+extern u32 CpuUnk9d6c78;
 // GLOBAL: LEGOBATMAN 0x009d6c7c
 extern i32 CpuHasCpuid;
 // GLOBAL: LEGOBATMAN 0x009d6c80
@@ -277,6 +279,8 @@ extern u32 CpuModel;
 extern u32 CpuStepping;
 // GLOBAL: LEGOBATMAN 0x009d6c94
 extern u8 CpuBrandIndex;
+// GLOBAL: LEGOBATMAN 0x009d6c98
+extern u32 CpuUnk9d6c98;
 // GLOBAL: LEGOBATMAN 0x009d6c9c
 extern u32 CpuHasFpu;
 // GLOBAL: LEGOBATMAN 0x009d6ca0
@@ -526,4 +530,71 @@ extern "C" void CpuDetectFeatures(void) {
     }
   }
   CpuFeaturesDetected = 1;
+}
+
+static inline void CpuEnsureDetected(void) {
+  if (!CpuFeaturesDetected) {
+    CpuDetectFeatures();
+    CpuFeaturesDetected = 1;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00531c30
+i32 Unk_00531c30(void) {
+  CpuEnsureDetected();
+  return CpuHasCpuid;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531c50
+u32 Unk_00531c50(void) {
+  CpuEnsureDetected();
+  return CpuFamily;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531c70
+u32 Unk_00531c70(void) {
+  CpuEnsureDetected();
+  return CpuProcessorType;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531c90
+u32 Unk_00531c90(void) {
+  CpuEnsureDetected();
+  return CpuModel;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531cb0
+u32 Unk_00531cb0(void) {
+  CpuEnsureDetected();
+  return CpuStepping;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531cd0
+u32 Unk_00531cd0(void) {
+  CpuEnsureDetected();
+  return CpuUnk9d6c78;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531cf0
+i32 Unk_00531cf0(void) {
+  CpuEnsureDetected();
+  return CpuBasicLeafMax;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531d10
+u32 Unk_00531d10(void) {
+  CpuEnsureDetected();
+  return CpuUnk9d6c98;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531d30
+u32 Unk_00531d30(void) {
+  CpuEnsureDetected();
+  return CpuHasFpu;
+}
+
+// FUNCTION: LEGOBATMAN 0x00531d50
+u32 Unk_00531d50(void) {
+  CpuEnsureDetected();
+  return CpuHasMmx;
 }
