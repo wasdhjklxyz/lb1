@@ -1443,6 +1443,25 @@ void FUN_006adc10(i32 index) {
   NuThreadCriticalSectionEnd(g_ad4364);
 }
 
+void NuThreadSignalRecieve(i32 thread);
+
+// FUNCTION: LEGOBATMAN 0x006adda0
+unsigned long __stdcall FUN_006adda0(void *param) {
+  while (1) {
+    i32 count = g_ad4380;
+    if (count > 0) {
+      for (i32 i = 0; i < count; i++) {
+        if (g_ad4394[i] != 0) {
+          FUN_006adc10(i);
+        }
+      }
+      g_ad4380 -= count;
+    } else {
+      NuThreadSignalRecieve(g_ad437c);
+    }
+  }
+}
+
 // STUB: LEGOBATMAN 0x006addf0
 void FUN_006addf0(Unk6addf0Obj *unused, Unk6addf0Obj *self, nuvec_s *p) {
   nuvec_s *pos = (nuvec_s *)((char *)p + 0x5c);
