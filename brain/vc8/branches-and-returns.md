@@ -139,3 +139,7 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
 - [confirmed] **`index > -1` is `cmp -1; jle`; `index >= 0` is `test; jl`.**
 - [confirmed] **`cmp count, ebx; jle` in front of a counting loop that already tests it** is
   `if (count > 0)` around the `for` (0x45e190, 0x4641d0, 0x46eee0, 0x473510).
+- [confirmed] **Ours keeps a constant 1 in a callee-saved register and the original does not**: write empty
+  `else if (x) { }` arms, not `else if (!x && !y) { if ... }` (0x004ed2d0).
+- [confirmed] **Scratch registers of a "wrong type" arm**: set `invalid = 1` in the switch and test
+  `if (invalid) zero; else {...}` after it (0x0058c560, saga-pc's `rtlCalcLights`).

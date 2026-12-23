@@ -5,6 +5,11 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## constants and globals
 
+- [confirmed] **A byte field compared with `0xff` may be `i8` compared with `-1`**: the `cmp` bytes are the
+  same, the registers of every constant are not (0 kept in `ebp`, `xor ebp,ebp; cmp edi,ebp`, where
+  ours uses immediates). The compares join the other `-1`s. Change every compare of the field
+  together: one alone scores far lower (0x0063a750).
+
 - [confirmed] **`fld; fcompp` where the original has `fcomp mem`, or a store that will not
   move past a `fld`**: the `extern` float in .rdata is a literal, `0.5f` (0x005d5e80,
   0x0062fd70, 0x0063f340).
@@ -92,6 +97,12 @@ the diff shows. Right: what the source was. All seen on the address given.
   mask expression (0x005cc3e0).
 
 ## loads
+
+- [confirmed] **`mov cx,[m]; mov dx,cx` where ours has two `movzx`**: the field is an `i16` wrapped in a
+  struct whose inline `operator=` copies it and returns `*this` (`void` or a `u16` field fails),
+  written `a = src; b = a;` (0x0062f070).
+- [confirmed] **`movsx`/`movzx` on a pushed `i16`/`i8` field**: the callee's parameter is `i32`; fix
+  its declaration, not the call (`FUN_005d50f0`, 0x004ed2d0).
 
 - [confirmed] **Same instructions, registers shifted from a "value or default" on**: write it as one
   `x = a != -1 && t[a] != 0 ? a : b;`, not a local set by an `if` (0x004a84c0).
