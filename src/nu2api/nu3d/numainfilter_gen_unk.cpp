@@ -2854,6 +2854,9 @@ void FUN_006ffd40(UnkGraphicsRenderTexture *tex0,
 
 extern u32 g_unk00b09818[2];
 
+// GLOBAL: LEGOBATMAN 0x029f3e34
+extern Unk006fe540Shaders *g_unk029f3e34;
+
 // FUNCTION: LEGOBATMAN 0x006ffee0
 void FUN_006ffee0(UnkGraphicsRenderTexture *tex0,
                   UnkGraphicsRenderTexture *tex1,

@@ -1727,7 +1727,7 @@ void FUN_004e07b0(i16 *ids, u8 *flags, f32 *alphas, i32 count, void *normal,
     }
 
     icon_scale = g_unk009606c4 * g_unk00943878;
-    step = g_unk00943880 * g_unk00943878;
+    step = g_unk00943878 * g_unk00943880;
     base = g_unk00943808;
     y = base;
     if (TrueHeroBarActive() > 0) {
