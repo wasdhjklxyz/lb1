@@ -93,16 +93,20 @@ extern f32 g_unk00966b6c;
 extern f32 g_unk00966b70;
 extern char *Game_OptionsSave;
 
-// STUB: LEGOBATMAN 0x0064c5d0
+// FUNCTION: LEGOBATMAN 0x0064c5d0
 void FUN_0064c5d0(void *text, u16 angle, f32 x, f32 y, f32 scale, u32 colour,
                   i32 mode) {
   u16 encoded[512];
   NUVEC off = {0.0f, 0.0f, 800.0f};
   NUVEC pos = {g_unk00966b6c * x, g_unk00966b70 * y, 0.0f};
-  u32 r = (u32)(((colour >> 16) & 0xff) * 0.5);
-  u32 a = (u32)((f32)(colour >> 24) * 0.5);
-  u32 g = (u32)(((colour >> 8) & 0xff) * 0.5);
-  u32 b = (u32)((colour & 0xff) * 0.5);
+  f32 fa = (f32)(colour >> 24);
+  f32 fr = (f32)((colour >> 16) & 0xff);
+  f32 fg = (f32)((colour >> 8) & 0xff);
+  f32 fb = (f32)(colour & 0xff);
+  u32 a = (u32)(fa * 0.5);
+  u32 r = (u32)(fr * 0.5);
+  u32 g = (u32)(fg * 0.5);
+  u32 b = (u32)(fb * 0.5);
   u32 c = (((a << 8 | (r & 0xff)) << 8 | (g & 0xff)) << 8) | (b & 0xff);
   if (Game_OptionsSave[0xc] != 0) {
     pos.x *= 1.15f;
@@ -276,36 +280,20 @@ extern u8 g_unk00ad1958[];
 
 // FUNCTION: LEGOBATMAN 0x0064ce30
 void NewStatusRumbleBuzz(i32 pad, f32 duration, f32 buzz, i32 priority) {
-  if (g_unk00ad1958[0] && (pad == -1 || pad == 0)) {
-    if (duration > 0.0f) {
-      if (g_unk00ad18d8[0].f1 <= 0.0f ||
-          g_unk00ad18d8[0].f1 / g_unk00ad18d8[0].f2 * g_unk00ad18d8[0].f0 <
-              duration) {
-        g_unk00ad18d8[0].f1 = g_unk00ad18d8[0].f2 = g_unk00ad18d8[0].f0 =
-            duration;
+  RumbleSlot64cf80 *r = g_unk00ad18d8;
+  for (i32 i = 0; i < 2; i++, r++) {
+    if (g_unk00ad1958[i] != 0 && (pad == -1 || pad == i)) {
+      if (duration > 0.0f) {
+        if (r->f1 <= 0.0f || r->f1 / r->f2 * r->f0 < duration) {
+          r->f1 = r->f2 = r->f0 = duration;
+        }
       }
-    }
-    if (g_unk00ad18d8[0].f3 < buzz) {
-      g_unk00ad18d8[0].f3 = buzz;
-    }
-    if (priority > 0 && ++priority > g_unk00ad18d8[0].b) {
-      g_unk00ad18d8[0].b = (u8)priority;
-    }
-  }
-  if (g_unk00ad1958[1] && (pad == -1 || pad == 1)) {
-    if (duration > 0.0f) {
-      if (g_unk00ad18d8[1].f1 <= 0.0f ||
-          g_unk00ad18d8[1].f1 / g_unk00ad18d8[1].f2 * g_unk00ad18d8[1].f0 <
-              duration) {
-        g_unk00ad18d8[1].f1 = g_unk00ad18d8[1].f2 = g_unk00ad18d8[1].f0 =
-            duration;
+      if (buzz > r->f3) {
+        r->f3 = buzz;
       }
-    }
-    if (g_unk00ad18d8[1].f3 < buzz) {
-      g_unk00ad18d8[1].f3 = buzz;
-    }
-    if (priority > 0 && ++priority > g_unk00ad18d8[1].b) {
-      g_unk00ad18d8[1].b = (u8)priority;
+      if (priority > 0 && ++priority > r->b) {
+        r->b = (u8)priority;
+      }
     }
   }
 }
@@ -1550,19 +1538,19 @@ struct StatusLighting64 {
 };
 struct StatusPart64 {
   void *matrix;    // 0x00
-  u32 pad4[2];     // 0x04
-  NUVEC *velocity; // 0x0c
-  u32 pad10[3];    // 0x10
+  u32 pad4;        // 0x04
+  NUVEC *velocity; // 0x08
+  u32 padc[4];     // 0x0c
   f32 gravity;     // 0x1c
-  u32 pad20[2];    // 0x20
-  void *special;   // 0x28
-  u32 pad2c;       // 0x2c
-  u32 flags;       // 0x30
-  u32 pad34[(0x9c - 0x34) / 4];
+  u32 pad20;       // 0x20
+  void *special;   // 0x24
+  u32 pad28;       // 0x28
+  u32 flags;       // 0x2c
+  u32 pad30[(0x9c - 0x30) / 4];
   f32 time_step; // 0x9c
-  u32 pada0[2];
-  void *lighting; // 0xa8
-  u32 padac[(0xd8 - 0xac) / 4];
+  u32 pada0;
+  void *lighting; // 0xa4
+  u32 pada8[(0xd8 - 0xa8) / 4];
 };
 struct StatusWorldObjects64 {
   char pad0[0x138];
@@ -1637,36 +1625,14 @@ void FUN_0064eea0(void *message);
 void Unk_00636060(void);
 void Unk_004020b3(void);
 
-static inline void StatusRumbleBuzz64(i32 pad, f32 duration, f32 buzz,
-                                      i32 priority) {
-  for (i32 i = 0; i < 2; ++i) {
-    if (g_unk00ad1958[i] != 0 && (pad == -1 || pad == i)) {
-      if (duration > 0.0f &&
-          (g_unk00ad18d8[i].f1 <= 0.0f || duration > g_unk00ad18d8[i].f1 /
-                                                         g_unk00ad18d8[i].f2 *
-                                                         g_unk00ad18d8[i].f0)) {
-        g_unk00ad18d8[i].f0 = duration;
-        g_unk00ad18d8[i].f2 = duration;
-        g_unk00ad18d8[i].f1 = duration;
-      }
-      if (buzz > g_unk00ad18d8[i].f3) {
-        g_unk00ad18d8[i].f3 = buzz;
-      }
-      if (priority > 0 && ++priority > g_unk00ad18d8[i].b) {
-        g_unk00ad18d8[i].b = (u8)priority;
-      }
-    }
-  }
-}
-
-// STUB: LEGOBATMAN 0x0064eea0
+// FUNCTION: LEGOBATMAN 0x0064eea0
 void FUN_0064eea0(void *message) {
-  StatusRumbleBuzz64(-1, 0.0f, 0.0f, 1);
+  NewStatusRumbleBuzz(-1, 0.0f, 0.0f, 1);
   AddGameDebris(*(void **)((char *)g_unk00960894 + 0x138), g_unk00966618,
                 (NUVEC *)((char *)message + 0x7c));
 }
 
-// STUB: LEGOBATMAN 0x0064ef10
+// FUNCTION: LEGOBATMAN 0x0064ef10
 void FUN_0064ef10(i32 count, i32 id) {
   i32 icon;
   f32 delay = 0.0f;
@@ -1720,8 +1686,8 @@ void FUN_0064ef10(i32 count, i32 id) {
           &((StatusWorldObjects64 *)g_unk00960894)->objects[message.icon];
       message.flags = 0x112d;
       message.duration = g_unk009652c8;
-      message.score = g_unk0093e358[id].score;
       message.to_coin_total = 1;
+      message.score = g_unk0093e358[id].score;
       message.end_fn = FUN_0064eea0;
       message.delay = delay;
       if (!(delay > 0.0f)) {
@@ -1731,7 +1697,7 @@ void FUN_0064ef10(i32 count, i32 id) {
       message.draw_fn = Unk_00636060;
       AddGameMsg(&message);
       if (delay == 0.0f) {
-        StatusRumbleBuzz64(-1, 0.0f, 0.0f, 1);
+        NewStatusRumbleBuzz(-1, 0.0f, 0.0f, 1);
         AddGameDebris(((StatusWorldObjects64 *)g_unk00960894)->debris,
                       g_unk00966618, &position);
       }
