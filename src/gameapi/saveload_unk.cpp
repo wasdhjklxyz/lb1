@@ -2474,9 +2474,24 @@ void *FUN_006c6170(void *a1, void *a2, void *a3, void *a4, void *a5) {
   return r;
 }
 
+// GLOBAL: LEGOBATMAN 0x0099e3b4
+extern f32 g_unk0099e3b4;
+
+// FUNCTION: LEGOBATMAN 0x006c6360
+void Unk_006c6360(char *text, i32 red, i32 green, i32 blue) {
+  MenuSmartTextEx(text, 0.0f, g_unk0099e3b4, 1.0f, MenuTextScale, MenuTextScale,
+                  MenuTextScale, 1, red, green, blue, 1.7f, 4, NULL, 0, MenuA);
+}
+
 // FUNCTION: LEGOBATMAN 0x006c63c0
 void MenuDrawTextColoured(char *text, i32 red, i32 green, i32 blue) {
   MenuSmartTextEx(text, 0.0f, 0.15f, 1.0f, MenuTextScale, MenuTextScale,
+                  MenuTextScale, 0, red, green, blue, 1.7f, 4, NULL, 0, MenuA);
+}
+
+// FUNCTION: LEGOBATMAN 0x006c6420
+void Unk_006c6420(char *text, i32 red, i32 green, i32 blue) {
+  MenuSmartTextEx(text, 0.0f, -0.3f, 1.0f, MenuTextScale, MenuTextScale,
                   MenuTextScale, 0, red, green, blue, 1.7f, 4, NULL, 0, MenuA);
 }
 
@@ -2675,6 +2690,28 @@ void MenuSmartTextEx(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
               max_lines, box, suppress, alpha);
 }
 
+// GLOBAL: LEGOBATMAN 0x0099e450
+extern char *g_unk0099e450;
+
+// FUNCTION: LEGOBATMAN 0x006c70b0
+void Unk_006c70b0(void) {
+  f32 scale = MenuTextScale;
+  MenuSmartTextEx(g_unk0099e450, 0.0f, 0.0f, 1.0f, scale, scale, scale, 0,
+                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3, NULL, 0,
+                  MenuA);
+}
+
+// GLOBAL: LEGOBATMAN 0x0099e4d0
+extern char *apitxt_FORMATTINGCOMPLETE;
+
+// FUNCTION: LEGOBATMAN 0x006c71a0
+static void MenuDrawFormattedMessage(void) {
+  f32 scale = MenuTextScale;
+  MenuSmartTextEx(apitxt_FORMATTINGCOMPLETE, 0.0f, 0.0f, 1.0f, scale, scale,
+                  scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3,
+                  NULL, 0, MenuA);
+}
+
 // from saga-pc gameapi/gamemenuall.cpp
 // FUNCTION: LEGOBATMAN 0x006c73e0
 void MenuDrawNotEnoughSpace(MENU *menu) {
@@ -2686,15 +2723,6 @@ void MenuDrawNotEnoughSpace(MENU *menu) {
 }
 
 extern char *apitxt_FORMATTING;
-
-extern char *apitxt_FORMATTINGCOMPLETE;
-
-static void MenuDrawFormattedMessage(void) {
-  f32 scale = MenuTextScale;
-  MenuSmartTextEx(apitxt_FORMATTINGCOMPLETE, 0.0f, 0.0f, 1.0f, scale, scale,
-                  scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3,
-                  NULL, 0, MenuA);
-}
 
 static void MenuDrawFormattingMessage(void) {
   f32 scale = MenuTextScale;
