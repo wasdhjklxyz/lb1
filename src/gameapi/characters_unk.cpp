@@ -903,6 +903,33 @@ i32 FUN_006204d0(u32 mask, u8 *list, i32 flag) {
   return -1;
 }
 
+// STUB: LEGOBATMAN 0x00620640
+i32 FUN_00620640(u32 mask, i32 want) {
+  i16 ids[500];
+  i32 n = 0;
+  CHARACTERDATA *c = CDataList;
+  GCDATA *g = GCDataList;
+  for (i32 i = 0; i < CHARCOUNT; i++, c++, g++) {
+    if (g_unk00acad34 != NULL &&
+        (i == g_unk00acad34->a || i == g_unk00acad34->b))
+      continue;
+    if ((u32)c->move_fn == 0x401433)
+      continue;
+    if ((g->abilities & mask) == mask && Collection_Got(i) != 0 && n < 500)
+      ids[n++] = (i16)i;
+  }
+  if (n > 0) {
+    if (n > 1) {
+      for (i32 i = 0; i < CHARCOUNT; i++) {
+        if (want == ids[i])
+          return ids[i];
+      }
+    }
+    return ids[0];
+  }
+  return -1;
+}
+
 // FUNCTION: LEGOBATMAN 0x00620780
 void Unk_00620780(void) {}
 
