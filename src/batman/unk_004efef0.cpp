@@ -919,9 +919,8 @@ static void Signals_Draw(void *world, void *unused, f32 dt) {
           nuvec_s diff;
           NuVecSub(&diff, (nuvec_s *)((char *)GameCam + 0x11c), &s->position);
           f32 dot = NuVecDot(&diff, &s->v80);
-          f32 d = NuVecMag(&diff);
-          d = d * d;
-          d = d - dot * dot;
+          f32 mag = NuVecMag(&diff);
+          f32 d = mag * mag - dot * dot;
           if (d < 2.25f) {
             f32 t;
             if (d <= 0.5625f) {
@@ -949,7 +948,8 @@ static void Signals_Draw(void *world, void *unused, f32 dt) {
           alpha *= s->f7c;
           if (size > 0.0f) {
             Unk4f1550Mtx mtx2 = mtx;
-            if (s->f3d4 != 1.0f) {
+            f32 ys = s->f3d4;
+            if (ys != 1.0f) {
               nuvec_s sv;
               sv.x = sv.z = 1.0f;
               sv.y = s->f3d4;
