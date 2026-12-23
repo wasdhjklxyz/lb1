@@ -4005,9 +4005,7 @@ void ConditionsParseLineRunTime(void *a0, void *a1, Unk6b2800Src *src,
     int idx = 2;
     if (!Unk6b2800Op(t, &rec)) {
       rec.tok = t;
-      t = args[2];
-      idx = 3;
-      Unk6b2800Op(t, &rec);
+      Unk6b2800Op(args[idx++], &rec);
     }
     char *e = args[idx];
     if (rec.f28 == 0) {
@@ -10007,10 +10005,11 @@ float *BugPitProcNode::FUN_006bd010(void *owner) {
     t.z = cell->pos[2] + rnd.z;
     BugPitCopyVec(p, t);
     p.y = y;
-    bad = box != 0 &&
-          (!NuVecInBoxInline(&p.x, &box->lo.x, &box->hi.x) ||
-           FUN_006b00e0(box->points, box->count, (BugPitLerpVec *)&p) == 0);
-    if (bad) {
+    bad = 0;
+    if (box != 0 &&
+        (!NuVecInBoxInline(&p.x, &box->lo.x, &box->hi.x) ||
+         FUN_006b00e0(box->points, box->count, (BugPitLerpVec *)&p) == 0)) {
+      bad = 1;
       if (tries <= 1) {
         AIVec out;
         if (BugPitSeqEval((BugPitSeq *)box, FUN_006afa10(box, &p, 1), (int)&out,
