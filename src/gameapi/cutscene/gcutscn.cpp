@@ -2159,6 +2159,30 @@ static void CutSceneRigidSysStart(CUT_LOAD_RIGID_INSTANCE_SYSTEM *states,
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x006cb930
+i32 instNuGCutGetNextRigidInfo(INSTNUGCUTSCENE *instance, f32 frame, i32 index,
+                               NUMTX *matrix, nuhspecial_s *special) {
+  CUT_LOAD_RIGID_SYSTEM *system = instance->scene->rigid_system;
+  CUT_LOAD_RIGID *rigid;
+  CUT_LOAD_RIGID_INSTANCE *object;
+  if (system == NULL) {
+    return 0;
+  }
+  if (index >= system->count) {
+    return 0;
+  }
+  rigid = &system->rigids[index];
+  object = &instance->rigid_instance->rigids[index];
+  if ((rigid->flags & (CUTRIGID_INSTANCED | CUTRIGID_FOUND)) != 0) {
+    NuGCutRigidCalcMtx(rigid, frame, matrix);
+    if ((instance->flags_88 & 0x80) != 0) {
+      NuMtxMul(matrix, matrix, &instance->matrix);
+    }
+    *special = object->special;
+  }
+  return index + 1;
+}
+
 // FUNCTION: LEGOBATMAN 0x006cb9c0
 static void CutCharacterFixPtrs(CUT_SCENE_LOAD *scene, i32 string_delta,
                                 i32 relocation_delta, i32 mode) {
@@ -2871,6 +2895,35 @@ extern INSTNUGCUTSCENE *(*g_Defrag_ad7530)(void *);
 extern CUT_CLEANUP_ENTRY *g_Defrag_ad7538;
 // GLOBAL: LEGOBATMAN 0x00ad75d8
 extern i32 g_Defrag_ad75d8;
+// GLOBAL: LEGOBATMAN 0x00ad74f8
+extern INSTNUGCUTSCENE *(*g_Defrag_ad74f8)(void *, CUT_SCENE_LOAD *, VARIPTR *);
+// GLOBAL: LEGOBATMAN 0x00ad753c
+extern void (*g_Defrag_ad753c)(void *);
+
+// FUNCTION: LEGOBATMAN 0x006ccad0
+void instNuGCutSceneResetCleanUp(
+    void *list_storage, void *cut_base, void *cut_end, void *inst_base,
+    void *inst_end, INSTNUGCUTSCENE *(*get_inst)(void *),
+    INSTNUGCUTSCENE *(*create_inst)(void *, CUT_SCENE_LOAD *, VARIPTR *),
+    void (*inst_destroyed)(void *)) {
+  g_Defrag_ad7538 = (CUT_CLEANUP_ENTRY *)(((u32)list_storage + 3) & ~3);
+  g_Defrag_ad7500 = g_Defrag_ad7538;
+  g_Defrag_ad7528 = cut_base;
+  g_Defrag_ad7508 = cut_end;
+  g_Defrag_ad752c = inst_base;
+  g_Defrag_ad7524 = inst_end;
+  g_Defrag_ad7530 = get_inst;
+  g_Defrag_ad74f8 = create_inst;
+  g_Defrag_ad753c = inst_destroyed;
+  g_Defrag_ad75d8 = 0;
+  if (list_storage == NULL || cut_base == NULL) {
+    FUN_006c8d20();
+  }
+  if (get_inst == NULL || create_inst == NULL || inst_destroyed == NULL) {
+    FUN_006c8d20();
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x006ccb60
 void instNuGCutSceneAddCleanUpItem(void *handle, i32 enabled) {
   INSTNUGCUTSCENE *instance = g_Defrag_ad7530(handle);
@@ -3307,8 +3360,38 @@ static CUT_SCRIPT *CutScriptRead(NUFPAR *fp, CutVariPtr *buffer, i32 unused) {
   return script;
 }
 
-CUT_SCRIPT *Unk_KeepCutScriptRead(NUFPAR *fp, CutVariPtr *buffer, i32 unused) {
-  return CutScriptRead(fp, buffer, unused);
+NUFPAR *NuFParCreate(char *filename);
+void NuFParDestroy(NUFPAR *parser);
+
+// FUNCTION: LEGOBATMAN 0x006cdd00
+CUT_SCRIPT *NuScriptSetLoadBuff(char *file, CutVariPtr *buffer, i32 unused) {
+  CUT_SCRIPT *head = NULL;
+  CUT_SCRIPT *prev = NULL;
+  CUT_SCRIPT *script;
+  NUFPAR *fp = NuFParCreate(file);
+  if (fp != NULL) {
+    NuFParGetWord(fp);
+    while (NuFParGetLine(fp) != 0) {
+      NuFParGetWord(fp);
+      if (NuStrICmp(fp->word_buf, "SCRIPT") != 0) {
+        continue;
+      }
+      script = CutScriptRead(fp, buffer, unused);
+      if (script == NULL) {
+        continue;
+      }
+      if (prev != NULL) {
+        prev->next = script;
+        prev = script;
+      } else {
+        head = script;
+        prev = script;
+      }
+    }
+    NuFParDestroy(fp);
+    buffer->addr = (buffer->addr + 0xf) & ~0xfU;
+  }
+  return head;
 }
 
 // GLOBAL: LEGOBATMAN 0x00ad751c
@@ -3747,6 +3830,37 @@ void *FUN_006ce9a0(char *path, VARIPTR *buffer, VARIPTR *end,
     }
   }
   return scene;
+}
+
+// FUNCTION: LEGOBATMAN 0x006cec50
+void *NuGCutSceneLoadAddr(char *path, CUT_SCENE_LOAD *scene, i32 loaded_size,
+                          VARIPTR *buffer, VARIPTR *end,
+                          i32 no_stream_buffers) {
+  if (scene->version >= 10) {
+    i32 string_delta = scene->string_delta;
+    if (string_delta == 0) {
+      FUN_006c8d20();
+    }
+    scene->loaded_size = loaded_size;
+    scene->string_delta = (i32)scene - string_delta;
+    scene->relocation_delta = (i32)scene - scene->relocation_delta;
+    if ((scene->flags & CUTSCENE_STREAM_PENDING) == 0) {
+      NuGCutSceneFixPtrs((CutSceneFixView *)scene, scene->relocation_delta, 0);
+      if ((scene->flags & CUTSCENE_STREAMED) != 0 && no_stream_buffers == 0) {
+        FUN_006c8d20();
+      }
+    } else {
+      NuGCutSceneFixPtrs((CutSceneFixView *)scene, 0, 0);
+    }
+    CutSceneRemapFocus((CsLoad *)scene, (CsVariptr *)buffer);
+    if (buffer->addr > end->addr) {
+      FUN_006c8d20(path, buffer->addr - end->addr);
+    }
+    scene->string_delta = 0;
+    return scene;
+  }
+  FUN_006c8d20();
+  return NULL;
 }
 
 // Tail-calls the callback (jmp) with the argument written back to the slot.
