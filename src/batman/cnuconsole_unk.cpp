@@ -1234,6 +1234,16 @@ extern "C" i32 PCDeviceTestCooperativeLevel() {
   return device->TestCooperativeLevel();
 }
 
+// FUNCTION: LEGOBATMAN 0x005311c0
+extern "C" void PCDeviceUpdateSurface(IDirect3DSurface9 *src,
+                                      const RECT *src_rect,
+                                      IDirect3DSurface9 *dst,
+                                      const POINT *dst_point) {
+  extern i32 g_unk009d6970;
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  g_unk009d6970 = device->UpdateSurface(src, src_rect, dst, dst_point);
+}
+
 // FUNCTION: LEGOBATMAN 0x005311f0
 extern "C" void PCDeviceUpdateTexture(IDirect3DBaseTexture9 *src,
                                       IDirect3DBaseTexture9 *dst) {
@@ -1475,6 +1485,14 @@ extern "C" void PCDeviceSetVertexShaderConstantsF(u32 reg, const f32 *data,
                                                   u32 count) {
   IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
   g_unk009d6970 = device->SetVertexShaderConstantF(reg, data, count);
+}
+
+// FUNCTION: LEGOBATMAN 0x005310e0
+extern "C" void PCDeviceSetVertexShaderConstantI(u32 reg, const i32 *data,
+                                                 u32 count) {
+  extern i32 g_unk009d6970;
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  g_unk009d6970 = device->SetVertexShaderConstantI(reg, data, count);
 }
 
 // FUNCTION: LEGOBATMAN 0x005302c0
