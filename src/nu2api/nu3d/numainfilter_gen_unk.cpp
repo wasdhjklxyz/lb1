@@ -3130,18 +3130,13 @@ void Unk007002c0(nueffecttex_s *source, i32 source_lod, nueffecttex_s *textures,
   PCGraphicsBindEffectTexture(0, 0);
 }
 
-// FUNCTION: LEGOBATMAN 0x00700ac0
+// STUB: LEGOBATMAN 0x00700ac0
 // from saga-pc nu2api/nu3d_includes.cpp
 extern "C" void PostBlur7x7Direct(UnkPostBlurTex *source, i32 source_lod,
                                   UnkPostBlurTex *textures, i32 first_lod,
                                   i32 iterations, i32 levels, bool mip_chain,
                                   f32 radius, Unk006fe540Shaders *program) {
   f32 offset = 0.0f;
-  // the original copies dx (`fld st(i); fstp`) where a plain use stores it with
-  // `fst`: a multiply folded away. No reference source has it (saga-pc passes
-  // `dx` and does not match); `dx * 1.0` and an f32-only multiply leave no
-  // copy.
-  f32 one = 1.0f;
   Nu3dSetShaders(program);
   for (i32 lod = 0; lod < levels; ++lod) {
     UnkPostBlurTex *input;
@@ -3170,7 +3165,7 @@ extern "C" void PostBlur7x7Direct(UnkPostBlurTex *source, i32 source_lod,
       UnkPostBlurVec4 vertical[7];
       PostBlurTapSet(&horizontal[0], dx * offset, 0, .34f, 0);
       PostBlurTapSet(&vertical[0], 0, dy * offset, .34f, 0);
-      PostBlurTapSet(&horizontal[1], (f32)(dx * (f64)one), 0, .18f, 0);
+      PostBlurTapSet(&horizontal[1], dx, 0, .18f, 0);
       PostBlurTapSet(&vertical[1], 0, dy, .18f, 0);
       PostBlurTapSet(&horizontal[2], (f32)(dx * 2.0), 0, .10f, 0);
       PostBlurTapSet(&vertical[2], 0, (f32)(dy * 2.0), .10f, 0);

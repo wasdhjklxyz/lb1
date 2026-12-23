@@ -138,7 +138,7 @@ the diff shows. Right: what the source was. All seen on the address given.
   `room = limit->addr - cursor->addr` and `data = cursor->void_ptr` (0x007a3550).
 
 - [confirmed] **Two `add esp` in straight-line code**: an `if`/`else` whose arms make the same call; the
-  branch left no code (0x006ec180). See "Argument pops" in
+  branch left no code (0x006ec180, kept a stub: nothing confirms the condition). See "Argument pops" in
   `ref/saga-pc/docs/compiler/calls-and-hooks.md`.
 - [confirmed] **A shared tail and `ret` in the middle, the big arm behind them jumping back**: test a
   second time a local the first `if` set: `light = 0; if (c) {..} else { light = v; .. } if (light != 0)

@@ -5059,9 +5059,8 @@ void ShopComputer::FUN_00513a40() {
       continue;
     ShopTextVec a = pos[k];
     a.z = depth;
-    ShopTextVec outv;
-    f32 *out = &outv.x;
-    FUN_005c40b0(out, &a.x);
+    ShopTextVec out;
+    FUN_005c40b0(&out.x, &a.x);
     VuMtx m1;
     m1.FUN_00512c50(*(VuMtx *)g_unk00969630);
     struct Rot {
@@ -5080,9 +5079,9 @@ void ShopComputer::FUN_00513a40() {
     m2.FUN_00512c00(*(VuVector *)&sc);
     m1.FUN_00512c70(m2);
     m1.FUN_00512c70(*(VuMtx *)(base + 0x120));
-    m1.t[0] = out[0];
-    m1.t[1] = out[1];
-    m1.t[2] = out[2];
+    m1.t[0] = out.x;
+    m1.t[1] = out.y;
+    m1.t[2] = out.z;
     m1.t[3] = 1.0f;
     char *anim = base + 0x340 + k * 0x48;
     FUN_00401c58(q[-2], anim, m1.m, 0, 0, 0, 0,

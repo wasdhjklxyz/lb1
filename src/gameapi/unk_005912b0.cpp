@@ -1248,7 +1248,7 @@ i32 Alloc00590df0::Free(char *ptr, i32 n) {
   i32 m = n - 1 > 0 ? n - 1 : 0;
   i32 b1 = Bit();
   u32 size = (b1 + ((m / 32) + 1) * 16) * 2 + Bit2();
-  const i32 &hdr = Bit() + Bit2();
+  i32 hdr = Bit() + Bit2();
   FreeNode00590df0 *node = (FreeNode00590df0 *)(ptr - hdr);
   FreeNode00590df0 *end;
   FreeNode00590df0 *nx;
