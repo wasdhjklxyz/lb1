@@ -6,6 +6,7 @@
 #include "../nucore/nustring.h"
 #include "../numath/nurand.h"
 #include "../numusic/numusic_unk.h"
+#include "../numusic/sfx_id.h"
 #include "nusound_types.h"
 
 typedef struct nusound_filename_info_s nusound_filename_info_s;
@@ -100,12 +101,7 @@ struct GAMECAMERA_s {
   u8 previous_camera_mode; // 0x216
 };
 
-struct LEVELDATA_s {
-  u8 pad0[0x64];
-  u32 flags; // 0x64
-  u8 pad68[0xdd - 0x68];
-  u8 camera_judder_distance;
-};
+#include "../../batman/leveldata_unk.h"
 
 #include "../../batman/worldinfo_unk.h"
 
@@ -409,7 +405,6 @@ NuFParView005a0e40 *NuFParCreate(char *filename);
 i32 NuFParGetLine(NuFParView005a0e40 *p);
 i32 NuFParGetWord(NuFParView005a0e40 *p);
 void NuFParDestroy(NuFParView005a0e40 *p);
-i32 GetSfxId(char *name);
 void MenuRegisterSoundFX(i32 a, i32 b, i32 c, i32 d);
 
 // FUNCTION: LEGOBATMAN 0x005a0e40
@@ -453,8 +448,7 @@ void GameCam_Judder(GAMECAMERA_s *camera, f32 amount, i32 axis, NUVEC *source) {
     return;
   if (source != 0) {
     f32 distance = NuVecDist(&camera->pos, source, 0);
-    f32 maximum_distance =
-        (f32)(u8)WORLD->current_level->camera_judder_distance;
+    f32 maximum_distance = (f32)(u8)WORLD->current_level->reflect_range;
     if (distance < maximum_distance) {
       f32 attenuated_amount =
           ((maximum_distance - distance) / maximum_distance) * absolute_amount;

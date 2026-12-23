@@ -25,6 +25,20 @@ A type with several different bodies is a set of partial views, not a copy.
 - [confirmed] `debris_info_s.page` is `u8` in `numusic/debris_types.h`;
   `LookupDebrisEffectPageIgnore` (0x55fc00) casts it `(i8)` for the `movsx`.
 
+- [confirmed] One definition each: `nuvec_s`, `nufpar_s`, `nuhspecial_s`,
+  `LEVELDATA_s`, `numtl_s`. Full match after each.
+- [confirmed] `LEVELDATA_s.max_ter_platforms`/`max_ter_groups` are `u16`:
+  `LoadTerrainFile` zero-extends them.
+- [confirmed] Calling `LEVELDATA_s.fns[n]` through another signature needs the
+  cast pointer in a local first (`terrain_unk.cpp`); a direct call of the cast
+  expression does not match.
+- [confirmed] A view that looks in conflict may only have two names swapped:
+  two `numtl_s` views had `alpha_mode`/`filter_mode` at each other's bits.
+- [open] Views of the material under other names remain: `MtlColourView`,
+  `UnkAnimMtl`, `Unk_00727b10_Mtl`, `MtlPoolEntry` (`numtl_unk.cpp`) and
+  `QFntLoadMtl` (`nuqfnt_unk.cpp`). `MtlColourView` is part of
+  `NuMtlSetShaderDesc`'s mangled name, so its callers change with it.
+
 ## what keeps prototypes apart
 
 - [confirmed] Linkage is part of the bytes. VC8 `/EHsc` assumes `extern "C"`
@@ -33,11 +47,17 @@ A type with several different bodies is a set of partial views, not a copy.
 - [confirmed] Some names have one prototype per struct view (`NuVecAdd`,
   `NuMtlUpdate`, `NuFPar*`, `NuSpecial*`): each TU defines only the fields it
   reads, and they are overloads. Including `numtx.h`/`nuvec.h`/`nufpar.h`
-  everywhere fails: dozens of TUs define their own `nuvec_s`/`numtx_s`, and
-  some definers' parameter types are not in those headers. Move the structs
-  first.
+  everywhere fails: dozens of TUs define their own `numtx_s`, and some
+  definers' parameter types are not in those headers. Move the structs first.
 - [confirmed] `__fastcall` statics and the header-static inline copies are not
   external declarations. `.c` files keep their own declarations (headers hold
   C++ linkage).
+- [confirmed] One shared prototype can turn a `STUB` into a match:
+  `Grabber_Configure` and `HandleStillRender` did when their files got them.
+- [confirmed] `bolts_unk.cpp` redeclares `NuMemCpy` with `throw()` on top of
+  `numem.h`; without it `Bolt_HitGameObject` (0x005eae50) differs.
+- [open] What still disagrees is mostly pointer types: each TU passes its own
+  view (`NuMtl*`, `NuList*`, `NuGScn*`, `NuTexture*`, `NuTime*`, `AnimPlaying`,
+  `AnimListFrame`), so one prototype needs a shared type or casts at every call.
 - [open] `qrand` has two definitions, `numath/nuvec_unk.cpp` (0x68b5b0) and
   `gameapi/utilities_unk.cpp` (0x5ae160); `numath/nurand.h` follows the first.

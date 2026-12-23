@@ -296,7 +296,6 @@ extern i32 g_unk00ad33f0[];
 // GLOBAL: LEGOBATMAN 0x00ad31d0
 extern i32 g_unk00ad31d0[];
 extern char *g_unk009c59cc;
-extern "C" int NuSPrintf(char *buf, char *fmt, ...);
 void Text3DEx(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
               u32 alignment, u32 red, u32 green, u32 blue, u8 alpha);
 // The original passes the colours as bytes (no zero extension).
@@ -1806,7 +1805,7 @@ void FUN_004b49e0(void) {
 }
 
 struct IconDrawName;
-struct NUHSPECIAL;
+#include "../nu2api/nu3d/nuhspecial.h"
 void FUN_004efca0(void);
 // GLOBAL: LEGOBATMAN 0x009cae74
 extern i32 g_unk009cae74;

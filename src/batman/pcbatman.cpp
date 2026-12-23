@@ -270,10 +270,7 @@ PC_CONTROL_SCREEN *PC_CONTROL_SCREEN::InitDefaults(void) {
   return this;
 }
 
-struct numtl_s {
-  char pad0[0x40];
-  u32 flags40;
-};
+#include "../nu2api/nu3d/numtl.h"
 extern "C" void PcInputSetBlockedKeys(const char *keys);
 extern "C" i32 NuMtlSetCurrentRenderPlane(i32 plane);
 numtl_s *NuMtlCreate(i32 count);
@@ -293,9 +290,9 @@ void PC_CONTROL_SCREEN::Register(PC_CONTROL_CONFIG *config, VARIPTR *,
   PcInputSetBlockedKeys(config->blocked_keys);
   i32 plane = NuMtlSetCurrentRenderPlane(2);
   material = NuMtlCreate(1);
-  material->flags40 = (material->flags40 & 0xfffffff1) | 1;
-  material->flags40 &= 0xffffcfff;
-  material->flags40 |= 0xc000;
+  material->attribs.word = (material->attribs.word & 0xfffffff1) | 1;
+  material->attribs.word &= 0xffffcfff;
+  material->attribs.word |= 0xc000;
   NuMtlUpdate(material);
   NuMtlSetCurrentRenderPlane(plane);
   row_count = 0;
@@ -1048,7 +1045,7 @@ i32 PC_CONTROL_SCREEN::Update(FRAME_PAD *first, FRAME_PAD *second, f32 dt) {
         if (pad->analog_left_y < 0x20) {
           buttons[i] |= 0x1000;
         }
-        if (pad->analog_left_x > 0xe0) {
+        if (pads[i]->analog_left_x > 0xe0) {
           buttons[i] |= 0x2000;
         }
         if (pad->analog_left_x < 0x20) {
@@ -1153,9 +1150,13 @@ i32 PC_CONTROL_SCREEN::Update(FRAME_PAD *first, FRAME_PAD *second, f32 dt) {
         if (keyboard_deadzone > 10.0f) {
           keyboard_deadzone = 10.0f;
           sound = 6;
-        }
-        if (play_sound) {
-          play_sound(sound);
+          if (play_sound) {
+            play_sound(sound);
+          }
+        } else {
+          if (play_sound) {
+            play_sound(sound);
+          }
         }
       }
       if (PcControlButtons & 0xc000) {
@@ -1164,9 +1165,13 @@ i32 PC_CONTROL_SCREEN::Update(FRAME_PAD *first, FRAME_PAD *second, f32 dt) {
         if (keyboard_deadzone < 1.0f) {
           keyboard_deadzone = 1.0f;
           sound = 6;
-        }
-        if (play_sound) {
-          play_sound(sound);
+          if (play_sound) {
+            play_sound(sound);
+          }
+        } else {
+          if (play_sound) {
+            play_sound(sound);
+          }
         }
       }
       if (escape) {
@@ -1194,9 +1199,13 @@ i32 PC_CONTROL_SCREEN::Update(FRAME_PAD *first, FRAME_PAD *second, f32 dt) {
         if (deadzone[selected_player] > 100.0) {
           deadzone[selected_player] = 100.0f;
           sound = 6;
-        }
-        if (play_sound) {
-          play_sound(sound);
+          if (play_sound) {
+            play_sound(sound);
+          }
+        } else {
+          if (play_sound) {
+            play_sound(sound);
+          }
         }
       }
       if (PcControlButtons & 0xc000) {
@@ -1205,9 +1214,13 @@ i32 PC_CONTROL_SCREEN::Update(FRAME_PAD *first, FRAME_PAD *second, f32 dt) {
         if (deadzone[selected_player] < 16.0f) {
           deadzone[selected_player] = 16.0f;
           sound = 6;
-        }
-        if (play_sound) {
-          play_sound(sound);
+          if (play_sound) {
+            play_sound(sound);
+          }
+        } else {
+          if (play_sound) {
+            play_sound(sound);
+          }
         }
       }
       if (escape) {
@@ -1281,7 +1294,7 @@ i32 PC_CONTROL_SCREEN::Update(FRAME_PAD *first, FRAME_PAD *second, f32 dt) {
         phase = 3;
         result = 2;
       } else if (PcControlButtons & 0x40) {
-        PC_CONTROL_ITEM *item = &row->items[row->selected];
+        PC_CONTROL_ITEM *item = &rows[selected_row].items[row->selected];
         switch (item->kind) {
         case 4:
           if (play_sound) {
@@ -1534,7 +1547,6 @@ extern "C" void PcInputSetMouseField(i32 value);
 extern "C" i32 PcInputCapturedPort(void);
 i32 PcInputForward5219d0(i32 a, i32 b, char *c, i32 d, i32 e, i32 f, i32 g,
                          char *h);
-extern "C" i32 NuSPrintf(char *buf, char *fmt, ...);
 
 // STUB: LEGOBATMAN 0x00407430
 // from saga-pc legoapi/control_setup.cpp

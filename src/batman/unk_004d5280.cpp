@@ -2,20 +2,21 @@
 
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include <stddef.h>
 #include <stdlib.h>
 struct WORLDINFO_s;
 WORLDINFO_s *WorldInfo_CurrentlyActive(void);
+struct GameObject_s;
+
 // FUNCTION: LEGOBATMAN 0x004d5280
-int Unk_004d5280(void) {
+i32 Unk_004d5280(GameObject_s *) {
   WorldInfo_CurrentlyActive();
   return 0;
 }
 
-struct nuvec_s {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 struct GameObject_s;
 struct DragWorld {
   char pad0[0x130];
@@ -962,7 +963,6 @@ static void FireCode(GameObject_s *go, i32 pressed, i32 held, f32 fire_delay,
 struct CollectEntry_s;
 i32 InCollectList_Index(i32 id, CollectEntry_s *list, i32 count);
 struct EXPLOSION;
-struct NUVEC;
 EXPLOSION *AddExplosion(nuvec_s *position, float radius, float strength,
                         GameObject_s *object, i32 effect, i32 flags, i32 b);
 void NewRumbleAllPlayers(float strength, float duration, i32 frames, i32);
@@ -1617,7 +1617,6 @@ extern i32 Unk009cb0e0;
 extern GameObject_s *Obj;
 extern i32 HIGHGAMEOBJECT;
 extern i32 g_unk00ad1178;
-i32 NuAtan2D(f32 x, f32 z);
 void NewBuzz(void *pad, f32 time, i32 frames);
 void GameCam_HitJudder(void);
 i32 Move_CanGrab(GameObject_s *a, GameObject_s *b, GameObject_s *c);

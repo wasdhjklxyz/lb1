@@ -7,6 +7,7 @@
 #include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nurand.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numath/nuvec.h"
 #include "../nu2api/numusic/numusic_unk.h"
@@ -45,18 +46,7 @@ extern NUGSCN *area_scene;
 // GLOBAL: LEGOBATMAN 0x00a958c4
 extern NUGSCN *vehicle_scene;
 
-typedef struct LEVELDATA_s {
-  char dir[0x40];  // 0x00
-  char name[0x24]; // 0x40
-  u32 flags;       // 0x64
-  u8 pad68[0xab - 0x68];
-  i8 area_index; // 0xab
-  u8 padac[0xd8 - 0xac];
-  i8 area_level_index; // 0xd8
-  u8 padd9[0x130 - 0xd9];
-  i32 music_tracks[3][2]; // 0x130
-  u8 pad148[0x150 - 0x148];
-} LEVELDATA;
+#include "../batman/leveldata_unk.h"
 
 // GLOBAL: LEGOBATMAN 0x00aca894
 extern LEVELDATA *LDataList;
@@ -826,7 +816,6 @@ void FUN_005f7f40(nuvec_s *out, nuvec_s *normal, f32 scale) {
 
 float NuVecDot(nuvec_s *a, nuvec_s *b);
 float NuVecNorm(nuvec_s *out, nuvec_s *v);
-i32 NuAtan2D(f32 dx, f32 dy);
 extern nuvec_s v001;
 
 struct BoltTypeTargetView {

@@ -23,9 +23,7 @@ void Unk_InlineUser_004117f0(f32 *v, f32 a, i32 i) {
 extern u16 DAT_009618fc;
 
 struct GameObject_s;
-struct nuvec_s {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 struct AISYS_s;
 i32 Ledge_AttachPoint(void *a, void *b, f32 *pos, f32 *dir, f32 *c, i32 *out,
                       i32 d, i32 e, i32 f);
@@ -961,7 +959,7 @@ reset:
 i32 Unk_00413b70(void) { return 0; }
 
 // from saga-pc legogame/batman_gameai.cpp (Batman_PrepareGrapple)
-// STUB: LEGOBATMAN 0x00413b80
+// FUNCTION: LEGOBATMAN 0x00413b80
 i32 FUN_00413b80(Packet00411d90 *packet, Object00412f80 *object) {
   char *owner = (char *)object->owner;
   PathNode00411d90 *source =
@@ -987,8 +985,10 @@ i32 FUN_00413b80(Packet00411d90 *packet, Object00412f80 *object) {
                         0x32, 0.0f);
     UnkAISet((UnkAIResetView *)owner, (u32)destination, (u32)source, 8);
     UAT(owner, 0x15d4, f32) = 1.0f;
+    return 1;
+  } else {
+    return 1;
   }
-  return 1;
 }
 
 // FUNCTION: LEGOBATMAN 0x00413cf0

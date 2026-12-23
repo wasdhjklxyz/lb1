@@ -1,6 +1,7 @@
 // gameapi/unk_00642690.cpp: TU of unknown name, found by its header-static
 // copies (the functions after them are not matched yet).
 
+#include "../nu2api/nucore/numem.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "gameapi_types.h"
@@ -11,7 +12,7 @@ static f32 NuFabs(f32 f);
 // FUNCTION: LEGOBATMAN 0x006426b0
 static f32 NuFsign(f32 f);
 // FUNCTION: LEGOBATMAN 0x006426e0
-static i32 NuASin(f32 sin);
+static i16 NuASin(f32 sin);
 // FUNCTION: LEGOBATMAN 0x00642820
 static f32 NuSinApprox(i32 angle);
 // FUNCTION: LEGOBATMAN 0x006428c0
@@ -331,7 +332,6 @@ static i32 FUN_00642e40(f32 *from, char *inner, char *pos, u16 rot, char flag) {
 }
 struct nuhspecial_s;
 struct numtx_s;
-void NuMemCpy(void *destination, const void *source, u32 count);
 int NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
 
 struct GAMECAMERA_s;

@@ -3,27 +3,16 @@
 
 #include "../nu2api_types.h"
 #include "../nucore/common.h"
+#include "../nucore/numem.h"
 #include "nu3d_types.h"
+#include "nurndr_dbg.h"
 #include <stddef.h>
 #include <string.h>
 
 // An empty function (0x006fceb0 is a lone `ret`) in another TU.
 extern void Unk_006fceb0(void);
 
-typedef struct nuattrib_s {
-  u32 a; // 0x40
-  u32 b; // 0x44
-} NUATTRIB;
-
-typedef struct numtl_s {
-  u8 pad0[0x40];
-  NUATTRIB attribs; // 0x40
-  u8 pad48[0x74 - 0x48];
-  u16 tex_id;   // 0x74
-  u16 sort_pri; // 0x76
-  u8 pad78[0x2c0 - 0x78];
-  u16 version; // 0x2c0
-} NUMTL;
+#include "numtl.h"
 
 typedef struct vufnt_s {
   u8 pad0[6];
@@ -39,7 +28,6 @@ typedef struct vufnt_s {
 // GLOBAL: LEGOBATMAN 0x029f4640
 extern i32 numtl_renderplane;
 
-void NuMemCpy(unsigned char *dst, unsigned char *src, int n);
 extern "C" void NuMtlUpdatePS(NUMTL *material);
 
 #include "../nucore/nuthread.h"
@@ -178,14 +166,14 @@ VUFNT *NuQFntDuplicate(VUFNT *font, i32 flags, i32 plane, VARIPTR *buffer,
   }
   duplicate->mtl->attribs = font->mtl->attribs;
   duplicate->mtl->tex_id = font->mtl->tex_id;
-  duplicate->mtl->sort_pri = font->mtl->sort_pri;
-  duplicate->mtl->attribs.a =
-      (duplicate->mtl->attribs.a & ~0x10000U) | 0x20000U;
+  duplicate->mtl->sort_priority = font->mtl->sort_priority;
+  duplicate->mtl->attribs.word =
+      (duplicate->mtl->attribs.word & ~0x10000U) | 0x20000U;
   if (flags & 8) {
-    duplicate->mtl->attribs.b &= ~0x800000U;
+    duplicate->mtl->attribs.word2 &= ~0x800000U;
   }
   if (flags & 0x40) {
-    duplicate->mtl->attribs.a &= ~0xc000U;
+    duplicate->mtl->attribs.word &= ~0xc000U;
   }
   NuMtlUpdate(duplicate->mtl);
   NuMtlSetCurrentRenderPlane(previous_plane);
@@ -665,8 +653,6 @@ void NuVecSub(NUVEC *out, NUVEC *a, NUVEC *b);
 f32 NuPlnLine3(NUPLANE *plane, NUVEC *pnt, NUVEC *v, NUVEC *out);
 f32 NuVecNorm(NUVEC *out, NUVEC *v);
 extern i32 NuPortalDebugEnabled;
-void NuRndrLine3dDbg(f32 x0, f32 y0, f32 z0, f32 x1, f32 y1, f32 z1,
-                     i32 colour);
 
 // FUNCTION: LEGOBATMAN 0x00730930
 static void drawFullPortal(NUPORTAL *portal, NUGSCNROOM *room) {
@@ -759,8 +745,6 @@ void NuVecMtxRotate(NUVEC *out, NUVEC *v, NUMTX *m);
 void NuVecScale(NUVEC *out, NUVEC *v, float s);
 void NuVecAdd(NUVEC *out, NUVEC *a, NUVEC *b);
 extern NUCAMERA global_camera;
-void NuRndrLine3dDbg(f32 x0, f32 y0, f32 z0, f32 x1, f32 y1, f32 z1,
-                     i32 colour);
 
 struct Unk00730b40Vert {
   f32 x, y, z, w;
@@ -1666,8 +1650,10 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, u32 end,
   }
   if (version < 2) {
     scene->legacy = 1;
+    scene->dl->local_state = (*buf + 0xf) & 0xfffffff0;
+  } else {
+    scene->dl->local_state = (*buf + 0xf) & 0xfffffff0;
   }
-  scene->dl->local_state = (*buf + 0xf) & 0xfffffff0;
   *buf = ((*buf + 0xf) & 0xfffffff0) + 0x29c;
   if (*buf > end) {
     FUN_006fcea0(pathbuf);
@@ -1701,7 +1687,7 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, u32 end,
       Unk00731b70Anim *a = &scene->anims[i];
       i32 e = a->count + a->ids;
       if (e > maxids) {
-        maxids = e;
+        maxids = a->count + a->ids;
       }
     }
     for (i = 0; i < maxids; i++) {

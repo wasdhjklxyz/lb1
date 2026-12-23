@@ -8,6 +8,7 @@
 #include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig.h"
+#include "../nu2api/numusic/sfx_id.h"
 #include "anim_unk.h"
 #include "area_unk.h"
 #include "gameapi_types.h"
@@ -635,7 +636,6 @@ i32 ActionFromName(const char *name);
 i32 PARTLookupType(char *name);
 i32 LookupDebrisEffect(char *name);
 i32 LevelObject_FindIndexFromName(char *name);
-i32 GetSfxId(const char *name);
 i32 NuSpecialFind(nugscn_s *scene, nuhspecial_s *out, char *name, i32 flag);
 // GLOBAL: LEGOBATMAN 0x00a958ac
 extern nugscn_s *g_unk00a958ac;
@@ -4545,7 +4545,7 @@ void FUN_005f4e00(GameObject_s *obj) {
     i32 ca = CurrentAnim((ANIMPACKET_s *)(o + 8));
     if (ca != -1) {
       Unk5f4e00Slot **slot = &ob->p50->slots[ca];
-      if (*slot != 0 && ((*slot)->f4 & 0x100000)) {
+      if (ob->p50->slots[ca] != 0 && ((*slot)->f4 & 0x100000)) {
         flag = 1;
         FUN_005f4d80(obj, 0, 1);
       }
@@ -4586,7 +4586,7 @@ void FUN_005f4e00(GameObject_s *obj) {
       } else {
         i32 sel = ob->b9db;
         i32 act = *(i32 *)&g_unk00960550;
-        if (sel == act && ob->b9d9 == 4 && ob->p9bc == n)
+        if (ob->b9db == act && ob->b9d9 == 4 && ob->p9bc == n)
           goto seek_done;
         if (sel == act && ob->b9d9 == 5 && ob->p9bc == n)
           goto seek_done;
@@ -5263,10 +5263,7 @@ void ResetCoinPacket(COINPACKET_s *packet) {
   }
 }
 
-struct LEVELDATA_s {
-  u32 pad0[0x64 / 4];
-  u32 flags; // 0x64
-};
+#include "../batman/leveldata_unk.h"
 
 // GLOBAL: LEGOBATMAN 0x00ab0898
 extern i32 SuperStory;

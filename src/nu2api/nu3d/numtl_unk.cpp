@@ -5,18 +5,11 @@
 #include "../numath/nufloat.h"
 #include "../numath/nutrig.h"
 #include "../numath/nutrig_unk.h"
+#include "../numath/nuvec4_state.h"
 #include "nu3d_types.h"
 #include <string.h>
 
-typedef struct numtl_s {
-  unsigned char pad0[0x1d0];
-  // NUSHADERMTLDESC shader is at 0xb4 (saga-pc nu2api/nu3d/numtl.h);
-  // animation_offsets sits at 0x11c inside it.
-  f32 animation_offsets[4][2]; // 0x1d0
-  unsigned char pad1[0x2c0 - 0x1f0];
-  u16 version; // 0x2c0, bumped by NuMtlUpdate
-  u16 filler5;
-} NUMTL;
+#include "numtl.h"
 
 extern "C" void NuMtlUpdatePS(NUMTL *mtl);
 
@@ -304,8 +297,8 @@ extern f32 FrameMaterialAnimationSpeed;
 // FUNCTION: LEGOBATMAN 0x006efa40
 __declspec(noinline) inline void NuMtlSetUVOffsetPS(NUMTL *mtl, u32 layer,
                                                     f32 u, f32 v) {
-  mtl->animation_offsets[layer][0] = u;
-  mtl->animation_offsets[layer][1] = v;
+  mtl->shader.animation_offsets[layer][0] = u;
+  mtl->shader.animation_offsets[layer][1] = v;
 }
 
 extern f32 FrameShaderMaterialAnimationTime;
@@ -489,7 +482,6 @@ static void FUN_006e5bb0(i32 mode, u32 arg) {
   }
   g_unk009d6b64 = mode;
 }
-void FUN_00692d10(i32 a, void *b);
 extern u32 g_unk009a21c4[4];
 extern u32 g_unk00b109c0[4];
 extern i32 g_unk029dcd9c;

@@ -9,6 +9,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
 #include "../nu2api/numath/nurand.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "batman_types.h"
 #include "worldinfo_unk.h"
@@ -3593,7 +3594,6 @@ extern CHARCONTEXTINFO *CInfo;
 extern i32 HIGHGAMEOBJECT;
 extern GameObject_s *g_unk00ab364c;
 f32 SeekValF(f32 current, f32 target, f32 rate);
-i32 NuAtan2D(f32 dx, f32 dy);
 
 // from saga-pc legoapi/players.cpp (PushAway)
 // FUNCTION: LEGOBATMAN 0x005c1d80
@@ -5909,8 +5909,6 @@ struct IDM16 {
   f32 m[16];
 };
 
-i16 NuASin16(f32 sin);
-
 // STUB: LEGOBATMAN 0x005c7490
 // Rebuilds the in-game screen quad: transforms the four corners of the
 // special's bounds, derives the edge/normal vectors, the camera facing flag
@@ -6063,7 +6061,7 @@ void InteractiveDisplay::UpdateInGameSurfaceData() {
   n[3] = 1.0f;
   dot = n[1] * g_unk009607d0[1] + n[0] * g_unk009607d0[0] +
         n[2] * g_unk009607d0[2];
-  a = (i16)(0x4000 - NuASin16(dot));
+  a = (i16)(0x4000 - NuASin(dot));
   a = (0.0f > e0[2] ? 1 : -1) * a - 0x4000;
   M1[0] = NuSinApprox(a + 0x4000);
   M1[1] = 0.0f;
@@ -6082,7 +6080,7 @@ void InteractiveDisplay::UpdateInGameSurfaceData() {
   M1[14] = g_unk00969630[14];
   M1[15] = g_unk00969630[15];
   dot = e0[1] * n[1] + e0[0] * n[0] + e0[2] * n[2];
-  a = (i16)(0x4000 - NuASin16(dot));
+  a = (i16)(0x4000 - NuASin(dot));
   a = (e0[1] > 0.0f ? 1 : -1) * a - 0x4000;
   M2[3] = g_unk00969630[3];
   M2[7] = g_unk00969630[7];

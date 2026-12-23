@@ -3,6 +3,7 @@
 
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "../nu2api/numusic/sfx_id.h"
 
 #include "../nu2api/nucore/common.h"
 
@@ -21,12 +22,7 @@ struct MISSIONDATA;
 struct MISSIONSYS;
 struct LEVEL_SFX_PULSE;
 
-struct LEVELDATA_s {
-  u8 pad00[0x64];
-  u32 flags; // 0x64
-  u8 pad68[0xa0 - 0x68];
-  i16 sfx_ambient; // 0xa0
-};
+#include "leveldata_unk.h"
 
 struct AREADATA_s {
   u8 pad00[0x7c];
@@ -207,7 +203,6 @@ MISSIONDATA *Mission_Active(MISSIONSYS *ms);
 i32 GCData_GetSfxId(i32 index);
 void Pulses_AddSfx(LEVEL_SFX_PULSE *system, i32 *ids, i32 *count, i32 maximum);
 void Unk_CollectEntryIds(int *out, int *out_count, WORLDINFO_s *owner);
-i32 GetSfxId(const char *name);
 void Move_BEAST(GameObject_s *object);
 extern "C" void SetSfxBitOnByIndex(i32 index);
 extern "C" void SfxBitsCopyFromGlobal(u16 *bits);

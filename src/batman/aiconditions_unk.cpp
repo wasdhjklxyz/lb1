@@ -2,11 +2,13 @@
 // (0x0044da30..0x00452120).
 
 #include "../gameapi/ai/ai_types.h"
+#include "../gameapi/ai/aisys_alloc.h"
 #include "../gameapi/ai/aisys_unk.h"
 #include "../gameapi/area_unk.h"
 #include "../gameapi/gameapi_types.h"
 #include "../gameapi/gizmo_unk.h"
 #include "../nu2api/nucore/nulist.h"
+#include "../nu2api/nucore/numem.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
@@ -931,7 +933,6 @@ struct Ai2DObj {
   u8 pad262[2];
   Ai2DObj *collision_link; // 0x264
 };
-i32 NuAtan2D(f32 dx, f32 dy);
 i32 NuAngSub(i32 a, i32 b);
 i32 NuAngAdd(i32 a, i32 b);
 void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
@@ -1482,7 +1483,6 @@ struct Ai446990Sys {
   u8 pad248[0x1690 - 0x248];
   u8 next_area_check; // 0x1690
 };
-void NuMemCpy(void *destination, const void *source, u32 count);
 void FUN_006a9f40(Ai446990Sys *system, Ai446990Path *path, u8 *node);
 void FUN_006b9ae0(Ai446990Sys *system, void *a, void *b, void *processor,
                   f32 frametime);
@@ -1848,7 +1848,6 @@ NUVEC *FUN_00447740(char *ctx, char *obj) {
 extern "C" i32 EdFileReadInt(void);
 extern "C" char EdFileReadChar(void);
 extern "C" void EdFileRead(void *buf, i32 len);
-void *AISysBufferAlloc(VARIPTR *cursor, VARIPTR *end, u32 size);
 
 // FUNCTION: LEGOBATMAN 0x00447850
 void FUN_00447850(char *obj, i32 version) {
@@ -2745,8 +2744,6 @@ typedef struct ai_control_system_s { // size 0x18
   NULISTHDR available;               // 0x08
   NULISTHDR active;                  // 0x10
 } AI_CONTROL_SYSTEM;
-
-void *AISysBufferAlloc(VARIPTR *cursor, VARIPTR *end, u32 size);
 
 void AIPathCnxControlSysReset(AI_CONTROL_SYSTEM *);
 
@@ -6089,12 +6086,7 @@ void *Condition_NumForceObjectsInit(AISYS_s *system, char *name,
   return (void *)flags;
 }
 
-struct LEVELDATA_s {
-  u8 pad0[0x40];
-  char name[0x22]; // 0x40
-  i16 idx;         // 0x62
-  u8 pad64[0x150 - 0x64];
-};
+#include "leveldata_unk.h"
 
 // GLOBAL: LEGOBATMAN 0x00aca894
 extern LEVELDATA_s *LDataList;
@@ -6145,7 +6137,7 @@ void *Condition_LastLevelInit(AISYS_s *system, char *name, AISCRIPT_s *script) {
 // FUNCTION: LEGOBATMAN 0x0044fef0
 f32 Condition_LastLevel(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                         AIPACKET_s *packet, char *str, void *argument) {
-  if (LastLData != NULL && LastLData->idx == (i32)argument)
+  if (LastLData != NULL && LastLData->index == (i32)argument)
     return 1.0f;
   return 0.0f;
 }

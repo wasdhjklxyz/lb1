@@ -1,6 +1,7 @@
 // batman/unk_004ff120.cpp: TU of unknown name, found by its header-static
 // copies (the functions after them are not matched yet).
 
+#include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
@@ -10,14 +11,11 @@ static f32 NuFabs(f32 f);
 // FUNCTION: LEGOBATMAN 0x004ff140
 static f32 NuFsign(f32 f);
 // FUNCTION: LEGOBATMAN 0x004ff180
-static i32 NuASin(f32 sin);
+static i16 NuASin(f32 sin);
 
-// saga-pc's NuACos. The original's NuASin returns i16; the shared header's
-// copy returns i32, so call it through the i16 signature.
+// saga-pc's NuACos.
 // FUNCTION: LEGOBATMAN 0x004ff310
-extern "C" i16 FUN_004ff310(f32 cos) {
-  return 0x4000 - ((i16 (*)(f32))NuASin)(cos);
-}
+extern "C" i16 FUN_004ff310(f32 cos) { return 0x4000 - NuASin(cos); }
 
 // FUNCTION: LEGOBATMAN 0x004ff340
 static f32 NuSinApprox(i32 angle);
@@ -119,7 +117,6 @@ struct FzObj {
 extern i8 g_unk009ce749;
 extern "C" void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 extern "C" f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-extern "C" int NuSPrintf(char *buf, char *fmt, ...);
 // GLOBAL: LEGOBATMAN 0x0095fd2c
 extern nuvec_s v001;
 // GLOBAL: LEGOBATMAN 0x009451c8
@@ -381,7 +378,7 @@ void Transform_DrawBeam(DrawBeamObj *obj, nuvec_s *target) {
     w.y = 0.0f;
     // The original subtracts in 16 bits: its NuASin returns a u16 angle.
     i16 s = 0x4000;
-    s -= ((u16 (*)(f32))NuASin)(
+    s -= (u16)NuASin(
         (f32)((f64)NuVecDot(&w, &v) / ((f64)NuVecMag(&v) * (f64)NuVecMag(&w))));
     ang = s;
     if (v.y > 0.0f) {

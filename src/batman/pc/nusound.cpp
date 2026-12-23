@@ -5,6 +5,7 @@
 #include "../../nu2api/numath/numtx.h"
 #include "../../nu2api/numath/nuvec.h"
 #include "../../nu2api/numusic/numusic_types.h"
+#include "../../nu2api/nusound/nusound_api.h"
 
 // Sound object whose methods live past this file; only the ones called from
 // here are declared.
@@ -43,7 +44,7 @@ int Unk_00533c90(FILE *file, __int64 offset, int origin) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00533cb0
-void _NuSoundSystemResume(void) {
+void NuSoundSystemResume(void) {
   if (g_nuSoundInitialised) {
     ((UnkNuSoundObjResume *)g_nuSoundObjs[0])->FUN_00539a60();
     ((UnkNuSoundObjResume *)g_nuSoundObjs[1])->FUN_00539a60();
@@ -1513,7 +1514,8 @@ i32 Unk_00535b40(void) {
 void Unk_00535b50(void) {}
 
 // FUNCTION: LEGOBATMAN 0x00535b60
-extern "C" void NuSoundAddRumble() {}
+void NuSoundAddRumble(nupad_s *pad, f32 duration, i32 amount, f32 unk,
+                      f32 strength) {}
 
 #include "../../nu2api/numath/nuinline_unk.h"
 #include <stdio.h>

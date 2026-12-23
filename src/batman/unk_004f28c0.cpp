@@ -2,6 +2,7 @@
 // copies (the functions after them are not matched yet).
 
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include <math.h>
 #include <string.h>
@@ -142,9 +143,7 @@ void FUN_004f2bc0(char *world) {
   }
 }
 
-struct nuvec_s {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 struct Unk004f3110Slot {
   nuvec_s pos;   // 0x00
   nuvec_s hit;   // 0x0c
@@ -350,7 +349,6 @@ extern f32 FRAMETIME;
 // GLOBAL: LEGOBATMAN 0x00944024
 extern const f32 g_unk00944024;
 void SeekVec(nuvec_s *result, nuvec_s *current, nuvec_s *target, f32 rate);
-i32 NuAtan2D(f32 dx, f32 dy);
 i32 ObjHitObj(GameObject_s *attacker, GameObject_s *target, i32 damage,
               u32 flags, i32 probe, i32 context);
 

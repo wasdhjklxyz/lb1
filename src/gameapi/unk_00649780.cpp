@@ -894,7 +894,6 @@ void GameObjectOrigin(GameObject_s *object);
 f32 AnimDuration(i32 id, i32 anim, f32 a, f32 b, i32 c);
 f32 NuVecXZDist(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 i32 RotDiff(u16 current, u16 target);
-i32 NuAtan2D(f32 dx, f32 dy);
 extern "C" void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 void NuVecRotateZ(nuvec_s *out, nuvec_s *v, i32 angle);
@@ -1021,7 +1020,6 @@ void ResetAnimPacket(void *packet, i32 animation);
 void PlayJumpSfx(void *object_, i32 type);
 f32 NuVecXZDist(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 i32 RotDiff(u16 current, u16 target);
-i32 NuAtan2D(f32 dx, f32 dy);
 extern "C" void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 void NuVecRotateZ(nuvec_s *out, nuvec_s *v, i32 angle);
@@ -1176,7 +1174,8 @@ void FUN_0064b630(char *o, i32 jump) {
           if (frame >= 1.0f && *pl >= frame &&
               0.0f < *(f32 *)((char *)pad + 0x28) &&
               NuFabs(PushingTowardsAngle(
-                  GamePad_InputAngle((GameObject_s *)o, pad),
+                  GamePad_InputAngle((GameObject_s *)o,
+                                     *(GAMEPAD_s **)(o + 0x112c)),
                   (*(TIGHTROPE **)(o + 0x9bc))->angle)) >
                   NuSinApprox((i32)(g_unk00966a80 << 16) / 360 + 0x4000)) {
             FUN_0064aed0(o, 0);
@@ -1195,8 +1194,9 @@ void FUN_0064b630(char *o, i32 jump) {
         TightRope_Release((GameObject_s *)o);
         FUN_005cf760(o, 0, -1);
         TIGHTROPE *r = *(TIGHTROPE **)(o + 0x9bc);
-        f32 y =
-            (g_unk008510a4 > *(f32 *)(o + 0x988)) ? r->position.y : r->end.y;
+        f32 y = (g_unk008510a4 > *(f32 *)(o + 0x988))
+                    ? (*(TIGHTROPE **)(o + 0x9bc))->position.y
+                    : r->end.y;
         FUN_005cf890(o,
                      (y + g_unk00851048) -
                          (*(f32 *)(o + 0x1524) * *(f32 *)(o + 0xa8) +

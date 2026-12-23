@@ -5017,11 +5017,7 @@ i32 Action_SetTechnoComplete(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 1;
 }
 
-struct LEVELDATA_s {
-  u8 pad0[0x62];
-  i16 idx;  // 0x62
-  u8 flags; // 0x64
-};
+#include "leveldata_unk.h"
 
 // GLOBAL: LEGOBATMAN 0x00ab0894
 extern i32 FreePlay;
@@ -5057,14 +5053,14 @@ i32 Action_CompleteLevel(AISYS_s *sys, AISCRIPTPROCESS_s *process,
       return 1;
     if (FreePlay != 0) {
       if (freeplay_level != 0) {
-        GoToNewLevel(freeplay_level->idx);
+        GoToNewLevel(freeplay_level->index);
         return 1;
       }
       if (level != 0 && (level->flags & 0xe0) != 0)
         level = Area_FindStatusLevel(g_unk00960894->area, 0);
     }
     if (level != 0)
-      GoToNewLevel(level->idx);
+      GoToNewLevel(level->index);
     else
       CompleteLevel(g_unk00960894);
   }
@@ -9202,11 +9198,11 @@ i32 Action_GoToNewLevel(AISYS_s *sys, AISCRIPTPROCESS_s *process,
       NewCutScene(0, g_unk00960894->cutscene_sys, cutscene, 0) != 0)
     return 1;
   if (freeplay_level != 0) {
-    GoToNewLevel(freeplay_level->idx);
+    GoToNewLevel(freeplay_level->index);
     return 1;
   }
   if (level != 0)
-    GoToNewLevel(level->idx);
+    GoToNewLevel(level->index);
   return 1;
 }
 
@@ -10191,10 +10187,14 @@ i32 Action_CreateSplineCreatures(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   if (min_distance != 1000000000.0 && max_distance != 1000000000.0) {
     f32 fraction = NuRandFloat();
     distance = (1.0f - fraction) * min_distance + fraction * max_distance;
+    if ((use_selected == 0 && spline_count == 0) || model_count == 0 ||
+        group_size <= 0)
+      return 1;
+  } else {
+    if ((use_selected == 0 && spline_count == 0) || model_count == 0 ||
+        group_size <= 0)
+      return 1;
   }
-  if ((use_selected == 0 && spline_count == 0) || model_count == 0 ||
-      group_size <= 0)
-    return 1;
   spline = use_selected ? script_spline_selected
                         : splines[qrand() / (0xffff / spline_count + 1)];
   model = models[NuRand(NULL) % model_count];

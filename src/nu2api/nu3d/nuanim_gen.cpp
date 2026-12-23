@@ -1,6 +1,8 @@
 // nu2api/nu3d/nuanim_gen.cpp: __FILE__ anchor at 0x0072c750
 // (NuAnimDataChunkDestroy).
 
+#include "../nucore/nuthread.h"
+#include "../numath/nutrig.h"
 #include <xmmintrin.h>
 
 #include "../nu2api_types.h"
@@ -914,7 +916,7 @@ i32 FUN_0070c240(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   for (; node_flags < end_flags; ++node_flags) {
     flags = *node_flags;
     for (group = 0; group < 3; ++group) {
-      if ((flags & CurveGroupMasks[group]) == 0) {
+      if ((*node_flags & CurveGroupMasks[group]) == 0) {
         out += 4;
         curve_types += 3;
       } else {
@@ -1650,8 +1652,10 @@ i32 FUN_0070d900(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   count = joint_count;
   if (anim->node_count < count) {
     count = anim->node_count;
+    joint_flags = buffer->joint_flags + first_joint;
+  } else {
+    joint_flags = buffer->joint_flags + first_joint;
   }
-  joint_flags = buffer->joint_flags + first_joint;
   end_flags = node_flags + first_joint;
   if (first_joint != 0) {
     root = 0;
@@ -3193,8 +3197,6 @@ extern i32 g_unk029f44ac;
 extern Mtl727b60 **g_unk029f44b0;
 struct NUMTL_PS;
 void NuMtlCreatePS(NUMTL_PS *mtl, i32 is_3d);
-extern "C" void NuThreadCriticalSectionBegin(i32 cs);
-extern "C" void NuThreadCriticalSectionEnd(i32 cs);
 extern "C" void NuMtlUpdatePS(Mtl727b60 *material);
 void FUN_006fceb0(void);
 
@@ -4389,7 +4391,6 @@ struct Unk0072ffc0Occlusion {
   } *current_set;
 };
 
-i32 NuAtan2D(f32 dx, f32 dy);
 void Unk_006edfe0(void);
 void FUN_006ed9a0(void);
 void FUN_006922f0(NUMTX *m, NUMTX *m0);

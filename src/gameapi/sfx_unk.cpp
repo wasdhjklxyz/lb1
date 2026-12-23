@@ -3,7 +3,9 @@
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numusic/numusic_types.h"
+#include "../nu2api/numusic/sfx_id.h"
 #include "gameapi_types.h"
 #include <stdio.h>
 #include <string.h>
@@ -1518,8 +1520,10 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
   thinning = debris_thinning_level;
   if (forced_debris_thinning == 0) {
     thinning = NuFmin(effect->thinning, thinning);
+    fcount = (f32)count;
+  } else {
+    fcount = (f32)count;
   }
-  fcount = (f32)count;
   rate = NuFdiv(fcount, thinning);
   if (rate < 4.0f) {
     thinning = NuFmax(1.0f, NuFdiv(fcount, 4.0f));
@@ -1535,11 +1539,12 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
   if (effect->time_group == 4) {
     now = panelglobaltime;
     panel_time = 1;
+    end_time = now + duration;
   } else {
     now = globaltime;
     panel_time = 0;
+    end_time = now + duration;
   }
-  end_time = now + duration;
   emission_epoch = (f32)(i32)NuFdiv(now, emission_interval) * emission_interval;
   emission_time = emission_epoch + emission_interval;
   emission_count = 0;
@@ -1595,13 +1600,15 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
   key->cutoff_distance = distance;
   required_particles = particle_count + key->particle_count;
   if (effect->particle_type == 7) {
-    if (required_particles > key->allocated_chunk_count * 12) {
+    if ((particle_count + key->particle_count) >
+        key->allocated_chunk_count * 12) {
       if (key->allocated_chunk_count < 0) {
         key->allocated_chunk_count = 0;
       }
       required_chunks = (required_particles + 11) / 12;
       new_chunk_count = required_chunks - key->allocated_chunk_count;
-      if (freedebchkptrg + new_chunk_count >= debrischunksglass ||
+      if (freedebchkptrg + (required_chunks - key->allocated_chunk_count) >=
+              debrischunksglass ||
           required_chunks > 32) {
         DEB5_RETURN();
       }
@@ -1705,8 +1712,10 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
     generated = key->generator(key, effect, emission_time);
     if (effect->process_spheres != 0 && i == 1 && generated != NULL) {
       DebrisProcessSpheres(generated, emission_time, effect, key, 1);
+      emission_time = emission_interval + key->emission_epoch;
+    } else {
+      emission_time = emission_interval + key->emission_epoch;
     }
-    emission_time = emission_interval + key->emission_epoch;
   }
   FUN_0055bb40();
   if (key->controlled_chunk_count < key->allocated_chunk_count) {
@@ -2412,8 +2421,6 @@ void PlaySfxByIdAndSetVolumeAndPitch(i32 sfx_id, nuvec_s *position, f32 volume,
   PlaySfxByIdEx(sfx_id, position, volume, pitch);
 }
 
-i32 GetSfxId(const char *name);
-
 // from saga legoapi/audio/sfx.cpp
 // FUNCTION: LEGOBATMAN 0x005798a0
 void PlaySfx(char *name, struct nuvec_s *position) {
@@ -2618,12 +2625,7 @@ void CharPivot_Init(char *file, VARIPTR *buf) {
   }
 }
 
-struct nugscn_s;
-struct nuhspecial_s {
-  nugscn_s *scene;
-  void *special;
-  void *display_special;
-};
+#include "../nu2api/nu3d/nuhspecial.h"
 
 extern "C" i32 NuMtlSetCurrentRenderPlane(i32 render_plane);
 nugscn_s *NuGScnRead(variptr_u *buf, variptr_u buf_end, char *path);
@@ -3073,7 +3075,6 @@ static void Unk_PuzzleShuffle(Unk676780Obj *o, i32 count) {
 
 struct GAMECAMERA_s;
 struct GameObject_s;
-i32 NuAtan2D(f32 dx, f32 dy);
 unsigned __int64 PlayerItems_GetAllCarriedItemFlags(GameObject_s *obj);
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
 struct Unk0062bf50;
@@ -3157,11 +3158,16 @@ static void FUN_00676a00(char *obj, char *part) {
   if (left && right) {
     left = 0;
     right = 0;
+    up = ((SF_AT(pad, 0x10, u32) & g_unk0095f740) ||
+          (SF_AT(pad, 8, u32) & g_unk0095f740))
+             ? 1
+             : 0;
+  } else {
+    up = ((SF_AT(pad, 0x10, u32) & g_unk0095f740) ||
+          (SF_AT(pad, 8, u32) & g_unk0095f740))
+             ? 1
+             : 0;
   }
-  up = ((SF_AT(pad, 0x10, u32) & g_unk0095f740) ||
-        (SF_AT(pad, 8, u32) & g_unk0095f740))
-           ? 1
-           : 0;
   down = ((SF_AT(pad, 0x10, u32) & g_unk0095f744) ||
           (SF_AT(pad, 8, u32) & g_unk0095f744))
              ? 1

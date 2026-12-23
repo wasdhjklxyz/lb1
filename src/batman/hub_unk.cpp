@@ -31,11 +31,9 @@ static f32 NuFabs(f32 f);
 // FUNCTION: LEGOBATMAN 0x00492180
 static f32 NuFsign(f32 f);
 // FUNCTION: LEGOBATMAN 0x004921c0
-static i32 NuASin(f32 sin);
-// The original's NuASin returns i16; the shared header's copy returns i32, so
-// call it through the i16 signature.
+static i16 NuASin(f32 sin);
 // FUNCTION: LEGOBATMAN 0x00492350
-static i16 NuACos(f32 cos) { return 0x4000 - ((i16 (*)(f32))NuASin)(cos); }
+static i16 NuACos(f32 cos) { return 0x4000 - NuASin(cos); }
 // Keeps NuACos alive and static until its caller is known.
 i32 Unk_InlineUser_00492350(f32 a, f32 b) { return NuACos(a) + NuACos(b); }
 // FUNCTION: LEGOBATMAN 0x00492380
@@ -239,8 +237,7 @@ void Unk_00492d80_s::Set(f32 v) { value = v; }
 
 // FUNCTION: LEGOBATMAN 0x00492d90
 inline void Unk00492d90::SetFromSin(f32 s) {
-  // The original's NuASin returns i16 here; the header copy returns i32.
-  i16 a = 0x4000 - ((i16 (*)(f32))NuASin)(s);
+  i16 a = 0x4000 - NuASin(s);
   angle = (f32)a * 0.0054931640625;
   one = 1.0f;
 }
@@ -2264,7 +2261,6 @@ struct HubResetLight {
 struct CustomiserOwnerView;
 void FUN_00614650(CustomiserOwnerView *o);
 struct HUBEPISODEINFO *HubEpisodeInfo_Get();
-extern "C" int NuSPrintf(char *buf, char *fmt, ...);
 extern "C" i32 NuSpecialExistsFn(nuhspecial_s *sp);
 
 // GLOBAL: LEGOBATMAN 0x009c9710
@@ -5228,7 +5224,7 @@ void FUN_0049e860(i32 mode) {
     NuVec4Copy(&src.x, &out.x);
     NuVecNorm((nuvec_s *)&src, (nuvec_s *)&src);
     src.w = 1.0f;
-    i32 a = (i16)(0x4000 - ((i16 (*)(f32))NuASin)(src.x));
+    i32 a = (i16)(0x4000 - NuASin(src.x));
     i32 yaw = (src.z < 0.0f ? 1 : -1) * a + (i >= 2 ? 0 : 0x8000);
     slots[i].obj->u246 = yaw;
     slots[i].obj->facing_angle = yaw;
@@ -5917,7 +5913,7 @@ void Hub_Update(WORLDINFO_s *world) {
       HubLight *light = (HubLight *)g_unk009c9758;
       light->f30 = 20.0f;
       light->f34 = 40.0f;
-      ((Unk00492cb0 *)light)->SetPos(&origin->x);
+      ((Unk00492cb0 *)g_unk009c9758)->SetPos(&origin->x);
       light->colour = colour;
       ((Unk00492d00 *)light)->SetPos(&direction.x);
       if (g_unk0093f928 > 0.0f) {
@@ -6125,6 +6121,7 @@ void Hub_Update(WORLDINFO_s *world) {
   if (g_unk00a97d70 != 0.0f) {
     g_unk00acb6a8 = -1;
     g_unk00acb6ac = 0.0f;
+    active = -1;
   } else {
     i = 0;
     if (episodes != 0) {
@@ -6180,9 +6177,8 @@ void Hub_Update(WORLDINFO_s *world) {
       target = g_unk00acb6a8 != -1 && g_unk00acb6a8 == active ? 1.0f : 0.0f;
       g_unk00acb6ac = SeekLinearF(g_unk00acb6ac, target, FRAMETIME * 2.0f);
     }
+    active = -1;
   }
-
-  active = -1;
   if (areas != 0) {
     for (i = 0; i < g_unk00ad11c4; i++) {
       HubUpdateEpisode *entry =

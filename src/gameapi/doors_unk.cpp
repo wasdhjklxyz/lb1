@@ -369,18 +369,7 @@ extern PLAYERSTARTENTRY PlayerStart[8];
 
 void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 
-typedef struct LEVELDATA_s {
-  u8 pad00[0x40];
-  char name[0x24]; // 0x40
-  u32 flags;       // 0x64
-  u8 pad68[0xab - 0x68];
-  i8 area_index; // 0xab
-  u8 padac[0xd8 - 0xac];
-  i8 area_level_index; // 0xd8
-  u8 padd9[0x113 - 0xd9];
-  u8 max_doors; // 0x113
-  u8 pad114[0x150 - 0x114];
-} LEVELDATA;
+#include "../batman/leveldata_unk.h"
 
 // GLOBAL: LEGOBATMAN 0x00aca894
 extern LEVELDATA *LDataList;
@@ -662,7 +651,7 @@ void FUN_006158f0(WORLDINFO_s *world, DOOR_s *door, GameObject_s *object,
     if (object != NULL && door->level == world->level_idx &&
         (door->flags & 0x20) && door->spline->length >= 6) {
       nuvec_s *pts = door->spline->pts;
-      object->pos = pts[4];
+      object->pos = door->spline->pts[4];
       object->vel_z = object->vel_x = 0.0f;
       object->pos3dc = object->pos;
       AISysGetCharacterPathPos(WORLD->aisys, object, object->packet, 0xff, 1);

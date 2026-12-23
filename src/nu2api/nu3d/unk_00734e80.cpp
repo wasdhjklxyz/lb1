@@ -4,9 +4,11 @@
 #include "../nu2api_types.h"
 #include "../nucore/common.h"
 #include "../nucore/nufile.h"
+#include "../nucore/numem.h"
 #include "../nucore/nuthread.h"
 #include "../numath/nutrig_unk.h"
 #include "../numath/nuvec4.h"
+#include "../numath/nuvec4_state.h"
 #include "nu3d_types.h"
 #include "nucamera.h"
 #include <stdarg.h>
@@ -2390,7 +2392,6 @@ extern u32 g_unk00b109c0[4];
 extern f32 g_unk008510a4;
 void FUN_006e7280(void *dst, void *mtx);
 void PostShadowSelectHandlers(i32 mode);
-void FUN_00692d10(i32 a, void *b);
 extern "C" void PCDeviceSetRenderState(i32 state, u32 value);
 
 // Cursor-bump placement allocators (16-byte aligned), as in the callers.
@@ -2665,7 +2666,6 @@ struct HdrView;
 struct RelocHdr;
 i32 FUN_0070ae40(HdrView *h);
 void FUN_0070ae80(RelocHdr *h, i32 d);
-void NuMemCpy(void *destination, const void *source, u32 count);
 
 // FUNCTION: LEGOBATMAN 0x007376e0
 void *FUN_007376e0(void **data, VARIPTR *cursor) {
@@ -4088,7 +4088,7 @@ int ClipLight738e60::FUN_00736250(ClipV4 *a, ClipV4 *b) {
   } else if (refit) {
     char *it = (char *)this + 0x180 + best * 0x2d0;
     for (i32 k = 0; k < 16; k++) {
-      ((f32 *)it)[k] = ((f32 *)m100)[k];
+      ((f32 *)((char *)this + 0x180 + best * 0x2d0))[k] = ((f32 *)m100)[k];
     }
     for (i32 k = 0; k < 16; k++) {
       ((f32 *)(it + 0x40))[k] = ((f32 *)m140)[k];

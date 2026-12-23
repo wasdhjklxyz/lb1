@@ -5,7 +5,9 @@
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "../nu2api/numusic/sfx_id.h"
 #include "anim_unk.h"
 #include "gameapi_types.h"
 #include <string.h>
@@ -203,7 +205,6 @@ void NuFParDestroy(NUFPAR *parser);
 i32 NuFParGetLine(NUFPAR *parser);
 f32 NuFParGetFloat(NUFPAR *parser);
 i32 NuFParGetInt(NUFPAR *parser);
-i32 GetSfxId(const char *name);
 void Unk_0062ddc0(void);
 
 struct SPECIALMOVEFIXUP_s {
@@ -904,7 +905,6 @@ void Player_ClearContext(GameObject_s *object, i32 mode);
 void SetWeaponIn(GameObject_s *object);
 void ResetAnimPacket(void *packet, i32 animation);
 void Hint_SetComplete(i32 id);
-i32 NuAtan2D(f32 dx, f32 dy);
 
 struct SMBit0View {
   u32 bit0 : 1;
@@ -1481,7 +1481,10 @@ void FUN_00630910(char *obj, u32 mask, i32 a3, i32 a4, f32 dt) {
                                           8))[*(i16 *)(obj + 0x9d0)];
         if (anim != 0) {
           *(u32 *)(obj + 0x9e4) |= 0x40;
-          *(u8 *)(obj + 0x1327) = *((u8 *)anim + 0xa);
+          *(u8 *)(obj + 0x1327) =
+              *((u8 *)(((void **)*(char **)(*(char **)(obj + 0x50) +
+                                            8))[*(i16 *)(obj + 0x9d0)]) +
+                0xa);
           *(u32 *)(obj + 0x1310) |= 0x800;
         }
       }

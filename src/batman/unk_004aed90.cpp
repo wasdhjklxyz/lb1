@@ -464,7 +464,8 @@ void FUN_006391b0(Unk639100Sys *sys);
 void FUN_006374f0(i32 a, i32 b);
 void Unk_005f3630(Unk5f3630Set *set);
 void FUN_005e3410(Unk5e30f0World *w);
-void FUN_00602830(World004afd60 *world);
+struct GRVWorld;
+void Grabber_Update(GRVWorld *world);
 void FUN_006595f0(TRAFFICANIMSYS_s *system);
 void FUN_00658990(BDSYS_s *sys);
 void GizmoSysEarlyUpdate(GIZMOSYS_s *gizmo_sys, void *world, f32 delta_time);
@@ -793,7 +794,7 @@ static __declspec(noinline) void NuMainUpdateFrame(World004afd60 *world,
     FUN_006374f0(-1, -1);
     Unk_005f3630((Unk5f3630Set *)g_unk00960894->f53a0);
     FUN_005e3410((Unk5e30f0World *)world);
-    FUN_00602830(world);
+    Grabber_Update((GRVWorld *)world);
     FUN_006595f0(world->trafficanim_sys);
     FUN_00658990((BDSYS_s *)world->f52f4);
     GizmoSysEarlyUpdate(world->gizmo_sys, world, FRAMETIME);
@@ -1316,7 +1317,7 @@ void CheckResetBits();
 void RestoreGameCut(void);
 void NuVideoRollingFrameRateReset(void);
 void CutScenes_BGLoadManager();
-i32 _NuProcessSystemEvents(void);
+i32 NuProcessSystemEvents(void);
 extern "C" void NuIsRenderingPossible();
 int NuVideoGetSwapMode(void);
 void NuTimeBarSlotReset(i32 set, i32 slot);
@@ -1637,7 +1638,7 @@ i32 Batte_main(i32 argc, char **argv) {
               (g_unk00ab39dc != -1 && (reset_load != 0 || g_unk00ab39d0 != 0) &&
                g_unk009c5a10 == 0) ||
               (g_unk00963c54 != -1 && g_unk009c5a10 == 0)) &&
-             (CutScenes_BGLoadManager(), _NuProcessSystemEvents() != 0)) {
+             (CutScenes_BGLoadManager(), NuProcessSystemEvents() != 0)) {
         NuIsRenderingPossible();
         NuVideoGetSwapMode();
         NuTimeBarSlotReset(0, 0xf);
