@@ -856,8 +856,30 @@ struct Unk00492cb0 {
 };
 extern f32 g_unk00851400;
 extern "C" void FUN_005093e0(PART_s *part);
-extern "C" void FUN_00509620(PART_s *part);
+static void FUN_00509620(PART_s *part);
 extern "C" i32 FUN_005f7d00(PART_s *part);
+
+void FUN_004fa2b0(u8 *obj, i32 arg);
+void PlayerTakeHit(GameObject_s *obj, GameObject_s *att);
+void SetFlicker(GameObject_s *object, float duration);
+// GLOBAL: LEGOBATMAN 0x008510bc
+extern f32 g_unk008510bc;
+
+// FUNCTION: LEGOBATMAN 0x00509620
+static void FUN_00509620(PART_s *part) {
+  if (part->force_player_mask == 0) {
+    FUN_004fa2b0((u8 *)part, 0);
+    if (g_unk009cec98 == 2) {
+      PlayerTakeHit(g_unk009cec9c, 0);
+      SetFlicker(g_unk009cec9c, g_unk008510bc);
+      if (g_unk009cec9c->current_hp != 0) {
+        g_unk009cec9c->current_hp--;
+      }
+    }
+  } else if (g_unk_009cecf4 != NULL) {
+    *((u8 *)g_unk_009cecf4 + 4) = 0;
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x005096b0
 void FUN_005096b0(i32 a, GameObject_s *obj, nuvec_s *pos) {
@@ -1297,6 +1319,21 @@ void EvilSlums_A_Reset(WORLDINFO_s *) {
 // FUNCTION: LEGOBATMAN 0x00510300
 void Unk_00510300(void) {}
 
+// GLOBAL: LEGOBATMAN 0x00851128
+extern f32 g_unk00851128;
+extern "C" void Text3D(char *text, f32 x, f32 y, f32 z, f32 x_scale,
+                       f32 y_scale, f32 z_scale, u32 alignment, u8 red,
+                       u8 green, u8 blue);
+
+// FUNCTION: LEGOBATMAN 0x00510310
+void FUN_00510310(void) {
+  if (g_unk009cef58 != NULL && g_unk009cef58->f28 > 0.0f &&
+      g_unk009cef5c != NULL && ((View_00510220 *)g_unk009cef5c)->f28 == 0.0f) {
+    Text3D((char *)g_unk009cef4c, 0.0f, g_unk00851128, 0.0f, g_unk008510a4,
+           g_unk008510a4, g_unk008510a4, 0, 255, 255, 255);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x005103a0
 void FUN_005103a0(void) {
   g_unk009cefb8 = 0;
@@ -1717,7 +1754,7 @@ struct Unk508b40Part {
 extern nuhspecial_s g_unk009cea98;
 extern f32 g_unk0085e648;
 extern nuvec_s v000;
-extern "C" void g_unk00508a10(PART_s *part);
+static void FUN_00508a10(PART_s *part);
 extern "C" void g_unk005f7cc0(PART_s *part);
 extern "C" void g_unk005f8a00(PART_s *part);
 void Jump_CalcLaunchVel(f32 *out, f32 *p, f32 *q, f32 *r, f32 spd, f32 grav);
@@ -1761,6 +1798,42 @@ void Zoo_D_Reset(WORLDINFO_s *world) {
   g_unk009ceabc = 0;
 }
 
+struct Unk00508a10Part {
+  u8 pad0[0x228];
+  f32 f228;
+  f32 f22c;
+  f32 f230;
+};
+struct Unk00508a10Blowup {
+  u8 pad0[0x54];
+  nuvec_s pos; // 0x54
+};
+// GLOBAL: LEGOBATMAN 0x008510a8
+extern const f64 g_unk008510a8;
+void KillPart(void *part, i32 reason);
+
+// FUNCTION: LEGOBATMAN 0x00508a10
+static void FUN_00508a10(PART_s *part) {
+  Unk00508a10Part *view = (Unk00508a10Part *)part;
+  f32 t = part->reflection_height - FRAMETIME;
+  part->reflection_height = t;
+  if (t <= 0.0f) {
+    part->reflection_height = part->f100 * g_unk008510a8;
+    if (view->f228 == 0.0f) {
+      view->f228 = 1.0f;
+      *(nuhspecial_s *)&part->special = g_unk009ceaa4;
+    } else {
+      view->f228 = 0.0f;
+      *(nuhspecial_s *)&part->special = g_unk009cea98;
+    }
+  }
+  if (view->f230 == 1.0f && g_unk009cea94 != 0 &&
+      part->pos.x < ((Unk00508a10Blowup *)g_unk009cea94)->pos.y) {
+    KillPart(part, 0);
+    GizmoBlowupBlowup(g_unk009cea94, 1, 0, 1, 0, 1);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00508b40
 void FUN_00508b40(i32 mode, GameObject_s *obj, nuvec_s *pos) {
   if (obj != 0 && pos != 0 && NuSpecialExistsFn(&g_unk009cea98) != 0) {
@@ -1791,7 +1864,7 @@ void FUN_00508b40(i32 mode, GameObject_s *obj, nuvec_s *pos) {
     part.padc[1] = 0;
     part.start_radius = part.start_radius * g_unk008513c0;
     part.flicker = 1;
-    part.pad48[1] = (u32)g_unk00508a10;
+    part.pad48[1] = (u32)FUN_00508a10;
     part.pad50 = (u32)g_unk005f7cc0;
     part.flags = 0x10000390;
     if (mode != 1)
@@ -4917,7 +4990,7 @@ tail:
 }
 
 // FUNCTION: LEGOBATMAN 0x0060cea0
-void GameDrawMenuEntry(MENU_s *menu, char *text) {
+__declspec(noinline) void GameDrawMenuEntry(MENU_s *menu, char *text) {
   if (Paused != 0) {
     dme_align = PauseMenus_Align;
     menu->draw_x = PauseMenus_X;
@@ -6161,6 +6234,43 @@ void FUN_0060f2c0(Unk0060f2c0Menu *menu) {
     }
   } else if (menu->i68 != 0) {
     BackupMenu();
+  }
+}
+
+struct Unk0060f330Menu {
+  u8 pad0[0xa];
+  i16 s0a; // 0x0a
+  u8 padc[2];
+  i16 s0e; // 0x0e
+  u8 pad10[2];
+  i16 s12; // 0x12
+  u8 pad14[0x90 - 0x14];
+  f32 f90; // 0x90
+  f32 draw_x;
+  f32 f98; // 0x98
+  u8 pad9c[0xa4 - 0x9c];
+  f32 fa4; // 0xa4
+};
+// GLOBAL: LEGOBATMAN 0x009630d0
+extern f32 g_unk009630d0;
+// GLOBAL: LEGOBATMAN 0x0099e3cc
+extern f32 g_unk0099e3cc;
+// GLOBAL: LEGOBATMAN 0x0099e3e0
+extern f32 dme_sy;
+
+// FUNCTION: LEGOBATMAN 0x0060f330
+void FUN_0060f330(Unk0060f330Menu *menu) {
+  char buf[0x100];
+  menu->f90 = g_unk009630d0;
+  menu->fa4 =
+      (f32)(menu->s12 - menu->s0e) * g_unk0099e3cc * menu->f90 * g_unk00851018;
+  menu->f98 = (f32)(-menu->s0a) * g_unk0099e3cc * menu->f90;
+  for (i32 i = 0; i < LEVELCOUNT; i++) {
+    if (*(i8 *)((u8 *)&LDataList[i] + 0xab) == -1) {
+      dme_sy = menu->f90;
+      NuStrCpy(buf, LDataList[i].name);
+      GameDrawMenuEntry((MENU_s *)menu, buf);
+    }
   }
 }
 
