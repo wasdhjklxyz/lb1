@@ -570,7 +570,9 @@ the diff shows. Right: what the source was. All seen on the address given.
 - [confirmed] **Two struct copies in a row come out interleaved**: both through one reused source
   pointer, `src = &a; p[0] = *src; src = &b; p[1] = *src;` (0x004c3ab0).
 - [confirmed] **Repeated `cmp bl,N` tests where ours jump-threads them**: read the field each time, no
-  local that caches it (0x005d0dd0). **Every slot 4 low**: a float whose address is taken moves from
+  local that caches it (0x005d0dd0). A one-bit flag tested twice (`shr dl,2; and edx,1;
+  je`, then `test dx,dx`) is a `u16 x : 1` member read at both tests; a local or a mask threads
+  (0x005abf70). **Every slot 4 low**: a float whose address is taken moves from
   its block to function scope (0x005d0dd0).
 - [confirmed] **A second call to the failure helper at every inlined allocation**: two `else` arms,
   one per failed test, instead of one `&&` (0x006b5000, 0x006a6350).
@@ -666,3 +668,17 @@ the diff shows. Right: what the source was. All seen on the address given.
 - [confirmed] **One `fld`/`fmul` pair in a long body whose loops share a counter** (2026-12-23): give
   several loops their own `for (i32 i = 0; ...)` counter at once, also loops after the spot. One loop
   alone did not help; the last three together turned the pair (rtlCalcLights 0x0058c560).
+- [confirmed] **A stub ported from saga-pc that stays far off: look for a block the twin does not have** (2026-12-23).
+  Follow the parameter block's stores in the original; the fields nobody writes in our source are the
+  missing code. That took 0x00586870 from 45 to 75 %, and then:
+  - values kept over a call only for the last of three axes: write the three as whole expressions and
+    single assignments, no shared `range` local and no loop.
+  - a global float loaded again where ours keeps it on the x87 stack: `extern`, not `static`.
+- [confirmed] **Our frame is a few vectors too small and all else agrees**: a local array has unused elements.
+  Take its size from the twin, `NUVEC axis[8]` with three used (0x007258f0, 76 % to exact).
+- [confirmed] **Two stack slots of equal reference count swapped**: a local for a global
+  that an earlier statement reads twice (`const i32 area = current_area;`) swapped them back,
+  far from the two variables (0x494f30).
+- [confirmed] **A flag set next to a struct copy**: `saved = 1; block = *source;` and the
+  reverse order give the same instructions there but other registers in the whole function
+  (0x5c2250, 22 spots to exact).

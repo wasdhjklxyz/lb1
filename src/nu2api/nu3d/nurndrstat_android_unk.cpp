@@ -2292,6 +2292,7 @@ extern i32 NuPrimCurrentPrimitiveType;
 extern f32 NuPrimXScale, NuPrimYScale, NuPrimXBias, NuPrimYBias;
 
 extern i32 g_unk029dcd38;
+extern i32 *g_unk029dcd3c;
 extern i32 g_unk029dcd54;
 
 // FUNCTION: LEGOBATMAN 0x006ee6e0
@@ -2628,6 +2629,20 @@ void Unk_006ef1e0(void) {
     NudxFw_D3DEndCriticalSection();
     g_unk029d1040 = 0;
   }
+}
+
+// FUNCTION: LEGOBATMAN 0x006ef210
+void NuPrimFlushCount(void) {
+  *g_unk029dcd3c = g_unk029dcd38;
+  g_unk029dcd54 += g_unk029dcd38;
+  g_unk029dcd38 = 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x006ef240
+void NuPrimFlushCount2(void) {
+  *g_unk029dcd3c = g_unk029dcd38;
+  g_unk029dcd54 += g_unk029dcd38;
+  g_unk029dcd38 = 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x006ef270

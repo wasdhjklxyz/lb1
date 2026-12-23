@@ -309,8 +309,15 @@ struct AIPACKET {
   f32 turn_x;        // 0x214
   f32 turn_z;        // 0x218
   i32 route_count;   // 0x21c
-  i32 route_first;   // 0x220
-  i32 route_second;  // 0x224
+  union {
+    struct {
+      i32 route_first;  // 0x220
+      i32 route_second; // 0x224
+    };
+    i32 route_nodes[15]; // 0x220
+  };
+  i32 route_links[15]; // 0x25c
+  i32 reset_route;     // 0x298
 };
 
 // GLOBAL: LEGOBATMAN 0x00ad691c
@@ -1021,6 +1028,11 @@ void Unk_HookUser_006a10a0(void *p) {
 #define BEND (nodes[g->ents[cur->idx].ptrs[k]->b[sel]])
 #define BEEO (g->ents[g->ents[cur->idx].ptrs[k]->b[sel]])
 
+static __inline f32 BE0Cost(nuvec_s *a, nuvec_s *b, BE0Req *x) {
+  nuvec_s d;
+  return NuVecDist(a, b, &d) + x->f24;
+}
+
 // STUB: LEGOBATMAN 0x006acbe0
 __int64 FUN_006acbe0(Unk6ad660Dst *dst, Unk6ad900Buf *buf) {
   BE0Pair *p0 = (BE0Pair *)dst->p0;
@@ -1033,9 +1045,7 @@ __int64 FUN_006acbe0(Unk6ad660Dst *dst, Unk6ad900Buf *buf) {
   BE0Node *cur;
   BE0Node *h;
   BE0Node *n;
-  BE0Ent *ent;
   nuvec_s t1;
-  nuvec_s t2;
   f32 d;
   f32 corner;
   u32 e;
@@ -1052,8 +1062,7 @@ __int64 FUN_006acbe0(Unk6ad660Dst *dst, Unk6ad900Buf *buf) {
     BE0List *list;
     nodes[q->b[i]].g =
         NuVecDist((nuvec_s *)&dst->v8, &g->ents[q->b[i]].pos, &t1);
-    nodes[q->b[i]].h =
-        NuVecDist((nuvec_s *)&dst->v14, &g->ents[q->b[i]].pos, &t2) + x->f24;
+    nodes[q->b[i]].h = BE0Cost((nuvec_s *)&dst->v14, &g->ents[q->b[i]].pos, x);
     nodes[q->b[i]].prev = 0;
     nodes[q->b[i]].f14 = (nodes[q->b[i]].f14 & 0xfffffffd) | 1;
     nodes[q->b[i]].idx = q->b[i];
@@ -1085,23 +1094,24 @@ __int64 FUN_006acbe0(Unk6ad660Dst *dst, Unk6ad900Buf *buf) {
   if (cur == 0) {
     return *(__int64 *)&l1;
   }
-  if (&g->ents[cur->idx] != &g->ents[x->b[0]]) {
-    while (&g->ents[cur->idx] != &g->ents[x->b[1]]) {
-      ent = &g->ents[cur->idx];
-      for (k = 0; k < ent->count; k++) {
-        sel = &g->ents[ent->ptrs[k]->b[0]] == &g->ents[cur->idx];
-        m = (ent->ptrs[k]->m[1] | ent->ptrs[k]->m[0]) & 0xdfffffff;
+  {
+    while (&g->ents[cur->idx] != &g->ents[x->b[0]] &&
+           &g->ents[cur->idx] != &g->ents[x->b[1]]) {
+      for (k = 0; k < g->ents[cur->idx].count; k++) {
+        sel = &g->ents[g->ents[cur->idx].ptrs[k]->b[0]] == &g->ents[cur->idx];
+        m = (g->ents[cur->idx].ptrs[k]->m[1] |
+             g->ents[cur->idx].ptrs[k]->m[0]) &
+            0xdfffffff;
         if (m != 0 && (dst->i24 & m) == 0 &&
-            (dst->w20 & ent->ptrs[k]->w14) == 0) {
-          ent = &g->ents[cur->idx];
+            (dst->w20 & g->ents[cur->idx].ptrs[k]->w14) == 0) {
           continue;
         }
         if ((BEND.f14 & 3) == 0) {
-          BEND.h = NuVecDist((nuvec_s *)&dst->v14, &BEEO.pos, &t1) + x->f24;
+          BEND.h = BE0Cost((nuvec_s *)&dst->v14, &BEEO.pos, x);
           BEND.prev = cur;
-          BEND.g = NuVecDist(&BEEO.pos, &g->ents[cur->idx].pos, &t2) + cur->g;
+          BEND.g = NuVecDist(&BEEO.pos, &g->ents[cur->idx].pos, &t1) + cur->g;
           corner = FUN_006ac960((BPSrc *)&BEND, (BPCtx *)g);
-          if (BEND.g > corner) {
+          if (corner < BEND.g) {
             BEND.g += corner;
           } else {
             Unk_006a10b0();
@@ -1117,17 +1127,15 @@ __int64 FUN_006acbe0(Unk6ad660Dst *dst, Unk6ad900Buf *buf) {
           if (h == 0) {
             NuListInsert(BE0L(l1), BE0N(&BEND));
           } else {
-            for (;;) {
-              if (BEND.h + BEND.g < h->h + h->g) {
+            while (h != 0) {
+              if (h->h + h->g > BEND.h + BEND.g) {
                 NuListInsertBefore(BE0L(l1), BE0N(h), BE0N(&BEND));
                 break;
               }
               h = (BE0Node *)NuListGetNext(BE0L(l1), BE0N(h));
-              if (h == 0) {
-                NuListAppend(BE0L(l1), BE0N(&BEND));
-                break;
-              }
             }
+            if (h == 0)
+              NuListAppend(BE0L(l1), BE0N(&BEND));
           }
         } else {
           if (BEND.g > 100000000.0f) {
@@ -1138,18 +1146,18 @@ __int64 FUN_006acbe0(Unk6ad660Dst *dst, Unk6ad900Buf *buf) {
             Unk_006a10b0();
             return *(__int64 *)&l1;
           }
-          d = NuVecDist(&BEEO.pos, &ent->pos, &t1) + cur->g;
+          d = NuVecDist(&BEEO.pos, &g->ents[cur->idx].pos, &t1) + cur->g;
           corner = FUN_006ac960((BPSrc *)&BEND, (BPCtx *)g);
-          if (d > corner) {
+          if (corner < d) {
             BEND.g += corner;
           } else {
             Unk_006a10b0();
           }
-          if (BEND.h + BEND.g >
-              NuVecDist(&BEEO.pos, (nuvec_s *)&dst->v14, &t2) + x->f24 + d) {
+          d += BE0Cost(&BEEO.pos, (nuvec_s *)&dst->v14, x);
+          if (d < BEND.h + BEND.g) {
             BEND.g = NuVecDist(&BEEO.pos, &g->ents[cur->idx].pos, &t1) + cur->g;
             corner = FUN_006ac960((BPSrc *)&BEND, (BPCtx *)g);
-            if (BEND.g > corner) {
+            if (corner < BEND.g) {
               BEND.g += corner;
             } else {
               Unk_006a10b0();
@@ -1160,21 +1168,18 @@ __int64 FUN_006acbe0(Unk6ad660Dst *dst, Unk6ad900Buf *buf) {
             if (h == 0) {
               NuListInsert(BE0L(l1), BE0N(&BEND));
             } else {
-              for (;;) {
-                if (BEND.h + BEND.g < h->h + h->g) {
+              while (h != 0) {
+                if (h->h + h->g > BEND.h + BEND.g) {
                   NuListInsertBefore(BE0L(l1), BE0N(h), BE0N(&BEND));
                   break;
                 }
                 h = (BE0Node *)NuListGetNext(BE0L(l1), BE0N(h));
-                if (h == 0) {
-                  NuListAppend(BE0L(l1), BE0N(&BEND));
-                  break;
-                }
               }
+              if (h == 0)
+                NuListAppend(BE0L(l1), BE0N(&BEND));
             }
           }
         }
-        ent = &g->ents[cur->idx];
       }
       cur = BE0HEAD(l1);
       if (cur == 0) {
@@ -1182,9 +1187,6 @@ __int64 FUN_006acbe0(Unk6ad660Dst *dst, Unk6ad900Buf *buf) {
       }
       NuListRemove(BE0L(l1), BE0N(cur));
       NuListInsert(BE0L(l2), BE0N(cur));
-      if (&g->ents[cur->idx] == &g->ents[x->b[0]]) {
-        break;
-      }
     }
   }
   return *(__int64 *)&l2;
@@ -1356,7 +1358,8 @@ struct Unk6adc10Obj {
 extern i32 g_ad4364;
 
 // STUB: LEGOBATMAN 0x006ad960
-void FUN_006ad960(void *unused, AIPACKET *packet, APIOBJECT *object) {
+void FUN_006ad960(void *unused, AIPACKET *packet, APIOBJECT *object,
+                  i32 checks) {
   AIPATH *path = packet->path_info.path;
   AIPATHNODE *nodes = path->nodes;
   AIPATHCNX *connection = packet->fallback_path_info.connection;
@@ -1474,7 +1477,8 @@ unsigned long __stdcall FUN_006adda0(void *param) {
 }
 
 // STUB: LEGOBATMAN 0x006addf0
-void FUN_006addf0(Unk6addf0Obj *unused, Unk6addf0Obj *self, nuvec_s *p) {
+void FUN_006addf0(Unk6addf0Obj *unused, Unk6addf0Obj *self, nuvec_s *p,
+                  i32 checks) {
   nuvec_s *pos = (nuvec_s *)((char *)p + 0x5c);
   Unk6addf0Sel *sel = self->sel;
   Unk6addf0Set *set = self->set;
@@ -8452,14 +8456,159 @@ void AIFormationFollow(AIPACKET_s *packet) {
   }
 }
 
-// STUB: LEGOBATMAN 0x006b7360
-// partial body: only the region around the call to 0x6ac700 (in-TU caller that
-// makes its `this` argument travel in eax); the rest is not ported.
-__declspec(noinline) void FUN_006b7360(AISYS *system, AIPACKET *packet,
-                                       APIOBJECT *object, i32 checks) {
+// FUNCTION: LEGOBATMAN 0x006b7360
+void FUN_006b7360(AISYS *system, AIPACKET *packet, APIOBJECT *object,
+                  i32 checks) {
+#define AI_MOVE_CALLBACK ((i32 (*)(AIPACKET *, APIOBJECT *, i32))g_unk00ad6954)
+  AIPATH *path = packet->path_info.path;
+  AIPATHCNX *connection = packet->path_info.connection;
+  AIPATHCNX *target;
+  nuvec_s delta;
+  i32 i;
+  i32 direction;
   if (FUN_006ac700((Unk6ac700 *)packet) < 0) {
+    packet->movement_destination = packet->owner->position;
+    packet->movement_stopping_distance = 0.0f;
     return;
   }
+  target = packet->fallback_path_info.connection;
+  if (g_unk00ad6954 != 0) {
+    if (connection != target) {
+      packet->flags |= 0x20000000;
+    }
+    if (AI_MOVE_CALLBACK(packet, object, checks) != 0) {
+      packet->flags |= 0x40080000;
+      return;
+    }
+  }
+  if (WithinConnection(system, &packet->terrain_origin, packet->path_info.path,
+                       packet->fallback_path_info.connection, checks,
+                       packet->path_info.connection, packet->current_route,
+                       object->object_id, NULL, object->collision_radius,
+                       0) != 0) {
+    if (packet->fallback_path_info.connection->node_indices[0] !=
+            packet->path_info.connection->node_indices[0] &&
+        packet->fallback_path_info.connection->node_indices[0] !=
+            packet->path_info.connection->node_indices[1]) {
+      direction = 1;
+    } else {
+      direction = 0;
+    }
+    AISysCharacterSetPathCnx(packet, &object->position,
+                             packet->fallback_path_info.connection, direction);
+  } else if (connection == target) {
+    AISysGetCharacterPathPos(system, object, packet, 0xff, 1);
+  }
+  if (packet->reset_route != 0) {
+    packet->route_count = 0;
+  }
+  if (packet->route_count > 0) {
+    if (packet->path_info.connection->node_indices[0] !=
+            packet->route_nodes[0] &&
+        packet->path_info.connection->node_indices[1] !=
+            packet->route_nodes[0]) {
+      packet->route_count = 0;
+      FUN_006b7360(system, packet, object, checks);
+      return;
+    }
+    for (i = packet->route_count - 1; i > -1; i--) {
+      if (packet->route_nodes[i] == target->node_indices[0] ||
+          packet->route_nodes[i] == target->node_indices[1]) {
+        break;
+      }
+    }
+    if (i < 0) {
+      packet->route_count = 0;
+      FUN_006b7360(system, packet, object, checks);
+      return;
+    }
+    i++;
+    if (i != packet->route_count) {
+      packet->route_count = i;
+    }
+    if (NuVecDist(
+            &object->position,
+            &path->nodes[packet->route_nodes[packet->route_count - 1]].position,
+            NULL) <
+        path->nodes[packet->route_nodes[packet->route_count - 1]].radius +
+            0.5) {
+      target->last_search_checksum = 0;
+      f32 nearest = FLT_MAX;
+      if (CharacterTestPathCnx(packet, system, object, target,
+                               packet->path_info.direction, &nearest) != 0) {
+        packet->path_info.connection = target;
+        packet->route_count = 0;
+        if (g_unk00ad6954 != 0) {
+          if (connection != target) {
+            packet->flags |= 0x20000000;
+          }
+          if (AI_MOVE_CALLBACK(packet, object, checks) != 0) {
+            packet->flags |= 0x40080000;
+            return;
+          }
+        }
+        if (packet->path_info.connection != NULL) {
+          if (g_ad4544 == 0) {
+            FUN_006ad960(system, packet, object, checks);
+          } else {
+            FUN_006addf0((Unk6addf0Obj *)system, (Unk6addf0Obj *)packet,
+                         (nuvec_s *)object, checks);
+          }
+          return;
+        }
+        packet->movement_destination = packet->owner->position;
+        packet->movement_stopping_distance = packet->fallback_stopping_distance;
+        return;
+      }
+    }
+    if (path->nodes[packet->route_nodes[0]].radius + 0.5 >
+        NuVecDist(&path->nodes[packet->route_nodes[0]].position,
+                  &packet->terrain_origin, &delta)) {
+      if (packet->route_links[0] >=
+          path->nodes[packet->route_nodes[0]].connection_count) {
+        FUN_006ad960(system, packet, object, checks);
+        return;
+      }
+      f32 nearest = FLT_MAX;
+      path->nodes[packet->route_nodes[0]]
+          .connections[packet->route_links[0]]
+          ->last_search_checksum = 0;
+      if (CharacterTestPathCnx(packet, system, object,
+                               path->nodes[packet->route_nodes[0]]
+                                   .connections[packet->route_links[0]],
+                               packet->path_info.direction, &nearest) != 0) {
+        packet->path_info.connection = path->nodes[packet->route_nodes[0]]
+                                           .connections[packet->route_links[0]];
+        packet->route_count--;
+        for (i = 0; i < packet->route_count; i++) {
+          packet->route_nodes[i] = packet->route_nodes[i + 1];
+          packet->route_links[i] = packet->route_links[i + 1];
+        }
+        FUN_006ad700(packet, object, -1, 1);
+        packet->movement_stopping_distance = 0.0f;
+        if (g_unk00ad6954 != 0) {
+          if (connection != target) {
+            packet->flags |= 0x20000000;
+          }
+          if (AI_MOVE_CALLBACK(packet, object, checks) != 0) {
+            packet->flags |= 0x40080000;
+            return;
+          }
+        }
+        return;
+      }
+    }
+    FUN_006ad700(packet, object, -1, 0);
+    packet->movement_stopping_distance = 0.0f;
+    return;
+  }
+  if (g_ad4544 == 0) {
+    FUN_006ad960(system, packet, object, checks);
+  } else {
+    FUN_006addf0((Unk6addf0Obj *)system, (Unk6addf0Obj *)packet,
+                 (nuvec_s *)object, checks);
+  }
+#undef AI_MOVE_CALLBACK
 }
 
 struct AIRoutePacketView;

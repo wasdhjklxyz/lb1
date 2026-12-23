@@ -344,14 +344,29 @@ void TightRopes_EarlyUpdate(void *world_ptr, void *unused, f32 dt) {
 void TightRopes_LateUpdate(void *world, void *unused, f32 dt);
 void TightRopes_Draw(void *world, void *unused, f32 dt);
 
+struct Unk64a130Char {
+  char pad0[0x13c];
+  u32 flags13c; // 0x13c
+};
+struct Unk64a130CharData {
+  char pad0[0x24];
+  Unk64a130Char *character; // 0x24
+};
 struct Unk64a070Obj {
-  char pad0[0x1fc];
+  char pad0[0x54];
+  Unk64a130CharData *cdata; // 0x54
+  char pad58[0x190 - 0x58];
+  nuvec_s upper_position; // 0x190
+  nuvec_s lower_position; // 0x19c
+  char pad1a8[0x1fc - 0x1a8];
   u32 f1fc;
   char pad1[0x257 - 0x200];
   u8 b257;
   char pad2[0x9bc - 0x258];
-  void *techno;
-  char pad3[0x9db - 0x9c0];
+  TIGHTROPE *rope; // 0x9bc
+  char pad3[0x9d0 - 0x9c0];
+  i16 s9d0; // 0x9d0
+  char pad9d2[0x9db - 0x9d2];
   char b9db;
   char pad4[0x1648 - 0x9dc];
 };
@@ -377,7 +392,7 @@ void TightRopes_LateUpdate(Unk64a070World *w) {
             o->b9db != -1 &&
             (o->b9db == g_unk009604ec || o->b9db == g_unk009604f0 ||
              o->b9db == g_unk009604f4) &&
-            o->techno == rope) {
+            o->rope == rope) {
           rope->users += 1;
         }
       }
@@ -404,8 +419,6 @@ struct Unk64a130World {
   i32 count;
 };
 void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-// GLOBAL: LEGOBATMAN 0x008510a8
-extern const f64 g_unk008510a8;
 // GLOBAL: LEGOBATMAN 0x00966a78
 extern u16 *g_unk00966a78;
 // GLOBAL: LEGOBATMAN 0x00966a7c
@@ -416,10 +429,6 @@ extern i32 g_unk0096661c;
 extern nuvec_s g_unk00969604;
 // GLOBAL: LEGOBATMAN 0x009696f0
 extern numtx_s numtx_identity;
-// GLOBAL: LEGOBATMAN 0x008510a4
-extern const f32 g_unk008510a4;
-// GLOBAL: LEGOBATMAN 0x008514d0
-extern const f32 g_unk008514d0;
 // GLOBAL: LEGOBATMAN 0x00961a88
 extern i16 g_unk00961a88;
 // GLOBAL: LEGOBATMAN 0x009618d0
@@ -439,27 +448,33 @@ void NuRndrTriStrip3dClip(void *vertices, i32 count, void *matrix,
 
 // STUB: LEGOBATMAN 0x0064a130
 void TightRopes_Draw(Unk64a130World *world) {
-  Unk64a130Vtx init[66];
-  Unk64a130Vtx vtx[66];
+  struct {
+    Unk64a130Vtx strip[132];
+    Unk64a130Vtx line[66];
+  } v;
+
   nuvec_s *pos[64];
   f32 dist[64];
   Unk64a130Mtx mtx;
-  Unk64a130Mtx cam;
+
   nuvec_s d, h;
+  i32 k;
+  i32 idx;
   TIGHTROPE *rope = world->ropes;
   if (rope == NULL)
     return;
-  for (i32 i = 0; i < 66; i++)
-    init[i].col = 0xffffffff;
+  for (idx = 0; idx < 66; idx++)
+    v.line[idx].col = 0xffffffff;
   for (i32 i = 0; i < world->count; i++, rope++) {
-    for (i32 e = 0; e < 2; e++) {
-      if (rope->visible || (rope->b56 != 0 && e < 1)) {
-        i32 id = (i16)g_unk00966a78[(&rope->b54)[e] != 0];
+    for (k = 0; k < 2; k++) {
+      if (rope->visible || (rope->b56 != 0 && k < 1)) {
+        i32 id =
+            (i16)((&rope->b54)[k] != 0 ? g_unk00966a78[1] : g_unk00966a78[0]);
         if (id != -1) {
           if (*((char *)g_unk00960894->lev_objs + id * 16 + 0xe) != 0) {
-            NuMtxSetRotationX((numtx_s *)&mtx, (&rope->s4c)[e]);
-            NuMtxRotateY((numtx_s *)&mtx, (&rope->s50)[e]);
-            NuMtxTranslate((numtx_s *)&mtx, &(&rope->position)[e]);
+            NuMtxSetRotationX((numtx_s *)&mtx, (&rope->s4c)[k]);
+            NuMtxRotateY((numtx_s *)&mtx, (&rope->s50)[k]);
+            NuMtxTranslate((numtx_s *)&mtx, &(&rope->position)[k]);
             NuSpecialDrawAt(
                 (nuhspecial_s *)((char *)g_unk00960894->lev_objs + id * 16),
                 (numtx_s *)&mtx);
@@ -471,117 +486,112 @@ void TightRopes_Draw(Unk64a130World *world) {
       continue;
     i32 n = 0;
     if (g_unk009604ec != -1) {
-      char *o = (char *)g_unk00ab364c;
-      for (i32 j = 0; j < HIGHGAMEOBJECT; j++, o += 0x1648) {
-        u32 fl = *(u32 *)(o + 0x1fc);
-        if (!(fl & 1) || !(fl & 0x1000))
-          continue;
-        i32 who = *(i8 *)(o + 0x9db);
-        if (who != g_unk009604ec &&
-            !(g_unk009604f0 != -1 && who == g_unk009604f0) &&
-            !(g_unk009604f4 != -1 && who == g_unk009604f4))
-          continue;
-        if (g_unk00961a88 != -1 && *(i16 *)(o + 0x9d0) == g_unk00961a88)
-          continue;
-        if (LEGOACT_FALL != -1 && *(i16 *)(o + 0x9d0) == LEGOACT_FALL)
-          continue;
-        if (*(TIGHTROPE **)(o + 0x9bc) != rope)
-          continue;
-        if ((*(u32 *)(*(char **)(*(char **)(o + 0x54) + 0x24) + 0x13c) &
-             0x80000) ||
-            rope->steep)
-          pos[n] = (nuvec_s *)(o + 0x19c);
-        else
-          pos[n] = (nuvec_s *)(o + 0x190);
-        dist[n] = NuVecDist(pos[n], &rope->position, NULL);
-        n++;
-        if (n == 64)
-          break;
+      Unk64a070Obj *o = g_unk00ab364c;
+      for (idx = 0; idx < HIGHGAMEOBJECT; idx++, o++) {
+        if ((o->f1fc & 1) && (o->f1fc & 0x1000) &&
+            (o->b9db == g_unk009604ec ||
+             (g_unk009604f0 != -1 && o->b9db == g_unk009604f0) ||
+             (g_unk009604f4 != -1 && o->b9db == g_unk009604f4)) &&
+            (g_unk00961a88 == -1 || o->s9d0 != g_unk00961a88) &&
+            (LEGOACT_FALL == -1 || o->s9d0 != LEGOACT_FALL) &&
+            o->rope == rope) {
+          pos[n] = (o->cdata->character->flags13c & 0x80000) || o->rope->steep
+                       ? &o->lower_position
+                       : &o->upper_position;
+          dist[n] = NuVecDist(pos[n], &rope->position, NULL);
+          n++;
+          if (n == 64)
+            break;
+        }
       }
     }
-    for (i32 pass = 0; pass < n - 1; pass++) {
-      for (i32 k = 0; k < n - 1; k++) {
-        if (dist[k] > dist[k + 1]) {
-          nuvec_s *tp = pos[k];
-          pos[k] = pos[k + 1];
-          pos[k + 1] = tp;
-          f32 td = dist[k];
-          dist[k] = dist[k + 1];
-          dist[k + 1] = td;
+    if (n > 1) {
+      for (i32 pass = 0; pass < n - 1; pass++) {
+        for (i32 k = 0; k < n - 1; k++) {
+          if (dist[k] > dist[k + 1]) {
+            nuvec_s *tp = pos[k];
+            f32 td = dist[k];
+            pos[k] = pos[k + 1];
+            pos[k + 1] = tp;
+            dist[k] = dist[k + 1];
+            dist[k + 1] = td;
+          }
         }
       }
     }
     NuVecSub(&d, &rope->end, &rope->position);
     f32 u = 0.0f;
-    f32 step = NuVecMag(&d) / g_unk008510a8;
-    NuVecScale(&h, &d, g_unk008510a4);
+    f32 step = NuVecMag(&d) / 0.1f;
+    NuVecScale(&h, &d, 0.5f);
     NuVecNorm(&h, &h);
-    MtxCalcCheapFaceY(cam.m, (f32 *)&h);
-    NuVecMtxTransform(&h, &g_unk00969604, (numtx_s *)&cam);
+    MtxCalcCheapFaceY(mtx.m, (f32 *)&h);
+    NuVecMtxTransform(&h, &g_unk00969604, (numtx_s *)&mtx);
     NuVecNorm(&h, &h);
     NuVecScale(&d, &h, g_unk00966a7c);
-    nuvec_s *base = &(&rope->position)[0.0f < rope->appear ? 1 : 0];
-    NuVecAdd(&vtx[0].p, base, &d);
-    vtx[0].n.x = 0.0f;
-    vtx[0].n.y = 0.0f;
-    vtx[0].n.z = g_unk008514d0;
-    vtx[0].col = 0xffffffff;
-    vtx[0].u = 0.0f;
-    vtx[0].v = 0.0f;
-    NuVecSub(&vtx[1].p, base, &d);
-    vtx[1].n.x = 0.0f;
-    vtx[1].n.y = 0.0f;
-    vtx[1].n.z = g_unk008514d0;
-    vtx[1].col = 0xffffffff;
-    vtx[1].u = 0.0f;
-    vtx[1].v = 1.0f;
-    i32 idx = 2;
-    for (i32 k = 0; k < n; k++) {
+
+    NuVecAdd(&v.strip[0].p, &(&rope->position)[rope->appear > 0.0 ? 1 : 0], &d);
+    v.strip[0].n.x = 0.0f;
+    v.strip[0].n.y = 0.0f;
+    v.strip[0].n.z = -1.0f;
+    v.strip[0].col = 0xffffffff;
+    v.strip[0].u = v.strip[0].v = 0.0f;
+    NuVecSub(&v.strip[1].p, &(&rope->position)[rope->appear > 0.0 ? 1 : 0], &d);
+    v.strip[1].n.x = 0.0f;
+    v.strip[1].n.y = 0.0f;
+    v.strip[1].n.z = -1.0f;
+    v.strip[1].col = 0xffffffff;
+    v.strip[1].u = 0.0f;
+    v.strip[1].v = 1.0f;
+    idx = 2;
+    for (k = 0; k < n; k++) {
       u += step;
-      NuVecAdd(&vtx[idx].p, pos[k], &d);
-      vtx[idx].n.x = 0.0f;
-      vtx[idx].n.y = 0.0f;
-      vtx[idx].n.z = g_unk008514d0;
-      vtx[idx].col = 0xffffffff;
-      vtx[idx].u = u;
-      vtx[idx].v = 0.0f;
+      NuVecAdd(&v.strip[idx].p, pos[k], &d);
+      v.strip[idx].n.x = 0.0f;
+      v.strip[idx].n.y = 0.0f;
+      v.strip[idx].n.z = -1.0f;
+      v.strip[idx].u = u;
+      v.strip[idx].v = 0.0f;
+      v.strip[idx].col = 0xffffffff;
       idx++;
-      NuVecSub(&vtx[idx].p, pos[k], &d);
-      vtx[idx].n.x = 0.0f;
-      vtx[idx].n.y = 0.0f;
-      vtx[idx].n.z = g_unk008514d0;
-      vtx[idx].col = 0xffffffff;
-      vtx[idx].u = u;
-      vtx[idx].v = 1.0f;
+      NuVecSub(&v.strip[idx].p, pos[k], &d);
+      v.strip[idx].n.x = 0.0f;
+      v.strip[idx].n.y = 0.0f;
+      v.strip[idx].n.z = -1.0f;
+      v.strip[idx].u = u;
+      v.strip[idx].v = 1.0f;
+      v.strip[idx].col = 0xffffffff;
       idx++;
     }
     u += step;
-    if (0.0f < rope->appear) {
+    if (rope->appear > 0.0) {
       NuVecSub(&h, &rope->position, &rope->end);
-      NuVecAddScale(&h, &rope->end, &h, 1.0f - rope->appear);
+      step = 1.0f - rope->appear;
+      NuVecAddScale(&h, &rope->end, &h, step);
+
+      NuVecAdd(&v.strip[idx].p, &h, &d);
+      NuVecSub(&v.strip[idx + 1].p, &h, &d);
       AddVariableShotDebrisEffect(
           *(i32 *)(*(char **)((char *)g_unk00960894->p138 + 8) +
                    g_unk0096661c * 0x14),
           (f32 *)&h, 8, 0, 0);
-      NuVecAdd(&vtx[idx].p, &h, &d);
-      NuVecSub(&vtx[idx + 1].p, &h, &d);
     } else {
-      NuVecAdd(&vtx[idx].p, &rope->end, &d);
-      NuVecSub(&vtx[idx + 1].p, &rope->end, &d);
+      NuVecAdd(&v.strip[idx].p, &rope->end, &d);
+      NuVecSub(&v.strip[idx + 1].p, &rope->end, &d);
     }
-    vtx[idx].n.x = 0.0f;
-    vtx[idx].n.y = 0.0f;
-    vtx[idx].n.z = g_unk008514d0;
-    vtx[idx].col = 0xffffffff;
-    vtx[idx].u = u;
-    vtx[idx].v = 0.0f;
-    vtx[idx + 1].n.x = 0.0f;
-    vtx[idx + 1].n.y = 0.0f;
-    vtx[idx + 1].n.z = g_unk008514d0;
-    vtx[idx + 1].col = 0xffffffff;
-    vtx[idx + 1].u = u;
-    vtx[idx + 1].v = 1.0f;
-    NuRndrTriStrip3dClip(vtx, n * 2 + 4, &numtx_identity, g_unk00ad11d4);
+    v.strip[idx].n.x = 0.0f;
+    v.strip[idx].n.y = 0.0f;
+    v.strip[idx].n.z = -1.0f;
+    v.strip[idx].col = 0xffffffff;
+    v.strip[idx].u = u;
+    v.strip[idx].v = 0.0f;
+    idx++;
+    v.strip[idx].n.x = 0.0f;
+    v.strip[idx].n.y = 0.0f;
+    v.strip[idx].n.z = -1.0f;
+    v.strip[idx].col = 0xffffffff;
+    v.strip[idx].u = u;
+    v.strip[idx].v = 1.0f;
+    NuRndrTriStrip3dClip(v.strip, n * 2 + 4, &numtx_identity, g_unk00ad11d4);
   }
 }
 
@@ -754,9 +764,9 @@ static i32 FUN_0064ad30(nuvec_s *origin, f32 a, char *obj, nuvec_s *pos,
     lim = g_unk008514cc;
   }
   if (a > 0.0f && d > rope->length - lim)
-    d = (f32)((rope->length - lim) + g_unk008510a8);
+    d = (f32)((rope->length - lim) + 0.1f);
   else if (a < 0.0f && lim > d)
-    d = (f32)(lim - g_unk008510a8);
+    d = (f32)(lim - 0.1f);
   NuVecScale(pos, &rope->dir, d);
   NuVecAdd(pos, pos, &rope->position);
   NuVecSub(&tmp, origin, &rope->position);
@@ -1054,12 +1064,14 @@ extern i32 (*g_unk00ab08a4)(char *);
 extern i32 (*g_unk00ab08a8)(char *);
 // GLOBAL: LEGOBATMAN 0x008513a0
 extern const f64 g_unk008513a0;
-// GLOBAL: LEGOBATMAN 0x008510d4
-extern const f32 g_unk008510d4;
 // GLOBAL: LEGOBATMAN 0x00851048
 extern const f64 g_unk00851048;
 
-// STUB: LEGOBATMAN 0x0064b630
+struct Flags1414_64b630 {
+  u32 low : 17;
+  u32 attach_ropes : 1; // 0x20000
+};
+// FUNCTION: LEGOBATMAN 0x0064b630
 // TightRope_MoveCode: attach to a rope when airborne over one, walk it,
 // jump off or fall off it.
 void FUN_0064b630(char *o, i32 jump) {
@@ -1073,22 +1085,23 @@ void FUN_0064b630(char *o, i32 jump) {
       *(u32 *)(o + 0x1310) &= 0xfeffffff;
       return;
     }
-    f32 z6c = *(f32 *)(o + 0x6c);
-    if (0.0f < z6c)
+    f32 velocity_y = *(f32 *)(o + 0x6c);
+    if (!(velocity_y <= 0.0f))
       return;
-    i16 idle = g_unk00961a80;
-    if (idle == -1 || (*(void ***)(*(char **)(o + 0x50) + 0xc))[idle] == 0)
+    if (g_unk00961a80 == -1 ||
+        (*(void ***)(*(char **)(o + 0x50) + 0xc))[g_unk00961a80] == 0)
       return;
     if (cl != 0xff) {
       if (g_unk0096049c == -1 || who != g_unk0096049c)
         return;
-      if (!(*(f32 *)(o + 0x98c) >= g_unk008510a8))
+      if (!(*(f32 *)(o + 0x98c) >= 0.1f))
         return;
       u8 b = *(u8 *)(o + 0x9df);
       if (b == 3 || b == 4 || b == 8)
         return;
     }
-    if (!(*(u8 *)(o + 0x1fc) & 0x80) && !(*(u32 *)(o + 0x1414) & 0x20000))
+    if (!(*(u8 *)(o + 0x1fc) & 0x80) &&
+        !((Flags1414_64b630 *)(o + 0x1414))->attach_ropes)
       return;
     if (FUN_0064b1f0(o, g_unk00960894, 1) == 0)
       return;
@@ -1103,31 +1116,29 @@ void FUN_0064b630(char *o, i32 jump) {
   if (walk == 0 || *(i16 *)(o + 0x9d0) != walk)
     *(f32 *)(o + 0x950) = FRAMETIME + *(f32 *)(o + 0x950);
   if (who == g_unk009604ec && !(*(TIGHTROPE **)(o + 0x9bc))->steep &&
-      g_unk008510d4 <= *(f32 *)(o + 0x1270) && g_unk00ab08a4 &&
-      g_unk00ab08a4(o) && g_unk00ab08a8 && g_unk00ab08a8(o))
+      *(f32 *)(o + 0x1270) >= 0.25f && g_unk00ab08a4 && g_unk00ab08a4(o) &&
+      g_unk00ab08a8 && g_unk00ab08a8(o))
     *(u32 *)(o + 0x130c) |= 0x1000000;
-  i16 fall = g_unk00961a88;
-  i16 land = LEGOACT_FALL;
   if ((*(u32 *)(*(char **)(o + 0x112c) + 8) & g_unk0095f730) &&
       !((i8) * (u8 *)(o + 0x9db) == g_unk009604ec &&
-        ((fall != -1 && *(i16 *)(o + 0x9d0) == fall) ||
-         (land != -1 && *(i16 *)(o + 0x9d0) == land)))) {
+        ((g_unk00961a88 != -1 && *(i16 *)(o + 0x9d0) == g_unk00961a88) ||
+         (LEGOACT_FALL != -1 && *(i16 *)(o + 0x9d0) == LEGOACT_FALL)))) {
     TightRope_Release((GameObject_s *)o);
     *(u32 *)(o + 0x1310) |= 0x1000000;
     *(u8 *)(o + 0x9db) = 0xff;
-    GameCam_Blend(0, g_unk008510a4, 0.0f, 1);
+    GameCam_Blend(0, 0.5f, 0.0f, 1);
   } else if ((i8) * (u8 *)(o + 0x9db) == g_unk009604ec) {
-    if ((fall != -1 && *(i16 *)(o + 0x9d0) == fall) ||
-        (land != -1 && *(i16 *)(o + 0x9d0) == land)) {
+    if ((g_unk00961a88 != -1 && *(i16 *)(o + 0x9d0) == g_unk00961a88) ||
+        (LEGOACT_FALL != -1 && *(i16 *)(o + 0x9d0) == LEGOACT_FALL)) {
       TIGHTROPE *rope = *(TIGHTROPE **)(o + 0x9bc);
       *(f32 *)(o + 0x98c) = FRAMETIME + *(f32 *)(o + 0x98c);
-      if (0.0f >= *(f32 *)(o + 0x6c)) {
+      if (*(f32 *)(o + 0x6c) <= 0.0f) {
         if (FUN_0064b1f0(o, WORLD, 0) != 0) {
           TightRope_PlaySfx((SfxObj_s *)o);
         } else if (*(u8 *)(o + 0x24d) != 0) {
           TightRope_Release((GameObject_s *)o);
           *(u32 *)(o + 0x1310) |= 0x2000;
-          if (!(land != -1 && *(i16 *)(o + 0x9d0) == land) ||
+          if (!(LEGOACT_FALL != -1 && *(i16 *)(o + 0x9d0) == LEGOACT_FALL) ||
               FUN_005cfe60(o, -1) == 0)
             FUN_005cfdc0(o);
           *(u32 *)(o + 0x1310) &= 0xffffdfff;
@@ -1151,7 +1162,7 @@ void FUN_0064b630(char *o, i32 jump) {
         f32 dur = AnimDuration(*(i16 *)(o + 0x15b0), *(i16 *)(o + 0x9d0), 0.0f,
                                0.0f, 0);
         *(f32 *)(o + 0x998) = dur;
-        if (!(0.0f < dur))
+        if (dur <= 0.0f)
           *(f32 *)(o + 0x998) = 1.0f;
         ResetAnimPacket(o + 8, -1);
         PlayJumpSfx(o, 0);
@@ -1164,15 +1175,14 @@ void FUN_0064b630(char *o, i32 jump) {
       FUN_005cf760(o, 0, -1);
       *(u32 *)(o + 0x1310) |= 0x1000000;
     } else {
-      i16 w = g_unk00961a7c;
-      if (w != -1 && *(u16 *)(o + 0x9d0) == (u16)w) {
+      if (g_unk00961a7c != -1 && *(i16 *)(o + 0x9d0) == g_unk00961a7c) {
         f32 *pl = AnimPlaying(o + 8, *(i16 *)(o + 0x9d0), 1, 0);
         if (pl) {
           f32 frame =
               AnimListFrame(*(void **)(o + 0x50), *(i16 *)(o + 0x9d0), 0);
           GAMEPAD_s *pad = *(GAMEPAD_s **)(o + 0x112c);
           if (frame >= 1.0f && *pl >= frame &&
-              0.0f < *(f32 *)((char *)pad + 0x28) &&
+              *(f32 *)((char *)pad + 0x28) > 0.0f &&
               NuFabs(PushingTowardsAngle(
                   GamePad_InputAngle((GameObject_s *)o,
                                      *(GAMEPAD_s **)(o + 0x112c)),
@@ -1182,32 +1192,32 @@ void FUN_0064b630(char *o, i32 jump) {
           } else {
             f32 t = *(f32 *)(o + 0x98c) - FRAMETIME;
             *(f32 *)(o + 0x98c) = t;
-            if (!(0.0f < t))
+            if (t <= 0.0f)
               *(i16 *)(o + 0x9d0) = g_unk00961a80;
           }
         }
       } else if (FUN_0064aed0(o, 0) == 0 &&
-                 (w == -1 || *(i16 *)(o + 0x9d0) != w) &&
-                 g_unk008510a4 <= *(f32 *)(o + 0x950)) {
+                 (g_unk00961a7c == -1 ||
+                  *(i16 *)(o + 0x9d0) != g_unk00961a7c) &&
+                 *(f32 *)(o + 0x950) >= 0.5f) {
         *(u32 *)(o + 0x1310) |= 0x1000000;
-        GameCam_Blend(0, g_unk008510a4, 0.0f, 1);
+        GameCam_Blend(0, 0.5f, 0.0f, 1);
         TightRope_Release((GameObject_s *)o);
         FUN_005cf760(o, 0, -1);
-        TIGHTROPE *r = *(TIGHTROPE **)(o + 0x9bc);
-        f32 y = (g_unk008510a4 > *(f32 *)(o + 0x988))
+        f32 y = (*(f32 *)(o + 0x988) < 0.5f)
                     ? (*(TIGHTROPE **)(o + 0x9bc))->position.y
-                    : r->end.y;
+                    : (*(TIGHTROPE **)(o + 0x9bc))->end.y;
         FUN_005cf890(o,
                      (y + g_unk00851048) -
                          (*(f32 *)(o + 0x1524) * *(f32 *)(o + 0xa8) +
                           *(f32 *)(o + 0x60)),
                      0);
       }
+      if (*(TIGHTROPE **)(o + 0x9bc))
+        *(f32 *)(o + 0x988) = NuVecXZDist(
+            (nuvec_s *)(o + 0x80), (nuvec_s *)*(TIGHTROPE **)(o + 0x9bc), 0);
     }
   }
-  if (*(TIGHTROPE **)(o + 0x9bc))
-    *(f32 *)(o + 0x988) = NuVecXZDist((nuvec_s *)(o + 0x80),
-                                      (nuvec_s *)*(TIGHTROPE **)(o + 0x9bc), 0);
   u8 al = *(u8 *)(o + 0x9db);
   if (al != 0xff && ((i8)al == g_unk009604f0 || (i8)al == g_unk009604f4))
     *(u32 *)(o + 0x130c) |= 0x1000000;

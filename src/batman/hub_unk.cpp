@@ -435,11 +435,7 @@ extern i32 g_unk009ca990;
 extern f32 g_unk00a97d74;
 void *NewCutScene(void *info, void *system, char *name, i32 extra);
 void BackupMenu(void);
-struct HubFadeType {
-  i32 type;
-  HubFadeType() {}
-  HubFadeType(i32 value) : type(value) {}
-};
+enum HubFadeType { HUBFADE_3 = 3, HUBFADE_6 = 6 };
 struct HubFadeSystem {
   i32 SetFade(HubFadeType const &type, u32 frames);
   void SetStage(char stage);
@@ -467,8 +463,7 @@ void Hub_StartLevelEntry(char *level) {
     }
   } else {
     g_unk009ca990 = 1;
-    HubFadeType t;
-    t.type = 6;
+    HubFadeType t = HUBFADE_6;
     g_unk00a97d6c.SetFade(t, 2);
     g_unk00a97d6c.SetStage(2);
     g_unk00a97d74 = 1.0f;
@@ -1154,12 +1149,13 @@ extern i32 Arcade;
 extern i32 g_unk00ad1168[2];
 
 // from saga-pc legogame/hub.cpp
-// STUB: LEGOBATMAN 0x00494f30
+// FUNCTION: LEGOBATMAN 0x00494f30
 void Unk_00494f30(void) {
   HubFreePlayCollection *collection;
-  if (*(u8 *)(ADataList + g_unk009c96b0 * 0xbc + 0x7c) & 1) {
+  const i32 area = g_unk009c96b0;
+  if (*(u8 *)(ADataList + area * 0xbc + 0x7c) & 1) {
     collection = (HubFreePlayCollection *)VehicleArea_GetCollection(
-        (AREADATA_s *)(ADataList + g_unk009c96b0 * 0xbc));
+        (AREADATA_s *)(ADataList + area * 0xbc));
   } else {
     collection = (HubFreePlayCollection *)&g_unk009c58b8;
   }
@@ -1200,151 +1196,149 @@ void Unk_00494f30(void) {
     i32 active = 0;
     for (player = 0; player < 2; ++player) {
       const i32 other = (player - 1) & 1;
-      const i32 previous = g_unk009c9174[player];
-      i32 index = previous;
       i32 select = 0;
       i32 cancel = 0;
-      if (g_unk00aca818[player] == 0) {
-        continue;
-      }
-      const u32 digital = *(u32 *)(g_unk00a96388[player].pad + 0x78);
-      if (g_unk0095f778 & digital) {
-        select = 1;
-      } else if (g_unk0095f77c & digital) {
-        cancel = 1;
-      } else if (g_unk009c911c[player] == 0) {
-        const u32 held =
-            g_unk00a96388[player].held | g_unk00a96388[player].left_held;
-        const u32 pressed =
-            g_unk00a96388[player].pressed | g_unk00a96388[player].left_pressed;
-        i32 up_held = g_unk0095f740 & held;
-        i32 down_held = g_unk0095f744 & held;
-        i32 left_held = g_unk0095f748 & held;
-        i32 right_held = g_unk0095f74c & held;
-        i32 up = g_unk0095f740 & pressed;
-        i32 down = g_unk0095f744 & pressed;
-        i32 left = g_unk0095f748 & pressed;
-        i32 right = g_unk0095f74c & pressed;
-        if (up && down) {
-          up = down = 0;
-        }
-        if (left && right) {
-          left = right = 0;
-        }
-        if (up_held && down_held) {
-          up_held = down_held = 0;
-        }
-        if (left_held && right_held) {
-          left_held = right_held = 0;
-        }
-        MenuRepeat(&up_held, &up, &g_unk009cacb0[player],
-                   &g_unk009cacd8[player], 0.1f, FRAMETIME);
-        MenuRepeat(&down_held, &down, &g_unk009caca8[player],
-                   &g_unk009cade8[player], 0.1f, FRAMETIME);
-        MenuRepeat(&left_held, &left, &g_unk009cacdc[player],
-                   &g_unk009cacc8[player], 0.1f, FRAMETIME);
-        MenuRepeat(&right_held, &right, &g_unk009cac94[player],
-                   &g_unk009cac8c[player], 0.1f, FRAMETIME);
-        if (up) {
-          do {
-            index -= columns;
-            if (index < 0) {
-              index += rows * columns;
+      const i32 previous = g_unk009c9174[player];
+      i32 index = previous;
+      if (g_unk00aca818[player] != 0) {
+        if (*(u32 *)(g_unk00a96388[player].pad + 0x78) & g_unk0095f778) {
+          select = 1;
+        } else if (*(u32 *)(g_unk00a96388[player].pad + 0x78) & g_unk0095f77c) {
+          cancel = 1;
+        } else if (g_unk009c911c[player] == 0) {
+          const u32 held =
+              g_unk00a96388[player].left_held | g_unk00a96388[player].held;
+          const u32 pressed = g_unk00a96388[player].left_pressed |
+                              g_unk00a96388[player].pressed;
+          i32 up = g_unk0095f740 & pressed;
+          i32 up_held = g_unk0095f740 & held;
+          i32 down = g_unk0095f744 & pressed;
+          i32 down_held = g_unk0095f744 & held;
+          i32 left = g_unk0095f748 & pressed;
+          i32 left_held = g_unk0095f748 & held;
+          i32 right = g_unk0095f74c & pressed;
+          i32 right_held = g_unk0095f74c & held;
+          if (up && down) {
+            up = down = 0;
+          }
+          if (left && right) {
+            left = right = 0;
+          }
+          if (up_held && down_held) {
+            up_held = down_held = 0;
+          }
+          if (left_held && right_held) {
+            left_held = right_held = 0;
+          }
+          MenuRepeat(&up_held, &up, &g_unk009cacb0[player],
+                     &g_unk009cacd8[player], 0.1f, FRAMETIME);
+          MenuRepeat(&down_held, &down, &g_unk009caca8[player],
+                     &g_unk009cade8[player], 0.1f, FRAMETIME);
+          MenuRepeat(&left_held, &left, &g_unk009cacdc[player],
+                     &g_unk009cacc8[player], 0.1f, FRAMETIME);
+          MenuRepeat(&right_held, &right, &g_unk009cac94[player],
+                     &g_unk009cac8c[player], 0.1f, FRAMETIME);
+          if (up) {
+            do {
+              index -= columns;
+              if (index < 0) {
+                index += rows * columns;
+                if (index >= count) {
+                  index -= columns;
+                }
+              }
+            } while (collection->list[index].id == HubFreePlayModel[other]);
+          } else if (down) {
+            do {
+              index += columns;
               if (index >= count) {
-                index -= columns;
+                if (index < rows * columns) {
+                  index += columns;
+                }
+                index -= rows * columns;
               }
-            }
-          } while (collection->list[index].id == HubFreePlayModel[other]);
-        } else if (down) {
-          do {
-            index += columns;
-            if (index >= count) {
-              if (index < rows * columns) {
-                index += columns;
+            } while (collection->list[index].id == HubFreePlayModel[other]);
+          } else if (left) {
+            do {
+              i32 column = index % columns - 1;
+              if (column < 0) {
+                column += columns;
               }
-              index -= rows * columns;
-            }
-          } while (collection->list[index].id == HubFreePlayModel[other]);
-        } else if (left) {
-          do {
-            i32 column = index % columns - 1;
-            if (column < 0) {
-              column += columns;
-            }
-            index = index / columns * columns + column;
-            if (index >= count) {
-              index = count - 1;
-            }
-          } while (collection->list[index].id == HubFreePlayModel[other]);
-        } else if (right) {
-          do {
-            i32 column = index % columns + 1;
-            if (column >= columns) {
-              column -= columns;
-            }
-            const i32 start = index / columns * columns;
-            index = start + column;
-            if (index >= count) {
-              index = start;
-            }
-          } while (collection->list[index].id == HubFreePlayModel[other]);
-        }
-      }
-      ++active;
-      i32 &selected = g_unk009c911c[player];
-      if (selected >= 2) {
-        ++confirmed;
-      }
-      if (select) {
-        switch (selected) {
-        case 1:
-          if (g_unk009c96b8[player] <= 0.0f) {
-            selected = 2;
-            GameAudio_PlaySfx(0x43, NULL, 0, 0);
+              index = index / columns * columns + column;
+              if (index >= count) {
+                index = count - 1;
+              }
+            } while (collection->list[index].id == HubFreePlayModel[other]);
+          } else if (right) {
+            do {
+              i32 column = index % columns + 1;
+              if (column >= columns) {
+                column -= columns;
+              }
+              const i32 start = index / columns * columns;
+              index = start + column;
+              if (index >= count) {
+                index = start;
+              }
+            } while (collection->list[index].id == HubFreePlayModel[other]);
           }
-          break;
-        case 0:
-          if (g_unk009c96b8[player] <= 0.0f && selected == 0) {
-            if (Collection_Got(collection->list[g_unk009c9174[player]].id) !=
-                0) {
-              selected = 1;
-              g_unk009c96b8[player] = g_unk0093f584;
+        }
+        ++active;
+        if (g_unk009c911c[player] >= 2) {
+          ++confirmed;
+        }
+        if (select) {
+          switch (g_unk009c911c[player]) {
+          case 1:
+            if (g_unk009c96b8[player] <= 0.0f) {
+              g_unk009c911c[player] = 2;
               GameAudio_PlaySfx(0x43, NULL, 0, 0);
-            } else {
-              GameAudio_PlaySfx(0x45, NULL, 0, 0);
             }
+            break;
+          case 0:
+            if (g_unk009c96b8[player] <= 0.0f && g_unk009c911c[player] == 0) {
+              const i32 model = collection->list[g_unk009c9174[player]].id;
+              if (Collection_Got(model) != 0) {
+                g_unk009c911c[player] = 1;
+                g_unk009c96b8[player] = g_unk0093f584;
+                GameAudio_PlaySfx(0x43, NULL, 0, 0);
+              } else {
+                GameAudio_PlaySfx(0x45, NULL, 0, 0);
+              }
+            }
+            break;
           }
-          break;
         }
-      }
-      if (cancel) {
-        switch (selected) {
-        case 2:
-          if (g_unk00aca818[other] != 0 && g_unk009c911c[other] < selected) {
-            selected = 1;
-            GameAudio_PlaySfx(0x44, NULL, 0, 0);
+        if (cancel) {
+          switch (g_unk009c911c[player]) {
+          case 2:
+            if (g_unk00aca818[other] != 0 &&
+                g_unk009c911c[other] < g_unk009c911c[player]) {
+              g_unk009c911c[player] = 1;
+              GameAudio_PlaySfx(0x44, NULL, 0, 0);
+            }
+            break;
+          case 1:
+            if (g_unk009c96b8[player] <= 0.0f) {
+              g_unk009c9104[player] = 0.0f;
+              g_unk009c911c[player] = 0;
+              g_unk009c96b8[player] = g_unk0093f584;
+              GameAudio_PlaySfx(0x44, NULL, 0, 0);
+            }
+            break;
+          case 0:
+            if (g_unk009c96b8[player] <= 0.0f) {
+              exit = 1;
+            }
+            break;
           }
-          break;
-        case 1:
-          if (g_unk009c96b8[player] <= 0.0f) {
-            g_unk009c9104[player] = 0.0f;
-            selected = 0;
-            g_unk009c96b8[player] = g_unk0093f584;
-            GameAudio_PlaySfx(0x44, NULL, 0, 0);
-          }
-          break;
-        case 0:
-          if (g_unk009c96b8[player] <= 0.0f) {
-            exit = 1;
-          }
-          break;
         }
-      }
-      if (index != previous) {
-        g_unk009c9174[player] = index;
-        HubFreePlayModel[player] = collection->list[index].id;
-        GameAudio_PlaySfx(0x42, NULL, 0, 0);
-        g_unk009c9104[player] = 0.0f;
+        if (index != previous) {
+          g_unk009c9174[player] = index;
+          HubFreePlayModel[player] = collection->list[index].id;
+          GameAudio_PlaySfx(0x42, NULL, 0, 0);
+          g_unk009c9104[player] = 0.0f;
+        }
       }
     }
     if (confirmed == active) {
@@ -1723,7 +1717,8 @@ struct HubMiniKit {
   u16 target_rotation;   // 0x3a
   u8 displayed_count;    // 0x3c
   u8 target_count;       // 0x3d
-  u8 pad3e[2];
+  i8 shadow_surface;     // 0x3e
+  u8 pad3f;
   nuvec_s center; // 0x40
   nuvec_s min;    // 0x4c
   nuvec_s max;    // 0x58
@@ -4626,7 +4621,8 @@ extern char g_unk009ca3c0[], g_unk009ca3cc[], g_unk009ca3d8[], g_unk009ca3e4[],
     g_unk009ca420[];
 struct HubMkPiece {
   nuhspecial_s special;
-  u8 pad8[0x66 - sizeof(nuhspecial_s)];
+  numtx_s matrix; // 0x0c
+  u8 pad4c[0x66 - 0x4c];
   u8 enabled; // 0x66
   u8 pad67;
 };
@@ -4634,6 +4630,8 @@ struct MINIKIT {
   u32 pad0;
   HubMkPiece *pieces; // 4
   u8 piece_count;     // 8
+  u8 pad9[3];
+  nuhspecial_s shadow; // 0xc
 };
 struct Unk009c96b4 {
   u8 pad0[0x28];
@@ -4912,6 +4910,268 @@ char *FUN_0049d190(i32 area, i32 mode) {
     }
   }
   return 0;
+}
+
+struct HubLightState {
+  i32 d[0xbb];
+};
+struct HubTerSurface {
+  u32 f0;
+  u32 flags; // 0x4
+  u32 pad8[5];
+};
+// GLOBAL: LEGOBATMAN 0x009623c8
+extern HubTerSurface TerSurface[32];
+// GLOBAL: LEGOBATMAN 0x00964e54
+extern i32 g_unk00964e54;
+// GLOBAL: LEGOBATMAN 0x00966860
+extern f32 g_unk00966860;
+extern f32 g_unk00a96028;
+// GLOBAL: LEGOBATMAN 0x0093ea44
+static f32 HubMiniKitViewerBaseY = 0.143f;
+// GLOBAL: LEGOBATMAN 0x0093ea48
+f32 HubMiniKitViewerStep = 2.0f;
+// GLOBAL: LEGOBATMAN 0x0093ea4c
+f32 HubMiniKitViewerReflectY = 0.09f;
+// GLOBAL: LEGOBATMAN 0x0093ea70
+f32 g_unk0093ea70 = -0.05f;
+// GLOBAL: LEGOBATMAN 0x0093ea74
+nuvec_s g_unk0093ea74 = {-8.755f, -0.875f, 15.27f};
+// GLOBAL: LEGOBATMAN 0x009c90b4
+f32 g_unk009c90b4;
+// GLOBAL: LEGOBATMAN 0x009c9718
+f32 *g_unk009c9718;
+void EnableShadowMapRendering(i32 enable);
+void ResetShadowMapRendering(void);
+void SetLevelLights(void *set, f32 scale);
+void FUN_0063e330(void *position, f32 scale, void *set, void *buf);
+i32 MatrixReflection(numtx_s *matrix, i32 axis, f32 plane, f32 override_plane,
+                     numtx_s *out);
+void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+void NuMtxSetRotationX(numtx_s *m, i32 a);
+void NuMtxSetRotationY(numtx_s *m, i32 a);
+void NuMtxRotateY(numtx_s *m, i32 a);
+void NuMtxPreRotateZ(numtx_s *m, i32 a);
+void NuMtxTranslate(numtx_s *m, nuvec_s *v);
+void NuMtxMulVU0(numtx_s *result, numtx_s *left, numtx_s *right);
+i32 NuSpecialDrawAtAlpha(nuhspecial_s *handle, numtx_s *matrix, f32 alpha);
+extern "C" i32 NuSpecialDrawAt(nuhspecial_s *special, numtx_s *matrix);
+extern "C" void NuSpecialGetBounds(nuhspecial_s *special, nuvec_s *min,
+                                   nuvec_s *max);
+extern "C" void NuRndrStartReflectionRender(i32 value);
+extern "C" void NuRndrEndReflectionRender(void);
+extern "C" f32 NuFsqrt(f32 f);
+
+// FUNCTION: LEGOBATMAN 0x0049d3e0
+void Hub_DrawMiniKits(WORLDINFO_s *wi) {
+  HubMkWorld *world = (HubMkWorld *)wi;
+  i32 areas[72];
+  HubLightState lights;
+  i32 drawn;
+  HubMiniKit *kit;
+  f32 bottom = 1000000000.0f;
+  f32 top = -1000000000.0f;
+  i32 total = 0;
+  g_unk009c9718 = 0;
+  if (world->minikits == 0 || world->area_entries == 0) {
+    return;
+  }
+  i32 count = 0;
+  i32 selected = -1;
+  i32 area;
+  for (area = 0; area < AREACOUNT; area++) {
+    if (((AREADATA *)ADataList)[area].flags & 0x10) {
+      if (area == g_unk009c96ec) {
+        selected = count;
+      }
+      areas[count++] = area;
+    } else if (((AREADATA *)ADataList)[area].minikit_id != -1) {
+      areas[count++] = area;
+    }
+  }
+  EnableShadowMapRendering(0);
+  for (i32 index = 0; index < count; index++, kit++) {
+    area = areas[index];
+    if (world->minikits[area] == 0 ||
+        ((AREADATA *)ADataList)[area].minikit_id == -1) {
+      continue;
+    }
+    HUBAREAINFO *info = HubAreaInfo_FindFromAreaIndex(area);
+    kit = &((HubMiniKit *)world->area_entries)[area];
+    NUVEC position;
+    if (g_unk009c9130 != 0) {
+      f32 offset;
+      if (area == areas[(selected + count - 2) % count]) {
+        offset = -HubMiniKitViewerStep * 2.0f;
+      } else if (area == areas[(selected + count - 1) % count]) {
+        offset = -HubMiniKitViewerStep;
+      } else if (area == areas[selected]) {
+        offset = 0.0f;
+      } else if (area == areas[(selected + 1) % count]) {
+        offset = HubMiniKitViewerStep;
+      } else if (area == areas[(selected + 2) % count]) {
+        offset = HubMiniKitViewerStep * 2.0f;
+      } else {
+        continue;
+      }
+      position.x = g_unk0093ea38.x + offset;
+      if (g_unk009c96fc > 0.0f) {
+        const f32 ease =
+            1.0 -
+            (NuSinApprox(0x4000 - (i32)(g_unk009c96fc * -32768.0)) + 1.0) * 0.5;
+        position.x += ease * HubMiniKitViewerStep * g_unk009c96f8;
+        position.y = g_unk0093ea38.y;
+      } else {
+        position.y = g_unk0093ea38.y;
+      }
+      position.z = g_unk0093ea38.z;
+    } else {
+      position = kit->position;
+    }
+    MINIKIT *pieces = world->minikits[area];
+    const f32 scale = kit->scale;
+    const f32 lift =
+        (1.0 - (NuSinApprox(0x4000 - (i32)(scale * -32768.0)) + 1.0) * 0.5) *
+        g_unk0096685c;
+    const u16 phase_x = (i32)(NuSinApprox(kit->phase_x) * 910.0);
+    const u16 phase_y = (i32)(NuSinApprox(kit->phase_y) * 910.0);
+    const u16 phase_z = (i32)(NuSinApprox(kit->phase_z) * 910.0);
+    const u16 rotation = (i32)(RotDiff(0, phase_y) * scale) + kit->rotation;
+    const f32 bob = NuSinApprox(kit->phase_rotation) * g_unk00966860 * scale;
+    const f32 tilt_scale =
+        (info ? *(f32 *)((char *)info + 0x18) : 1.0f) * scale;
+    numtx_s matrix;
+    numtx_s matrix_b;
+    numtx_s matrix_c;
+    NuMtxSetRotationXInline((f32 *)&matrix,
+                            (i32)(RotDiff(0, kit->tilt) * tilt_scale));
+    NuMtxRotateXInline((f32 *)&matrix, (i32)(RotDiff(0, phase_x) * scale));
+    NuMtxRotateZInline((f32 *)&matrix, (i32)(RotDiff(0, phase_z) * scale));
+    matrix_b = matrix;
+    matrix_c = matrix;
+    NuMtxRotateZInline(
+        (f32 *)&matrix_c,
+        ((index * 20) << 16) / 360 -
+            (u16)(i32)((f64)NuFmod(g_unk00a96020, 15.0f) / 15.0 * 65536.0));
+    NuMtxRotateZInline(
+        (f32 *)&matrix_b,
+        (u16)(i32)((f64)NuFmod(g_unk00a96020, 15.0f) / 15.0 * 65536.0) -
+            ((index * 20) << 16) / 360);
+    NuMtxRotateYInline((f32 *)&matrix_c,
+                       RotDiff(0, *(i32 *)((u8 *)g_unk0095f624 + 0x1fc)));
+    NuMtxRotateYInline((f32 *)&matrix_b,
+                       RotDiff(0, *(i32 *)((u8 *)g_unk0095f624 + 0x1fc)));
+    NuMtxRotateYInline((f32 *)&matrix, rotation);
+    *(NUVEC *)&matrix.m30 = position;
+    matrix.m30 += kit->offset_x;
+    matrix_c.m30 = matrix_b.m30 = matrix.m30;
+    matrix.m31 += lift + bob + (info ? *(f32 *)((char *)info + 0x14) : 0.0f);
+    matrix_c.m31 = matrix_b.m31 = matrix.m31;
+    matrix.m32 += kit->offset_z;
+    matrix_c.m32 = matrix_b.m32 = matrix.m32;
+    NuMtxPreRotateZ(&matrix, (i32)(RotDiff(0, kit->rotation_velocity) * scale));
+    NuMtxPreRotateZ(&matrix_c,
+                    (i32)(RotDiff(0, kit->rotation_velocity) * scale));
+    NuMtxPreRotateZ(&matrix_b,
+                    (i32)(RotDiff(0, kit->rotation_velocity) * scale));
+    FUN_0063e330(&matrix.m30, 1.0f, wi->rtl_set, &lights);
+    f32 kit_bottom = 1000000000.0f;
+    f32 kit_top = -1000000000.0f;
+    i32 pieces_drawn = 0;
+    NUVEC min;
+    NUVEC max;
+    for (i32 piece = 0; piece < pieces->piece_count; piece++) {
+      if ((pieces->pieces[piece].enabled ||
+           (g_unk00aca594[area * 12 + 7] & 4)) &&
+          NuSpecialExistsFn(&pieces->pieces[piece].special) &&
+          piece < kit->displayed_count) {
+        numtx_s piece_matrix = pieces->pieces[piece].matrix;
+        NuMtxMulVU0(&piece_matrix, &piece_matrix, &matrix);
+        if (pieces->pieces[piece].enabled) {
+          drawn =
+              NuSpecialDrawAt(&pieces->pieces[piece].special, &piece_matrix);
+        } else if (NuFmod(g_unk00a96028, 0.5f) < 0.25f) {
+          NuSpecialDrawAt(&pieces->pieces[piece].special, &piece_matrix);
+        }
+        NuSpecialGetBounds(&pieces->pieces[piece].special, &min, &max);
+        min.y += pieces->pieces[piece].matrix.m31 + (lift + position.y);
+        max.y += pieces->pieces[piece].matrix.m31 + (lift + position.y);
+        if (g_unk009c910c == area) {
+          if (bottom > min.y) {
+            bottom = min.y;
+          }
+          if (top < max.y) {
+            top = max.y;
+          }
+          total++;
+        }
+        if (kit_bottom > min.y) {
+          kit_bottom = min.y;
+        }
+        if (kit_top < max.y) {
+          kit_top = max.y;
+        }
+        pieces_drawn++;
+        const f32 plane = g_unk009c9130 != 0 ? HubMiniKitViewerReflectY
+                          : kit->shadow_surface != -1 &&
+                                  (TerSurface[kit->shadow_surface].flags & 2)
+                              ? kit->position.y
+                              : 2000000.0f;
+        numtx_s reflected;
+        if (plane != 2000000.0 &&
+            MatrixReflection(&piece_matrix, 2, plane, 2000000.0f, &reflected)) {
+          NuRndrStartReflectionRender(drawn);
+          NuSpecialDrawAt(&pieces->pieces[piece].special, &reflected);
+          NuRndrEndReflectionRender();
+        }
+      }
+    }
+    matrix_c.m31 = matrix_b.m31 = (kit_top + kit_bottom) * 0.5;
+    if (g_unk00964e54 != 0 && NuSpecialExistsFn(&pieces->shadow)) {
+      numtx_s base_matrix;
+      NuMtxSetRotationY(&base_matrix, rotation);
+      base_matrix.m30 = position.x;
+      if (g_unk009c9130 != 0) {
+        base_matrix.m31 = HubMiniKitViewerBaseY;
+        base_matrix.m32 = g_unk0093ea38.z;
+      } else {
+        base_matrix.m31 = kit->position.y + 0.004999999888241291;
+        base_matrix.m32 = position.z;
+      }
+      NuSpecialDrawAtAlpha(&pieces->shadow, &base_matrix,
+                           1.0 - kit->scale * 0.5);
+    }
+    if (kit->glow > 0.0f && pieces_drawn > 0) {
+      nuhspecial_s *glow = (nuhspecial_s *)FUN_0049d190(area, 0);
+      nuhspecial_s *glow_c = (nuhspecial_s *)FUN_0049d190(area, 1);
+      nuhspecial_s *glow_b = (nuhspecial_s *)FUN_0049d190(area, 2);
+      if (NuSpecialExistsFn(glow) && NuSpecialExistsFn(glow_c) &&
+          NuSpecialExistsFn(glow_b)) {
+        NUVEC centre;
+        NUVEC delta;
+        numtx_s glow_matrix;
+        centre.x = position.x;
+        centre.y = (kit_top + kit_bottom) * 0.5;
+        centre.z = position.z;
+        NuVecSub(&delta, &g_unk0093ea74, &centre);
+        NuMtxSetRotationX(
+            &glow_matrix,
+            -NuAtan2D(delta.y, NuFsqrt(delta.x * delta.x + delta.z * delta.z)));
+        NuMtxRotateY(&glow_matrix, NuAtan2D(delta.x, delta.z));
+        NuMtxTranslate(&glow_matrix, &centre);
+        NuSpecialDrawAtAlpha(glow, &glow_matrix, kit->glow);
+        NuSpecialDrawAtAlpha(glow_c, &matrix_c, kit->glow);
+        NuSpecialDrawAtAlpha(glow_b, &matrix_b, kit->glow);
+      }
+    }
+  }
+  ResetShadowMapRendering();
+  SetLevelLights(wi->rtl_set, 1.0f);
+  if (total > 0) {
+    const f32 middle = (top + bottom) * 0.5;
+    g_unk009c9718 = &g_unk009c90b4;
+    g_unk009c90b4 = middle + g_unk0093ea70;
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x0049e300
@@ -5258,7 +5518,6 @@ void FUN_0049e860(i32 mode) {
 
 i32 CustomiserEntryLoaded(CustomiserOwnerView *o);
 void FUN_004efba0(char *w);
-void FUN_0049d3e0(WORLDINFO_s *world);
 void NuQFntPushPrintMode(u32 mode);
 void NuQFntPopPrintMode(void);
 i32 NuQFntSetCoordinateSystem(i32 mode);
@@ -5294,7 +5553,7 @@ void Hub_Draw3D(WORLDINFO_s *world) {
     Customiser::Draw3D();
   }
   FUN_004efba0((char *)world);
-  FUN_0049d3e0(world);
+  Hub_DrawMiniKits(world);
   if (QFont3DZ != NULL) {
     const i32 spin = (i32)((f64)NuFmod(g_unk00a96020, 5.0f) / 5.0 * 65536.0);
     const u16 angle = (u16)(i32)((f64)NuSinApprox(spin) * 2730.0 +
@@ -6642,7 +6901,7 @@ void HubUpdateSelectMode(void) {
     g_unk00ab0894 = 1;
     g_unk00aca89c = (char *)Area_FindNextPlayLevel(hub_new_level);
     g_unk009ca990 = 1;
-    g_unk00a97d6c.SetFade(3, 0);
+    g_unk00a97d6c.SetFade(HUBFADE_3, 0);
     g_unk0095f834 = 0;
     return;
   }

@@ -2066,7 +2066,7 @@ extern "C" i32 NuOcclusionManagerIsOccludedOBB(const NUVEC *minimum,
 
 struct FrustumSub00736e20 {
   u32 pad[0x2d0 / 4];
-  void FUN_0072b080(void *a, u32 b);
+  void FUN_0072b080(void *mem, VARIPTR end);
 };
 // Light-like object: mode 0/1 use the sub-object array at +0x180, mode 2 the
 // matrices and planes that overlap it.
@@ -2237,7 +2237,7 @@ void Frustum00736e20::FUN_00736e20() {
   ((VARIPTR *)g_unk029f3d18)->addr =
       (((VARIPTR *)g_unk029f3d18)->addr + 15) & ~15;
   VARIPTR end = *(VARIPTR *)&g_unk029ee87c;
-  subs[0].FUN_0072b080(g_unk029f3d18, end.addr);
+  subs[0].FUN_0072b080(g_unk029f3d18, end);
   NuMtxMulH(&t, &m0e0, &m120);
   NuMtxTranspose(&t, &t);
   count = 6;
@@ -2309,7 +2309,7 @@ void Frustum00736e20::FUN_00737020() {
     if (on != 0) {
       *g_unk029f3d18 = (u32 *)(((u32)*g_unk029f3d18 + 15) & ~15);
       u32 **g = g_unk029f3d18;
-      u32 g2 = g_unk029ee87c;
+      VARIPTR g2 = *(VARIPTR *)&g_unk029ee87c;
       i32 i = 0;
       if (i1260 != 0) {
         FrustumSub00736e20 *s = &subs[0];
@@ -2338,7 +2338,7 @@ void Frustum00736e20::FUN_00737020() {
   if (on != 0) {
     *g_unk029f3d18 = (u32 *)(((u32)*g_unk029f3d18 + 15) & ~15);
     u32 **g = g_unk029f3d18;
-    u32 g2 = g_unk029ee87c;
+    VARIPTR g2 = *(VARIPTR *)&g_unk029ee87c;
     i32 i = 0;
     if (i1260 != 0) {
       FrustumSub00736e20 *s = &subs[0];
@@ -4043,8 +4043,21 @@ void FUN_00738df0() {
   }
 }
 
-struct ClipV4 {
+struct __declspec(align(16)) ClipV4 {
   f32 x, y, z, w;
+  void Set(f32 v) {
+    x = v;
+    y = v;
+    z = v;
+    w = v;
+  }
+  ClipV4 &operator=(const ClipV4 &o) {
+    x = o.x;
+    y = o.y;
+    z = o.z;
+    w = o.w;
+    return *this;
+  }
 };
 struct ClipV3 {
   f32 x, y, z;
@@ -4114,21 +4127,360 @@ extern f32 g_unk009a2338;
 // GLOBAL: LEGOBATMAN 0x009a233c
 extern f32 g_unk009a233c;
 
-// STUB: LEGOBATMAN 0x00736250
-int ClipLight738e60::FUN_00736250(ClipV4 *a, ClipV4 *b) {
-  __declspec(align(16)) ClipV4 corner[8];
-  ClipV4 tmp;
-  ClipV4 v;
-  ClipV4 mn;
-  ClipV4 mx;
-  NUMTX m100s;
-  NUMTX m140s;
-  char *m100 = (char *)&m100s;
-  char *m140 = (char *)&m140s;
+void NuVec4MtxTransform(ClipV4 *out, const NUVEC *v, const NUMTX *m);
+void NuVec4Mtx4Transform(ClipV4 *out, const ClipV4 *v, const NUMTX *m);
+void FUN_00688a70(NUMTX *mtx, f32 w, f32 h, f32 n, f32 f);
+int FUN_00716930(nuvec_s *pts, int count, numtx_s *m);
+// GLOBAL: LEGOBATMAN 0x009a2340
+extern f32 g_unk009a2340;
+
+static inline void ClipSubTo(NUVEC *r, const NUVEC *a, const NUVEC *b) {
+  r->x = a->x - b->x;
+  r->y = a->y - b->y;
+  r->z = a->z - b->z;
+}
+static inline f32 ClipLenSq(const NUVEC *a) {
+  return a->x * a->x + a->y * a->y + a->z * a->z;
+}
+static inline f32 ClipFabs(f32 v) {
+  u32 bits = *(u32 *)&v & 0x7fffffff;
+  return *(f32 *)&bits;
+}
+
+struct ClipShadowItem { // stride 0x2d0
+  NUMTX view;
+  NUMTX proj;     // 0x40
+  NUMTX viewproj; // 0x80
+  f32 fc0;
+  f32 fc4;
+  char padc8[0x160 - 0xc8];
+  ClipV4 mn; // 0x160
+  ClipV4 mx; // 0x170
+  char pad180[0x2d0 - 0x180];
+};
+struct ClipSpotLight { // ClipLight738e60 of type 1
+  i32 type;
+  char pad04[0xc];
+  NUVEC pos; // 0x10
+  char pad1c[0x34 - 0x1c];
+  f32 range; // 0x34
+  char pad38[0x180 - 0x38];
+  ClipShadowItem items[6]; // 0x180
+  i32 count;               // 0x1260
+};
+
+// Finds or makes the shadow frustum of a point light that covers the box a-b;
+// returns the bit of the frustum used, 0 when there is none.
+// STUB: LEGOBATMAN 0x00735180
+int ClipLight738e60::FUN_00735180(ClipV4 *a, ClipV4 *b) {
+  ClipSpotLight *light = (ClipSpotLight *)this;
+  ClipV4 corner[8];
+  corner[0].x = a->x;
+  corner[0].y = a->y;
+  corner[0].z = a->z;
+  corner[0].w = 1.0f;
+  corner[1].x = a->x;
+  corner[1].y = b->y;
+  corner[1].z = a->z;
+  corner[1].w = 1.0f;
+  corner[2].x = b->x;
+  corner[2].y = b->y;
+  corner[2].z = a->z;
+  corner[2].w = 1.0f;
+  corner[3].x = b->x;
+  corner[3].y = a->y;
+  corner[3].z = a->z;
+  corner[3].w = 1.0f;
+  corner[4].x = a->x;
+  corner[4].y = a->y;
+  corner[4].z = b->z;
+  corner[4].w = 1.0f;
+  corner[5].x = a->x;
+  corner[5].y = b->y;
+  corner[5].z = b->z;
+  corner[5].w = 1.0f;
+  corner[6].x = b->x;
+  corner[6].y = b->y;
+  corner[6].z = b->z;
+  corner[6].w = 1.0f;
+  corner[7].x = b->x;
+  corner[7].y = a->y;
+  corner[7].z = b->z;
+  corner[7].w = 1.0f;
+
+  f32 range_sq = light->range * light->range;
+  i32 i;
+  bool in_range = false;
+  for (i = 0; i != 8; i++) {
+    NUVEC d;
+    ClipSubTo(&d, (NUVEC *)&corner[i], &light->pos);
+    f32 dist_sq = ClipLenSq(&d);
+    if (dist_sq < range_sq) {
+      in_range = true;
+      break;
+    }
+  }
+  if (!in_range) {
+    return 0;
+  }
+
+  {
+    ClipV4 sum;
+    sum.x = a->x + b->x;
+    sum.y = a->y + b->y;
+    sum.z = a->z + b->z;
+    ClipV4 centre;
+    centre.x = sum.x * 0.5;
+    centre.y = sum.y * 0.5;
+    centre.z = sum.z * 0.5;
+    ClipV4 dir;
+    dir.x = centre.x - light->pos.x;
+    dir.y = centre.y - light->pos.y;
+    dir.z = centre.z - light->pos.z;
+    NuVecNorm((nuvec_s *)&dir, (nuvec_s *)&dir);
+    dir.w = 1.0f;
+    f32 step = light->range / 3.0;
+    dir.x = step * dir.x;
+    dir.y = step * dir.y;
+    dir.z = step * dir.z;
+    NUVEC pts[8];
+    for (i = 0; i != 8; i++) {
+      pts[i] = *(NUVEC *)&corner[i];
+    }
+    if (FUN_00716930((nuvec_s *)pts, 8, NULL)) {
+      bool visible = false;
+      for (i = 0; i != 3; i++) {
+        for (i32 k = 0; k != 8; k++) {
+          pts[k].x += dir.x;
+          pts[k].y += dir.y;
+          pts[k].z += dir.z;
+        }
+        if (!FUN_00716930((nuvec_s *)pts, 8, NULL)) {
+          visible = true;
+          break;
+        }
+      }
+      if (!visible) {
+        return 0;
+      }
+    }
+  }
+
+  f32 fov = g_unk009a2340;
+  f32 half = fov * 0.5;
+  f32 tangent = NuSinApprox((i32)(half * 182.04444885253906)) /
+                NuSinApprox(0x4000 - (i32)(half * -182.04444885253906));
   i32 best = -1;
-  i32 i = 0;
+  NUMTX best_view;
+  NUMTX best_proj;
+  NUMTX best_viewproj;
+  for (i = 0; i != light->count; i++) {
+    ClipShadowItem *it = &light->items[i];
+    ClipV4 t0;
+    ClipV4 t1;
+    ClipV4 *lo = ClipVec4Min(&t0, &it->mn, a);
+    ClipV4 *hi = ClipVec4Max(&t1, &it->mx, b);
+    ClipV4 sum;
+    sum.x = lo->x + hi->x;
+    sum.y = lo->y + hi->y;
+    sum.z = lo->z + hi->z;
+    ClipV4 at;
+    at.x = sum.x * 0.5;
+    at.y = sum.y * 0.5;
+    at.z = sum.z * 0.5;
+    ClipV4 up;
+    up.x = 0.0f;
+    up.y = 1.0f;
+    up.z = 0.0f;
+    NUMTX view;
+    NuMtxLookAtD3D(&view, &light->pos, (NUVEC *)&at, (NUVEC *)&up);
+    NUMTX proj;
+    FUN_006889b0(&proj, fov, 1.0f, 1.0f, 100.0f);
+    NUMTX viewproj;
+    NuMtxMulH(&viewproj, &view, &proj);
+    ClipV4 mn;
+    ClipV4 mx;
+    mn.Set(3.4028234663852886e+38f);
+    mx.Set(-3.4028234663852886e+38f);
+    for (i32 k = 0; k != 8; k++) {
+      ClipV4 p;
+      NuVec4Mtx4Transform(&p, &corner[k], &viewproj);
+      if (p.w < 0.0f) {
+        mx.w = -1.0f;
+        break;
+      }
+      p.x /= p.w;
+      p.y /= p.w;
+      p.z /= p.w;
+      ClipV4 lo;
+      mn = *ClipVec4Min(&lo, &mn, &p);
+      ClipV4 hi;
+      mx = *ClipVec4Max(&hi, &mx, &p);
+    }
+    if (mx.w <= 0.0f) {
+      continue;
+    }
+    if (mn.w <= 0.0f) {
+      return 0;
+    }
+    if (mx.x > 1.0f || mx.y > 1.0f || mn.x < -1.0f || mn.y < -1.0f) {
+      continue;
+    }
+    ClipV4 mn2;
+    ClipV4 mx2;
+    mn2.Set(3.4028234663852886e+38f);
+    mx2.Set(-3.4028234663852886e+38f);
+    ClipV4 corner2[8];
+    corner2[0].x = it->mn.x;
+    corner2[0].y = it->mn.y;
+    corner2[0].z = it->mn.z;
+    corner2[0].w = 1.0f;
+    corner2[1].x = it->mn.x;
+    corner2[1].y = it->mx.y;
+    corner2[1].z = it->mn.z;
+    corner2[1].w = 1.0f;
+    corner2[2].x = it->mx.x;
+    corner2[2].y = it->mx.y;
+    corner2[2].z = it->mn.z;
+    corner2[2].w = 1.0f;
+    corner2[3].x = it->mx.x;
+    corner2[3].y = it->mn.y;
+    corner2[3].z = it->mn.z;
+    corner2[3].w = 1.0f;
+    corner2[4].x = it->mn.x;
+    corner2[4].y = it->mn.y;
+    corner2[4].z = it->mx.z;
+    corner2[4].w = 1.0f;
+    corner2[5].x = it->mn.x;
+    corner2[5].y = it->mx.y;
+    corner2[5].z = it->mx.z;
+    corner2[5].w = 1.0f;
+    corner2[6].x = it->mx.x;
+    corner2[6].y = it->mx.y;
+    corner2[6].z = it->mx.z;
+    corner2[6].w = 1.0f;
+    corner2[7].x = it->mx.x;
+    corner2[7].y = it->mn.y;
+    corner2[7].z = it->mx.z;
+    corner2[7].w = 1.0f;
+    for (i32 k = 0; k != 8; k++) {
+      ClipV4 p;
+      NuVec4Mtx4Transform(&p, &corner2[k], &viewproj);
+      if (p.w < 0.0f) {
+        mn2.w = -1.0f;
+        break;
+      }
+      p.x /= p.w;
+      p.y /= p.w;
+      p.z /= p.w;
+      ClipV4 lo;
+      mn2 = *ClipVec4Min(&lo, &mn2, &p);
+      ClipV4 hi;
+      mx2 = *ClipVec4Max(&hi, &mx2, &p);
+    }
+    if (mn2.w <= 0.0f) {
+      continue;
+    }
+    if (mx2.x > 1.0f || mx2.y > 1.0f || mn2.x < -1.0f || mn2.y < -1.0f) {
+      continue;
+    }
+    f32 mw = MAX(MAX(mx2.x, mx.x), MAX(ClipFabs(mn2.x), ClipFabs(mn.x)));
+    f32 mh = MAX(MAX(mx2.y, mx.y), MAX(ClipFabs(mn2.y), ClipFabs(mn.y)));
+    f32 tw = mw * tangent;
+    f32 th = mh * tangent;
+    f32 zn = MAX(0.05f, MIN(mn2.w, mn.w));
+    f32 w = tw * zn;
+    f32 h = th * zn;
+    f32 zf = MAX(mx2.w, mx.w);
+    FUN_00688a70(&proj, w * 2.0, h * 2.0, zn, zf);
+    if (best >= 0) {
+      f32 size = 1.0f / MIN(proj.m00, proj.m11);
+      f32 best_size = 1.0f / MIN(best_proj.m00, best_proj.m11);
+      if (!(size < best_size)) {
+        continue;
+      }
+    }
+    best = i;
+    best_view = view;
+    best_proj = proj;
+    NuMtxMulH(&best_viewproj, &best_view, &best_proj);
+  }
+
+  ClipShadowItem *it;
+  if (best == -1) {
+    best = light->count++;
+    if (light->count >= 6) {
+      light->count--;
+      return 0;
+    }
+    it = &light->items[best];
+    ClipV4 sum;
+    sum.x = a->x + b->x;
+    sum.y = a->y + b->y;
+    sum.z = a->z + b->z;
+    ClipV4 at;
+    at.x = sum.x * 0.5;
+    at.y = sum.y * 0.5;
+    at.z = sum.z * 0.5;
+    ClipV4 up;
+    up.x = 0.0f;
+    up.y = 1.0f;
+    up.z = 0.0f;
+    NuMtxLookAtD3D(&light->items[best].view, &light->pos, (NUVEC *)&at,
+                   (NUVEC *)&up);
+    ClipV4 mn;
+    ClipV4 mx;
+    mn.Set(3.4028234663852886e+38f);
+    mx.Set(-3.4028234663852886e+38f);
+    for (i32 k = 0; k != 8; k++) {
+      ClipV4 p;
+      NuVec4MtxTransform(&p, (NUVEC *)&corner[k], &light->items[best].view);
+      ClipV4 lo;
+      mn = *ClipVec4Min(&lo, &mn, &p);
+      ClipV4 hi;
+      mx = *ClipVec4Max(&hi, &mx, &p);
+    }
+    f32 zn = MAX(0.05f, mn.z);
+    f32 w = mx.x - mn.x;
+    f32 h = mx.y - mn.y;
+    f32 ratio = MAX(w, h) * 0.5 / zn;
+    if (ratio > tangent) {
+      light->count--;
+      return 0;
+    }
+    FUN_00688a70(&light->items[best].proj, w, h, zn, light->range);
+    NuMtxMulH(&light->items[best].viewproj, &light->items[best].view,
+              &light->items[best].proj);
+    *g_unk029f3d18 = (u32 *)(((u32)*g_unk029f3d18 + 15) & ~15);
+    VARIPTR end = *(VARIPTR *)&g_unk029ee87c;
+    ((FrustumSub00736e20 *)&light->items[best])
+        ->FUN_0072b080(g_unk029f3d18, end);
+    light->items[best].fc0 = g_unk009a2338;
+    light->items[best].fc4 = g_unk009a233c;
+  } else {
+    it = &light->items[best];
+    it->view = best_view;
+    it->proj = best_proj;
+    it->viewproj = best_viewproj;
+  }
+  {
+    ClipV4 lo;
+    it->mn = *ClipVec4Min(&lo, &it->mn, a);
+  }
+  {
+    ClipV4 hi;
+    it->mx = *ClipVec4Max(&hi, &it->mx, b);
+  }
+  return 1 << best;
+}
+
+// FUNCTION: LEGOBATMAN 0x00736250
+int ClipLight738e60::FUN_00736250(ClipV4 *a, ClipV4 *b) {
+  ClipV4 corner[8];
+  NUMTX view;
+  NUMTX proj;
+  i32 best = -1;
   bool refit = false;
-  f32 lo, hi;
 
   corner[0].x = a->x;
   corner[0].y = a->y;
@@ -4163,54 +4515,54 @@ int ClipLight738e60::FUN_00736250(ClipV4 *a, ClipV4 *b) {
   corner[7].z = b->z;
   corner[7].w = 1.0f;
 
-  if (count != 0) {
-    char *it = (char *)this + 0x180;
-    do {
-      mn.x = mn.y = mn.z = mn.w = 3.4028234663852886e+38f;
-      mx.x = mx.y = mx.z = mx.w = -3.4028234663852886e+38f;
-      for (i32 k = 0; k < 8; k++) {
-        NuVecMtxTransform((nuvec_s *)&v, (nuvec_s *)&corner[k], (numtx_s *)it);
-        ClipV4 *r0 = ClipVec4Min(&tmp, &v, &mn);
-        mn = *r0;
-        ClipV4 *r1 = ClipVec4Max(&tmp, &v, &mx);
-        mx = *r1;
-      }
-      mx.z += 20.0;
-      f32 sx = 1.0f / *(f32 *)(it + 0x40);
-      f32 sy = 1.0f / *(f32 *)(it + 0x54);
-      f32 nsx = -sx;
-      lo = mn.x > nsx ? mn.x : nsx;
-      hi = mx.x < sx ? mx.x : sx;
-      f32 wx = hi - lo;
-      f32 loy = mn.y > -sy ? mn.y : -sy;
-      f32 hiy = mx.y < sy ? mx.y : sy;
-      f32 wy = hiy - loy;
-      f32 dim = wx < wy ? wx : wy;
-      if (10.0f > dim) {
-        bool take = best < 0;
-        if (!take) {
-          f32 s0 = *(f32 *)(m140 + 0x00);
-          f32 s1 = *(f32 *)(m140 + 0x14);
-          f32 bm = s0 < s1 ? s0 : s1;
-          take = !(2.0 / bm <= dim);
-        }
-        if (take) {
-          best = i;
-          refit = true;
-          f32 q = -*(f32 *)(it + 0x78) / *(f32 *)(it + 0x68);
-          f32 r = 1.0f / *(f32 *)(it + 0x68);
-          for (i32 k = 0; k < 16; k++) {
-            ((f32 *)m100)[k] = ((f32 *)(it + 0x40))[k];
-          }
-          f32 cx = (lo + hi) * 0.5f;
-          f32 cy = (loy + hiy) * 0.5f;
-          FUN_00688cf0(m140, cx - dim * 0.5f, cx + dim * 0.5f, cy - dim * 0.5f,
-                       cy + dim * 0.5f, q, q + r);
+  for (i32 i = 0; i != count; i++) {
+    char *it = (char *)this + 0x180 + i * 0x2d0;
+    ClipV4 mn;
+    ClipV4 mx;
+    mn.Set(3.4028234663852886e+38f);
+    mx.Set(-3.4028234663852886e+38f);
+    for (i32 k = 0; k < 8; k++) {
+      ClipV4 v;
+      NuVecMtxTransform((nuvec_s *)&v, (nuvec_s *)&corner[k], (numtx_s *)it);
+      ClipV4 lo;
+      mn = *ClipVec4Min(&lo, &mn, &v);
+      ClipV4 hi;
+      mx = *ClipVec4Max(&hi, &mx, &v);
+    }
+    mx.z += 20.0;
+    f32 sx = 1.0f / *(f32 *)(it + 0x40);
+    f32 sy = 1.0f / *(f32 *)(it + 0x54);
+    if (mn.x >= -sx && mn.y >= -sy && mx.x <= sx && mx.y <= sy) {
+      best = i;
+      refit = false;
+      f32 zn = -*(f32 *)(it + 0x78) / *(f32 *)(it + 0x68);
+      f32 zf = zn + 1.0f / *(f32 *)(it + 0x68);
+      f32 z0 = MIN(zn, mn.z);
+      f32 z1 = MAX(zf, mx.z);
+      FUN_00688cf0(it + 0x40, -sx, sx, -sy, sy, z0, z1);
+      break;
+    }
+    f32 w = MAX(mx.x, sx) - MIN(mn.x, -sx);
+    f32 h = MAX(mx.y, sy) - MIN(mn.y, -sy);
+    if (MAX(w, h) < 10.0f) {
+      if (best >= 0) {
+        f32 current = 2.0 / MIN(proj.m00, proj.m11);
+        if (!(MAX(w, h) < current)) {
+          continue;
         }
       }
-      i++;
-      it += 0x2d0;
-    } while (i != count);
+      best = i;
+      refit = true;
+      f32 zn = -*(f32 *)(it + 0x78) / *(f32 *)(it + 0x68);
+      f32 zf = zn + 1.0f / *(f32 *)(it + 0x68);
+      f32 z0 = MIN(zn, mn.z);
+      f32 z1 = MAX(zf, mx.z);
+      view = *(NUMTX *)it;
+      view.m30 -=
+          (MAX(mx.x - sx, 0.0f) + (mn.x + sx < 0.0f ? sx + mn.x : 0.0f)) * 0.5;
+      view.m31 -= (MAX(mx.y - sy, 0.0f) + MIN(mn.y + sy, 0.0f)) * 0.5;
+      FUN_00688cf0(&proj, -w * 0.5, w * 0.5, -h * 0.5, h * 0.5, z0, z1);
+    }
   }
 
   if (best == -1) {
@@ -4221,49 +4573,64 @@ int ClipLight738e60::FUN_00736250(ClipV4 *a, ClipV4 *b) {
       return 0;
     }
     char *it = (char *)this + 0x180 + best * 0x2d0;
-    nuvec_s c;
-    c.x = (a->x + b->x) * 0.5f;
-    c.y = (a->y + b->y) * 0.5f;
-    c.z = (a->z + b->z) * 0.5f;
-    f32 *dir = (f32 *)((char *)this + 0x20);
-    nuvec_s eye;
-    eye.x = c.x - dir[0] * 100.0;
-    eye.y = c.y - dir[1] * 100.0;
-    eye.z = c.z - dir[2] * 100.0;
-    nuvec_s up = {0.0f, 0.0f, 0.0f};
-    NuMtxLookAtD3D(it, &eye.x, &c.x, &up.x);
-    mn.x = mn.y = mn.z = mn.w = 3.4028234663852886e+38f;
-    mx.x = mx.y = mx.z = mx.w = -3.4028234663852886e+38f;
+    {
+      ClipV4 sum;
+      sum.x = a->x + b->x;
+      sum.y = a->y + b->y;
+      sum.z = a->z + b->z;
+      ClipV4 c;
+      c.x = sum.x * 0.5;
+      c.y = sum.y * 0.5;
+      c.z = sum.z * 0.5;
+      f32 *dir = (f32 *)((char *)this + 0x20);
+      ClipV4 back;
+      back.x = dir[0] * 100.0;
+      back.y = dir[1] * 100.0;
+      back.z = dir[2] * 100.0;
+      ClipV4 eye;
+      eye.x = c.x - back.x;
+      eye.y = c.y - back.y;
+      eye.z = c.z - back.z;
+      ClipV4 up;
+      up.x = 0.0f;
+      up.y = 1.0f;
+      up.z = 0.0f;
+      NuMtxLookAtD3D((NUMTX *)it, (NUVEC *)&eye, (NUVEC *)&c, (NUVEC *)&up);
+    }
+    ClipV4 mn;
+    ClipV4 mx;
+    mn.Set(3.4028234663852886e+38f);
+    mx.Set(-3.4028234663852886e+38f);
     for (i32 k = 0; k < 8; k++) {
+      ClipV4 v;
       NuVecMtxTransform((nuvec_s *)&v, (nuvec_s *)&corner[k], (numtx_s *)it);
-      ClipV4 *r0 = ClipVec4Min(&tmp, &v, &mn);
-      mn = *r0;
-      ClipV4 *r1 = ClipVec4Max(&tmp, &v, &mx);
-      mx = *r1;
+      ClipV4 lo;
+      mn = *ClipVec4Min(&lo, &mn, &v);
+      ClipV4 hi;
+      mx = *ClipVec4Max(&hi, &mx, &v);
     }
     mx.z += 20.0;
     FUN_00688cf0(it + 0x40, mn.x, mx.x, mn.y, mx.y, mn.z, mx.z);
     NuMtxMulH((numtx_s *)(it + 0x80), (numtx_s *)it, (numtx_s *)(it + 0x40));
     *g_unk029f3d18 = (u32 *)(((u32)*g_unk029f3d18 + 15) & ~15);
-    ((FrustumSub00736e20 *)it)->FUN_0072b080(g_unk029f3d18, g_unk029ee87c);
+    VARIPTR end = *(VARIPTR *)&g_unk029ee87c;
+    ((FrustumSub00736e20 *)it)->FUN_0072b080(g_unk029f3d18, end);
     *(f32 *)(it + 0xc0) = g_unk009a2338;
     *(f32 *)(it + 0xc4) = g_unk009a233c;
   } else if (refit) {
     char *it = (char *)this + 0x180 + best * 0x2d0;
-    for (i32 k = 0; k < 16; k++) {
-      ((f32 *)((char *)this + 0x180 + best * 0x2d0))[k] = ((f32 *)m100)[k];
-    }
-    for (i32 k = 0; k < 16; k++) {
-      ((f32 *)(it + 0x40))[k] = ((f32 *)m140)[k];
-    }
-    NuMtxMulH((numtx_s *)(it + 0x80), (numtx_s *)m100, (numtx_s *)m140);
+    *(NUMTX *)it = view;
+    *(NUMTX *)(it + 0x40) = proj;
+    NuMtxMulH((numtx_s *)(it + 0x80), (numtx_s *)&view, (numtx_s *)&proj);
+  }
+  char *it = (char *)this + 0x180 + best * 0x2d0;
+  {
+    ClipV4 lo;
+    *(ClipV4 *)(it + 0x160) = *ClipVec4Min(&lo, (ClipV4 *)(it + 0x160), a);
   }
   {
-    char *it = (char *)this + 0x180 + best * 0x2d0;
-    ClipV4 *r0 = ClipVec4Min(&tmp, a, (ClipV4 *)(it + 0x160));
-    *(ClipV4 *)(it + 0x160) = *r0;
-    ClipV4 *r1 = ClipVec4Max(&tmp, b, (ClipV4 *)(it + 0x170));
-    *(ClipV4 *)(it + 0x170) = *r1;
+    ClipV4 hi;
+    *(ClipV4 *)(it + 0x170) = *ClipVec4Max(&hi, (ClipV4 *)(it + 0x170), b);
   }
   return 1 << best;
 }
@@ -4274,7 +4641,7 @@ int ClipLight738e60::FUN_00738e60(ClipV4 *a, ClipV4 *b) {
   if (g_unk0094c0a4 == 0 || g_shadowMethod != 2) {
     return 0;
   }
-  __declspec(align(16)) ClipV4 mn;
+  ClipV4 mn;
   i = 0;
 
   ClipV4 mx;
@@ -4381,7 +4748,6 @@ struct Unk73a5e0Out {
 struct Src007396f0;
 void *FUN_00737320(Src007396f0 *src, void *item, char **cursor, int arg);
 void FUN_00707840(Unk73a5e0Out *d, int arg);
-int FUN_00716930(nuvec_s *pts, int count, numtx_s *m);
 extern "C++" int NuCameraClipTestSphere(nuvec_s *v, f32 r, numtx_s *m);
 void NuVecMtxTransform(nuvec_s *out, nuvec_s *v, numtx_s *m);
 void NuVecMtxRotate(nuvec_s *out, nuvec_s *v, numtx_s *m);
@@ -4872,7 +5238,7 @@ extern "C" i32 _NuSpecialClipTestShadowLights(ClipV3 *minimum, ClipV3 *maximum,
       *(ClipV3 *)&min_copy = *minimum;
       *(ClipV3 *)&max_copy = *maximum;
       ClipV4 min_box;
-      __declspec(align(16)) ClipV4 max_box;
+      ClipV4 max_box;
       max_box.x = max_copy.x;
       max_box.y = max_copy.y;
       max_box.z = max_copy.z;

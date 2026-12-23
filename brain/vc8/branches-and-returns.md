@@ -107,6 +107,9 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
 
 ## values from a condition (`sete`, `?:`, flags)
 
+- [confirmed] **`a || b` as 0 or 1 with the 1 first** (`je one; jne zero; one: mov eax,1; jmp; zero: xor
+  eax,eax`; ours has the `xor` first): an inline helper with `if ((a || b) != 0) return 1; else return 0;`.
+  `return a || b`, `?:` and a plain `if (a || b)` all put the 0 first (0x0040d7a0).
 - [confirmed] **`b = (x < 0)`** stores through `al`; `if (x < 0) b = 1; else b = 0;`
   stores immediate bytes.
 - [confirmed] **`obj = c ? x : NULL; if (obj) ...`** matches where nested early returns
@@ -143,3 +146,5 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
   `else if (x) { }` arms, not `else if (!x && !y) { if ... }` (0x004ed2d0).
 - [confirmed] **Scratch registers of a "wrong type" arm**: set `invalid = 1` in the switch and test
   `if (invalid) zero; else {...}` after it (0x0058c560, saga-pc's `rtlCalcLights`).
+- [confirmed] **Two bail-out tests that jump to different copies of the epilogue** are two
+  `if`s with a `return` each, not one `a || b` (0x57c890, 89 to 25 instructions off).
