@@ -1530,16 +1530,15 @@ static inline f32 SplineSafeDivide(f32 numerator, f32 denominator) {
     if (a.z >= pz && b.z >= pz) {                                              \
       crossings++;                                                             \
     } else if (a.z >= pz || b.z >= pz) {                                       \
-      f32 dx = b.x - a.x;                                                      \
-      t = SplineSafeDivide(px - a.x, dx);                                      \
-      f32 hit = (a.z - b.z) * t + b.z;                                         \
+      t = SplineSafeDivide(px - a.x, b.x - a.x);                               \
+      f32 hit = (b.z - a.z) * t + a.z;                                         \
       if (hit >= pz) {                                                         \
         crossings++;                                                           \
       }                                                                        \
     }                                                                          \
   }
 
-// STUB: LEGOBATMAN 0x0079f210
+// FUNCTION: LEGOBATMAN 0x0079f210
 i32 SplineObject::ContainsPoint(VuVec *point) {
   SplinePointList *list = &points;
   i32 i = 0;
