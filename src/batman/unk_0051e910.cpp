@@ -256,6 +256,7 @@ struct PC_INPUT_RUNTIME_CMDVIEW {
   i32 FindButtonCommand(i32 button);
   i32 FindAxisCommand(i32 axis, i32 active);
   i32 GetCommand(i32 action, i32 *active, i32 *axis, i32 *button, i32 *value);
+  i32 FindCommand(i32 active, i32 code);
   void InsertInputRecord(i32 index, i32 unknown_00, i32 field_01,
                          i32 unknown_02, u16 unknown_04);
 };
@@ -301,8 +302,12 @@ i32 PC_INPUT_RUNTIME_PRIMARYVIEW::FindPrimaryConfig(Rec9c *config) {
   return -1;
 }
 
+struct Unk0051caf0View {
+  void FUN_0051caf0(Rec9c *arr, i32 count, Rec9c *entry);
+};
+
 // FUNCTION: LEGOBATMAN 0x0051caf0
-void __stdcall FUN_0051caf0(Rec9c *arr, i32 count, Rec9c *entry) {
+void Unk0051caf0View::FUN_0051caf0(Rec9c *arr, i32 count, Rec9c *entry) {
   i32 i = 0;
   for (; i < count; i++) {
     if (entry->f40 == arr[i].f40 && entry->f5e == arr[i].f5e) {
@@ -686,6 +691,33 @@ i32 PC_INPUT_RUNTIME_CMDVIEW::GetCommand(i32 action, i32 *active, i32 *axis,
     *value = commands[action].value;
   }
   return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0051e160
+// from saga-pc nu2api/PCInput.cpp
+i32 PC_INPUT_RUNTIME_CMDVIEW::FindCommand(i32 active, i32 code) {
+  i32 button;
+  i32 axis;
+  i32 mode;
+  for (i32 action = 0; action < 32; ++action) {
+    GetCommand(action, &mode, &axis, &button, NULL);
+    if (active == mode) {
+      if (active == 3) {
+        if (button == code) {
+          return action;
+        }
+      } else if (active == 1) {
+        if (axis == code) {
+          return action;
+        }
+      } else if (active == 2) {
+        if (axis == code) {
+          return action;
+        }
+      }
+    }
+  }
+  return -1;
 }
 
 // FUNCTION: LEGOBATMAN 0x0051e240
@@ -1344,6 +1376,26 @@ extern "C" i32 PcInputBindingKind(i32 device, i32 binding, i32 auxiliary,
       ->devices[device]
       .bindings[binding]
       .kind;
+}
+
+// FUNCTION: LEGOBATMAN 0x0051eee0
+// from saga-pc nu2api/PCInput.cpp
+extern "C" void PcInputClearBindings(i32 device, i32 auxiliary,
+                                     i32 auxiliary_port) {
+  PC_INPUT_BINDING *bindings;
+  if (auxiliary != 0) {
+    bindings =
+        ((PC_INPUT_RUNTIME *)g_inputRemap)->auxiliary_bindings[auxiliary_port];
+  } else {
+    if (device < 0) {
+      return;
+    }
+    bindings = ((PC_INPUT_RUNTIME *)g_inputRemap)->devices[device].bindings;
+  }
+  for (i32 i = 0; i < 32; ++i) {
+    bindings[i].kind = 0;
+    bindings[i].value = 0;
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x0051ef90
@@ -3112,6 +3164,24 @@ void PcInputForward521f40(i32 a, i32 b, i32 c, i32 d, i32 e, i32 f, i32 g,
   ((Fwd521f40View *)g_inputRemap)->AssignBinding(a, b, c, d, e, f, g, h);
 }
 
+// FUNCTION: LEGOBATMAN 0x00522430
+// from saga-pc nu2api/PCInput.cpp
+extern "C" void PcInputAssignButtonBinding(i32 button, i32 port, i32 kind,
+                                           i32 value, i32 unused, i32 auxiliary,
+                                           i32 bank, u32 excluded) {
+  PC_INPUT_RUNTIME_CMDVIEW *runtime = (PC_INPUT_RUNTIME_CMDVIEW *)g_inputRemap;
+  i32 command_button;
+  for (i32 action = 0; action < 32; ++action) {
+    runtime->GetCommand(action, NULL, NULL, &command_button, NULL);
+    if (command_button == button) {
+      ((Fwd521f40View *)runtime)
+          ->AssignBinding(action, port, kind, value, unused, auxiliary, bank,
+                          excluded);
+      return;
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00522520
 extern "C" void NuKeyboardRead(void) {
   ((Unk00520b40Obj *)g_inputRemap)->Poll();
@@ -4657,4 +4727,16 @@ i32 pcfull::PC_INPUT_RUNTIME::ResolveAuxiliaryConflicts(i32 auxiliary_index,
     }
   }
   return missing;
+}
+
+// FUNCTION: LEGOBATMAN 0x00523550
+// from saga-pc nu2api/PCInput.cpp
+extern "C" void PcInputSavePlayerConfig(i32 player) {
+  pcfull::PC_INPUT_RUNTIME *state = (pcfull::PC_INPUT_RUNTIME *)g_inputRemap;
+  pcfull::PC_INPUT_CONFIG config;
+  i32 port = NuPadUnk006d5df0(player);
+  state->ExportConfig(port, &config, 0, 0, 0);
+  ((Unk0051caf0View *)state)
+      ->FUN_0051caf0((Rec9c *)state, 64, (Rec9c *)&config);
+  ((Unk522d00View *)state)->FUN_00522d00();
 }
