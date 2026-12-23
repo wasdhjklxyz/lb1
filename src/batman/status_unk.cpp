@@ -226,6 +226,53 @@ void FUN_0047f700(STATUS_STAGE_s *stage, STATUSPACKET_s *packet) {
   NextStatusStage((i32)packet);
 }
 
+// FUNCTION: LEGOBATMAN 0x0047f770
+void FUN_0047f770(STATUS_STAGE_s *stage, STATUSPACKET_s *packet, f32 dt) {
+  switch (stage->state) {
+  case -1:
+    break;
+  case 0:
+    stage->duration = 1.0f;
+    stage->timer += dt;
+    if (stage->timer >= stage->duration) {
+      stage->state = 1;
+      if (g_unk00ad1260[0] == -1) {
+        GameAudio_PlaySfx(0x45, 0, 0, 0);
+        NewStatusRumbleBuzz(-1, 0.6f, 0.0f, 0);
+        NextStatusStage(packet);
+      } else {
+        stage->timer = 0.0f;
+        stage->duration = 3.0f;
+      }
+    }
+    break;
+  case 100:
+    stage->state = 101;
+    stage->timer = 0.0f;
+    stage->duration = 1.0f;
+    break;
+  case 101:
+    stage->timer += dt;
+    if (stage->timer >= stage->duration) {
+      NextStatusStage(packet);
+    }
+    break;
+  default:
+    stage->timer += dt;
+    if (stage->timer >= stage->duration) {
+      FUN_006409e0(g_unk00ad1260[stage->state - 1]);
+      PlaySfx("LegoClicks", 0);
+      stage->state++;
+      stage->timer = 0.0f;
+      stage->duration = 3.0f;
+      if (g_unk00ad1260[stage->state - 1] == -1) {
+        stage->state = 100;
+      }
+    }
+    break;
+  }
+}
+
 // STUB: LEGOBATMAN 0x0047ea60
 void FUN_0047ea60(STATUS_STAGE_s *stage, i32 unused, i32 draw) {
   i32 i;
