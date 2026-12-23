@@ -2128,6 +2128,41 @@ i32 FUN_005f2420(char *obj) {
   return 0;
 }
 
+struct Unk005f25e0Opts {
+  char pad0[0xc];
+  u8 flag; // 0xc
+};
+struct Unk005f25e0Msg {
+  char pad0[0xf4];
+  u8 r, g, b, a; // 0xf4
+};
+// GLOBAL: LEGOBATMAN 0x00ab0578
+extern Unk005f25e0Opts *g_unk00ab0578;
+// GLOBAL: LEGOBATMAN 0x00962178
+extern i32 g_unk00962178;
+extern const char *g_unk00a957fc;
+extern const char *g_unk00a95800;
+void Text3DEx(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
+              u32 alignment, u32 red, u32 green, u32 blue, u8 alpha);
+
+// FUNCTION: LEGOBATMAN 0x005f25e0
+void FUN_005f25e0(Unk005f25e0Msg *message, nuvec_s *position, f32 scale) {
+  f32 size = g_unk00ab0578 != 0 && g_unk00ab0578->flag != 0 ? 0.85f : 1.0f;
+  size *= 0.15f;
+  if (g_unk00962178 != 0) {
+    Text3DEx((char *)g_unk00a95800, position->x, position->y + scale * 0.18f,
+             position->z, scale, scale, scale, 0, message->r, message->g,
+             message->b, message->a);
+    Text3DEx((char *)g_unk00a957fc, position->x, position->y - scale * 0.18f,
+             position->z, scale, scale, scale, 0, message->r, message->g,
+             message->b, message->a);
+  }
+  Text3DEx(">", position->x - size * scale, position->y, position->z, scale,
+           scale, scale, 0, message->r, message->g, message->b, message->a);
+  Text3DEx("<", position->x + size * scale, position->y, position->z, scale,
+           scale, scale, 0, message->r, message->g, message->b, message->a);
+}
+
 // FUNCTION: LEGOBATMAN 0x005f27d0
 char *FUN_005f27d0(variptr_u *buf, variptr_u *buf_end, i32 count) {
   if (buf == 0 || buf_end == 0 || count == 0)
