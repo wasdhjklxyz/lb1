@@ -1366,6 +1366,25 @@ void NuVpRestore(void) {
   vport_inval_29de424 = 1;
 }
 
+#define VP_MIN(a, b) ((a) < (b) ? (a) : (b))
+#define VP_MAX(a, b) ((a) > (b) ? (a) : (b))
+
+// FUNCTION: LEGOBATMAN 0x006ed710
+void NuVpSetClipRect(f32 min_x, f32 min_y, f32 max_x, f32 max_y) {
+  f32 left = (f32)vpCurrent_29e3ae0.x;
+  f32 top;
+  vpCurrent_29e3ae0.clip_min_x =
+      VP_MIN(VP_MAX(min_x, left), left + vpCurrent_29e3ae0.width * 0.0625);
+  top = (f32)vpCurrent_29e3ae0.y;
+  vpCurrent_29e3ae0.clip_min_y =
+      VP_MIN(VP_MAX(min_y, top), top + vpCurrent_29e3ae0.height * 0.0625);
+  vpCurrent_29e3ae0.clip_max_x =
+      VP_MIN(VP_MAX(max_x, left), left + vpCurrent_29e3ae0.width * 0.0625);
+  vpCurrent_29e3ae0.clip_max_y =
+      VP_MIN(VP_MAX(max_y, top), top + vpCurrent_29e3ae0.height * 0.0625);
+  vport_inval_29de424 = 1;
+}
+
 // FUNCTION: LEGOBATMAN 0x006ed8e0
 void NuVpBuildScalingTemplate(void) {
   f32 width = (f32)PS2_REZ_W;
