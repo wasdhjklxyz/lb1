@@ -703,6 +703,20 @@ void GizFlock_AddGizmos(GIZMOSYS_s *gizmo_sys, i32 type_id, void *world_ptr,
 // FUNCTION: LEGOBATMAN 0x00666490
 i32 Unk_00666490(i32 a) { return a; }
 
+// FUNCTION: LEGOBATMAN 0x006664a0
+GIZFLOCK *GizFlock_FindByName(const char *name, WORLDINFO_s *world) {
+  i32 i;
+  for (i = 0; i < world->gizflock_sys->count; i++) {
+    if (NuStrICmp(world->gizflock_sys->flocks[i].name, name) == 0)
+      return &world->gizflock_sys->flocks[i];
+  }
+  for (i = 0; i < world->gizflock_sys->dyn_count; i++) {
+    if (NuStrICmp(world->gizflock_sys->dyn_flocks[i].name, name) == 0)
+      return &world->gizflock_sys->dyn_flocks[i];
+  }
+  return NULL;
+}
+
 // FUNCTION: LEGOBATMAN 0x00666560
 char *GizFlock_GetGizmoName(GIZMO *gizmo) {
   return gizmo != NULL ? ((GIZFLOCK *)gizmo->object)->name : NULL;
@@ -1135,6 +1149,37 @@ void FUN_00666a30(FlockInitView *f) {
       ResetMiniAnimPacket((MINIANIMPACKET_s *)f->packets[i], g_unk00961a54);
   }
   f->hit_count = 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x00667170
+void GizFlock_Reset(void *world, void *data, void *progress_ptr) {
+  if (world == NULL)
+    return;
+  sGizFlockSys *sys = (sGizFlockSys *)data;
+  if (sys == NULL)
+    return;
+  GIZFLOCKPROGRESS *progress = (GIZFLOCKPROGRESS *)progress_ptr;
+  i32 i;
+  if (sys->count != 0) {
+    GIZFLOCK *f = sys->flocks;
+    for (i = 0; i < sys->count; i++, f++) {
+      if (progress != NULL && i < 16) {
+        f->b0 = (progress->a0[i / 32] & (1 << (i & 31))) != 0;
+        f->active = (progress->a4[i / 32] & (1 << (i & 31))) != 0;
+        f->triggered = (progress->a8[i / 32] & (1 << (i & 31))) != 0;
+        f->finished = (progress->ac[i / 32] & (1 << (i & 31))) != 0;
+      }
+    }
+  }
+  for (i = 0; i < sys->count; i++) {
+    FUN_00666a30((FlockInitView *)&sys->flocks[i]);
+  }
+  sys->dyn_count = 0;
+  for (i = 0; i < sys->point_count; i++) {
+    sys->points[i].flags &= ~4;
+    if (sys->points[i].flags & 2)
+      sys->points[i].flags |= 4;
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x006672c0
