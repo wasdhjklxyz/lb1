@@ -376,6 +376,17 @@ class Project:
 
         return features(original, addr, theirs), features(code, addr, ours), exact, size
 
+    def aside(self, src, addr, name):
+        """diffclass.aside()'s percentage for one function `function` has read."""
+        tu = self.tus[src]
+        symbol = tu.symbol(addr, name)
+        section = tu.secs[symbol.section_idx - 1]
+        code = section.content[symbol.value:]
+        relocs = {r.address - symbol.value: r.symbol.name for r in section.relocations
+                  if r.address >= symbol.value and r.type in (coff.DIR32, coff.REL32)}
+        theirs = self.original.target(addr, self.original.size(addr, len(code)))[1]
+        return diffclass.aside(theirs, diffclass.instructions(code.rstrip(diffclass.PAD), addr, relocs=relocs))[0]
+
 
 def main(argv):
     found = diffclass.targets(argv)
@@ -400,7 +411,7 @@ def main(argv):
         sizes[group] += size
         print(f"{addr:08x}  group {group}  distance {distance:3}  {name}  (instructions "
               f"{retail['instructions']}/{ours['instructions']}, x87 {retail['x87']}/{ours['x87']} "
-              f"original/ours)   [{rel}]")
+              f"original/ours{f', slots aside {project.aside(src, addr, name)}' if argv and not distance else ''})   [{rel}]")
         if argv:
             for line in lines:
                 print(f"  {line}")

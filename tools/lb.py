@@ -138,16 +138,20 @@ class Rounds:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps(self.known))
 
-    def verdict(self, pct, distance, spots_left=2):
+    def verdict(self, pct, distance, spots_left=2, aside=None):
         """The rounds so far, this one against the best of them, and whether to go on.
         A round is better when its structural distance is lower, or the same and its score higher;
-        a score JUMP points apart or more decides alone. A row at distance 1 or 0 gets twice the
+        at distance 0 `slots aside` stands for the score, which falls there as the body gets nearer.
+        A score JUMP points apart or more decides alone. A row at distance 1 or 0 gets twice the
         rounds without a gain: what is left there is mostly one block placement or register."""
         s, d = self.known["scores"], self.known.setdefault("distances", [])
+        a = self.known.setdefault("asides", [])
+        a[:0] = [None] * (len(d) - len(a))  # rounds from before it was kept
         if pct < 100:
             s.append(pct)
             d.append(distance)
-        keys = [(-x, p) for x, p in zip(d, s[-len(d):])]
+            a.append(aside)
+        keys = [(-x, p if x or q is None else q) for x, p, q in zip(d, s[-len(d):], a[-len(d):])]
 
         def beats(a, b):
             return a[1] > b[1] if abs(a[1] - b[1]) >= self.JUMP else a > b
@@ -159,7 +163,8 @@ class Rounds:
                 f"distances {' '.join(map(str, d[-8:]))}")
         if len(keys) > 1 and keys[-1] != (best := top(keys[:-1])):
             line += ("\nbetter than your best: keep it" if beats(keys[-1], best) else
-                     f"\nworse than your best (distance {-best[0]}, score {best[1]:g}): put that one back")
+                     f"\nworse than your best (distance {-best[0]}, {'score' if best[0] else 'slots aside'} {best[1]:g}): "
+                     "put that one back")
         stall = self.STALL * (2 if keys and top(keys)[0] >= -1 else 1)
         stalled = len(keys) > stall and not any(beats(key, top(keys[:-stall])) for key in keys[-stall:])
         if pct >= 98 and spots_left <= 1:  # the next spelling is often the exact one
@@ -548,7 +553,7 @@ def row(addr):
     print("\n## original\n" + CODE.get(addr, "no code found"))
     rounds = Rounds(addr)
     rounds.known["fine"] = fine(r.get("file", ""))
-    rounds.known["scores"], rounds.known["distances"] = [], []  # earlier rounds were on another body
+    rounds.known["scores"], rounds.known["distances"], rounds.known["asides"] = [], [], []  # earlier rounds were on another body
     rounds.known.pop("spelled", None)
     rounds.known["capped"] = True
     rounds.save()
@@ -633,7 +638,7 @@ def puzzle(addr):
     print("\n## matched functions with the original's instructions at those spots\n" + tool("like", f"{addr:#x}", keep=5000))
     rounds = Rounds(addr)
     rounds.known["fine"] = fine(r.get("file", ""))
-    rounds.known["scores"], rounds.known["distances"] = [], []
+    rounds.known["scores"], rounds.known["distances"], rounds.known["asides"] = [], [], []
     rounds.known.pop("spelled", None)
     rounds.known["capped"] = False  # here the calls of spell.py count, not the rounds
     rounds.save()
@@ -713,7 +718,7 @@ SHOWN = 9000
 
 
 def structure(addr):
-    """(fingerprint.py's distance, None if it gave none; what it says to print of it).
+    """(fingerprint.py's distance, None if it gave none; what it says to print of it; `slots aside` at distance 0).
     Its lines come in the order to fix them; the mnemonic counts are left to the spots."""
     out = tool("fingerprint", f"{addr:#x}", keep=40000).splitlines()
     for i, line in enumerate(out):
@@ -721,8 +726,10 @@ def structure(addr):
             differ = [l[:200] for l in out[i + 1:] if l.startswith("  ") and not l.startswith("  mnemonics:")]
             if len(differ) > 14:
                 differ[14:] = [f"  ... {len(differ) - 14} more: `tools/fingerprint.py {addr:#x}`"]
-            return int(m[2]), "\n".join([f"structure: group {m[1]}, distance {m[2]}", *differ])
-    return None, "structure: fingerprint.py gave none: " + " ".join(out[-3:])[:300]
+            near = re.search(r"slots aside ([\d.]+)", line)
+            said = f"structure: group {m[1]}, distance {m[2]}" + (f", slots aside {near[1]}" if near else "")
+            return int(m[2]), "\n".join([said, *differ]), near and float(near[1])
+    return None, "structure: fingerprint.py gave none: " + " ".join(out[-3:])[:300], None
 
 
 def why(addr):
@@ -736,12 +743,14 @@ def why(addr):
     print(line)
     out = ""
     if pct and pct < 100:
-        distance, shape = structure(addr)
+        distance, shape, aside = structure(addr)
         if distance is None:
             distance = (rounds.known.get("distances") or [0])[-1]
         print(shape)
         out = spots(addr)
-        print(rounds.verdict(pct, distance, 2 if "== only registers" in out else len(re.findall(r"^== spot ", out, re.M))))
+        print(rounds.verdict(pct, distance, 2 if "== only registers" in out else len(re.findall(r"^== spot ", out, re.M)), aside))
+        if "\n  frame:" in shape or "== locals by stack slot" in out:
+            print(f"stack slots differ: `python3 tools/c2trace.py slots {addr:#x} --retail` puts our frame next to the original's")
     if "fine" in rounds.known:
         now = [a for a in broken(str(rounds.src.relative_to(ROOT))) if a in rounds.known["fine"]]
         if now:

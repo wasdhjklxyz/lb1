@@ -14,7 +14,8 @@
 The old text must occur once in the function; or it is above it, where the
 nearest one counts: a declaration or a helper can be a spot too (`static` or
 `extern`). For a new inline, take the function's first line as the spot, put
-the inline above it in the new text (it lands above the `// STUB:` line), and
+the inline above it in the new text (it lands above the `// STUB:` line; the
+first line may change too), and
 open both this spot and the inline's use with `<<<< a`.
 
 The same text in several places of the function: `<<<< all` changes every one of
@@ -40,7 +41,6 @@ instructions that the spelling does not give, so ties that fix different spots s
 offset, to see which shape a spelling gave. Neither needs the source changed: put every
 candidate in one run.
 """
-import difflib
 import functools
 import itertools
 import json
@@ -91,9 +91,7 @@ def score(job):
         if not out["exact"]:
             theirs = judge_original().target(addr, judge_original().size(addr))[1]
             sides = [[i[1:3] for i in side] for side in (theirs, ours)]
-            left, right = (diffclass.normalize(side, True, True) for side in sides)
-            blocks = difflib.SequenceMatcher(None, left, right, autojunk=False).get_matching_blocks()
-            out["aside"] = round(200 * sum(b.size for b in blocks) / (len(left) + len(right)), 1)
+            out["aside"], blocks = diffclass.aside(theirs, ours)
             out["slots"] = sum(STACK.findall(sides[0][i + k][1]) != STACK.findall(sides[1][j + k][1]) for i, j, n in blocks for k in range(n))
             raw = [diffclass.normalize(side) for side in sides]
             paired = {theirs[i + k][0]: ours[j + k] for i, j, n in blocks for k in range(n) if raw[0][i + k] == raw[1][j + k]}
@@ -140,6 +138,16 @@ def headed(text, addr, name):
     """Does the function's own name come between its marker and the first brace?"""
     m = re.search(rf"^// (?:FUNCTION|STUB): LEGOBATMAN 0x{addr:08x}\b[^{{]*", text, re.M)
     return bool(m) and name.split("::")[-1] in m[0]
+
+
+def above_function(new, i, name):
+    """How much of `new[i]`, a new text for a spot on the function's head, is not the head:
+    what stands before the old text, or before the line that names the function when the head changed too."""
+    if new[i].endswith(new[0]):
+        return len(new[i]) - len(new[0])
+    lines = list(re.finditer(rf"^[^\n]*\b{name.split('::')[-1]}\s*\(", new[i], re.M))
+    cut = lines[-1].start() if lines else 0
+    return cut if new[i][:cut].rstrip().endswith((";", "}")) else 0
 
 
 def spots(given, text, start, end):
@@ -227,8 +235,9 @@ def main():
     for pick in picks[:LIMIT]:
         out = text
         for (at, size, new, _), i in sorted(zip(places, pick), reverse=True):  # from the end, so offsets hold
-            if i and marker < at < head and new[i].endswith(new[0]):  # a helper in front of the function
-                out = out[:marker] + new[i][:-len(new[0])] + out[marker:]
+            cut = above_function(new, i, name) if i and marker < at < head else 0
+            if cut:  # a helper in front of the function: it goes above the marker
+                out = out[:marker] + new[i][:cut] + out[marker:at] + new[i][cut:] + out[at + size:]
             else:
                 out = out[:at] + new[i] + out[at + size:]
         texts.setdefault(out, pick)
@@ -241,8 +250,13 @@ def main():
         original = diffclass.Original()
         their_calls = sum(i[1] == "call" for i in original.target(addr, original.size(addr))[1])
         lost = lambda r: abs(r["n_calls"] - their_calls) > abs(now.get("n_calls", their_calls) - their_calls)
-        good.sort(key=lambda g: (g[2]["exact"], not lost(g[2]), goal(g[2]), g[2]["score"], -sum(map(bool, g[0]))), reverse=True)
-        ties = [g for g in good if g[2]["score"] == good[0][2]["score"] and g[2]["exact"] == good[0][2]["exact"]][:TIES]
+        rounds = lb.Rounds(addr)  # the best src/ has had: what `lb.py why` saw, and every earlier run here
+        # the same structure as the original: the score no longer says which body is nearer
+        flat = (rounds.known.get("distances") or [1])[-1] == 0
+        near = (lambda r: r.get("aside", 100)) if flat else (lambda r: 0)
+        good.sort(key=lambda g: (g[2]["exact"], not lost(g[2]), goal(g[2]), near(g[2]), g[2]["score"], -sum(map(bool, g[0]))), reverse=True)
+        tied = lambda r: (r["exact"], near(r), r["score"])
+        ties = [g for g in good if tied(g[2]) == tied(good[0][2])][:TIES]
         check(src, addr, name, ties)
         stayed_calls(src, addr, name, good)
         good[:len(ties)] = sorted(ties, key=lambda g: len(g[2]["wrong"]))
@@ -256,8 +270,7 @@ def main():
     def said(pick):
         return " + ".join(dict.fromkeys(f"spot {block[n]}: #{typed[n].index(places[n][2][i])}" for n, i in enumerate(pick) if i)) or "as it is"
 
-    rank = lambda r: (r.get("exact", False), goal(r), r.get("score", 0), -len(r.get("wrong", ())))
-    rounds = lb.Rounds(addr)  # the best src/ has had: what `lb.py why` saw, and every earlier run here
+    rank = lambda r: (r.get("exact", False), goal(r), near(r), r.get("score", 0), -len(r.get("wrong", ())))
     row_best = max(*rounds.known["scores"], rounds.known.get("spelled", 0), now.get("score", 0), 0)
 
     def refused(r):
@@ -268,16 +281,20 @@ def main():
             return "it calls more or less than the original"
         fell = now.get("aside", 0) - r.get("aside", 0)
         gain = r.get("score", 0) - now.get("score", 0)
-        if fell > 0 and (gain < 5 or fell > max(1, gain / 10)):  # a big gain outweighs a small fall
+        if fell > 0 and (flat or gain < 5 or fell > max(1, gain / 10)):  # a big gain outweighs a small fall
             return f"`slots aside` falls {now.get('aside', 0):g} -> {r.get('aside', 0):g}"
-        if r.get("score", 0) < row_best:
+        if not flat and r.get("score", 0) < row_best:
             return f"this row has scored {row_best:g}: put that source back first"
 
     above = [g for g in good if any(g[0]) and rank(g[2]) > rank(now)]
     best = next((g for g in above if not refused(g[2])), None)
-    signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `| head` may close early
     if "--keep" in sys.argv and best:
-        src.write_text(best[1], encoding="latin-1")
+        src.write_text(best[1], encoding="latin-1")  # before any output: a closed pipe must not lose it
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `| head` may close early
+    if "--keep" in sys.argv and not best:  # first, so that `| head` shows why
+        print(f"src/ is unchanged: {said(above[0][0])} ({above[0][2]['score']}) ranks higher but {refused(above[0][2])}" if above else
+              "src/ is unchanged: nothing scored higher")
+    if "--keep" in sys.argv and best:
         print(f"kept {said(best[0])}" + ("; mark it // FUNCTION: and run lb.py end" if best[2]["exact"] else ". The source now reads:"))
         if not best[2]["exact"]:
             print("\n  --\n".join(dict.fromkeys(new[i] for (*_, new, _), i in zip(places, best[0]) if i)))
@@ -322,10 +339,6 @@ def main():
             print(f"          {x}")
     if any(re.search(r"C3861|C2065", r["error"]) for _, r in broken) and len(places) > 1 and not all(s[3] for s in places):
         print("a helper and its use belong together: open both spots with the same word, `<<<< a`")
-    if "--keep" in sys.argv:
-        print(f"src/ now has {said(best[0])}" if best else
-              f"src/ is unchanged: {said(above[0][0])} ({above[0][2]['score']}) ranks higher but {refused(above[0][2])}" if above else
-              "src/ is unchanged: nothing scored higher")
 
 
 if __name__ == "__main__":
