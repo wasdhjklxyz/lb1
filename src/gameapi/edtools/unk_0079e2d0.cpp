@@ -3839,6 +3839,8 @@ void EdRegistry::SerialiseObjects(EdStream &stream, EdRegistry *source) {
   i32 object_count;
   i32 count;
   i32 index;
+  EdClass *source_class;
+  i32 object_index;
   void *object;
 
   if (stream.mode == 2) {
@@ -3912,7 +3914,7 @@ void EdRegistry::SerialiseObjects(EdStream &stream, EdRegistry *source) {
         if (stream.BeginBlock("ObjectList") != NULL) {
           char class_name[128];
           stream.SerialiseString(class_name, sizeof(class_name));
-          EdClass *source_class = FindClass(source, class_name);
+          source_class = FindClass(source, class_name);
           EdClass *object_class =
               FindClass(this, MapClassName(this, source_class->name));
           if (object_class != NULL && object_class->object_interface != NULL) {
@@ -3922,7 +3924,7 @@ void EdRegistry::SerialiseObjects(EdStream &stream, EdRegistry *source) {
               Unk_007958e0();
               object_count = 0;
             }
-            for (i32 object_index = 0; object_index < object_count;
+            for (object_index = 0; object_index < object_count;
                  object_index++) {
               if (stream.version > 5) {
                 stream.BeginBlock("Object");
@@ -3968,13 +3970,13 @@ void EdRegistry::SerialiseObjects(EdStream &stream, EdRegistry *source) {
       }
     } else {
       for (index = 0; index < source->class_count; index++) {
-        EdClass *source_class = source->GetClass(index);
+        source_class = source->GetClass(index);
         EdClass *object_class =
             FindClass(this, MapClassName(this, source_class->name));
         if (object_class != NULL && object_class->object_interface != NULL) {
           if (stream.BeginBlock("ObjectList") != NULL) {
             stream.SerialiseBuffer(&object_count, sizeof(object_count), 1);
-            for (i32 object_index = 0; object_index < object_count;
+            for (object_index = 0; object_index < object_count;
                  object_index++) {
               stream.SerialiseBuffer(&object_flags, sizeof(object_flags), 1);
               if (object_flags & 0x2000000) {

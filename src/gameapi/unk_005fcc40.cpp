@@ -670,7 +670,7 @@ static inline i32 ZipUpFree(ZIPUP *zipup) {
 }
 
 // saga ZipUp_MoveCode
-// STUB: LEGOBATMAN 0x005fd990
+// FUNCTION: LEGOBATMAN 0x005fd990
 void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
                   u32 jump_pressed) {
   ZipUpMoveObj *object;
@@ -683,6 +683,7 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
   nuvec_s *destination;
   i32 endpoint;
   i32 player_active;
+  f32 fraction;
 
   if (g_unk0096055c == -1) {
     return;
@@ -691,7 +692,6 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
   if (object->character_context == g_unk0096055c) {
     if (object->action_movement_state == 1) {
       f32 *playing;
-      f32 fraction;
 
       playing = NULL;
       if (((void **)object->model->p0c)[object->context_animation] == NULL ||
@@ -827,9 +827,11 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
     }
     if (zipup->config0) {
       if (object->context_timer >= ZipUpSwingDuration) {
+        // Through its address: a plain object->zipup reuses the loaded zipup.
+        ZIPUP **slot = &object->zipup;
         object->context_timer = 0.0f;
         object->character_context = -1;
-        object->zipup->occupant = NULL;
+        (*slot)->occupant = NULL;
         object->on_zipup = 0;
         object->zipup->in_use = 0;
         object->fall_animation_timer = 0.2f;
@@ -848,7 +850,6 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
         u16 end_angle;
         i32 difference;
         u16 half;
-        f32 normalized_time;
         f32 pitch_adjustment;
         i32 swing_pitch;
 
@@ -866,29 +867,26 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
         }
         offset = zipup->rider_start_offset;
         NuVecRotateY(&offset, &offset, (u16)-axis);
-        normalized_time = object->context_timer / ZipUpSwingDuration;
+        fraction = object->context_timer / ZipUpSwingDuration;
         pitch_adjustment = zipup->pitch_adjustment;
         swing_pitch =
             (i32)((1.0f -
-                   (NuCosApprox(-(i32)(normalized_time * -32768.0)) + 1.0f) *
-                       0.5) *
+                   (NuCosApprox(-(i32)(fraction * -32768.0)) + 1.0f) * 0.5) *
                   pitch_adjustment);
         NuVecRotateX(&zipup->rider_target_position, &offset, swing_pitch);
         NuVecRotateY(&zipup->rider_target_position,
                      &zipup->rider_target_position, axis);
         zipup->rider_target_position.y *=
             1.0f - (1.0f - NuSinApprox(0x2000)) *
-                       NuSinApprox((i32)(normalized_time * 32768.0));
+                       NuSinApprox((i32)(fraction * 32768.0));
         NuVecAdd(&zipup->rider_target_position, hook,
                  &zipup->rider_target_position);
       }
       {
-        f32 old_time;
-
-        old_time = object->context_timer;
+        f32 old_time = object->context_timer;
         object->context_timer += FRAMETIME;
-        if (old_time < (f32)(ZipUpSwingDuration * 0.5f - 0.2f) &&
-            object->context_timer >= (f32)(ZipUpSwingDuration * 0.5f - 0.2f)) {
+        fraction = ZipUpSwingDuration * 0.5f - 0.2f;
+        if (old_time < fraction && object->context_timer >= fraction) {
           GameAudio_PlaySfx(0x81, &object->collision_position, 0, 0);
         }
       }

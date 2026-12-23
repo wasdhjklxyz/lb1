@@ -661,6 +661,12 @@ extern u32 g_unk029f44c0;
 extern u32 g_unk029f44c4;
 extern u8 *g_unk029f44c8;
 extern u8 *g_unk029f44cc;
+// An empty function (0x006fceb0 is a lone `ret`), see nutexanm_gen.cpp.
+static void NuErrorUnk006fceb0(...) {}
+
+// Keeps the calls to the empty hook alive.
+void Unk_HookUser_006fceb0_007200b0(void *p) { NuErrorUnk006fceb0(p); }
+
 extern i32 g_unk009a7268;
 static i32 g_unk009a726c = 7;
 
@@ -668,17 +674,18 @@ static i32 g_unk009a726c = 7;
 // STUB: LEGOBATMAN 0x007200b0
 void FUN_007200b0(void) {
   NUDISPLAY_LIST_VIEW *scene = &g_unk029f441c;
+  i32 queued;
+  i32 i;
   if (g_unk029f44ac == 0 && (i32)g_unk029f44b4 == 0) {
     return;
   }
-  for (i32 queued = 0; queued < (i32)g_unk029f44b4; ++queued) {
+  for (queued = 0; queued < (i32)g_unk029f44b4; ++queued) {
     NUMTL *material = ((NUMTL **)g_unk029f44b8)[queued];
     NUDISPLAYLISTITEM *items;
     NUSORTPRI *sort;
     i32 index;
     i32 key;
     i32 sort_index;
-    i32 i;
     i32 count;
     i32 found;
     if (material->display_list == NULL) {
@@ -731,7 +738,7 @@ void FUN_007200b0(void) {
     }
     for (i = 0; i < (i32)scene->material_count; ++i) {
       if (g_unk029f44cc[i] != 0 &&
-          items == (NUDISPLAYLISTITEM *)(g_unk029f44c4 + (u32)i * 0x80)) {
+          (u8 *)items - i * 0x80 == (u8 *)g_unk029f44c4) {
         g_unk029f44cc[i] = 0;
         break;
       }
@@ -775,7 +782,7 @@ void FUN_007200b0(void) {
     material->display_list = NULL;
   }
   g_unk029f44b4 = 0;
-  for (i32 queued = 0; queued < g_unk029f44ac; ++queued) {
+  for (queued = 0; queued < g_unk029f44ac; ++queued) {
     NUMTL *material = g_unk029f44b0[queued];
     NUDISPLAYLIST *unused;
     NUDISPLAYLISTITEM *items;
@@ -785,7 +792,6 @@ void FUN_007200b0(void) {
     i32 stream_index;
     i32 key;
     i32 sort_index;
-    i32 i;
     index = -1;
     for (i = 0; i < (i32)scene->material_count; ++i) {
       if (scene->display_materials[i] == material) {
@@ -804,7 +810,7 @@ void FUN_007200b0(void) {
       }
     }
     if (index == -1) {
-      Unk_006fceb0();
+      NuErrorUnk006fceb0();
       continue;
     }
     stream_index = -1;
@@ -866,21 +872,19 @@ void FUN_007200b0(void) {
               key) {
         NUDISPLAYLISTITEM *anchor =
             (scene->display_materials[insert - 1])->display_list->mtl_item;
-        items[g_unk009a726c].type = NUDLIST_NEXT;
-        items[g_unk009a726c].next = anchor[g_unk009a726c].next;
-        items[g_unk009a726c].id = NUDLISTITEM_JUMP;
+        Nu3dIncludesItemInit(&items[g_unk009a726c], NUDLIST_NEXT,
+                             NUDLISTITEM_JUMP, anchor[g_unk009a726c].next);
         anchor[g_unk009a726c].next = items;
       } else {
-        NUDISPLAYLISTITEM *head = scene->sort_pris[sort_index].items;
-        items[g_unk009a726c].type = NUDLIST_NEXT;
-        items[g_unk009a726c].next = head;
-        items[g_unk009a726c].id = NUDLISTITEM_JUMP;
+        Nu3dIncludesItemInit(&items[g_unk009a726c], NUDLIST_NEXT,
+                             NUDLISTITEM_JUMP,
+                             scene->sort_pris[sort_index].items);
         scene->sort_pris[sort_index].items = items;
       }
     } else {
       sort_index = scene->sort_count;
       if (sort_index >= 0x80) {
-        Unk_006fceb0();
+        NuErrorUnk006fceb0();
       }
       scene->sort_pris[sort_index].sort_pri = key;
       scene->sort_pris[sort_index].items = items;

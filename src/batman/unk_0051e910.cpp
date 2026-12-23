@@ -5390,7 +5390,7 @@ i32 NuLanguageGet(void);
   g_unk0094aa98 = (char **)labels;                                             \
   break
 
-// STUB: LEGOBATMAN 0x00523750
+// FUNCTION: LEGOBATMAN 0x00523750
 pcfull::PC_INPUT_RUNTIME::PC_INPUT_RUNTIME() {
   memset(devices, 0, sizeof(devices));
   memset(primary, 0, sizeof(primary));
@@ -5398,7 +5398,12 @@ pcfull::PC_INPUT_RUNTIME::PC_INPUT_RUNTIME() {
   memset(&mouse, 0, 0x48);
   keyboard_state = NULL;
   memset(&raw_sample, 0, sizeof(raw_sample));
-  memset(auxiliary_bindings, 0, sizeof(auxiliary_bindings));
+  {
+    i32 n = 0;
+    do {
+      ((u8 *)auxiliary_bindings)[n] = 0;
+    } while (++n < 512);
+  }
   for (i32 i = 0; i < 32; ++i) {
     commands[i].active = 0;
     commands[i].button = -1;

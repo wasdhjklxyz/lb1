@@ -257,7 +257,7 @@ void Unk_004a6260(i32 a, i32 b);
 // Free-play roster builder (older, three-argument form of saga's
 // MakeFreePlayModelList): fills the g_unk009ca018 model list, then orders it
 // by category flag.
-// STUB: LEGOBATMAN 0x004a6580
+// FUNCTION: LEGOBATMAN 0x004a6580
 void FUN_004a6580(i32 model1, i32 model2, i32 area, i32 level, i32 mode) {
   i32 idx;
   u32 flags;
@@ -265,6 +265,7 @@ void FUN_004a6580(i32 model1, i32 model2, i32 area, i32 level, i32 mode) {
   i32 models[2];
   Unk4a64e0Entry tmp[0x30];
   i16 extra[16];
+  i16 ids[328];
   if (g_unk00960894 != 0 && g_unk00960894->area != 0 &&
       (((Unk4a6580Area *)g_unk00960894->area)->flags & 0x40) != 0 &&
       g_unk009c90a4 != 0)
@@ -274,12 +275,13 @@ void FUN_004a6580(i32 model1, i32 model2, i32 area, i32 level, i32 mode) {
   g_unk009ca950 = 0;
   g_unk009ca014 = 0;
   g_unk009ca158 = 0;
-  if (model1 == -1)
-    model2 = model1;
+  if (model1 == -1) {
+    model2 = -1;
+    model1 = -1;
+  }
   models[0] = model1;
   models[1] = model2;
   if ((g_unk00aca554_ad[area].flags & 5) == 5) {
-    i16 ids[320];
     for (i = 0; i < 2; i++) {
       if (models[i] != -1)
         Unk_AddCreditEntry(models[i], 4);
@@ -290,12 +292,8 @@ void FUN_004a6580(i32 model1, i32 model2, i32 area, i32 level, i32 mode) {
       FUN_00640aa0(g_unk009c591c, 0x4000000, 0x4000000, ids, 0, 0, 0);
     for (i = 0; ids[i] != -1; i++)
       Unk_AddCreditEntry(ids[i], 0);
-    if (g_unk009ca950 == 1) {
-      g_unk00ab36f8[1] = g_unk00ab36f8[0];
-      g_unk00ab36f8[2] = -1;
-    } else {
-      g_unk00ab36f8[2] = -1;
-    }
+    g_unk00ab36f8[1] = g_unk009ca950 == 1 ? g_unk00ab36f8[0] : g_unk00ab36f8[1];
+    g_unk00ab36f8[2] = -1;
   } else {
     for (i = 0; i < 2; i++) {
       i32 m = models[i];
@@ -332,7 +330,6 @@ void FUN_004a6580(i32 model1, i32 model2, i32 area, i32 level, i32 mode) {
           Collection_Got(second) == 0)
         g_unk00ab36f8[1] = g_unk00ab36f8[0];
     } else {
-      i16 ids[322];
       Unk4a6580Coll *c;
       i32 n;
       i32 bonus;
@@ -345,19 +342,21 @@ void FUN_004a6580(i32 model1, i32 model2, i32 area, i32 level, i32 mode) {
       for (n = 0; n < c->count; n++)
         ids[k++] = *(i16 *)(c->list + n * 0x1c);
       ids[k] = -1;
-      if (ids[0] != -1) {
+      i32 m = ids[0];
+      if (m != -1) {
         i16 *ip = ids;
         bonus = g_unk009ca158;
-        for (; *ip != -1; ip++) {
-          if (Unk_AddCreditEntry(*ip, 0) != 0)
+        do {
+          if (Unk_AddCreditEntry(m, 0) != 0)
             bonus++;
-        }
+          m = *++ip;
+        } while (m != -1);
         g_unk009ca158 = bonus;
       }
     }
   } else {
-    u32 bit;
-    for (bit = 1, i = 0; i < 32; i++, bit += bit) {
+    u32 bit = 1;
+    for (i32 i = 0; i < 32; i++, bit <<= 1) {
       if ((g_unk00acb834 & bit) == 0)
         continue;
       if (Ability_InModelList((APICHARACTERMODELLIST_s *)g_unk009ca018, bit,
@@ -375,13 +374,9 @@ void FUN_004a6580(i32 model1, i32 model2, i32 area, i32 level, i32 mode) {
   }
   ExtraModels_MakeList((APICHARACTERMODELLIST_s *)g_unk009ca018, g_unk009ca950,
                        g_unk009363ac, extra, 16);
-  if (extra[0] != -1) {
-    i32 bonus = g_unk009ca158;
-    for (i = 0; extra[i] != -1; i++) {
-      if (Unk_AddCreditEntry(extra[i], 2) != 0)
-        bonus++;
-    }
-    g_unk009ca158 = bonus;
+  for (i = 0; extra[i] != -1; i++) {
+    if (Unk_AddCreditEntry(extra[i], 2) != 0)
+      g_unk009ca158++;
   }
   {
     i32 n;
@@ -400,14 +395,12 @@ void FUN_004a6580(i32 model1, i32 model2, i32 area, i32 level, i32 mode) {
     for (i = 0; i < n; i++) {
       u8 c = tmp[i].b3;
       if ((c & 0x10) == 0) {
-        if (c != 8) {
-          if (c != 0)
-            continue;
-          if (g_unk00acb82c[tmp[i].id].f140 == 0)
-            continue;
+        if (c == 8) {
+          g_unk009ca018[k++] = tmp[i];
+        } else if (c == 0 && g_unk00acb82c[tmp[i].id].f140 != 0) {
           tmp[i].b3 = 8;
+          g_unk009ca018[k++] = tmp[i];
         }
-        g_unk009ca018[k++] = tmp[i];
       }
     }
     for (i = 0; i < n; i++) {
@@ -415,13 +408,10 @@ void FUN_004a6580(i32 model1, i32 model2, i32 area, i32 level, i32 mode) {
       if ((c & 0x10) == 0 && c == 0)
         g_unk009ca018[k++] = tmp[i];
     }
-    {
-      Unk4a64e0Entry *d = &g_unk009ca018[k];
-      for (i = 0; i < n; i++) {
-        u8 c = tmp[i].b3;
-        if ((c & 0x10) == 0 && c == 1)
-          *d++ = tmp[i];
-      }
+    for (i = 0; i < n; i++) {
+      u8 c = tmp[i].b3;
+      if ((c & 0x10) == 0 && c == 1)
+        g_unk009ca018[k++] = tmp[i];
     }
   }
 }
