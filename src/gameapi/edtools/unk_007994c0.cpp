@@ -877,6 +877,40 @@ void EdInputStream::Unk_0079b120(i32, i32) {}
 // FUNCTION: LEGOBATMAN 0x0079b130
 i32 EdInputStream::Unk_0079b130(i32, i32, i32) { return 0; }
 
+// LB1's stream is 4 bytes larger than the shared EdStream: version at 0x4 and
+// the buffers at 0x18/0x1c.
+class EdStreamUnk { // size 0x24
+public:
+  i32 version;                    // 0x04
+  i32 mode;                       // 0x08
+  i32 swap_endianness;            // 0x0c
+  i32 unknown_10[2];              // 0x10
+  MemoryBuffer *memory_buffer;    // 0x18
+  MemoryBuffer *secondary_buffer; // 0x1c
+  i32 flags;                      // 0x20
+
+  EdStreamUnk() {
+    memory_buffer = NULL;
+    secondary_buffer = NULL;
+    version = 6;
+    mode = 0;
+    swap_endianness = 0;
+    flags = 0;
+  }
+  EdStreamUnk(MemoryBuffer *buffer, MemoryBuffer *secondary);
+  virtual ~EdStreamUnk() {}
+};
+
+// FUNCTION: LEGOBATMAN 0x0079b1a0
+EdStreamUnk::EdStreamUnk(MemoryBuffer *buffer, MemoryBuffer *secondary) {
+  memory_buffer = buffer;
+  secondary_buffer = secondary;
+  version = 6;
+  mode = 0;
+  swap_endianness = 0;
+  flags = 0;
+}
+
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x0079b1d0
 i32 EdInputStream::SerialiseString(char **text, i32 count) {
@@ -1006,6 +1040,20 @@ i32 EdFileOutputStream::SerialiseBuffer(void *data, i32 size, i32 count) {
 
 // FUNCTION: LEGOBATMAN 0x0079b390
 void Unk_0079b390(void) {}
+
+extern "C" f32 NewShadow(NUVEC *position, f32 a, f32 height, i32 terrain_mask);
+// GLOBAL: LEGOBATMAN 0x02a12610
+extern i32 g_unk02a12610;
+
+// FUNCTION: LEGOBATMAN 0x0079b3a0
+f32 Unk_0079b3a0(NUVEC *position, f32 height_above, f32 height_below,
+                 i32 terrain_mask) {
+  f32 height;
+  if (g_unk02a12610 == 0) {
+    height = NewShadow(position, height_above, height_below, terrain_mask);
+  }
+  return height;
+}
 
 // FUNCTION: LEGOBATMAN 0x0079b3e0
 i32 Unk_0079b3e0(void) { return 0; }
@@ -1209,6 +1257,25 @@ struct Unk_0079bb10_s {
 
 // FUNCTION: LEGOBATMAN 0x0079bb10
 i32 Unk_0079bb10_s::Get() { return value; }
+
+struct Unk_0079bb20_Block { // size 0xc
+  i32 position;
+  i32 size;
+  i32 name_offset;
+};
+
+struct Unk_0079bb20_s {
+  Unk_0079bb20_Block items[8]; // 0x0
+  i32 count;                   // 0x60
+  void Push(Unk_0079bb20_Block item);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079bb20
+void Unk_0079bb20_s::Push(Unk_0079bb20_Block item) {
+  if (count < 8) {
+    items[count++] = item;
+  }
+}
 
 struct Unk_0079bbd0_s {
   i32 value; // 0x0
@@ -1528,11 +1595,52 @@ struct Unk_0079c520_s {
 // FUNCTION: LEGOBATMAN 0x0079c520
 i32 Unk_0079c520_s::Get() { return value; }
 
+class EdInputStreamUnk : public EdStreamUnk {
+public:
+  EdInputStreamUnk(MemoryBuffer *buffer, MemoryBuffer *secondary);
+  virtual ~EdInputStreamUnk() {}
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c600
+EdInputStreamUnk::EdInputStreamUnk(MemoryBuffer *buffer,
+                                   MemoryBuffer *secondary)
+    : EdStreamUnk(buffer, secondary) {
+  mode = 1;
+}
+
 // SYNTHETIC: LEGOBATMAN 0x0079c630 Unk0079c630Obj::`scalar deleting destructor'
 
 // SYNTHETIC: LEGOBATMAN 0x0079c680 Unk0079c680Obj::`scalar deleting destructor'
 
 // SYNTHETIC: LEGOBATMAN 0x0079c6f0 Unk0079c6f0Obj::`scalar deleting destructor'
+
+class EdOutputStreamUnk : public EdStreamUnk {
+public:
+  EdOutputStreamUnk() { mode = 2; }
+  virtual ~EdOutputStreamUnk() {}
+};
+
+struct EdBlockStackUnk {
+  i32 items[8]; // 0x0
+  i32 count;    // 0x20
+  EdBlockStackUnk() {
+    EdBlockStackUnk *stack = this;
+    if (stack != NULL) {
+      stack->count = 0;
+    }
+  }
+};
+
+class EdFileOutputStreamUnk : public EdOutputStreamUnk {
+public:
+  EdBlockStackUnk block_positions; // 0x24
+  i32 file;                        // 0x48
+  EdFileOutputStreamUnk();
+  virtual ~EdFileOutputStreamUnk() {}
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c710
+EdFileOutputStreamUnk::EdFileOutputStreamUnk() { file = 0; }
 
 // SYNTHETIC: LEGOBATMAN 0x0079c750 Unk0079c750Obj::`scalar deleting destructor'
 
@@ -1950,6 +2058,60 @@ Unk_0079ce20_s::Unk_0079ce20_s() {
 const char *Unk0079ce50Obj::Unk_0079ce50() { return "Class Editor"; }
 
 // SYNTHETIC: LEGOBATMAN 0x0079ce60 Unk0079ce60Obj::`scalar deleting destructor'
+
+struct ClassObjectUnk { // size 0xc
+  EdClass *editor_class;
+  void *object;
+  EdRef *reference;
+};
+
+struct ClassObjectListEntryUnk {
+  ClassObjectListEntryUnk *next;     // 0x0
+  ClassObjectListEntryUnk *previous; // 0x4
+  ClassObjectUnk item;               // 0x8
+};
+
+struct ClassObjectList {
+  ClassObjectListEntryUnk *first; // 0x0
+  i32 IsInList(ClassObjectUnk object);
+  i32 IsInList(void *object, EdRef *reference);
+  i32 IsInList(EdClass *editor_class);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079ce80
+i32 ClassObjectList::IsInList(ClassObjectUnk object) {
+  for (ClassObjectListEntryUnk *entry = first; entry != NULL;
+       entry = entry->next) {
+    if (entry->item.object == object.object &&
+        entry->item.reference == object.reference) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x0079ceb0
+i32 ClassObjectList::IsInList(void *object, EdRef *reference) {
+  for (ClassObjectListEntryUnk *entry = first; entry != NULL;
+       entry = entry->next) {
+    if (entry->item.object == object &&
+        (reference == NULL || entry->item.reference == reference)) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x0079cef0
+i32 ClassObjectList::IsInList(EdClass *editor_class) {
+  for (ClassObjectListEntryUnk *entry = first; entry != NULL;
+       entry = entry->next) {
+    if (entry->item.editor_class == editor_class) {
+      return 1;
+    }
+  }
+  return 0;
+}
 
 // View-list item (size 0x20) and view (stack of items at 0x10, count 0x50).
 struct ViewLink {
