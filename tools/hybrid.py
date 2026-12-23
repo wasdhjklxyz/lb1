@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Link src/ into a private copy of the game, so the exe runs our code.
 
-    tools/hybrid.py [--crash] [--no-stubs] [--skip ADDR[,ADDR...]]
+    tools/hybrid.py [--crash] [--no-stubs] [--skip ADDR[,ADDR...]] [--replay REC]
 
 Writes play/game/LB1.exe and build/hybrid.map (new address, original address,
 size, kind, name); orig/ is only read. All of src/ is compiled and appended to
@@ -16,15 +16,18 @@ the original as a section .lb1, then:
            original's size: that body is a placeholder. Any other that breaks
            the game goes in tools/hybrid-skip.txt
   missing  everything else runs the original's code. --crash: a message box at
-           the first one the previous run's log does not name
+           the first one no earlier log names
 
-The first call of every stub and missing function is logged to
-play/game/lb1.log.
+Every build names a new session, play/logs/<time>. The game writes <time>.log
+(the first call of every stub and missing function, level changes, what a crash
+or hang happened in) and <time>.rec (the pad of every frame). --replay plays a
+.rec back, then hands over the pad.
 
 tools/hybrid_rt.c is the part that runs inside the exe. `make hybrid` builds
-and starts it. This is for looking at; only matching bytes count.
+and starts it; tools/playtest.py runs it unattended. This is for looking at;
+only matching bytes count.
 """
-import argparse, bisect, csv, os, re, struct, sys
+import argparse, bisect, csv, os, re, struct, sys, time
 from collections import Counter, defaultdict
 from functools import partial
 from pathlib import Path
@@ -37,11 +40,12 @@ import pefile  # noqa: E402
 
 PLAY = Path(os.environ.get("PLAY", match.ROOT / "play"))
 OUT = PLAY / "game/LB1.exe"
-LOG = PLAY / "game/lb1.log"
+LOGS = PLAY / "logs"
 MAP = match.BUILD / "hybrid.map"
 SYMBOLS = match.ROOT / "tools/symbols"
 SKIP = match.ROOT / "tools/hybrid-skip.txt"
 RUNTIME = match.ROOT / "tools/hybrid_rt.c"
+FRAME = 0x6e0240  # NuFrameEnd: the runtime gets in front of it
 EXEC, WRITE = 0x20000000, 0x80000000  # section flags
 RELOCS = (coff.DIR32, coff.REL32)
 # a symbol whose name says where the original has it
@@ -219,39 +223,71 @@ def write_exe(exe, data, blob, entry):
     os.replace(part, OUT)  # a game still running keeps the file it mapped
 
 
-def main(argv):
-    ap = argparse.ArgumentParser(description="Link src/ into play/game/LB1.exe (see the top of this file).")
-    ap.add_argument("--crash", action="store_true", help="stop at the first undecompiled function not in lb1.log")
-    ap.add_argument("--no-stubs", action="store_true", help="run the original instead of every STUB")
-    ap.add_argument("--skip", default="", help="STUB addresses to leave to the original, comma separated")
-    opts = ap.parse_args(argv)
-    skip = {int(a, 16) for a in opts.skip.split(",") if a}
-    skip |= {int(f[0], 16) for f in listed(SKIP)}
+def wine_path(p):
+    return "Z:" + str(Path(p).resolve()).replace("/", "\\")
 
+
+def session():
+    """(log, recording) of a new session."""
+    LOGS.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    name, n = stamp, 1
+    while (LOGS / f"{name}.log").exists() or (LOGS / f"{name}.rec").exists():
+        n += 1
+        name = f"{stamp}-{n}"
+    return LOGS / f"{name}.log", LOGS / f"{name}.rec"
+
+
+class Build:
+    """src/ compiled once; link() makes an exe of it, as often as asked."""
+
+
+def load():
+    b = Build()
     srcs = reloccheck.sources()
     match.compile_all(srcs)
     tus = [reloccheck.TU(src, match.compile_tu(src)) for src in srcs]
     match.demangle(sorted({s.name for tu in tus for s in tu.obj.symbols}))  # one llvm-undname for all
 
-    exe = reloccheck.Exe()
-    sizes = match.orig_sizes()
-    zero = sorted(int(a, 16) for a, n, *_ in listed(SYMBOLS / "sizes.tsv") if n == "0")  # no function there
-    nowhere = set(zero)
+    b.exe = reloccheck.Exe()
+    b.sizes = match.orig_sizes()
+    b.zero = sorted(int(a, 16) for a, n, *_ in listed(SYMBOLS / "sizes.tsv") if n == "0")  # no function there
+    b.nowhere = set(b.zero)
 
-    matched, stubs = {}, {}
+    b.matched, b.stubs = {}, {}
     for tu in tus:
         for addr, name in tu.ann:
-            if addr not in nowhere and addr not in matched:
+            if addr not in b.nowhere and addr not in b.matched:
                 try:
-                    matched[addr] = tu, name, tu.symbol(addr, name)
+                    b.matched[addr] = tu, name, tu.symbol(addr, name)
                 except LookupError:
                     pass
         for addr, name in match.annotations(tu.src, stubs=True):
-            if addr not in nowhere:
-                stubs.setdefault(addr, (tu, name))
+            if addr not in b.nowhere:
+                b.stubs.setdefault(addr, (tu, name))
 
-    names = {int(a, 16): n for a, n, *_ in listed(SYMBOLS / "confirmed.txt")} | match.load_names()
-    scores = {int(f[0], 16): f[1] for f in listed(SYMBOLS / "fuzzy.tsv")}
+    b.names = {int(a, 16): n for a, n, *_ in listed(SYMBOLS / "confirmed.txt")} | match.load_names()
+    b.scores = {int(f[0], 16): f[1] for f in listed(SYMBOLS / "fuzzy.tsv")}
+    b.resolver = Resolver(tus, b.exe, b.matched)
+
+    obj = match.BUILD / "hybrid_rt.obj"
+    r = match.cl(RUNTIME, "/GS-", f"/FoZ:{obj}")
+    if r.returncode:
+        match.die(f"compile failed for {RUNTIME}:\n{r.stdout}{r.stderr}")
+    b.runtime = coff.parse(obj)
+    return b
+
+
+def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quiet=False):
+    """Write play/game/LB1.exe with the stubs at `skip` left to the original.
+    limit: seconds an unattended run lasts, 0 if someone is playing. Returns
+    (the session's log, the stubs linked in)."""
+    exe, sizes, zero, nowhere = b.exe, b.sizes, b.zero, b.nowhere
+    matched, stubs, names, scores = b.matched, b.stubs, b.names, b.scores
+    skip = set(skip) | {int(f[0], 16) for f in listed(SKIP)}
+    if replay is not None and not Path(replay).is_file():
+        match.die(f"no recording {replay}")
+
     blob = Blob(exe.base + exe.pe.OPTIONAL_HEADER.SizeOfImage)
     jumps = {}     # original address -> (where to, bytes of the body to erase)
     watched = []   # (address, log line, its entry once called, stop there instead)
@@ -299,10 +335,9 @@ def main(argv):
         rows.append((at, addr, n, "matched", name))
     moved = len(jumps)
 
-    resolver = Resolver(tus, exe, matched)
     linked = set()
     for addr, (tu, name) in sorted(stubs.items()):
-        if opts.no_stubs or addr in skip or addr in matched or sizes.get(addr, 0) < 5:
+        if no_stubs or addr in skip or addr in matched or sizes.get(addr, 0) < 5:
             continue
         try:
             fs = tu.symbol(addr, name)
@@ -311,9 +346,10 @@ def main(argv):
         ours = len(tu.secs[fs.section_idx - 1].content) - fs.value
         if fs.storage_class == coff.STATIC or ours * 2 < sizes.get(addr, 0):
             continue
-        placed, bad = link(blob, tu.secs, [fs.section_idx], partial(resolver.external, tu))
+        placed, bad = link(blob, tu.secs, [fs.section_idx], partial(b.resolver.external, tu))
         if bad:
-            print(f"hybrid: {addr:08x} {name}: stub does not link: {tu.dem.get(bad.name, bad.name)}")
+            if not quiet:
+                print(f"hybrid: {addr:08x} {name}: stub does not link: {tu.dem.get(bad.name, bad.name)}")
             continue
         linked.add(addr)
         text = label(addr, f" (stub, {scores[addr]}%)" if addr in scores else " (stub)")
@@ -325,27 +361,38 @@ def main(argv):
                      len(tu.secs[fs.section_idx - 1].content) - fs.value, "stub", name))
 
     # --- the runtime ----------------------------------------------------------
-    obj = match.BUILD / "hybrid_rt.obj"
-    r = match.cl(RUNTIME, "/GS-", f"/FoZ:{obj}")
-    if r.returncode:
-        match.die(f"compile failed for {RUNTIME}:\n{r.stdout}{r.stderr}")
-    rt = coff.parse(obj)
-    log_path = cstr("Z:" + str(LOG.resolve()).replace("/", "\\"))
+    logged = set()
+    if crash:
+        for old in LOGS.glob("*.log"):
+            logged |= {int(line.split()[0], 16) for line in old.read_text(errors="replace").splitlines()
+                       if line.startswith("0x")}
+        if not logged:
+            print("hybrid: no logs in play/logs: run make hybrid first, or this stops before the intro")
+
+    log, rec = session()
+    rt = b.runtime
+    defined = {
+        "_lb1_log_path": cstr(wine_path(log)),
+        "_lb1_rec_path": cstr(wine_path(rec)),
+        "_lb1_replay_path": cstr(wine_path(replay) if replay is not None else ""),
+        "_lb1_time_limit": blob.add(struct.pack("<I", limit), 4),
+    }
     placed, bad = link(blob, rt.sections,
                        [i + 1 for i, s in enumerate(rt.sections) if not s.name.startswith((".debug", ".drectve"))],
-                       lambda sym, kind: log_path if sym.name == "_lb1_log_path" else resolver.imported(sym.name))
+                       lambda sym, kind: defined.get(sym.name) or b.resolver.imported(sym.name))
     if bad:
         match.die(f"{RUNTIME.name}: unresolved {bad.name}")
     runtime = {s.name: placed[s.section_idx] + s.value for s in rt.symbols if s.section_idx in placed}
 
-    logged = set()
-    if not opts.crash:
-        LOG.unlink(missing_ok=True)
-    elif LOG.exists():
-        logged = {int(line.split()[0], 16) for line in LOG.read_text(errors="replace").splitlines()
-                  if line.startswith("0x")}
-    else:
-        print("hybrid: no lb1.log: run make hybrid first, or this stops before the intro")
+    # NuFrameEnd goes through lb1_frame(its return address) to our copy
+    if FRAME not in jumps:
+        match.die(f"NuFrameEnd ({FRAME:#x}) no longer matches: the runtime gets in front of it")
+    to, erase = jumps[FRAME]
+    # pushfd; pushad; push [esp+36]; call lb1_frame; add esp,4; popad; popfd; jmp to
+    at = blob.add(b"\x9c\x60\xff\x74\x24\x24\xe8\0\0\0\0\x83\xc4\x04\x61\x9d\xe9\0\0\0\0")
+    blob.put(at + 7, runtime["_lb1_frame"] - (at + 11))
+    blob.put(at + 17, to - (at + 21))
+    jumps[FRAME] = at, erase
 
     missing = [a for a in sorted(sizes) if a not in matched and a not in linked and a not in nowhere
                and a % 16 == 0 and sizes[a] >= 5]
@@ -354,7 +401,7 @@ def main(argv):
         ranges.append((addr, addr + sizes[addr], text))
         rows.append((addr, addr, sizes[addr], "missing", names.get(addr, f"FUN_{addr:08x}")))
         if addr not in logged:
-            watched.append((addr, text, exe.read(addr, 5), opts.crash))
+            watched.append((addr, text, exe.read(addr, 5), crash))
     for addr, text, head, crash in watched:
         record = blob.add(struct.pack("<III8s", addr, cstr(text), crash, head), 4)
         # pushfd; pushad; push record; call lb1_first_call; add esp,4; popad; popfd; jmp addr
@@ -377,9 +424,23 @@ def main(argv):
         data[off:off + erase] = jmp(addr, to) + b"\xcc" * (erase - 5)
     write_exe(exe, data, blob, entry)
     MAP.write_text("".join(f"{new:08x} {old:08x} {n:6d} {kind:8s} {name}\n" for new, old, n, kind, name in sorted(rows)))
-    print(f"hybrid: {moved} matched functions moved, {in_place} matched in place, {len(linked)} stubs linked, "
-          f"{len(stubs.keys() - matched.keys() - linked)} fall back, {len(missing)} not decompiled -> "
-          f"{os.path.relpath(OUT)}")
+    if not quiet:
+        print(f"hybrid: {moved} matched functions moved, {in_place} matched in place, {len(linked)} stubs linked, "
+              f"{len(stubs.keys() - matched.keys() - linked)} fall back, {len(missing)} not decompiled -> "
+              f"{os.path.relpath(OUT)}")
+    return log, linked
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description="Link src/ into play/game/LB1.exe (see the top of this file).")
+    ap.add_argument("--crash", action="store_true", help="stop at the first undecompiled function no log names")
+    ap.add_argument("--no-stubs", action="store_true", help="run the original instead of every STUB")
+    ap.add_argument("--skip", default="", help="STUB addresses to leave to the original, comma separated")
+    ap.add_argument("--replay", help="a play/logs/*.rec to play back before the pad is yours")
+    opts = ap.parse_args(argv)
+    skip = {int(a, 16) for a in opts.skip.split(",") if a}
+    log, _ = link_exe(load(), skip, opts.no_stubs, opts.crash, opts.replay)
+    print(f"hybrid: this session logs to {os.path.relpath(log)}")
 
 
 if __name__ == "__main__":

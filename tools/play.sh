@@ -23,6 +23,8 @@
 #   GAME_DIR=...       installed game directory (default ./game)
 #   GAME_EXE=LEGOBatman.exe
 #                      the exe in play/game to start (make hybrid: LB1.exe)
+#   HEADLESS=1         no window: run inside gamescope's headless backend
+#                      (make playtest)
 #
 # The exe and anything you drop next to it (e.g. a test dinput8.dll) live
 # only in play/game; the Steam install is never written.
@@ -36,8 +38,9 @@ WINE=${WINE:-wine}
 WINETRICKS=${WINETRICKS:-winetricks}
 GAME_EXE=${GAME_EXE:-LEGOBatman.exe}
 
-if ! command -v "$WINE" >/dev/null; then
-  command -v nix >/dev/null || { echo "play: no wine; install it or set WINE=/path/to/wine" >&2; exit 1; }
+if ! command -v "$WINE" >/dev/null ||
+  { [ "${HEADLESS:-0}" = 1 ] && ! command -v gamescope >/dev/null; }; then
+  command -v nix >/dev/null || { echo "play: need wine (or set WINE=/path/to/wine), and gamescope for HEADLESS=1" >&2; exit 1; }
   exec nix develop "$ROOT#play" --command "$0" "$@"
 fi
 
@@ -112,11 +115,16 @@ run() {
   fi
   size=${WINDOW:-1280x720}   # not SIZE: stdenv exports SIZE=size
   config WindowWidth "${size%x*}"; config WindowHeight "${size#*x}"
+  if [ "${HEADLESS:-0}" = 1 ]; then
+    # start wine's services outside gamescope, which would wait for them to end
+    "$WINE" cmd /c exit >/dev/null 2>&1 || true
+    exec gamescope --backend headless -W "${size%x*}" -H "${size#*x}" -- "$WINE" "$GAME_EXE" -Windowed "$@"
+  fi
   exec "$WINE" "$GAME_EXE" -Windowed "$@"
 }
 
 case "${1:-run}" in
   setup) setup ;;
   run) shift || true; run "$@" ;;
-  *) sed -n '2,30p' "$0"; exit 1 ;;
+  *) sed -n '2,32p' "$0"; exit 1 ;;
 esac

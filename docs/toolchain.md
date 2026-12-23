@@ -88,7 +88,20 @@ Proton, with the prefix at `steamapps/compatdata/21000`:
 `make hybrid` runs the game on our code: `tools/hybrid.py` links `src/` into
 `play/game/LB1.exe`, a copy of your exe with the bodies of matched functions
 erased, stubs jumped to and everything else left as the original.
-`play/game/lb1.log` gets the first call of every stub and original function
-(`CRASH=1`, `STUBS=0`, `SKIP=0x...`; see the top of the script). A stub that
-plays fine there is a hint that it behaves, not a state a function can be in:
-only matching bytes count.
+Each session writes `play/logs/<time>.log` (the first call of every stub and
+original function, the levels, a crash with its callers) and `<time>.rec`, the
+pad and mapped keys frame by frame (`CRASH=1`, `STUBS=0`, `SKIP=0x...`; see the
+top of the script).
+
+- `make hybrid REPLAY=play/logs/x.rec` plays a session's inputs again, then
+  hands you the pad. The mouse and keys the game reads directly (Esc) are not
+  recorded, and nothing promises the game does the same thing twice.
+- `make playtest [SECS=] [REPLAY=]` does it unattended in a headless gamescope
+  and says `crashed`, `hung`, `alive` or `exited early`. With no recording a
+  crude autopilot starts a new game and walks around.
+- `make playtest REPLAY=... BISECT=1` finds the stub behind a failure and prints
+  its line for `tools/hybrid-skip.txt`.
+- `make next PLAYED=1` lists the unmatched functions that sessions reached.
+
+A stub that plays fine is a hint that it behaves, not a state a function can be
+in: only matching bytes count.

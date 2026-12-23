@@ -68,9 +68,10 @@ fmt-check:
 new:
 	tools/new.py $(or $(FUNC),random) $(NAME)
 
-# the todo functions most ready to match, and why (N=15)
+# the todo functions most ready to match, and why (N=15; PLAYED=1: only those a
+# play session reached)
 next:
-	tools/brief.py --next $(N)
+	tools/brief.py --next $(N) $(if $(PLAYED),--played)
 
 # everything known about one function before you start (FUNC=0x...)
 brief:
@@ -87,10 +88,17 @@ play-setup: verify
 
 # the game running on our code: src/ linked into a copy of the exe, the original
 # bytes of matched functions erased (CRASH=1 stops at the first undecompiled
-# function the last run didn't need; STUBS=0; SKIP=0x...,0x...)
+# function no earlier session needed; STUBS=0; SKIP=0x...,0x...). Each session
+# leaves a log and its inputs in play/logs/; REPLAY=play/logs/x.rec feeds them
+# back, then hands you the pad.
 hybrid: verify
-	tools/hybrid.py $(if $(CRASH),--crash) $(if $(filter 0,$(STUBS)),--no-stubs) $(if $(SKIP),--skip $(SKIP))
+	tools/hybrid.py $(if $(CRASH),--crash) $(if $(filter 0,$(STUBS)),--no-stubs) $(if $(SKIP),--skip $(SKIP)) $(if $(REPLAY),--replay $(REPLAY))
 	GAME_EXE=LB1.exe tools/play.sh run
+
+# the same, unattended and without a window: crashed, hung or alive (SECS=,
+# REPLAY=, STUBS=0, SKIP=; BISECT=1 finds the stub behind a failure)
+playtest: verify
+	tools/playtest.py $(if $(SECS),--secs $(SECS)) $(if $(REPLAY),--replay $(REPLAY)) $(if $(BISECT),--bisect) $(if $(filter 0,$(STUBS)),--no-stubs) $(if $(SKIP),--skip $(SKIP))
 
 # fetch + verify the VC8 SP1 compiler into $(TOOLCHAIN)/ (override: LB1_TOOLCHAIN)
 vc8:
@@ -196,4 +204,4 @@ fid-apply: ghidra-check
 		-preScript ApplyFid.java $(FIDB) \
 		-postScript DumpStats.java $(STATS)
 
-.PHONY: all verify check progress refresh hooks new next brief play play-setup hybrid dxsdk match match-v fmt fmt-check vc8 ghidra-import ghidra-sync ghidra ghidra-check fid fid-import fid-build fid-apply
+.PHONY: all verify check progress refresh hooks new next brief play play-setup hybrid playtest dxsdk match match-v fmt fmt-check vc8 ghidra-import ghidra-sync ghidra ghidra-check fid fid-import fid-build fid-apply
