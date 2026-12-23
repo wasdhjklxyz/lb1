@@ -1038,6 +1038,23 @@ i32 Unk006f1b70(Unk006f1b70Obj *a, Unk006f1b70Obj *b, u32 *cursor, u32 limit) {
   return 1;
 }
 
+struct Unk006f1c10Packet {
+  i32 count;
+  NUVEC4 values[1];
+};
+extern void FUN_00692d30(i32 a, i32 b, i32 c);
+
+// FUNCTION: LEGOBATMAN 0x006f1c10
+void FUN_006f1c10(void *arg) {
+  Unk006f1c10Packet *packet = (Unk006f1c10Packet *)arg;
+  i32 count = packet->count;
+  i32 i;
+  NUVEC4 *values = packet->values;
+  for (i = 0; i < count && i < 8; ++i, ++values) {
+    FUN_00692d30(0x4d, i, (i32)&values->x);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x006f1c50
 void PostShadowSelectHandlers(i32 mode) {
   switch (mode) {
@@ -1845,6 +1862,23 @@ std::_Allocate<POST_VERTEX_SHADER_CACHE_ENTRY>(
 template Unk006f33b0Entry *std::_Allocate<Unk006f33b0Entry>(unsigned int,
                                                             Unk006f33b0Entry *);
 
+struct Unk006f3410Pool {
+  char programs[0x900];
+  u8 occupied[8];
+  void SetProgramOccupied(i32 index, bool set);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f3410
+void Unk006f3410Pool::SetProgramOccupied(i32 index, bool set) {
+  i32 bit = index & 7;
+
+  if (set) {
+    occupied[index >> 3] |= 1 << bit;
+  } else {
+    occupied[index >> 3] &= ~(1 << bit);
+  }
+}
+
 struct Unk6e4dd0Tex;
 extern void FUN_006e4dd0(Unk6e4dd0Tex *t);
 
@@ -1853,6 +1887,28 @@ i32 Unk_006f3490(i32 a) { return a; }
 
 // FUNCTION: LEGOBATMAN 0x006f34e0
 i32 Unk_006f34e0(i32 a) { return a; }
+
+struct POST_SHADER_PROGRAM {
+  char pad[16];
+};
+struct POST_SHADER_PROGRAM_POOL {
+  POST_SHADER_PROGRAM programs[64];
+  u8 occupied[8];
+  i32 cursor;
+  POST_SHADER_PROGRAM *Allocate(void);
+  void SetProgramOccupied(i32 index, bool set);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f3540
+void POST_SHADER_PROGRAM_POOL::SetProgramOccupied(i32 index, bool set) {
+  i32 bit = index & 7;
+
+  if (set) {
+    occupied[index >> 3] |= 1 << bit;
+  } else {
+    occupied[index >> 3] &= ~(1 << bit);
+  }
+}
 
 typedef struct Unk_006f3570_s {
   i32 value; // 0x0
@@ -1873,6 +1929,32 @@ void Unk_006f35b0(void) {}
 
 // FUNCTION: LEGOBATMAN 0x006f35e0
 void Unk_006f35e0(void) {}
+
+struct Unk006f35f0Pair {
+  u32 a;
+  u32 b;
+};
+
+// FUNCTION: LEGOBATMAN 0x006f35f0
+template Unk006f35f0Pair *
+std::_Copy_backward_opt<Unk006f35f0Pair *, Unk006f35f0Pair *,
+                        std::forward_iterator_tag>(
+    Unk006f35f0Pair *, Unk006f35f0Pair *, Unk006f35f0Pair *,
+    std::forward_iterator_tag, std::_Nonscalar_ptr_iterator_tag,
+    std::_Range_checked_iterator_tag);
+
+struct Unk006f3620Pair {
+  u32 a;
+  u32 b;
+};
+
+// FUNCTION: LEGOBATMAN 0x006f3620
+template Unk006f3620Pair *
+std::_Copy_backward_opt<Unk006f3620Pair *, Unk006f3620Pair *,
+                        std::forward_iterator_tag>(
+    Unk006f3620Pair *, Unk006f3620Pair *, Unk006f3620Pair *,
+    std::forward_iterator_tag, std::_Nonscalar_ptr_iterator_tag,
+    std::_Range_checked_iterator_tag);
 
 // FUNCTION: LEGOBATMAN 0x006f3720
 void FUN_006f3720(void) {
@@ -2057,6 +2139,16 @@ nueffecttex_s *Unk006f3990(u32 div, i32 levels, i32 usage) {
   Unk6f3990Tex *t = (Unk6f3990Tex *)tex;
   t->flags = (t->flags & 0xffffdbff) | 0x1b00;
   return tex;
+}
+
+extern void PCGraphicsResizeEffectTexture(Unk6e4dd0Tex *texture, i32 width,
+                                          i32 height, i32 levels);
+
+// FUNCTION: LEGOBATMAN 0x006f3ad0
+void PCGraphicsResizeEffectTextureToScreen(Unk6e4dd0Tex *texture, u32 divisor,
+                                           i32 levels) {
+  PCGraphicsResizeEffectTexture(texture, g_unk009d0a10 / divisor,
+                                g_unk009d0a14 / divisor, levels);
 }
 
 // FUNCTION: LEGOBATMAN 0x006f3b10
@@ -3120,16 +3212,6 @@ void PCFogSetMode(i32 enable, i32 mode) {
     PCDeviceSetRenderState(D3DRS_FOGTABLEMODE, 0);
   }
 }
-
-struct POST_SHADER_PROGRAM {
-  char pad[16];
-};
-struct POST_SHADER_PROGRAM_POOL {
-  POST_SHADER_PROGRAM programs[64];
-  u8 occupied[8];
-  i32 cursor;
-  POST_SHADER_PROGRAM *Allocate(void);
-};
 
 struct Unk006f6730Iter {
   struct View {
@@ -5556,6 +5638,46 @@ void Unk_006fa530(void) {}
 
 // FUNCTION: LEGOBATMAN 0x006fa580
 void Unk_006fa580(void) {}
+
+// The 6-argument view of CopyPairs/CopyPairs2 (defined above with the three
+// they read), as the STL's _Uninit_move passes them.
+struct Unk006fa5d0Tag {
+  char c;
+};
+// The empty iterator-category tag of the STL's _Ptr_cat: passed uninitialised.
+struct Unk006fa5d0Cat {};
+static inline Unk006fa5d0Cat Unk006fa5d0PtrCat(u32 *const &) {
+  Unk006fa5d0Cat cat;
+  return cat;
+}
+u32 *CopyPairs(u32 *first, u32 *last, u32 *dest, void *al, Unk006fa5d0Cat cat,
+               Unk006fa5d0Tag t);
+u32 *CopyPairs2(u32 *first, u32 *last, u32 *dest, void *al, Unk006fa5d0Cat cat,
+                Unk006fa5d0Tag t);
+
+static inline u32 *Unk006fa5d0UninitMove(u32 *first, u32 *last, u32 *dest,
+                                         void *al, Unk006fa5d0Cat cat) {
+  Unk006fa5d0Tag t;
+  t.c = 0;
+  return CopyPairs(first, last, dest, al, cat, t);
+}
+
+// FUNCTION: LEGOBATMAN 0x006fa5d0
+u32 *FUN_006fa5d0(u32 *first, u32 *last, u32 *dest, void *al) {
+  return Unk006fa5d0UninitMove(first, last, dest, al, Unk006fa5d0PtrCat(last));
+}
+
+static inline u32 *Unk006fa600UninitMove(u32 *first, u32 *last, u32 *dest,
+                                         void *al, Unk006fa5d0Cat cat) {
+  Unk006fa5d0Tag t;
+  t.c = 0;
+  return CopyPairs2(first, last, dest, al, cat, t);
+}
+
+// FUNCTION: LEGOBATMAN 0x006fa600
+u32 *FUN_006fa600(u32 *first, u32 *last, u32 *dest, void *al) {
+  return Unk006fa600UninitMove(first, last, dest, al, Unk006fa5d0PtrCat(last));
+}
 
 // FUNCTION: LEGOBATMAN 0x006fa630
 i32 FUN_006fa630(Unk006fa630Src *src) {
