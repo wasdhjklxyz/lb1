@@ -1698,18 +1698,21 @@ void TerrDraw(TERRAIN_SHAPE *terrain, i16 index) {
   }
 }
 
-// STUB: LEGOBATMAN 0x00565120
+// FUNCTION: LEGOBATMAN 0x00565120
 void TerrDrawSitu(TERRAIN_SHAPE *terrain, NUVEC *situation) {
   i32 i;
   f32 t;
 
   if (terrain->normals[1].y > 65535.0) {
     for (i = 0; i <= 1; ++i) {
+      f32 x1;
+      f32 y0;
       t = (f32)i;
-      NuRndrLine3dDbg(situation->x + terrain->vectors[0].x,
-                      situation->y + terrain->vectors[0].y,
+      x1 = terrain->vectors[1].x;
+      y0 = terrain->vectors[0].y;
+      NuRndrLine3dDbg(situation->x + terrain->vectors[0].x, situation->y + y0,
                       situation->z + terrain->vectors[0].z,
-                      situation->x + terrain->vectors[1].x +
+                      situation->x + x1 +
                           (terrain->vectors[2].x - terrain->vectors[1].x) * t,
                       situation->y + terrain->vectors[1].y +
                           (terrain->vectors[2].y - terrain->vectors[1].y) * t,
