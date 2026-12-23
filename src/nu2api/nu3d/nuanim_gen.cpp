@@ -8,6 +8,7 @@
 #include "../nucore/nustring.h"
 #include "../numath/numath_types.h"
 #include "nu3d_types.h"
+#include <stdio.h>
 #include <string.h>
 
 typedef struct nuanimcurveset_s NUANIMCURVESET;
@@ -3615,6 +3616,269 @@ void NuRndrInitGeneric(void) {
   }
   numtl_renderplane = saved_plane;
   RenderPostViewportReset();
+}
+
+struct SCREENGRAB_TILE_PARAMS {
+  i8 channels[4];
+  u16 width; // 0x4
+};
+
+// The BMP headers, as in wingdi.h.
+#pragma pack(push, 2)
+struct ScreenGrabBmpFileHeader {
+  u16 bfType;
+  u32 bfSize;
+  u16 bfReserved1;
+  u16 bfReserved2;
+  u32 bfOffBits;
+};
+#pragma pack(pop)
+
+struct ScreenGrabBmpInfoHeader {
+  u32 biSize;
+  i32 biWidth;
+  i32 biHeight;
+  u16 biPlanes;
+  u16 biBitCount;
+  u32 biCompression;
+  u32 biSizeImage;
+  i32 biXPelsPerMeter;
+  i32 biYPelsPerMeter;
+  u32 biClrUsed;
+  u32 biClrImportant;
+};
+
+// GLOBAL: LEGOBATMAN 0x009a6eb0
+static i32 dump_state = -1;
+// GLOBAL: LEGOBATMAN 0x029f3f9c
+extern i32 NuRndrDoingScreenGrab;
+// GLOBAL: LEGOBATMAN 0x029f3f74
+extern i32 PS2_REZ_W;
+// GLOBAL: LEGOBATMAN 0x029f3f78
+extern i32 PS2_REZ_H;
+// GLOBAL: LEGOBATMAN 0x009a1e40
+extern i32 PS2_VREZ_W;
+// GLOBAL: LEGOBATMAN 0x009a1e44
+extern i32 PS2_VREZ_H;
+
+float NuFmod(float a, float b);
+__int64 NuFileSize(char *filepath);
+int NuFileWrite(int file, void *data, int size);
+__int64 NuFileSeek(int file, __int64 offset, int whence);
+void Unk_006ed650(SCREENGRAB_TILE_PARAMS *params, i32 tiles, f32 b, f32 a,
+                  f32 c);
+void Unk_006ed660(SCREENGRAB_TILE_PARAMS *params);
+void Unk_ClearOut_006ed670(i32 *out);
+void Unk_006ed680(i32 *out);
+void RenderPostViewportSet(f32 source_x, f32 source_y, f32 source_right,
+                           f32 source_bottom, f32 dest_x, f32 dest_y,
+                           f32 dest_right, f32 dest_bottom);
+
+// FUNCTION: LEGOBATMAN 0x0072f1f0
+i32 NuRndrHighResScreenGrab(char *prefix, f32 scale, f32 a, f32 b, f32 c,
+                            i32 number) {
+  static f32 yTiles;
+  static f32 xTiles;
+  static SCREENGRAB_TILE_PARAMS params;
+  static i32 fh;
+  static f32 yPos;
+  static f32 xPos;
+  static i32 header_size;
+  static i32 delay;
+  static i32 xOffsetHack;
+  char path[256];
+  ScreenGrabBmpFileHeader file_header;
+  ScreenGrabBmpInfoHeader info_header;
+  u8 *tile = NULL;
+  f32 remainder;
+  f32 w;
+  f32 h;
+  u8 *data;
+  i32 bytes;
+  i32 width;
+  i32 height;
+  i32 y;
+  i32 row;
+  __int64 offset;
+
+  remainder = NuFmod(scale, 0.5f);
+  scale -= remainder;
+  if (remainder > 0.25f) {
+    scale += 0.5;
+  }
+  if (scale < 0.5f) {
+    scale = 0.5f;
+  } else if (scale > 4.0f) {
+    scale = 4.0f;
+  }
+  {
+    f32 n = scale / 0.75;
+    f32 whole = (f32)(i32)n;
+    xTiles = yTiles = n > whole ? whole + 1.0 : whole;
+  }
+  if (dump_state == -1) {
+    NuRndrDoingScreenGrab = 1;
+    Unk_006ed650(&params, (i32)(xTiles * xTiles), b, a, c);
+    if (number >= 0) {
+      sprintf(path, "%s%d.bmp", prefix, number);
+    } else {
+      i32 index;
+      sprintf(path, "%s.bmp", prefix);
+      index = 0;
+      while (NuFileSize(path) > 0) {
+        sprintf(path, "%s%03d.bmp", prefix, index++);
+      }
+    }
+    width = (u32)(PS2_REZ_W * scale);
+    height = (u32)(scale * PS2_REZ_H);
+    file_header.bfType = 0x4d42;
+    file_header.bfSize = PS2_REZ_W * PS2_REZ_H * 12 + 0x36;
+    file_header.bfReserved1 = 0;
+    file_header.bfReserved2 = 0;
+    file_header.bfOffBits = 0x36;
+    info_header.biSize = 0x28;
+    info_header.biWidth = width;
+    info_header.biHeight = height;
+    info_header.biPlanes = 1;
+    info_header.biBitCount = 0x18;
+    info_header.biCompression = 0;
+    info_header.biSizeImage = info_header.biWidth * info_header.biHeight * 3;
+    info_header.biXPelsPerMeter = 1;
+    info_header.biYPelsPerMeter = 1;
+    info_header.biClrUsed = 0;
+    info_header.biClrImportant = 0;
+    fh = NuFileOpen(path, 1);
+    if (fh == 0) {
+      Unk_006ed660(&params);
+      dump_state = -1;
+      xTiles = yTiles = xPos = yPos = 0.0f;
+      RenderPostViewportReset();
+      return 0;
+    }
+    NuFileWrite(fh, &file_header, sizeof(file_header));
+    NuFileWrite(fh, &info_header, sizeof(info_header));
+    NuFileSeek(fh, info_header.biSizeImage - 1, 1);
+    // Only extends the file to its full size: the byte itself is never set.
+    NuFileWrite(fh, &row, 1);
+    yPos = xPos = 0.0f;
+    header_size = file_header.bfOffBits;
+    dump_state = 0;
+    delay = 3;
+    xOffsetHack = 0;
+    h = (f32)PS2_VREZ_H;
+    w = (f32)PS2_VREZ_W;
+    {
+      f64 sy = h * yPos * 0.75;
+      f64 border_y = -0.125 * h;
+      f64 sx = w * xPos * 0.75;
+      f64 border_x = -0.125 * w;
+      RenderPostViewportSet((sx + border_x) / scale, (sy + border_y) / scale,
+                            (w + sx + border_x) / scale,
+                            (h + sy + border_y) / scale, 0.0f, 0.0f, w, h);
+    }
+    return 1;
+  }
+  if (delay != 0) {
+    --delay;
+    return 1;
+  }
+  Unk_ClearOut_006ed670((i32 *)&tile);
+  if (tile == NULL) {
+    Unk_006ed660(&params);
+    dump_state = -1;
+    NuFileClose(fh);
+    xTiles = yTiles = xPos = yPos = 0.0f;
+    RenderPostViewportReset();
+    return 0;
+  }
+  if (params.channels[3] != -1 || params.channels[0] != 0 ||
+      params.channels[1] != 1 || params.channels[2] != 2) {
+    u8 *out;
+    i32 x;
+    bytes = params.channels[3] != -1 ? 4 : 3;
+    out = tile;
+    for (row = 0; row < PS2_REZ_H; ++row) {
+      for (x = 0; x < bytes * PS2_REZ_W; x += bytes) {
+        u8 rgba[4];
+        rgba[0] = tile[params.width * bytes * row + x];
+        rgba[1] = tile[params.width * bytes * row + x + 1];
+        rgba[2] = tile[params.width * bytes * row + x + 2];
+        rgba[3] = tile[params.width * bytes * row + x + 3];
+        *out++ = rgba[params.channels[0]];
+        *out++ = rgba[params.channels[1]];
+        *out++ = rgba[params.channels[2]];
+      }
+    }
+  }
+  f32 rez_w = (f32)PS2_REZ_W;
+  width = (i32)(rez_w * 0.75);
+  f32 rez_h = (f32)PS2_REZ_H;
+  height = (i32)(rez_h * 0.75);
+  if (xPos == xTiles - 1.0f) {
+    width = (i32)(scale * rez_w - (xTiles - 1.0f) * 0.75 * rez_w);
+  }
+  if (yPos == yTiles - 1.0f) {
+    height = (i32)(scale * rez_h - (yTiles - 1.0f) * 0.75 * rez_h);
+  }
+  data = tile + (u32)(xOffsetHack * 3 * rez_w / PS2_VREZ_W * scale) -
+         (u32)(params.width * -3.0 * 0.125 * rez_h) -
+         (u32)(rez_w * -0.125 * 3.0);
+  if (yPos == yTiles - 1.0f) {
+    data += (u32)((rez_h * 0.75 - height) * rez_w * 3.0);
+  }
+  offset = (__int64)(i32)((scale * rez_h - yPos * 0.75 * rez_h) * rez_w *
+                          scale * 3.0) -
+           (i32)(height * PS2_REZ_W * scale * 3.0) +
+           (i32)(xPos * 0.75 * rez_w * 3.0) + header_size;
+  for (y = 0; y < height; ++y) {
+    NuFileSeek(fh, offset, 0);
+    offset += (i32)(PS2_REZ_W * scale * 3.0);
+    NuFileWrite(fh, data, width * 3);
+    data += params.width * 3;
+  }
+  Unk_006ed680((i32 *)&tile);
+  ++dump_state;
+  if ((f32)dump_state < yTiles * xTiles) {
+    f32 left;
+    f32 right;
+    f64 x0;
+    f64 border_x;
+    f64 y0;
+    f64 border_y;
+    xPos += 1.0f;
+    if (xPos >= xTiles) {
+      xPos = 0.0f;
+      yPos += 1.0f;
+    }
+    w = (f32)PS2_VREZ_W;
+    x0 = w * xPos * 0.75;
+    border_x = -0.125 * w;
+    left = (f32)((x0 + border_x) / scale);
+    right = (f32)((w + x0 + border_x) / scale);
+    if (right > w) {
+      xOffsetHack = (i32)(right - w);
+      right = w;
+      left -= xOffsetHack;
+    } else {
+      xOffsetHack = 0;
+    }
+    h = (f32)PS2_VREZ_H;
+    y0 = h * yPos * 0.75;
+    border_y = -0.125 * h;
+    RenderPostViewportSet(left, (f32)((y0 + border_y) / scale), right,
+                          (f32)((h + y0 + border_y) / scale), 0.0f, 0.0f, w, h);
+    delay = 3;
+    return 1;
+  }
+  Unk_006ed660(&params);
+  dump_state = -1;
+  NuFileClose(fh);
+  xTiles = yTiles = xPos = yPos = 0.0f;
+  h = (f32)PS2_VREZ_H;
+  w = (f32)PS2_VREZ_W;
+  RenderPostViewportSet(0.0f, 0.0f, w, h, 0.0f, 0.0f, w, h);
+  NuRndrDoingScreenGrab = 0;
+  return 0;
 }
 
 struct NUVISIOCTREENODE {
