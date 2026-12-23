@@ -102,6 +102,9 @@ the diff shows. Right: what the source was. All seen on the address given.
   mask expression (0x005cc3e0).
 
 ## loads
+- [confirmed] **`sete cl; test cl,cl; mov [byte],cl`, the stored flag tested from the register**:
+  `i32 same = a == b;` and `if (!(u8_field = same))`; a `bool` field or storing first and testing
+  the field does not give it (0x00708160).
 - [confirmed] **The buffer end loaded before the start pointer is copied to its register**:
   `VARIPTR *cursor = &buffer_cursor; VARIPTR *limit = &buffer_end;`, then
   `room = limit->addr - cursor->addr` and `data = cursor->void_ptr` (0x007a3550).
@@ -291,6 +294,9 @@ the diff shows. Right: what the source was. All seen on the address given.
   0x00649410).
 
 ## stack slots and x87
+- [likely, cause unknown] **Frame 4 short, temporaries in a dead parameter's home slot**: `void
+  *&ref = param;` first in the body keeps the slot and was exact, but nobody writes that; left a
+  STUB (0x005d7a10). Passing the parameter by reference to inline helpers does not keep it.
 - [confirmed] **A parameter's home slot lent to temporaries in ours only**: cast it
   (`T *c = (T *)p;`) after the first early return, not at the top (0x0061ce10).
 - [confirmed] **A large frame with several matrix users**: declare the matrices once at the top of
