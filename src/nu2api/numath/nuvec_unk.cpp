@@ -145,10 +145,10 @@ void Unk_InlineUser_00684430(NuVec4Sse *out, NuVec4Sse *src) {
   NuVec4SseNormalise(out, src);
 }
 
-// STUB: LEGOBATMAN 0x006844f0
+// FUNCTION: LEGOBATMAN 0x006844f0
 void FUN_006844f0(nuvec_s *out, nuvec_s *v, numtx_s *m) {
   f32 y = v->x * m->m01 + v->y * m->m11 - v->z * m->m21 + m->m31;
-  f32 z = -(v->x * m->m02) - v->y * m->m12 + v->z * m->m22 - m->m32;
+  f32 z = (v->z * m->m22) + (-(v->x * m->m02) - v->y * m->m12) - m->m32;
   out->x = v->x * m->m00 + v->y * m->m10 - v->z * m->m20 + m->m30;
   out->y = y;
   out->z = z;
