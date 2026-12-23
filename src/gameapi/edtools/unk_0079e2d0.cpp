@@ -275,11 +275,9 @@ extern SceneClassInterface **g_unk009a9314;
 
 // saga EdSubSystem link: vptr, then the list's next/previous. Instances are
 // never heap-deleted.
-struct EdSubSystemLink {
+struct EdSubSystemLink : public CSListLink<EdSubSystemLink> {
   virtual ~EdSubSystemLink() {}
   static void operator delete(void *) {}
-  EdSubSystemLink *next;
-  EdSubSystemLink *previous;
 };
 
 // theEdSystem.subsystems
@@ -319,10 +317,16 @@ struct PlaceableHelperView {
 extern PlaceableHelperView g_unk02a12620; // thePlaceableHelper
 
 // The primary base of SceneObjectHelper (vtable 0x86805c).
-struct SceneObjectInterface {
-  virtual ~SceneObjectInterface() {}
+struct SceneObjectClassBase {
+  SceneObjectClassBase() : unknown_04(0) {}
+  virtual ~SceneObjectClassBase() {}
   u32 unknown_04; // 0x04
-  i32 scene_id;   // 0x08
+};
+
+struct SceneObjectInterface : public SceneObjectClassBase {
+  SceneObjectInterface() : scene_id(-1) {}
+  virtual ~SceneObjectInterface() {}
+  i32 scene_id; // 0x08
 };
 
 class SceneObjectHelper : public SceneObjectInterface,
@@ -362,6 +366,8 @@ public:
   i32 iteration_scene_index;  // 0x124
   char scene_filter[0x20];    // 0x128
   SceneInstanceList owned;    // 0x148
+  i32 show_hidden_solid;      // 0x154
+  i32 show_hidden_wire;       // 0x158
 };
 
 // GLOBAL: LEGOBATMAN 0x009a9350
@@ -1070,6 +1076,8 @@ struct EdClass { // size 0x28
   void SerialiseObject(EdStream &stream, void *object);
   void CopyObject(void *destination, void *source);
   void *FindObject(char *object_name);
+  i32 Unk_007a0680(void *object, i32 attribute, i32 requested_type, void *data,
+                   i32 data_size);
 
   // saga-pc's EdClass::GetAttributeData with 0x7994f0 left out of line.
   __forceinline i32 ForwardAttributeData(void *object, i32 attribute,
@@ -1165,6 +1173,7 @@ struct SplineHelper : public EdClassInterface { // size 0x20
   i32 GetObjectCount() const;
   void LoadSceneSplines(u32 slot);
   SplineObject *Unk_0079ff10(const char *name);
+  i32 Unk_0079ff50(char *name, SplineObject **found, i32 capacity);
 };
 
 struct KnotHelper { // size 0x14
@@ -1921,6 +1930,18 @@ SplineObject *SplineHelper::Unk_0079ff10(const char *name) {
   return NULL;
 }
 
+// FUNCTION: LEGOBATMAN 0x0079ff50
+i32 SplineHelper::Unk_0079ff50(char *name, SplineObject **found, i32 capacity) {
+  i32 count = 0;
+  for (SplineObject *spline = objects.first; spline != NULL && count < capacity;
+       spline = spline->next) {
+    if (NuStrIStr((char *)spline->GetName(), name) != NULL) {
+      found[count++] = spline;
+    }
+  }
+  return count;
+}
+
 // FUNCTION: LEGOBATMAN 0x0079ffa0
 i32 KnotHelper::GetObjectCount() {
   i32 total = 0;
@@ -2128,6 +2149,13 @@ void EdSystem::Initalise(VARIPTR &buffer, VARIPTR &buffer_end, i32 from_front) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x007a0680
+i32 EdClass::Unk_007a0680(void *object, i32 attribute, i32 requested_type,
+                          void *data, i32 data_size) {
+  return ForwardAttributeData(object, attribute, requested_type, data,
+                              data_size);
+}
+
 // FUNCTION: LEGOBATMAN 0x007a06f0
 i32 ClassObject::GetAttributeData(i32 attribute, i32 requested_type, void *data,
                                   i32 data_size) {
@@ -2203,9 +2231,8 @@ SplineHelper::SplineHelper() {}
 
 // SYNTHETIC: LEGOBATMAN 0x007a0880 SplineHelper::`scalar deleting destructor'
 
-// Emits SceneObjectHelper's vtables in this TU, so the deleting destructor and
-// its thunk below are generated (the real constructor is not located yet).
-SceneObjectHelper::SceneObjectHelper() {}
+// FUNCTION: LEGOBATMAN 0x007a08a0
+SceneObjectHelper::SceneObjectHelper() : show_hidden_wire(1) {}
 
 // SYNTHETIC: LEGOBATMAN 0x007a0900 SceneObjectHelper::`vector deleting destructor'`adjustor{12}'
 // SYNTHETIC: LEGOBATMAN 0x007a0910 SceneObjectHelper::`scalar deleting destructor'
