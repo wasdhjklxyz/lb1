@@ -341,7 +341,7 @@ void DrawPlayerIconPrompts(i32 active0, i32 select0, f32 alpha0, i32 other0,
                            i32 back1, i32 alternate1, i32 selecting1);
 
 // from saga-pc legogame/missions.cpp
-// STUB: LEGOBATMAN 0x004b6f50
+// FUNCTION: LEGOBATMAN 0x004b6f50
 void MenuDrawMissions(MENU *menu) {
   f32 alpha;
   f32 opacity;
@@ -356,13 +356,14 @@ void MenuDrawMissions(MENU *menu) {
   i32 select1;
   i32 back1;
   i32 status1;
+  char *temp3;
   if (MenuStopDraw) {
     return;
   }
   alpha = MenuAlpha;
-  SmartTextEx(TTab[MissionSys->missions[MissionMenuSelection].name_id], 0.0f,
-              MissionNameY, 1.0f, MissionNameScale, MissionNameScale,
-              MissionNameScale, 0, 255, 191, 0, 1.7f, 1, 0, 0,
+  temp3 = TTab[MissionSys->missions[MissionMenuSelection].name_id];
+  SmartTextEx(temp3, 0.0f, MissionNameY, 1.0f, MissionNameScale,
+              MissionNameScale, MissionNameScale, 0, 255, 191, 0, 1.7f, 1, 0, 0,
               (i32)(128.0f * MissionsAlpha * alpha));
   SmartTextEx(TTab[MissionMenuInstructionText], 0.0f, 0.525f, 1.0f,
               MissionNameScale, MissionNameScale, MissionNameScale, 0, 255, 255,
