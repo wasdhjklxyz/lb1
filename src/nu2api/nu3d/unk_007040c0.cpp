@@ -179,6 +179,7 @@ struct OccluderSet { // size 0xa0
   u32 GetCount();
   u32 GetCapacity();
   bool QueriesPrepared();
+  void ResetQueries();
   void Clear() {
     count = 0;
     valid_count = 0;
@@ -266,6 +267,67 @@ extern i32 g_unk029ee87c;
 // FUNCTION: LEGOBATMAN 0x00705050
 i32 Unk_00705050(void) { return g_unk029ee87c; }
 
+// Display list item helpers (saga-pc nu2api/nu3d_includes.cpp). The
+// Unk_InlineUser functions keep them alive and static until their callers are
+// in this file.
+struct DlItem {
+  u8 type;      // 0x0
+  u8 id;        // 0x1
+  u8 pad_02[2]; // 0x2
+  void *next;   // 0x4
+};
+
+// FUNCTION: LEGOBATMAN 0x00705060
+static __declspec(noinline) void Nu3dIncludesItemSetNext(DlItem *item,
+                                                         void *next) {
+  item->next = next;
+}
+
+void Unk_InlineUser_00705060(DlItem *item, void *next) {
+  Nu3dIncludesItemSetNext(item, next);
+}
+
+// FUNCTION: LEGOBATMAN 0x00705070
+static __declspec(noinline) void *Unk_00705070(DlItem *item) {
+  return item->next;
+}
+
+void *Unk_InlineUser_00705070(DlItem *item) { return Unk_00705070(item); }
+
+// FUNCTION: LEGOBATMAN 0x00705080
+static __declspec(noinline) void Unk_00705080(DlItem *item) { item->id = 3; }
+
+void Unk_InlineUser_00705080(DlItem *item) { Unk_00705080(item); }
+
+// FUNCTION: LEGOBATMAN 0x00705090
+static __declspec(noinline) void Unk_00705090(DlItem *item) { item->id = 0; }
+
+void Unk_InlineUser_00705090(DlItem *item) { Unk_00705090(item); }
+
+// FUNCTION: LEGOBATMAN 0x007050a0
+static __declspec(noinline) void Unk_007050a0(DlItem *item) { item->id = 1; }
+
+void Unk_InlineUser_007050a0(DlItem *item) { Unk_007050a0(item); }
+
+// FUNCTION: LEGOBATMAN 0x007050b0
+static __declspec(noinline) void Unk_007050b0(DlItem *item) { item->id = 4; }
+
+void Unk_InlineUser_007050b0(DlItem *item) { Unk_007050b0(item); }
+
+__declspec(noinline) static void Nu3dIncludesAddMaterialState(DlItem *item,
+                                                              void *material);
+
+// FUNCTION: LEGOBATMAN 0x007051a0
+static void Nu3dIncludesAddMaterialState(DlItem *item, void *material) {
+  item->type = 0x80;
+  item->next = material;
+  item->id = 3;
+}
+
+void Unk_InlineUser_007051a0(DlItem *item, void *material) {
+  Nu3dIncludesAddMaterialState(item, material);
+}
+
 // FUNCTION: LEGOBATMAN 0x007051d0
 void Unk_007051d0(void) {}
 
@@ -280,6 +342,14 @@ f32 Unk_007051e0(NUPLANE *plane, NUVEC *point) {
   f32 distance = PlnDot(point, (const NUVEC *)plane) + plane->d;
   return distance;
 }
+
+struct Unk_00705380_s {
+  u8 unk_00[4];
+  u8 value; // 0x4
+};
+
+// FUNCTION: LEGOBATMAN 0x00705380
+i32 Unk_00705380(Unk_00705380_s *p) { return p->value; }
 
 typedef struct Unk_007053a0_s {
   u8 unk_00[0x1260];
@@ -1483,6 +1553,17 @@ struct VuVec00707bc0 {
 // FUNCTION: LEGOBATMAN 0x00707b60
 void Unk_00707b60(void) {}
 
+float NuVecDot(nuvec_s *a, nuvec_s *b);
+
+// FUNCTION: LEGOBATMAN 0x00707ba0
+static __declspec(noinline) float Unk_00707ba0(nuvec_s *a, nuvec_s *b) {
+  return NuVecDot(a, b);
+}
+
+float Unk_InlineUser_00707ba0(nuvec_s *a, nuvec_s *b) {
+  return Unk_00707ba0(a, b);
+}
+
 // FUNCTION: LEGOBATMAN 0x00707bc0
 static VuVec00707bc0 FUN_00707bc0(const VuVec00707bc0 &a,
                                   const VuVec00707bc0 &b) {
@@ -2146,6 +2227,9 @@ void OccluderSet::RenderOccluders(bool depth_only) const {
     NuPrimFlushCount2();
   }
 }
+
+// FUNCTION: LEGOBATMAN 0x00704f90
+void OccluderSet::ResetQueries() { queries_prepared = false; }
 
 // GLOBAL: LEGOBATMAN 0x009a7330
 extern OcclusionManager g_OcclusionManager;
