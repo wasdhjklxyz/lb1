@@ -57,9 +57,13 @@ struct STATUSPACKET_s {
   u8 pad2[0xb2 - 0xac];
   u8 mission_state;   // 0xb2
   u8 challenge_state; // 0xb3
-  u8 padb4[0xc6 - 0xb4];
+  u8 padb4[0xc5 - 0xb4];
+  u8 bc5;   // 0xc5
   char bc6; // 0xc6
-  u8 padc7[0x138 - 0xc7];
+  u8 padc7;
+  u8 bc8; // 0xc8
+  u8 bc9; // 0xc9
+  u8 padca[0x138 - 0xca];
   STATUS_STAGE_s *stage; // 0x138
 };
 
@@ -68,6 +72,7 @@ void NextStatusStage(STATUSPACKET_s *packet);
 void NewStatusRumbleBuzz(i32 pad, f32 duration, f32 delay, i32 mode);
 
 void FUN_0064d030(i32 a);
+void FUN_00650410(i32 choice);
 
 // FUNCTION: LEGOBATMAN 0x0047e790
 void FUN_0047e790(i32 unused, i32 a) { FUN_0064d030(a); }
@@ -470,6 +475,61 @@ void FUN_0047ffe0(STATUS_STAGE_s *stage, STATUSPACKET_s *packet, f32 elapsed) {
   }
 }
 
+// GLOBAL: LEGOBATMAN 0x00ad1270
+extern i32 g_unk00ad1270;
+
+// FUNCTION: LEGOBATMAN 0x00480dc0
+void FUN_00480dc0(STATUS_STAGE_s *stage, STATUSPACKET_s *packet, f32 elapsed) {
+  switch (stage->state) {
+  case 0:
+    stage->timer = 0.0f;
+    stage->state = 1;
+    stage->duration = packet->bc9 != 0 ? 4.0f : 0.5f;
+    g_unk00ad1270 = 1;
+    break;
+  case 1: {
+    f32 previous = stage->timer;
+    f32 now = stage->timer + elapsed;
+    stage->timer = now;
+    if (stage->duration <= now) {
+      FUN_0064d030((i32)packet);
+    } else if (packet->bc9 != 0 && previous < 0.5f && now >= 0.5f) {
+      GameAudio_PlaySfx(0x3e, 0, 0, 0);
+      NewStatusRumbleBuzz(-1, 0.6f, 0.0f, 0);
+    }
+    break;
+  }
+  }
+}
+
+// GLOBAL: LEGOBATMAN 0x009cd74c
+extern i16 g_unk009cd74c;
+// GLOBAL: LEGOBATMAN 0x0093dc50
+extern f32 g_unk0093dc50;
+
+// FUNCTION: LEGOBATMAN 0x00480f10
+void FUN_00480f10(STATUS_STAGE_s *stage, STATUSPACKET_s *packet, i32 current) {
+  if (current == 0) {
+    return;
+  }
+  if (stage->state > 0 && packet->bc9 != 0) {
+    f32 alpha;
+    if (stage->timer < 0.5f) {
+      alpha = (f64)stage->timer * 2.0;
+    } else if (stage->timer < 3.5) {
+      alpha = 1.0f;
+    } else {
+      alpha = 1.0 - ((f64)stage->timer - 3.5) * 2.0;
+    }
+    if (alpha > 0.0f) {
+      i32 opacity = (i32)((f64)alpha * 128.0);
+      SmartTextEx(g_unk00a957f8[g_unk009cd74c], 0.0f, 0.5f, 1.0f, g_unk0093dc50,
+                  g_unk0093dc50, g_unk0093dc50, 0, g_unk00966b58, g_unk00966b5c,
+                  g_unk00ad1a08, 1.7f, 1, 0, 0, opacity);
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00481060
 void Unk_00481060(void) {}
 
@@ -548,6 +608,21 @@ extern "C" void NewMenuBatte(i32 a, i32 b, i32 c);
 // FUNCTION: LEGOBATMAN 0x004812f0
 void Unk_004812f0(void) {}
 
+// FUNCTION: LEGOBATMAN 0x00481860
+void FUN_00481860(STATUS_STAGE_s *stage, STATUSPACKET_s *packet, f32 elapsed) {
+  if (stage->state >= 0) {
+    stage->timer = (f64)elapsed + (f64)stage->timer;
+  }
+  if (stage->timer >= stage->duration) {
+    FUN_0064d030((i32)packet);
+    if (packet->bc6 < packet->bc5 - 1) {
+      stage->duration = 0.1f;
+    } else {
+      FUN_00650410(packet->bc8);
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x004818e0
 void FUN_004818e0(Unk4818e0State *s, Unk4818e0Player *p, f32 dt) {
   f32 x;
@@ -591,6 +666,30 @@ void FUN_004818e0(Unk4818e0State *s, Unk4818e0Player *p, f32 dt) {
       FUN_0064d030((i32)p);
     }
     return;
+  }
+}
+
+// GLOBAL: LEGOBATMAN 0x00a97d70
+extern f32 g_unk00a97d70;
+
+// FUNCTION: LEGOBATMAN 0x00481a70
+void FUN_00481a70(STATUS_STAGE_s *stage, STATUSPACKET_s *packet, f32 elapsed) {
+  switch (stage->state) {
+  case 0:
+    stage->state = 1;
+    stage->timer = 0.0f;
+    stage->duration = 0.6f;
+    break;
+  case 1: {
+    f32 now = stage->timer;
+    now += elapsed;
+    stage->timer = now;
+    if (stage->timer >= stage->duration) {
+      FUN_00650410(packet->bc8);
+      g_unk00a97d70 = 1.0f;
+    }
+    break;
+  }
   }
 }
 
