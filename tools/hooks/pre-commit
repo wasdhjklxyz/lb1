@@ -7,13 +7,12 @@
 #   1. clang-format the staged sources (re-staged; files with unstaged edits
 #      are only checked, so nothing you didn't stage sneaks in)
 #   2. re-run the match harness on them (whole tree if a header changed);
-#      refuse the commit if a // FUNCTION: no longer matches, if
-#      tools/reloccheck.py finds a relocation that points elsewhere, or if
-#      tools/manifest.py (what CI runs) disagrees: tools/match.py takes a
-#      function that is only the first bytes of the original's, and an
-#      address that is no function start; the manifest takes neither.
-#      The three share one set of objects in build/ (tools/match.py
-#      compile_tu), so each file is compiled once
+#      refuse the commit if a // FUNCTION: no longer matches (bytes or
+#      relocation targets) or if tools/manifest.py (what CI runs) disagrees:
+#      tools/match.py takes a function that is only the first bytes of the
+#      original's, and an address that is no function start; the manifest
+#      takes neither. The two share one set of objects in build/
+#      (tools/match.py compile_tu), so each file is compiled once
 # Nothing else generated is committed here: the files derived from the exe
 # (tools/symbols/fuzzy.tsv, sizes.tsv, manifest.tsv, ...) would make every PR
 # touch tools/ and lose src-only auto-merge. The maintainer regenerates them

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Check what tools/match.py masks: every relocation in a matched function.
+"""Check what a byte compare masks: every relocation in a matched function.
 
     tools/reloccheck.py [-v] [ADDR|NAME ...] [src/path/file.cpp ...]
 
-match.py compares bytes with the 4 bytes at each relocation masked, so a
-function that loads the wrong global, calls the wrong function, writes a
-struct field at the wrong offset (the offset is in the masked addend) or uses
-the wrong float constant still "matches". This resolves each relocation of
-every // FUNCTION and checks the original's operand against it:
+A byte compare masks the 4 bytes at each relocation, so a function that loads
+the wrong global, calls the wrong function, writes a struct field at the wrong
+offset (the offset is in the masked addend) or uses the wrong float constant
+still "matches". This resolves each relocation of every // FUNCTION and checks
+the original's operand against it (tools/match.py runs the same check):
 
   - a function: by exact mangled name, from the TU that defines its
     // FUNCTION or // SYNTHETIC (overloads can't be confused); a STUB, which
