@@ -578,6 +578,24 @@ i32 FUN_00412f80(void *system, void *packet, Object00412f80 *object) {
   return 0;
 }
 
+// from saga-pc legogame/batman_gameai.cpp (Batman_PrepareGlide)
+// FUNCTION: LEGOBATMAN 0x00412fe0
+i32 FUN_00412fe0(Packet00411d90 *packet, Object00412f80 *object) {
+  PathNode00411d90 *destination =
+      &packet->path
+           ->nodes[packet->connection->node_indices[packet->direction == 0]];
+  char *owner = (char *)object->owner;
+  if (FUN_0044c150((GameObject_s *)owner, (TeleportNodeView *)destination, 1,
+                   0) != 0)
+    return 1;
+  if (UAT(owner, 0x9db, i8) != 0x44 && UAT(owner, 0x15d4, f32) <= 0.0f) {
+    UnkAISet((UnkAIResetView *)owner, (u32)destination, 0, 4);
+    object->flags |= 0x2000;
+    return 1;
+  }
+  return 0;
+}
+
 static __inline i32 Stop413470(Packet00411d90 *packet, void *p2) {
   packet->movement_stopping_distance = 0.0f;
   UAT(p2, 0x25e, u16) |= 0x2000;
@@ -735,6 +753,68 @@ i32 FUN_00413cf0(void *self, void *unused, void *p3) {
     }
   }
   UnkAIReset((UnkAIResetView *)go);
+  return 0;
+}
+
+// from saga-pc legogame/starwars_gameai.cpp
+// (StarWars_MidSpecialMove_StartJump)
+// FUNCTION: LEGOBATMAN 0x004140a0
+i32 FUN_004140a0(void *system, void *packet, Object00412f80 *object) {
+  char *owner = (char *)object->owner;
+  if (UAT(owner, 0x9db, i8) == 0) {
+    UnkAISet((UnkAIResetView *)owner, UAT(owner, 0x418, u32), 0, 0);
+    UAT(owner, 0x394, nuvec_s) = UAT(UAT(owner, 0x418, char *), 4, nuvec_s);
+    UAT(owner, 0x3a0, f32) = 0.0f;
+  } else {
+    UAT(UAT(owner, 0x112c, char *), 8, u32) |= g_unk0095f728;
+    object->flags |= 0x4000;
+  }
+  return 1;
+}
+
+void ReleaseTakeOver(GameObject_s *obj, i32 a);
+
+// from saga-pc legogame/starwars_gameai.cpp (StarWars_PrepareTakeOverJump)
+// FUNCTION: LEGOBATMAN 0x004145c0
+i32 FUN_004145c0(Packet00411d90 *packet, Object00412f80 *object) {
+  char *owner = (char *)object->owner;
+  if (UAT(UAT(UAT(owner, 0x54, char *), 0x24, char *), 0x13c, u8) & 0x40) {
+    GameObject_s *participant = UAT(owner, 0x1158, GameObject_s *);
+    if (participant != 0) {
+      PathNode00411d90 *destination =
+          &packet->path->nodes[packet->connection
+                                   ->node_indices[packet->direction == 0]];
+      ReleaseTakeOver(participant, 1);
+      StartBigJump(participant, &destination->position, 0, 0.5f, 1.0f, 0, 0);
+      UnkAISet((UnkAIResetView *)participant, (u32)destination, 0, 3);
+    }
+    return 1;
+  }
+  return 0;
+}
+
+extern f32 FRAMETIME;
+typedef i32 (*MidSpecialMoveFn00414850)(void *, void *, Object00412f80 *);
+// GLOBAL: LEGOBATMAN 0x00935998
+extern MidSpecialMoveFn00414850 g_unk00935998[];
+
+// from saga-pc legogame/batman_gameai.cpp (Batman_MidSpecialMove)
+// FUNCTION: LEGOBATMAN 0x00414850
+i32 FUN_00414850(void *system, void *packet, Object00412f80 *object) {
+  char *owner = (char *)object->owner;
+  UAT(owner, 0x15d4, f32) -= FRAMETIME;
+  if (UAT(owner, 0x418, char *) != 0) {
+    if (UAT(owner, 0x15ca, u8) != 4 &&
+        FUN_0044c150((GameObject_s *)owner,
+                     UAT(owner, 0x418, TeleportNodeView *), 0,
+                     FUN_00411890) != 0) {
+      UnkAIReset((UnkAIResetView *)owner);
+    } else {
+      MidSpecialMoveFn00414850 function = g_unk00935998[UAT(owner, 0x15ca, i8)];
+      if (function != 0)
+        return function(system, packet, object);
+    }
+  }
   return 0;
 }
 
