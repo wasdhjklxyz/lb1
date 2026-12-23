@@ -225,12 +225,15 @@ struct ShaderCompilerParser {
   char dirs[0x114];
   ShaderParserNode *head;  // 0x114
   ShaderParserNode **tail; // 0x118
+  char pad_11c[0x124 - 0x11c];
+  ShaderCompilerBufferAllocator text; // 0x124
 
   void SetIncludeDirectories(const char *src);
   bool NextIncludeDirectory(const char *paths, i32 *cursor, char *directory);
   bool ReadLine(const ShaderCompilerBufferAllocator *text, i32 *position,
                 ShaderCompilerBufferAllocator *line);
   void AppendNodeHook(ShaderParserNode *node);
+  void AppendTextLine(const ShaderCompilerBufferAllocator &line);
 };
 
 // FUNCTION: LEGOBATMAN 0x0069d6e0
@@ -284,6 +287,13 @@ extern "C" bool ShaderLineIsDirective(ShaderCompilerBufferAllocator *line,
     }
   }
   return false;
+}
+
+// from saga-pc nu2api/shader_parser.cpp
+// FUNCTION: LEGOBATMAN 0x0069d7a0
+void ShaderCompilerParser::AppendTextLine(
+    const ShaderCompilerBufferAllocator &line) {
+  text.AppendBytes(line.data, line.length);
 }
 
 // name is a pairing hint (saga-pc-guess): verify
