@@ -135,6 +135,46 @@ void SerialiseString(EdStream &stream, void *data, i32 count) {
   stream.SerialiseString(static_cast<char *>(data), count);
 }
 
+i32 NuSpecialFind(nugscn_s *scene, nuhspecial_s *dest, char *name, i32 flags);
+char *NuSpecialGetName(nuhspecial_s *sp);
+
+struct Unk_007993a0_SceneSlot {
+  nugscn_s *scene; // 0x00
+  u8 unknown_04[0xa4];
+};
+
+// GLOBAL: LEGOBATMAN 0x02a126d8
+extern i32 g_unk02a126d8;
+// GLOBAL: LEGOBATMAN 0x02a1277c
+extern Unk_007993a0_SceneSlot g_unk02a1277c[32];
+
+static inline nugscn_s *Unk_007993a0_GetScene(i32 index) {
+  if ((u32)index <= 31) {
+    return g_unk02a1277c[index].scene;
+  }
+  return NULL;
+}
+
+// saga: SerialiseNuHSpecial
+// FUNCTION: LEGOBATMAN 0x007993a0
+void Unk_007993a0(EdStream &stream, void *data, i32) {
+  nuhspecial_s *special = static_cast<nuhspecial_s *>(data);
+  if (stream.mode == 2) {
+    char *name = NuSpecialGetName(special);
+    stream.SerialiseString(name, 0);
+  }
+  if (stream.mode == 1) {
+    char name[128];
+    stream.SerialiseString(name, 128);
+    NuSpecialFind(NULL, special, name, 0);
+    for (i32 index = 0; index < g_unk02a126d8; index++) {
+      if (NuSpecialFind(Unk_007993a0_GetScene(index), special, name, 0)) {
+        break;
+      }
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00799470
 void *EdClassInterface::GetNextObject(void *current, i32 (*filter)(void *)) {
   void *next = GetNextObject(current);
@@ -2150,8 +2190,37 @@ struct Unk_0079c4a0_List {
   Unk_0079c4a0_Link *first; // 0x0
   Unk_0079c4a0_Link *last;  // 0x4
   i32 count;                // 0x8
+  void InsertAfter(Unk_0079c4a0_Link *entry, Unk_0079c4a0_Link *position);
   void Remove(Unk_0079c4a0_Link *entry);
 };
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079c430
+void Unk_0079c4a0_List::InsertAfter(Unk_0079c4a0_Link *entry,
+                                    Unk_0079c4a0_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 // saga: CSList<T>::Remove
 // FUNCTION: LEGOBATMAN 0x0079c4a0
