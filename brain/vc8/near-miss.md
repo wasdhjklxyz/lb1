@@ -102,6 +102,10 @@ the diff shows. Right: what the source was. All seen on the address given.
   mask expression (0x005cc3e0).
 
 ## loads
+- [confirmed] **`mov cl, [p+off]; shr cl, 2; and cl, 1`**: a test of a one-bit `u8` bitfield
+  member; `& 4` on the byte gives `test byte` (0x004fe0c0).
+- [confirmed] **An "unused" argument beside a 32-bit mask, `xor eax,eax; or eax,ecx` in the
+  tests**: one `u64` mask tested against constants above bit 32 (0x004fcca0).
 - [confirmed] **`sete cl; test cl,cl; mov [byte],cl`, the stored flag tested from the register**:
   `i32 same = a == b;` and `if (!(u8_field = same))`; a `bool` field or storing first and testing
   the field does not give it (0x00708160).
@@ -297,6 +301,8 @@ the diff shows. Right: what the source was. All seen on the address given.
   0x00649410).
 
 ## stack slots and x87
+- [confirmed] **`edi`/`ebx` swapped between two locals far above an `if`/`else`**: one `return r;`
+  after it, not a `return` in each arm (0x00737780).
 - [confirmed] **Frame 4 short, temporaries in the parameter's home slot, and a `void *vp` cast into a
   local**: give the parameter its real type and drop the local (0x0065bed0).
 - [likely, cause unknown] **Frame 4 short, temporaries in a dead parameter's home slot**: `void
