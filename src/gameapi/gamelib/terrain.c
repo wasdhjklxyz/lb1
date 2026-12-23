@@ -6701,6 +6701,94 @@ i32 NewRayCastScaleYMask(NUVEC *position, NUVEC *movement, f32 radius,
   return TerI->hit_type;
 }
 
+// FUNCTION: LEGOBATMAN 0x00572f70
+void TerrainPolyEdge(NUVEC *first, NUVEC *second) {
+  TERRAIN_GROUP *groups;
+
+  if ((TerI->hit_type & 0xf) != 2)
+    return;
+
+  switch (TerI->hit_edge) {
+  case 1:
+    groups = CurTerr->groups;
+    first->x = groups[TerI->terrain_group_index].origin.x +
+               TerI->surface->vectors[0].x;
+    first->y = groups[TerI->terrain_group_index].origin.y +
+               TerI->surface->vectors[0].y;
+    first->z = groups[TerI->terrain_group_index].origin.z +
+               TerI->surface->vectors[0].z;
+    second->x = groups[TerI->terrain_group_index].origin.x +
+                TerI->surface->vectors[1].x;
+    second->y = groups[TerI->terrain_group_index].origin.y +
+                TerI->surface->vectors[1].y;
+    second->z = groups[TerI->terrain_group_index].origin.z +
+                TerI->surface->vectors[1].z;
+    break;
+  case 2:
+    groups = CurTerr->groups;
+    first->x = groups[TerI->terrain_group_index].origin.x +
+               TerI->surface->vectors[1].x;
+    first->y = groups[TerI->terrain_group_index].origin.y +
+               TerI->surface->vectors[1].y;
+    first->z = groups[TerI->terrain_group_index].origin.z +
+               TerI->surface->vectors[1].z;
+    second->x = groups[TerI->terrain_group_index].origin.x +
+                TerI->surface->vectors[2].x;
+    second->y = groups[TerI->terrain_group_index].origin.y +
+                TerI->surface->vectors[2].y;
+    second->z = groups[TerI->terrain_group_index].origin.z +
+                TerI->surface->vectors[2].z;
+    break;
+  case 3:
+    groups = CurTerr->groups;
+    first->x = groups[TerI->terrain_group_index].origin.x +
+               TerI->surface->vectors[2].x;
+    first->y = groups[TerI->terrain_group_index].origin.y +
+               TerI->surface->vectors[2].y;
+    first->z = groups[TerI->terrain_group_index].origin.z +
+               TerI->surface->vectors[2].z;
+    second->x = groups[TerI->terrain_group_index].origin.x +
+                TerI->surface->vectors[0].x;
+    second->y = groups[TerI->terrain_group_index].origin.y +
+                TerI->surface->vectors[0].y;
+    second->z = groups[TerI->terrain_group_index].origin.z +
+                TerI->surface->vectors[0].z;
+    break;
+  case 4:
+    groups = CurTerr->groups;
+    first->x = groups[TerI->terrain_group_index].origin.x +
+               TerI->surface->vectors[1].x;
+    first->y = groups[TerI->terrain_group_index].origin.y +
+               TerI->surface->vectors[1].y;
+    first->z = groups[TerI->terrain_group_index].origin.z +
+               TerI->surface->vectors[1].z;
+    second->x = groups[TerI->terrain_group_index].origin.x +
+                TerI->surface->vectors[3].x;
+    second->y = groups[TerI->terrain_group_index].origin.y +
+                TerI->surface->vectors[3].y;
+    second->z = groups[TerI->terrain_group_index].origin.z +
+                TerI->surface->vectors[3].z;
+    break;
+  case 5:
+    groups = CurTerr->groups;
+    first->x = groups[TerI->terrain_group_index].origin.x +
+               TerI->surface->vectors[3].x;
+    first->y = groups[TerI->terrain_group_index].origin.y +
+               TerI->surface->vectors[3].y;
+    first->z = groups[TerI->terrain_group_index].origin.z +
+               TerI->surface->vectors[3].z;
+    second->x = groups[TerI->terrain_group_index].origin.x +
+                TerI->surface->vectors[2].x;
+    second->y = groups[TerI->terrain_group_index].origin.y +
+                TerI->surface->vectors[2].y;
+    second->z = groups[TerI->terrain_group_index].origin.z +
+                TerI->surface->vectors[2].z;
+    break;
+  default:
+    break;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00573310
 i32 NewRayCastMask(NUVEC *position, NUVEC *movement, f32 radius,
                    u32 terrain_mask, i32 scan_flags) {
