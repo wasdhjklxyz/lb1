@@ -749,6 +749,80 @@ void RoofTops_B_Reset(WORLDINFO_s *world) {
   g_unk009ca2dc[0] = (i32)AIPathFindLocator(world->aiSys2bf8, "hele_pickup");
 }
 
+struct Unk00509fe0PathInfo {
+  i32 d[7];
+};
+
+struct AILOCATOR_s {
+  char name[0x10];          // 0x00
+  nuvec_s pos;              // 0x10
+  u16 angle;                // 0x1c
+  u8 pad1e[2];              // 0x1e
+  Unk00509fe0PathInfo path; // 0x20
+  u8 pad3c[0x44 - 0x3c];
+};
+
+struct Unk00509fe0AiSys {
+  u8 pad0[0x244];
+  struct AIAREA_s *areas; // 0x244
+};
+
+struct AIAREA_s {
+  u8 pad0[0x38];
+  Unk00509fe0AiSys *sys; // 0x38
+  u8 pad3c[0x40 - 0x3c];
+};
+
+void KillGameObject(GameObject_s *obj, i32 a, i32 b);
+void FUN_0043de90(GameObject_s *go, i32 animation, i32 excluded, i32 mode,
+                  f32 vertical_scale, i32 use_reset_velocity, u16 *angle,
+                  f32 amp);
+struct Unk5f8e80View;
+i32 SetObjOnSurface(Unk5f8e80View *o, i32 mode);
+void InitSurfaceInfo(GameObject_s *game_object);
+extern nuvec_s v000;
+
+// FUNCTION: LEGOBATMAN 0x00509fe0
+void RoofTops_B_Update(WORLDINFO_s *) {
+  GameObject_s *boss = (GameObject_s *)g_unk507d70_boss;
+  if (boss != NULL && g_unk009ca160[0] != 0 && g_unk009ca2dc[0] != 0 &&
+      (boss->flags1fc & 0x1000) && boss->b257 == 0 &&
+      ((1i64 << ((AIAREA_s *)g_unk009ca160[0] -
+                 ((AIAREA_s *)g_unk009ca160[0])->sys->areas)) &
+       boss->area_mask)) {
+    FUN_0043de90(boss, -1, -1, 1, 0.0f, 0, NULL, 0.0f);
+    KillGameObject((GameObject_s *)g_unk507d70_boss, 2, 0);
+    ((GameObject_s *)g_unk507d70_boss)->position =
+        ((AILOCATOR_s *)g_unk009ca2dc[0])->pos;
+    *(nuvec_s *)((u8 *)g_unk507d70_boss + 0x3dc) =
+        ((GameObject_s *)g_unk507d70_boss)->position;
+    ((GameObject_s *)g_unk507d70_boss)->u246 =
+        ((AILOCATOR_s *)g_unk009ca2dc[0])->angle;
+    ((GameObject_s *)g_unk507d70_boss)->yaw58 =
+        ((AILOCATOR_s *)g_unk009ca2dc[0])->angle;
+    ((GameObject_s *)g_unk507d70_boss)->facing_angle =
+        ((AILOCATOR_s *)g_unk009ca2dc[0])->angle;
+    *(Unk00509fe0PathInfo *)((u8 *)g_unk507d70_boss + 0x3e8) =
+        ((AILOCATOR_s *)g_unk009ca2dc[0])->path;
+    ((GameObject_s *)g_unk507d70_boss)->v98 =
+        ((GameObject_s *)g_unk507d70_boss)->position;
+    ((GameObject_s *)g_unk507d70_boss)->v80 =
+        ((GameObject_s *)g_unk507d70_boss)->v98;
+    ((GameObject_s *)g_unk507d70_boss)->v8c =
+        ((GameObject_s *)g_unk507d70_boss)->v80;
+    ((GameObject_s *)g_unk507d70_boss)->respawn_position =
+        ((GameObject_s *)g_unk507d70_boss)->position;
+    ((GameObject_s *)g_unk507d70_boss)->last_safe_position =
+        ((GameObject_s *)g_unk507d70_boss)->respawn_position;
+    *(nuvec_s *)((u8 *)g_unk507d70_boss + 0x1608) =
+        ((GameObject_s *)g_unk507d70_boss)->last_safe_position;
+    ((GameObject_s *)g_unk507d70_boss)->velocity = v000;
+    InitSurfaceInfo((GameObject_s *)g_unk507d70_boss);
+    SetObjOnSurface((Unk5f8e80View *)g_unk507d70_boss, 0);
+    ((GameObject_s *)g_unk507d70_boss)->area_mask = 0;
+  }
+}
+
 // from saga legoapi/world/levels/episodeIV.cpp
 // FUNCTION: LEGOBATMAN 0x0050a340
 void DeathStarBattleDReset(WORLDINFO_s *) {
@@ -2478,6 +2552,52 @@ void FortBloxHero_B_Init(WORLDINFO_s *wi) {
   NuSpecialFind(wi->scn140, &g_unk009ce7a4, "Coils_Lane3", 0);
   NuSpecialFind(wi->scn140, &g_unk009ce8c4, "Coils_Lane4", 0);
   g_unk009ca264 = CheckGizAIMessage(gizaimessagesys, "InLaserRoom", 0);
+}
+
+extern char *g_unk00ab3960[8];
+void FUN_00449a10(struct AISYS *system, nuvec_s *position, void *path_info,
+                  nuvec_s *path_position, struct AIPATH *path);
+// The original pushes a sixth argument (0xff) that the definition never reads.
+typedef void (*Unk00449a10Fn)(struct AISYS *, nuvec_s *, void *, nuvec_s *,
+                              struct AIPATH *, i32);
+
+// A macro: the original reads the locator global again for every access.
+#define UNK_00502810_LANE(special, locator)                                    \
+  if (NuSpecialExistsFn(&special)) {                                           \
+    locator->pos = *NuSpecialGetDrawPos(&special);                             \
+    locator->pos.z -= 1.0;                                                     \
+    locator->pos.y = GameShadow(NULL, &locator->pos, 0.2f, -1);                \
+    ((Unk00449a10Fn)FUN_00449a10)((struct AISYS *)world->aiSys2bf8,            \
+                                  &locator->pos, &locator->path,               \
+                                  &locator->pos, NULL, 0xff);                  \
+  }
+
+// FUNCTION: LEGOBATMAN 0x00502810
+void FortBloxHero_B_Update(WORLDINFO_s *world) {
+  i32 count = 0;
+  GameObject_s *found = NULL;
+  if (g_unk009ce9f0 != NULL && g_unk009ce9f4 != NULL && g_unk009ce9f8 != NULL &&
+      g_unk009ce9fc != NULL) {
+    for (i32 i = 0; i < 8; ++i) {
+      GameObject_s *player = (GameObject_s *)g_unk00ab3960[i];
+      if (player != NULL) {
+        u32 flags = player->flags1fc;
+        if ((flags & 0x1000) && player->b257 == 0 && (flags & 0x80)) {
+          if (++count >= 2) {
+            return;
+          }
+          found = player;
+        }
+      }
+    }
+    if (found != NULL && g_unk009ca264 != NULL &&
+        ((Unk504850Msg *)g_unk009ca264)->value == 1.0f) {
+      UNK_00502810_LANE(g_unk009ce960, g_unk009ce9f0);
+      UNK_00502810_LANE(g_unk009ce994, g_unk009ce9f4);
+      UNK_00502810_LANE(g_unk009ce7a4, g_unk009ce9f8);
+      UNK_00502810_LANE(g_unk009ce8c4, g_unk009ce9fc);
+    }
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x00502b60
