@@ -1813,7 +1813,7 @@ i32 KillPlayer(void *obj, i32 a, i32 force, nuvec_s *pos);
 void AddPickups(i32 a, i32 b, i32 c, i32 d, nuvec_s *pos, nuvec_s *dir, f32 e,
                 i32 f, f32 g, f32 h, void *obj, i32 i, i32 j);
 
-// STUB: LEGOBATMAN 0x00420770
+// FUNCTION: LEGOBATMAN 0x00420770
 static __declspec(noinline) i32 FUN_00420770(i32 idx, char *obj, f32 *p) {
   u32 flags = ClimbTypes[idx].flags;
   i32 ebp = 0;
@@ -1837,7 +1837,7 @@ static __declspec(noinline) i32 FUN_00420770(i32 idx, char *obj, f32 *p) {
     }
     if (!(flags & 0x8000))
       goto fail;
-    if (*(u8 *)(obj + 0x24c) != 0xff && !(p[1] > 0.0f))
+    if (*(i8 *)(obj + 0x24c) != -1 && !(p[1] > 0.0f))
       goto fail;
   }
 cont:
@@ -4114,7 +4114,7 @@ void DrawObjectOnCharacter(WORLDINFO_s *world, GameObject_s *gobj,
                            u32 layers, numtx_s *rotation, nuvec_s *translation,
                            f32 alpha, f32 scale, i32 extra, numtx_s *out);
 
-// STUB: LEGOBATMAN 0x00425ed0
+// FUNCTION: LEGOBATMAN 0x00425ed0
 void FUN_00425ed0(i32 slot, CHARACTERMODEL_s *model, ANIMPACKET_s *packet,
                   i32 anim, u16 angle, nuvec_s *pos, u32 layers,
                   GameObject_s *obj, nuhspecial_s *special, f32 extra_scale) {
@@ -4143,7 +4143,7 @@ void FUN_00425ed0(i32 slot, CHARACTERMODEL_s *model, ANIMPACKET_s *packet,
           NuMtxRotateX(&m, (u16)(i32)(last * -65536.0f));
           NuMtxRotateY(&m, angle);
           NuMtxTranslate(&m, pos);
-          m.m[13] = NuSinApprox((i32)(m.m[13] * 32768.0f)) * 0.2f + m.m[13];
+          m.m[13] = NuSinApprox((i32)(last * 32768.0f)) * 0.2f + m.m[13];
           if (special == 0) {
             DrawObjectOnCharacter((WORLDINFO_s *)WORLD, obj, 0xda, 0, 0, -1,
                                   (numtx_s *)&m, At<u8>(obj, 0x15c4),

@@ -144,7 +144,8 @@ static i32 FUN_00532060(u32 *adapter, Unk532060OpenFn open,
 // STUB: LEGOBATMAN 0x00532210
 i32 FUN_00532210(u32 *out) {
   u32 adapter = 0;
-  u32 vidpn[2] = {0};
+  u32 vidpn[2];
+  vidpn[0] = 0;
   void *user32 = LoadLibraryA("user32.dll");
   if (user32 == 0) {
     printf("ERROR: Could Not Load user32.dll\n");
@@ -166,7 +167,7 @@ i32 FUN_00532210(u32 *out) {
       (Unk532210EscapeFn)GetProcAddress(gdi32, "D3DKMTEscape");
   Unk532060OpenFn open =
       (Unk532060OpenFn)GetProcAddress(gdi32, "D3DKMTOpenAdapterFromHdc");
-  if (open == 0 || escape == 0) {
+  if (escape == 0 || open == 0) {
     printf("ERROR: \n");
     if (escape == 0) {
       printf("\tCould Not Find D3DKMTEscape in gdi32.dll\n");
@@ -200,9 +201,10 @@ i32 FUN_00532210(u32 *out) {
   esc.adapter = (void *)adapter;
   esc.data = &buf;
   esc.size = sizeof(buf);
+  esc.type = 0;
   i32 ok = 1;
   if (escape(&esc) >= 0) {
-    *out = buf.w[0x36];
+    *out = buf.w[0x37];
   } else {
     ok = 0;
   }
