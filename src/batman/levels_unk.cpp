@@ -5393,13 +5393,7 @@ static void NuMtxMulInline(f32 *dst, f32 *a, f32 *b) {
   NuMtxCopyInline(dst, t);
 }
 
-static inline f32 Lerp516e90(f32 a, f32 b, f32 t) {
-  b = b - a;
-  b = b * t;
-  return a + b;
-}
-
-// STUB: LEGOBATMAN 0x00516e90
+// FUNCTION: LEGOBATMAN 0x00516e90
 void ShopComputer::FUN_00516e90(i32 score, f32 x, f32 y, f32 scale, f32 spacing,
                                 f32 alpha) {
   char buf[16];
@@ -5411,10 +5405,12 @@ void ShopComputer::FUN_00516e90(i32 score, f32 x, f32 y, f32 scale, f32 spacing,
   f32 mod = 1.0f;
   i32 neg = score == -1;
   if (y > 0.5f && f4d4 != 0.0f) {
-    mod = NuFabs(NuSinApprox(
-        0x4000 - (i32)(i64)((f4cc * g_unk00851018 / f4d4 + g_unk00851018) *
-                            g_unk00851b20)));
-    mod = Lerp516e90(1.0f, mod, 0.5f);
+    mod = 1.0f -
+          NuFabs(NuSinApprox(0x4000 - (i32)(i64)((f4cc * g_unk00851018 / f4d4 +
+                                                  g_unk00851018) *
+                                                 g_unk00851b20)));
+    mod *= 0.5f;
+    mod += 1.0f;
     scale = mod * scale;
   }
   if (neg) {
@@ -5425,35 +5421,36 @@ void ShopComputer::FUN_00516e90(i32 score, f32 x, f32 y, f32 scale, f32 spacing,
   RenderText(buf, &pos.x, scale, 0, 0x80, neg ? 0 : 0x80, 0,
              (u8)(alpha * g_unk00851438), 0, 0);
   if (!neg) {
-    f32 len = (f32)NuStrLen(buf);
-    len = len + (1.0f - len / g_unk00854240) * 2.0f;
-    f32 k = len * mod;
-    f32 a[4], b[4];
-    f32 v[4];
+    f32 k = (f32)NuStrLen(buf);
+    f32 len = k + (1.0f - k / g_unk00854240) * 2.0f;
+    k = len * mod;
+    f32 ends[2][4];
     f32 *pp = &pos.x;
     pp[0] = pp[0] - k * spacing;
-    FUN_005c40b0(a, pp);
+    FUN_005c40b0(ends[0], pp);
     pp[0] = spacing * 2.0f * k + pp[0];
-    FUN_005c40b0(b, pp);
-    numtx_s m1, m2, m3;
+    FUN_005c40b0(ends[1], pp);
+    __declspec(align(16)) numtx_s m1, m2, m3;
     NuMtxCopyInline((f32 *)&m1, (f32 *)((char *)this + 0x120));
     NuMtxCopyInline((f32 *)&m2, g_unk00969630);
-    f32 sv = mod * g_unk00851460 * alpha;
-    v[0] = v[1] = v[2] = sv;
-    m2.m00 = v[0];
-    m2.m11 = v[1];
-    m2.m22 = v[2];
-    m2.m33 = 1.0f;
-    NuMtxMulInline((f32 *)&m3, (f32 *)&m1, (f32 *)&m2);
+    ShopTextVec v(1.0f, 1.0f, 1.0f, 1.0f);
+    v.x *= mod * g_unk00851460 * alpha;
+    v.y *= mod * g_unk00851460 * alpha;
+    v.z *= mod * g_unk00851460 * alpha;
+    m2.m00 = v.x;
+    m2.m11 = v.y;
+    m2.m22 = v.z;
+    m2.m33 = v.w;
+    NuMtxMulInline((f32 *)&m3, (f32 *)&m2, (f32 *)&m1);
     NuMtxCopyInline((f32 *)&m1, (f32 *)&m3);
-    m1.m30 = a[0];
-    m1.m31 = a[1];
-    m1.m32 = a[2];
+    m1.m30 = ends[0][0];
+    m1.m31 = ends[0][1];
+    m1.m32 = ends[0][2];
     m1.m33 = 1.0f;
     NuSpecialDrawAt(*(char **)((char *)WORLD + 0x2b04) + 0x9e0, &m1);
-    m1.m30 = b[0];
-    m1.m31 = b[1];
-    m1.m32 = b[2];
+    m1.m30 = ends[1][0];
+    m1.m31 = ends[1][1];
+    m1.m32 = ends[1][2];
     m1.m33 = 1.0f;
     NuSpecialDrawAt(*(char **)((char *)WORLD + 0x2b04) + 0x9e0, &m1);
   }
