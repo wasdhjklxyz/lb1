@@ -1675,21 +1675,22 @@ struct Unk433f50Obj {
   i8 area;
 };
 
-// STUB: LEGOBATMAN 0x00433f50
+// FUNCTION: LEGOBATMAN 0x00433f50
 void *FUN_00433f50(Unk433f50Obj *obj) {
   if (obj != 0 && obj->area != -1) {
     void *result = 0;
-    Unk433f50Area *area = &g_unk00aca554_ad[obj->area];
-    if (area->flags & 0x4000) {
-      if (area->flags & 0x100) {
+    if (g_unk00aca554_ad[obj->area].flags & 0x4000) {
+      if (g_unk00aca554_ad[obj->area].flags & 0x100) {
         result = g_unk009ca7a8;
-      } else if (FreePlay == 0 && (obj->flags & 0x400) && area->b8f == 4) {
+      } else if (FreePlay == 0 && (obj->flags & 0x400) &&
+                 g_unk00aca554_ad[obj->area].b8f == 4) {
         result = g_unk009ca7a4;
       } else {
         result = g_unk009ca7b4;
       }
-    } else if (area->flags & 0x8000) {
-      result = (area->flags & 0x100) ? g_unk009ca7ac : g_unk009ca7b8;
+    } else if (g_unk00aca554_ad[obj->area].flags & 0x8000) {
+      result = (g_unk00aca554_ad[obj->area].flags & 0x100) ? g_unk009ca7ac
+                                                           : g_unk009ca7b8;
     }
     if (result != 0) {
       return result;

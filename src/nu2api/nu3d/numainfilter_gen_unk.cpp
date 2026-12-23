@@ -2055,13 +2055,13 @@ struct Unk_006feff0_s {
   void Init(i32 value, f32 low, f32 high, i32 count);
 };
 
-// STUB: LEGOBATMAN 0x006feff0
+// FUNCTION: LEGOBATMAN 0x006feff0
 void Unk_006feff0_s::Init(i32 value, f32 low, f32 high, i32 count) {
   maximum = high;
   minimum = low;
   current = value;
-  original = value;
   step = count < 1 ? 1 : count;
+  original = value;
 }
 
 struct Unk_006ff020_s {

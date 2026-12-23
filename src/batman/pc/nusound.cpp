@@ -1176,14 +1176,15 @@ void NuSoundUnk005351e0(float volume) {
   g_nuSoundVolumeScale = (int)(volume * 16384.0);
 }
 
-// STUB: LEGOBATMAN 0x00535270
+// FUNCTION: LEGOBATMAN 0x00535270
 static __declspec(noinline) void NuSoundUnk00535270(int *a, int *b) {
   int scale = g_nuSoundVolumeScale;
   if (scale != 0x4000) {
+    int volume = g_nuSoundVolumeScale;
     if (a)
-      *a = *a * scale >> 15;
+      *a = *a * volume >> 15;
     if (b)
-      *b = *b * scale >> 15;
+      *b = *b * volume >> 15;
   }
 }
 
