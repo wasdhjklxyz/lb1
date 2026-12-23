@@ -491,6 +491,68 @@ extern i32 g_unk029f3fb4;
 // FUNCTION: LEGOBATMAN 0x007164b0
 void Unk_007164b0(void) { g_unk029f3fb4 = 0; }
 
+// The six clip-plane tables from 0x29e3c70, saved as one block
+struct CameraClipPlanesBlock {
+  f32 m[0x54];
+};
+
+// TCS layout, from saga-pc CAMERA_SAVED_STATE
+struct CameraSavedState { // size 0x410
+  NUCAMERA camera;
+  NUMTX view;
+  NUMTX projection;
+  NUMTX screen;
+  NUMTX view_projection;
+  NUMTX view_projection_scissor;
+  NUMTX view_projection_viewport;
+  NUMTX viewport;
+  NUMTX view_projection_screen;
+  NUMTX projection_screen;
+  i32 effects;
+  f32 zx;
+  f32 zy;
+  f32 zxs;
+  f32 zys;
+  CameraClipPlanesBlock planes;
+};
+
+// GLOBAL: LEGOBATMAN 0x029df990
+extern CameraSavedState CameraSavedStates[];
+// GLOBAL: LEGOBATMAN 0x009a7010
+extern NUMTX g_unk009a7010;
+// GLOBAL: LEGOBATMAN 0x009a7110
+extern NUMTX g_unk009a7110;
+// GLOBAL: LEGOBATMAN 0x029f3fb0
+extern i32 g_unk029f3fb0;
+
+// from saga-pc nu2api/nu3d_includes.cpp (NuCameraSaveState)
+// FUNCTION: LEGOBATMAN 0x007164c0
+i32 FUN_007164c0(void) {
+  i32 index = -1;
+  if (g_unk029f3fb4 < 16) {
+    CameraSavedState *state;
+    index = g_unk029f3fb4++;
+    state = &CameraSavedStates[index];
+    state->zx = zx;
+    state->camera = global_camera;
+    state->zy = zy;
+    state->zxs = g_unk029e3c6c;
+    state->zys = g_unk029edc9c;
+    state->view = g_unk009a6ed0;
+    state->projection = g_unk009a6f10;
+    state->screen = *(NUMTX *)g_unk009a6f90;
+    state->view_projection = g_unk009a6fd0;
+    state->view_projection_scissor = g_unk009a7010;
+    state->view_projection_viewport = *(NUMTX *)g_unk009a7050;
+    state->viewport = *(NUMTX *)g_unk009a7090;
+    state->view_projection_screen = *(NUMTX *)g_unk009a70d0;
+    state->projection_screen = g_unk009a7110;
+    state->effects = g_unk029f3fb0;
+    state->planes = *(CameraClipPlanesBlock *)g_unk029e3c70;
+  }
+  return index + 1;
+}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc nu2api/nu3d_includes.cpp
 // FUNCTION: LEGOBATMAN 0x007165f0
@@ -530,9 +592,6 @@ void NuCameraTransformScreenClip(NUVEC *screen, NUVEC *world, i32 count,
     }
   }
 }
-
-// GLOBAL: LEGOBATMAN 0x009a7010
-extern NUMTX g_unk009a7010;
 
 // from saga-pc nu2api/nu3d_includes.cpp
 // FUNCTION: LEGOBATMAN 0x007166f0
