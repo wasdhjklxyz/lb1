@@ -1651,48 +1651,149 @@ def rule_own_counter(func):
         yield Site(edits, "own_counter", name)
 
 
+def _bare(func, node):
+    while node.kind in (K.PAREN_EXPR, K.UNEXPOSED_EXPR):
+        node = func.children(node)[0]
+    return node
+
+
+def flag(func, node):
+    """(f, bits) of `f & N` or `(f & N) != 0`, f free of calls; else None."""
+    node = _bare(func, node)
+    if node.kind == K.BINARY_OPERATOR and func.operator(node) == "!=" and func.src(func.children(node)[1]) == "0":
+        node = _bare(func, func.children(node)[0])
+    if node.kind != K.BINARY_OPERATOR or func.operator(node) != "&":
+        return None
+    value, mask = func.children(node)
+    literal = re.fullmatch(r"(0[xX][0-9a-fA-F]+|[1-9]\d*)[uU]?", func.src(mask))
+    if not literal or any(n.kind == K.CALL_EXPR for n in func.walk(value)):
+        return None
+    return func.src(value), int(literal[1], 0)
+
+
+def truth_only(func, node):
+    """Does only the truth of `node` count where it stands?"""
+    up = func.up(node)
+    while up is not None and up.kind in (K.PAREN_EXPR, K.UNEXPOSED_EXPR):
+        node, up = up, func.up(up)
+    if up is None:
+        return False
+    if up.kind in (K.IF_STMT, K.WHILE_STMT):
+        return func.key(func.children(up)[0]) == func.key(node)
+    if up.kind == K.BINARY_OPERATOR:
+        op = func.operator(up)
+        return op in ("&&", "||") or op == "!=" and func.src(func.children(up)[1]) == "0"
+    return up.kind == K.UNARY_OPERATOR and func.src(up).startswith("!")
+
+
 def rule_flag_tests(func):
     """`(f & 1) || (f & 2)` <-> `f & 3` where only the truth of it counts."""
-    def bare(node):
-        while node.kind in (K.PAREN_EXPR, K.UNEXPOSED_EXPR):
-            node = func.children(node)[0]
-        return node
-
-    def flag(node):
-        """(f, bits) of `f & N` or `(f & N) != 0`, f free of calls."""
-        node = bare(node)
-        if node.kind == K.BINARY_OPERATOR and func.operator(node) == "!=" and func.src(func.children(node)[1]) == "0":
-            node = bare(func.children(node)[0])
-        if node.kind != K.BINARY_OPERATOR or func.operator(node) != "&":
-            return None
-        value, mask = func.children(node)
-        literal = re.fullmatch(r"(0[xX][0-9a-fA-F]+|[1-9]\d*)[uU]?", func.src(mask))
-        if not literal or any(n.kind == K.CALL_EXPR for n in func.walk(value)):
-            return None
-        return func.src(value), int(literal[1], 0)
-
     for node in func.nodes:
         if node.kind != K.BINARY_OPERATOR:
             continue
         op = func.operator(node)
         if op == "||":
-            a, b = (flag(c) for c in func.children(node))
+            a, b = (flag(func, c) for c in func.children(node))
             if a and b and a[0] == b[0]:
                 yield Site([(*func.span(node), f"(({a[0]} & {a[1] | b[1]:#x}) != 0)")], "flag_tests", "join")
-        elif op == "&":
-            found, up = flag(node), func.up(node)
-            while found and up is not None and up.kind in (K.PAREN_EXPR, K.UNEXPOSED_EXPR):
-                node, up = up, func.up(up)
-            if not found or up is None:
-                continue
+        elif op == "&" and (found := flag(func, node)) and truth_only(func, node):
             value, bits = found
-            tested = up.kind in (K.IF_STMT, K.WHILE_STMT) and func.key(func.children(up)[0]) == func.key(node) \
-                or up.kind == K.BINARY_OPERATOR and func.operator(up) in ("&&", "||") \
-                or up.kind == K.UNARY_OPERATOR and func.src(up).startswith("!")
             low = bits & -bits
-            if tested and bits != low:
+            if bits != low:
                 yield Site([(*func.span(node), f"(({value} & {low:#x}) || ({value} & {bits - low:#x}))")],
                            "flag_tests", "split")
+
+
+def rule_join_tail(func):
+    """The last k statements every arm of an `if` chain or a `switch` ends in, written once after it.
+
+    VC8 copies them into the arms again itself, and the copy that was written out counts twice in its
+    register priorities (0x0061e550). `copy_tail` is the other direction."""
+    jumps = (K.RETURN_STMT, K.CONTINUE_STMT, K.BREAK_STMT, K.GOTO_STMT)
+
+    def inner(arm):
+        return func.children(arm) if arm.kind == K.COMPOUND_STMT else [arm]
+
+    def text(stmt):
+        return _same(func.full_src(stmt))
+
+    def common(arms):
+        k = 0
+        while all(len(a) > k for a in arms) and len({text(a[-k - 1]) for a in arms}) == 1 \
+                and arms[0][-k - 1].kind not in (K.DECL_STMT, K.CASE_STMT, K.DEFAULT_STMT, K.LABEL_STMT):
+            k += 1
+        return k
+
+    def cut(stmts, k):
+        """Edit that drops the last k of `stmts`."""
+        return func.full(stmts[-k])[0], func.full(stmts[-1])[1], ""
+
+    for node in func.nodes:
+        up = func.up(node)
+        braced = up is not None and up.kind == K.COMPOUND_STMT
+        line = f"line {node.location.line}"
+        if node.kind == K.IF_STMT and not (up is not None and up.kind == K.IF_STMT):
+            arms, last = [], node
+            while last is not None and last.kind == K.IF_STMT:
+                parts = func.children(last)
+                arms.append(inner(parts[1]))
+                last = parts[2] if len(parts) > 2 else None
+            if last is not None:
+                arms.append(inner(last))
+                for k in range(common(arms), 0, -1):
+                    if all(len(a) == k for a in arms):  # the condition would guard nothing
+                        continue
+                    tail = "\n".join(func.full_src(s) for s in arms[0][-k:])
+                    edits = [cut(a, k) for a in arms]
+                    end = func.full(node)[1]
+                    edits.append((end, end, f"\n{tail}" + ("" if braced else "\n}")))
+                    if not braced:
+                        start = func.span(node)[0]
+                        edits.append((start, start, "{\n"))
+                    yield Site(edits, "join_tail", f"{line}, {k} from each arm")
+            elif braced:
+                # `if (c) { A S; return; } S; return;`: the arm runs into what follows
+                siblings = func.children(up)
+                at = next(i for i, s in enumerate(siblings) if func.key(s) == func.key(node))
+                after, arm = siblings[at + 1:], arms[0]
+                if len(arms) == 1 and arm and arm[-1].kind in jumps:
+                    for k in range(min(len(arm), len(after)), 0, -1):
+                        if [text(s) for s in arm[-k:]] == [text(s) for s in after[:k]]:
+                            yield Site([cut(arm, k)], "join_tail", f"{line}, {k} into what follows")
+                            break
+        elif node.kind == K.SWITCH_STMT and braced:
+            body = func.children(node)[-1]
+            if body.kind != K.COMPOUND_STMT:
+                continue
+            arms, run, labelled = [], [], False
+            for stmt in func.children(body):
+                label = stmt
+                while label.kind in (K.CASE_STMT, K.DEFAULT_STMT):
+                    labelled |= label.kind == K.DEFAULT_STMT
+                    label = func.children(label)[-1]
+                    if label.kind not in (K.CASE_STMT, K.DEFAULT_STMT):
+                        run.append(label)
+                if stmt.kind not in (K.CASE_STMT, K.DEFAULT_STMT):
+                    run.append(stmt)
+                if run and run[-1].kind in (K.BREAK_STMT, K.RETURN_STMT, K.CONTINUE_STMT, K.GOTO_STMT):
+                    arms.append(run)
+                    run = []
+                elif run and run[-1].kind == K.COMPOUND_STMT and (block := func.children(run[-1])) \
+                        and block[-1].kind in jumps:
+                    arms.append(run[:-1] + block)
+                    run = []
+            if run:  # the last arm falls out
+                arms.append(run + [None])
+            broke = [a[:-1] for a in arms if a[-1] is None or a[-1].kind == K.BREAK_STMT]
+            # a `break` anywhere else would leave without the statements
+            breaks = sum(n.kind == K.BREAK_STMT for n in func.walk(body))
+            if not labelled or len(broke) < 2 or breaks != sum(a[-1] is not None and a[-1].kind == K.BREAK_STMT for a in arms):
+                continue
+            for k in range(common(broke), 0, -1):
+                tail = "\n".join(func.full_src(s) for s in broke[0][-k:])
+                end = func.full(node)[1]
+                yield Site([cut(a, k) for a in broke] + [(end, end, f"\n{tail}")], "join_tail",
+                           f"{line}, {k} from each case")
 
 
 # What `permute.py --each entries` tries: the rule above and the ones that add or drop an entry, or
@@ -1702,7 +1803,7 @@ ENTRY_KINDS = frozenset({
     "hoist_load", "reload", "keep_value", "read_back", "two_steps", "one_step", "merge_assign",
     "compound_assign", "expand_assign", "swap_decls", "sink_decl", "hoist_decl", "decl_order",
     "split_init", "join_init", "element_pointer", "inline_pointer", "nest_test", "join_test", "own_counter",
-    "flag_tests",
+    "flag_tests", "join_tail",
 })
 
 
@@ -1711,6 +1812,7 @@ RULES = [rule_entries, rule_decl_order, rule_split_multi_decl, rule_copy_param, 
          rule_ternary, rule_element_pointer, rule_inline_pointer, rule_inline_cast, rule_int_type, rule_signs, rule_struct_copy,
          rule_decl_init, rule_stored_value, rule_two_steps, rule_override, rule_switch, rule_nest_test, rule_guard_loop,
          rule_move_statement, rule_float_type, rule_copy_tail, rule_reload, rule_own_counter, rule_flag_tests,
+         rule_join_tail,
          rule_rewrite, rule_unnatural]
 
 
