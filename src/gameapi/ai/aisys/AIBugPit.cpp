@@ -14,6 +14,7 @@
 #include "../ai_types.h"
 #include "../aisys_unk.h"
 #include <float.h>
+#include <stdio.h>
 #include <string.h>
 
 // Local views of the AI runtime structs (tag names follow saga-pc so that
@@ -1918,6 +1919,30 @@ static void Unk6aed60(Unk6aecb0Self *self, Unk6aecb0Tgt *target) {
   *(u32 *)((u8 *)self + 0x1f0) &= 0xfffffff8;
 }
 
+struct AIReturnRoute {
+  char pad0[0x21c];
+  i32 count;
+  i32 ids[1];
+};
+
+// FUNCTION: LEGOBATMAN 0x006aee40
+void AISysReturnRoute(AIReturnRoute *route, char *name) {
+  char buffer[0x80];
+  i32 i;
+
+  if (name == 0) {
+    name = "Creature";
+  }
+  if (route->count != 0) {
+    sprintf(buffer, "Route (%s) - %i", name, route->ids[0]);
+  } else {
+    sprintf(buffer, "No Path (%s)", name);
+  }
+  for (i = 1; i < route->count; i++) {
+    sprintf(buffer, "%s, %i", buffer, route->ids[i]);
+  }
+}
+
 struct Unk006aefa0 {
   int count;
   char *items;
@@ -2776,6 +2801,25 @@ struct Unk6b10f0 {
   BugPitVec4 planes[5];
   i32 Clip(BugPitVec4 *point, nuvec_s *dir, f32 *tmin, f32 *tmax);
 };
+
+struct Unk6b08c0Set {
+  i16 count;
+  char pad2[6];
+  nuvec_s *points;
+};
+
+// FUNCTION: LEGOBATMAN 0x006b08c0
+void Unk_006b08c0(Unk6b08c0Set *set, nuvec_s *min, nuvec_s *max) {
+  i32 count = set->count;
+  nuvec_s first = set->points[0];
+  *min = first;
+  *max = first;
+  for (i32 i = 1; i < count; i++) {
+    nuvec_s point = set->points[i];
+    NuVecMin(min, min, &point);
+    NuVecMax(max, max, &point);
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x006b0cc0
 void Unk_006b0cc0(void) {}
@@ -10338,6 +10382,84 @@ i32 Action_ElseIf(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
     return Action_If(sys, process, packet, args, argc, flags, time);
   IF_STATE(process) = 2;
   return 1;
+}
+
+i32 FUN_006a5c40(AISYS_s *sys, char *name);
+
+struct Unk6b4d00Sys {
+  char pad0[0x10];
+  VARIPTR buffer;
+  VARIPTR end;
+  VARIPTR start;
+  char *script_names[0x83];
+  NULISTHDR scripts;
+};
+
+// STUB: LEGOBATMAN 0x006b4d00
+void Unk_006b4d00(Unk6b4d00Sys *sys, char *path) {
+  char names[128][24];
+  char filepath[0x80];
+  char message[0x98];
+  i32 count = 0;
+  i32 i;
+  i32 file;
+  char **script_name = sys->script_names;
+
+  while (script_name[count] != 0) {
+    NuStrCpy(names[count], script_name[count]);
+    count++;
+  }
+  sys->buffer = sys->start;
+
+  sprintf(filepath, "%s\\new_scripts.txt", path);
+  file = NuFileOpen(filepath, 0);
+  if (file != 0) {
+    i32 base_count = count;
+    LAPFpar *parser = NuFParOpen(file);
+    if (parser != 0) {
+      while (NuFParGetLine(parser) != 0) {
+        NuFParGetWord(parser);
+        if (NuStrLen(parser->word_buf) > 15u) {
+          Unk_006a10a0(message);
+        }
+        for (i = 0; i < base_count; i++) {
+          if (NuStrCmp(parser->word_buf, names[i]) == 0) {
+            break;
+          }
+        }
+        if (i >= base_count) {
+          NuStrCpy(names[count], parser->word_buf);
+          count++;
+        }
+      }
+      NuFParClose(parser);
+    }
+    NuFileClose(file);
+
+    for (i32 j = 0; j < count; j++) {
+      NuStrCat(names[j], ".scp");
+      void *list = FUN_006a5c40((AISYS_s *)sys, names[j]) == 1
+                       ? (void *)&sys->scripts
+                       : (void *)global_aiscripts;
+      char *script =
+          AIScriptLoadPakFile(0, names[j], path, &sys->buffer, &sys->end);
+      *(i16 *)(script + 0xc) = 0;
+      NuListAppend((NULISTHDR *)list, (NULISTLNK *)script);
+      script_name[j] = *(char **)(script + 8);
+    }
+
+    i32 done;
+    do {
+      done = 1;
+      for (NULISTLNK *script = (NULISTLNK *)NuListGetHead(&sys->scripts);
+           script != 0; script = NuListGetNext(&sys->scripts, script)) {
+        if (AIScriptBuildDerivedScript((LAPNode *)script, &sys->buffer,
+                                       &sys->end, (LAPSys *)sys) == 0) {
+          done = 0;
+        }
+      }
+    } while (done == 0);
+  }
 }
 
 struct Unk006be150 {
