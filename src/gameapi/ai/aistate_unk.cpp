@@ -1463,6 +1463,78 @@ void AIAntinodeMove(AIANTINODE *antinode, NUVEC *position, f32 radius,
 
 void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 i32 NuAngSub(i32 a, i32 b);
+
+// GLOBAL: LEGOBATMAN 0x0099e29c
+extern f32 Unk_99e29c;
+// GLOBAL: LEGOBATMAN 0x0099e2a0
+extern f32 Unk_99e2a0;
+extern f32 ai_moveradius;
+
+// from saga-pc gameapi/aisysall.c
+// FUNCTION: LEGOBATMAN 0x006a7a10
+void AISysCheckAntinode_Circle(APIOBJECT *object, AIANTINODE *antinode,
+                               NUVEC *difference, f32 radius) {
+  i32 angle;
+  i32 turn;
+  f32 turn_fraction;
+  i32 max_turn;
+  f32 squared_distance;
+  squared_distance =
+      difference->x * difference->x + difference->z * difference->z;
+  if (squared_distance < radius * radius) {
+    object->flags_low |= 0x40000;
+    if ((antinode->game_flags & 8) == 0) {
+      difference->x = object->position.x - antinode->position.x;
+      difference->z = object->position.z - antinode->position.z;
+      angle = NuAtan2D(difference->x, difference->z);
+      difference->x = object->ai->movement_destination.x - antinode->position.x;
+      difference->z = object->ai->movement_destination.z - antinode->position.z;
+      turn = NuAtan2D(difference->x, difference->z);
+      turn = NuAngSub(turn, angle);
+      if (object->ai->antinode_timer > 0.0f) {
+        if (((!object->ai->path_info.on_path &&
+              object->ai->path_info.was_on_path) ||
+             object->respawn_timer > 1.0f) &&
+            object->ai->antinode_timer < Unk_99e29c) {
+          object->ai->antinode_clockwise = !object->ai->antinode_clockwise;
+          object->ai->antinode_timer = Unk_99e29c + Unk_99e2a0;
+        }
+        if (object->ai->antinode_clockwise) {
+          if (turn < 0) {
+            turn += 0x10000;
+          }
+        } else if (turn > 0) {
+          turn -= 0x10000;
+        }
+      } else {
+        if (turn > 0) {
+          object->ai->antinode_clockwise = 1;
+        } else {
+          object->ai->antinode_clockwise = 0;
+        }
+      }
+      if ((antinode->game_flags & 2) == 0 &&
+          object->ai->antinode_timer < Unk_99e29c) {
+        object->ai->antinode_timer = Unk_99e29c;
+      }
+      turn_fraction = ai_moveradius / radius;
+      max_turn = (i32)(turn_fraction * (f64)10430.378f);
+      if (turn > max_turn) {
+        turn = max_turn;
+      } else if (turn < -max_turn) {
+        turn = -max_turn;
+      }
+      angle = NuAngAdd(angle, turn);
+      difference->x = 0.0f;
+      difference->y = 0.0f;
+      difference->z = radius;
+      NuVecRotateY(difference, difference, angle);
+      object->ai->movement_position.x = difference->x + antinode->position.x;
+      object->ai->movement_position.y = object->ai->movement_destination.y;
+      object->ai->movement_position.z = difference->z + antinode->position.z;
+    }
+  }
+}
 extern "C" int __cdecl abs(int n);
 #pragma intrinsic(abs)
 
@@ -1472,11 +1544,6 @@ static f32 SafeDivide6a7c50(f32 numerator, f32 denominator) {
   }
   return numerator / denominator;
 }
-
-// GLOBAL: LEGOBATMAN 0x0099e29c
-extern f32 Unk_99e29c;
-// GLOBAL: LEGOBATMAN 0x0099e2a0
-extern f32 Unk_99e2a0;
 
 // FUNCTION: LEGOBATMAN 0x006a7c50
 void FUN_006a7c50(APIOBJECT *object, AIANTINODE *antinode, NUVEC *difference,
@@ -2325,6 +2392,33 @@ void *AIPAthFindPathCnx(AISYS_s *system, AIPATH_s *path, char *from_name,
       if (from->connections[index]->idx1 == to_index) {
         *direction = 0;
         return from->connections[index];
+      }
+    }
+  }
+  return NULL;
+}
+
+// from saga-pc gameapi/aisysall.c
+// FUNCTION: LEGOBATMAN 0x006a9da0
+AIPATHCNXIDX_s *AIPathFindPathCnxFromIX(AISYS_s *system, AIPATH_s *path,
+                                        u8 from_index, u8 to_index) {
+  AIPATHNODE_s *node;
+  i32 index;
+  if (path == NULL) {
+    if (system == NULL || system->path_sys == NULL ||
+        system->path_sys->path_count == 0) {
+      return NULL;
+    }
+    path = system->path_sys->active_path;
+  }
+  if (path != NULL && from_index < path->node_count) {
+    node = &path->nodes[from_index];
+    if (from_index != to_index) {
+      for (index = 0; index < node->connection_count; ++index) {
+        if (node->connections[index]->idx0 == to_index ||
+            node->connections[index]->idx1 == to_index) {
+          return node->connections[index];
+        }
       }
     }
   }
