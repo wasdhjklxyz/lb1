@@ -363,7 +363,8 @@ i32 HitPoly(f32 primary_start, f32 primary_end, f32 secondary_start,
             f32 secondary_end, TERRAIN_SHAPE *surface);
 void SkinPlatform(TERRAIN_GROUP *group, TERRAIN_SKIN_STREAM *output,
                   PLATSKININFO *info);
-void TerrainSkinPrepareGroup(i32 group_index, u8 *output, PLATSKININFO *info);
+void TerrainSkinPrepareGroup(i32 group_index, TERRAIN_SKIN_STREAM *output,
+                             PLATSKININFO *info);
 f32 NewCast(NUVEC *position, f32 height_above, f32 roof_range);
 
 // GLOBAL: LEGOBATMAN 0x009f78f4
@@ -2173,7 +2174,7 @@ void DrawWallSpline(f32 height) {
   }
 }
 
-// STUB: LEGOBATMAN 0x00566770
+// FUNCTION: LEGOBATMAN 0x00566770
 NUVEC *TerrainSkin(NUVEC *result, PLATSKININFO *info, NUVEC *position,
                    f32 weight, i32 mode) {
   NUVEC4 points[2];
@@ -2224,52 +2225,78 @@ NUVEC *TerrainSkin(NUVEC *result, PLATSKININFO *info, NUVEC *position,
       matrix.m32 = info->matrix_data[3][-sample].z;
       matrix.m33 = info->matrix_data[3][-sample].w;
     } else {
-      f32 sine = NuSinApprox((i32)(weight * 32768.0));
       matrix.m00 = (weight * info->skin_data->end_matrix.m00 +
                     info->matrix->m00 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.x + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.x +
+                    1.0f);
       matrix.m01 = (weight * info->skin_data->end_matrix.m01 +
                     info->matrix->m01 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.x + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.x +
+                    1.0f);
       matrix.m02 = (weight * info->skin_data->end_matrix.m02 +
                     info->matrix->m02 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.x + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.x +
+                    1.0f);
       matrix.m03 = (weight * info->skin_data->end_matrix.m03 +
                     info->matrix->m03 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.x + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.x +
+                    1.0f);
       matrix.m10 = (weight * info->skin_data->end_matrix.m10 +
                     info->matrix->m10 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.y + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.y +
+                    1.0f);
       matrix.m11 = (weight * info->skin_data->end_matrix.m11 +
                     info->matrix->m11 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.y + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.y +
+                    1.0f);
       matrix.m12 = (weight * info->skin_data->end_matrix.m12 +
                     info->matrix->m12 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.y + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.y +
+                    1.0f);
       matrix.m13 = (weight * info->skin_data->end_matrix.m13 +
                     info->matrix->m13 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.y + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.y +
+                    1.0f);
       matrix.m20 = (weight * info->skin_data->end_matrix.m20 +
                     info->matrix->m20 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.z + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.z +
+                    1.0f);
       matrix.m21 = (weight * info->skin_data->end_matrix.m21 +
                     info->matrix->m21 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.z + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.z +
+                    1.0f);
       matrix.m22 = (weight * info->skin_data->end_matrix.m22 +
                     info->matrix->m22 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.z + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.z +
+                    1.0f);
       matrix.m23 = (weight * info->skin_data->end_matrix.m23 +
                     info->matrix->m23 * (1.0f - weight)) *
-                   (sine * info->skin_data->row_amplitude.z + 1.0f);
+                   (NuSinApprox((i32)(weight * 32768.0)) *
+                        info->skin_data->row_amplitude.z +
+                    1.0f);
       matrix.m30 = weight * info->skin_data->end_matrix.m30 +
                    info->matrix->m30 * (1.0f - weight) +
-                   sine * info->skin_data->translation_amplitude.x;
+                   NuSinApprox((i32)(weight * 32768.0)) *
+                       info->skin_data->translation_amplitude.x;
       matrix.m31 = weight * info->skin_data->end_matrix.m31 +
                    info->matrix->m31 * (1.0f - weight) +
-                   sine * info->skin_data->translation_amplitude.y;
+                   NuSinApprox((i32)(weight * 32768.0)) *
+                       info->skin_data->translation_amplitude.y;
       matrix.m32 = weight * info->skin_data->end_matrix.m32 +
                    info->matrix->m32 * (1.0f - weight) +
-                   sine * info->skin_data->translation_amplitude.z;
+                   NuSinApprox((i32)(weight * 32768.0)) *
+                       info->skin_data->translation_amplitude.z;
       matrix.m33 = weight * info->skin_data->end_matrix.m33 +
                    info->matrix->m33 * (1.0f - weight);
     }
@@ -2502,16 +2529,14 @@ void DerotateMovementVector(void) {
                                   TerI->movement.z * TerI->movement.z);
 }
 
-// STUB: LEGOBATMAN 0x00567390
-// frame: orig keeps cos in a local and sin, rotated_z in the dead `source`
-// parameter slot (8-byte frame); ours never stores sin.
+// FUNCTION: LEGOBATMAN 0x00567390
 void RotateVec(NUVEC *source, NUVEC *destination) {
   TerrainQuery_s *query = TerI;
   i32 pitch = (i32)query->movement_pitch;
-  f32 cos_pitch = NuCosApprox(pitch);
-  f64 sin_pitch = NuSinApprox(pitch);
-  f32 rotated_z = source->y * sin_pitch + source->z * cos_pitch;
-  destination->y = source->y * cos_pitch - source->z * sin_pitch;
+  f32 rotated_z =
+      NuCosApprox(pitch) * source->z + NuSinApprox(pitch) * source->y;
+  destination->y =
+      source->y * NuCosApprox(pitch) - NuSinApprox(pitch) * source->z;
   destination->z = rotated_z * NuCosApprox((i32)query->movement_yaw) -
                    source->x * NuSinApprox((i32)query->movement_yaw);
   destination->x = source->x * NuCosApprox((i32)query->movement_yaw) +
@@ -9964,33 +9989,30 @@ void DrawHitTerrain(void) {
   NuScratchRelease();
 }
 
-// STUB: LEGOBATMAN 0x005787d0
-void TerrainSkinPrepareGroup(i32 group_index, u8 *stream, PLATSKININFO *info) {
-  TERRAIN_SKIN_STREAM *output = (TERRAIN_SKIN_STREAM *)stream;
+// FUNCTION: LEGOBATMAN 0x005787d0
+void TerrainSkinPrepareGroup(i32 group_index, TERRAIN_SKIN_STREAM *output,
+                             PLATSKININFO *info) {
   TERRAIN_GROUP *group;
   TERRAIN_SKIN_STREAM *input;
   TERRAIN_SHAPE *source;
   TERRAIN_SHAPE *polygon;
-  NUVEC *p;
   NUVEC transformed;
   i32 count;
   i32 vertex;
   i32 bytes;
-  f32 z;
+  NUVEC4 edges[4];
+  f32 inverse;
+  f32 squared;
   f32 length_squared;
-  f32 min_x;
-  f32 min_y;
-  f32 min_z;
-  f32 max_x;
-  f32 max_y;
-  f32 max_z;
+  NUVEC min;
+  NUVEC max;
   f32 radius_squared;
   if (CurTerr == NULL || group_index < 0) {
     return;
   }
-  min_x = min_y = min_z = 123456789.0f;
+  min.x = min.y = min.z = 123456789.0f;
   group = &CurTerr->groups[group_index];
-  max_x = max_y = max_z = -123456789.0f;
+  max.x = max.y = max.z = -123456789.0f;
   radius_squared = 0.0f;
   if (group->chunk_type == 0 || group->chunk_type == 1) {
     input = group->data;
@@ -10001,79 +10023,89 @@ void TerrainSkinPrepareGroup(i32 group_index, u8 *stream, PLATSKININFO *info) {
       source = input->polygons;
       polygon = output->polygons;
       for (; count > 0; --count) {
-        NUVEC a;
-        NUVEC b;
-        f32 squared;
-        f32 inverse;
-        if (source->normals[1].y > 65535.0) {
+        f32 up = source->normals[1].y;
+        if (up > 65535.0) {
           vertex = 2;
         } else {
           vertex = 3;
         }
         *polygon = *source;
-        for (p = &polygon->vectors[vertex]; vertex >= 0; --vertex, --p) {
-          *p = *TerrainSkin(
+        for (; vertex >= 0; --vertex) {
+          polygon->vectors[vertex] = *TerrainSkin(
               &transformed, info,
               &source->vectors[SkinFlipTab[vertex + info->mirrored * 4]], -1.0f,
               info->flags);
-          p->x = p->x - info->matrix->m30;
-          p->y = p->y - info->matrix->m31;
-          z = p->z - info->matrix->m32;
-          p->z = z;
-          if (p->x < min_x) {
-            min_x = p->x;
+          polygon->vectors[vertex].x =
+              polygon->vectors[vertex].x - info->matrix->m30;
+          polygon->vectors[vertex].y =
+              polygon->vectors[vertex].y - info->matrix->m31;
+          polygon->vectors[vertex].z =
+              polygon->vectors[vertex].z - info->matrix->m32;
+          if (polygon->vectors[vertex].x < min.x) {
+            min.x = polygon->vectors[vertex].x;
           }
-          if (p->x > max_x) {
-            max_x = p->x;
+          if (polygon->vectors[vertex].x > max.x) {
+            max.x = polygon->vectors[vertex].x;
           }
-          if (p->y < min_y) {
-            min_y = p->y;
+          if (polygon->vectors[vertex].y < min.y) {
+            min.y = polygon->vectors[vertex].y;
           }
-          if (p->y > max_y) {
-            max_y = p->y;
+          if (polygon->vectors[vertex].y > max.y) {
+            max.y = polygon->vectors[vertex].y;
           }
-          if (z < min_z) {
-            min_z = z;
+          if (polygon->vectors[vertex].z < min.z) {
+            min.z = polygon->vectors[vertex].z;
           }
-          if (z > max_z) {
-            max_z = z;
+          if (polygon->vectors[vertex].z > max.z) {
+            max.z = polygon->vectors[vertex].z;
           }
-          length_squared = p->x * p->x + p->y * p->y + z * z;
+          length_squared =
+              polygon->vectors[vertex].x * polygon->vectors[vertex].x +
+              polygon->vectors[vertex].y * polygon->vectors[vertex].y +
+              polygon->vectors[vertex].z * polygon->vectors[vertex].z;
           if (radius_squared < length_squared) {
             radius_squared = length_squared;
           }
         }
         if (source->normals[1].y < 65535.0) {
-          NUVEC a;
-          NUVEC b;
-          f32 squared;
-          f32 inverse;
-          a.x = polygon->vectors[1].x - polygon->vectors[3].x;
-          a.y = polygon->vectors[1].y - polygon->vectors[3].y;
-          a.z = polygon->vectors[1].z - polygon->vectors[3].z;
-          b.x = polygon->vectors[2].x - polygon->vectors[3].x;
-          b.y = polygon->vectors[2].y - polygon->vectors[3].y;
-          b.z = polygon->vectors[2].z - polygon->vectors[3].z;
-          polygon->normals[1] = TerCrossProduct(&a, &b);
+          edges[0].x = polygon->vectors[1].x - polygon->vectors[3].x;
+          edges[0].y = polygon->vectors[1].y - polygon->vectors[3].y;
+          edges[0].z = polygon->vectors[1].z - polygon->vectors[3].z;
+          edges[1].x = polygon->vectors[2].x - polygon->vectors[3].x;
+          edges[1].y = polygon->vectors[2].y - polygon->vectors[3].y;
+          edges[1].z = polygon->vectors[2].z - polygon->vectors[3].z;
+          polygon->normals[1] =
+              TerCrossProduct((NUVEC *)&edges[0], (NUVEC *)&edges[1]);
           squared = polygon->normals[1].x * polygon->normals[1].x +
                     polygon->normals[1].y * polygon->normals[1].y +
                     polygon->normals[1].z * polygon->normals[1].z;
-          inverse = squared != 0.0f ? 1.0f / NuFsqrt(squared) : 0.0f;
+          if (squared != 0.0f) {
+            f32 length = NuFsqrt(squared);
+            inverse = 1.0f / length;
+          } else {
+            inverse = 0.0f;
+          }
           polygon->normals[1].x = polygon->normals[1].x * inverse;
           polygon->normals[1].y = polygon->normals[1].y * inverse;
           polygon->normals[1].z = polygon->normals[1].z * inverse;
         }
-        a.x = polygon->vectors[2].x - polygon->vectors[0].x;
-        a.y = polygon->vectors[2].y - polygon->vectors[0].y;
-        a.z = polygon->vectors[2].z - polygon->vectors[0].z;
-        b.x = polygon->vectors[1].x - polygon->vectors[0].x;
-        b.y = polygon->vectors[1].y - polygon->vectors[0].y;
-        b.z = polygon->vectors[1].z - polygon->vectors[0].z;
-        polygon->normals[0] = TerCrossProduct(&a, &b);
+        edges[0].x = polygon->vectors[2].x - polygon->vectors[0].x;
+        edges[0].y = polygon->vectors[2].y - polygon->vectors[0].y;
+        edges[0].z = polygon->vectors[2].z - polygon->vectors[0].z;
+        edges[1].x = polygon->vectors[1].x - polygon->vectors[0].x;
+        edges[1].y = polygon->vectors[1].y - polygon->vectors[0].y;
+        edges[1].z = polygon->vectors[1].z - polygon->vectors[0].z;
+        polygon->normals[0] =
+            TerCrossProduct((NUVEC *)&edges[0], (NUVEC *)&edges[1]);
         squared = polygon->normals[0].x * polygon->normals[0].x +
                   polygon->normals[0].y * polygon->normals[0].y +
                   polygon->normals[0].z * polygon->normals[0].z;
-        inverse = squared != 0.0f ? 1.0f / NuFsqrt(squared) : 0.0f;
+        if (squared != 0.0f) {
+          f32 length = NuFsqrt(squared);
+          inverse = 1.0f / length;
+        } else {
+          inverse = 0.0f;
+        }
         polygon->normals[0].x = polygon->normals[0].x * inverse;
         polygon->normals[0].y = polygon->normals[0].y * inverse;
         polygon->normals[0].z = polygon->normals[0].z * inverse;
@@ -10092,12 +10124,12 @@ void TerrainSkinPrepareGroup(i32 group_index, u8 *stream, PLATSKININFO *info) {
   group->origin.x = info->matrix->m30;
   group->origin.y = info->matrix->m31;
   group->origin.z = info->matrix->m32;
-  group->bounds_min.x = min_x - (f64)0.1f + group->origin.x;
-  group->bounds_min.y = min_y - (f64)0.1f + group->origin.y;
-  group->bounds_min.z = min_z - (f64)0.1f + group->origin.z;
-  group->bounds_max.x = max_x + (f64)0.1f + group->origin.x;
-  group->bounds_max.y = max_y + (f64)0.1f + group->origin.y;
-  group->bounds_max.z = max_z + (f64)0.1f + group->origin.z;
+  group->bounds_min.x = min.x - (f64)0.1f + group->origin.x;
+  group->bounds_min.y = min.y - (f64)0.1f + group->origin.y;
+  group->bounds_min.z = min.z - (f64)0.1f + group->origin.z;
+  group->bounds_max.x = max.x + (f64)0.1f + group->origin.x;
+  group->bounds_max.y = max.y + (f64)0.1f + group->origin.y;
+  group->bounds_max.z = max.z + (f64)0.1f + group->origin.z;
   group->radius = NuFsqrt(radius_squared);
   if (bytes > PlatSkinMaxSize) {
     PlatSkinMaxSize = bytes;
