@@ -153,6 +153,11 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## loops and branches
 
+- [confirmed] **A dead `test reg, reg` with no jump**: two arms that each end in the same early exit,
+  `if (n == 0) { if (!(t > 1.0f)) return; } else { if (!(t > 1.0f)) return; }` (0x00508e60).
+- [confirmed] **What reads as x87 scheduling, an `fld1` that looks early, then `fcom` and a later
+  `fxch`**: our constant may be wrong. Track which value is in `st(0)` at each `fcom` (0x00510a90,
+  2.0f for 1.0f; `puzzle` called it "x87 only").
 - [confirmed] **The base loaded after the loop's count test**: compute `b = base + i * stride`
   in the body, do not step a pointer in the `for` header (0x00643720).
 - [confirmed] **The zero register cleared again after a loop**: `&tab[n]; n++`, no
