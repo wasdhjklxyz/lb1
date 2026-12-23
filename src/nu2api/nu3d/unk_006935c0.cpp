@@ -82,11 +82,12 @@ public:
   i32 HasEnoughLayers(i32 layer);
 };
 
-// STUB: LEGOBATMAN 0x006935e0
+// FUNCTION: LEGOBATMAN 0x006935e0
 bool PC_SHADER_MATERIAL_FILTER::HasLayerVertexFlag8(i32 layer) {
   if ((filtered && (desc->flags1b4 & 0xf) == 0) || layer != 0)
     return false;
-  return (desc->flags13c >> 8) & 1;
+  u32 flag8 = (desc->flags13c >> 8) & 1;
+  return flag8;
 }
 
 // FUNCTION: LEGOBATMAN 0x00693610

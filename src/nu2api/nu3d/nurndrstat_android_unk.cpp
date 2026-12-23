@@ -958,13 +958,15 @@ extern f32 g_unk009a19d4;
 // GLOBAL: LEGOBATMAN 0x02996590
 extern u32 g_unk02996590;
 
-// STUB: LEGOBATMAN 0x006ed040
+// FUNCTION: LEGOBATMAN 0x006ed040
 void NuRndrFxSet(f32 height, u32 colour) {
-  g_unk009a19d4 = height;
   u32 swapped = colour >> 24;
+  g_unk009a19d4 = height;
   swapped = (swapped << 8) + (colour & 0xff);
-  swapped = (swapped << 8) + ((colour >> 8) & 0xff);
-  g_unk02996590 = (swapped << 8) + ((colour >> 16) & 0xff);
+  u32 green = (colour >> 8) & 0xff;
+  swapped = (swapped << 8) + green;
+  i32 packed = (swapped << 8) + ((colour >> 16) & 0xff);
+  g_unk02996590 = packed;
 }
 
 // GLOBAL: LEGOBATMAN 0x009a19dc
