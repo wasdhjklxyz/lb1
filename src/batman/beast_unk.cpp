@@ -447,6 +447,26 @@ static void SmartBombCode(SmartBombObj *object) {
 // file.
 void Unk_InlineUser_004cd690(SmartBombObj *object) { SmartBombCode(object); }
 
+void PlaySfxByIdAndSetVolume(i32 sfx_id, nuvec_s *position, f32 volume);
+
+// FUNCTION: LEGOBATMAN 0x004cd940
+static void AnimationWeaponEffect(GameObject_s *object) {
+  if (!(object->weapon_scale > 0.0f))
+    return;
+  i32 sound;
+  if ((object->p54->model_flags & 4) != 0)
+    sound = GetSfxId("SaberLoopB");
+  else
+    sound = GetSfxId("SaberLoopJ");
+  PlaySfxByIdAndSetVolume(sound, &object->v80, object->weapon_scale);
+}
+
+// Keeps AnimationWeaponEffect alive and static until its other callers are in
+// this file.
+void Unk_InlineUser_004cd940(GameObject_s *object) {
+  AnimationWeaponEffect(object);
+}
+
 struct Unk4cd9a0Obj {
   char pad0[0x80];
   f32 v80[3];
@@ -606,6 +626,20 @@ void FUN_004cdfd0(Unk4cdfd0Obj *obj) {
     obj->f11d4 = 1.0f;
   }
 }
+
+// FUNCTION: LEGOBATMAN 0x004ce0c0
+static void FUN_004ce0c0(GameObject_s *obj) {
+  i32 *actions = (i32 *)obj->p50->p0c;
+  if (actions[43] != 0)
+    obj->requested_anim = 0x2b;
+  else if (actions[5] != 0)
+    obj->requested_anim = 5;
+  else
+    obj->requested_anim = obj->s162c;
+}
+
+// Keeps FUN_004ce0c0 alive and static until its caller is in this file.
+void Unk_InlineUser_004ce0c0(GameObject_s *obj) { FUN_004ce0c0(obj); }
 
 extern char g_unk00937100[];
 // GLOBAL: LEGOBATMAN 0x00ab3980
@@ -838,6 +872,159 @@ void Animate_CANNON(GameObject_s *obj) {
 
 // FUNCTION: LEGOBATMAN 0x004cf810
 void Animate_DEFAULT(GameObject_s *obj) { obj->requested_anim = obj->s162c; }
+
+struct Unk004caa70Lim {
+  char pad0[0xa8];
+  f32 a8;
+  f32 ac;
+  f32 b0;
+};
+struct Unk004caa70Inner {
+  char pad0[0x24];
+  Unk004caa70Lim *lim;
+};
+struct Unk004caa70Tbl {
+  char pad0[0xc];
+  i32 *table;
+};
+struct Unk004caa70 {
+  char pad0[0x42];
+  i16 state;
+  char pad44[0x50 - 0x44];
+  Unk004caa70Tbl *tbl;
+  Unk004caa70Inner *inner;
+  char pad58[0x162e - 0x58];
+  i16 s0;
+  i16 s1;
+  i16 s2;
+};
+
+// Stand-in for 0x004caa70 (lives in move_unk.cpp): gives Animate_JEDI its
+// register convention.
+static void Unk004caa70Pick(Unk004caa70 *self, f32 x, i32 flag) {
+  if (flag != 0 && (self->inner->lim->ac + self->inner->lim->a8) * 0.5 >= x) {
+    self->state = self->s0;
+  } else if ((self->inner->lim->b0 + self->inner->lim->ac) * 0.5 >= x) {
+    self->state = self->s1;
+  } else {
+    self->state = self->s2;
+  }
+  for (i32 i = 0; self->tbl->table[self->state] == 0 && i < 3; i++) {
+    if (self->state == self->s0) {
+      self->state = self->s1;
+    } else if (self->state == self->s1) {
+      self->state = self->s2;
+    } else if (self->state == self->s2) {
+      self->state = self->s1;
+    }
+  }
+}
+
+struct MoveUnk4cc880Obj {
+  void Update();
+};
+
+// Stand-in for 0x004cc9f0 (lives in move_unk.cpp): gives Animate_JEDI its
+// register convention (ecx stays live across the call).
+static __declspec(noinline) void SetDefaultCharacterAnim(GameObject_s *object) {
+  u8 *o = (u8 *)object;
+  object->requested_anim = 5;
+  if (object->b9db == 0x2b)
+    return;
+  if (object->b24d != 0 || *(f32 *)(o + 0x11c0) > 0.0f ||
+      ((i32 *)object->p50->p0c)[5] == 0 ||
+      (object->f123c < (f64)0.2f && *(f32 *)(o + 0x1230) != 2000000.0 &&
+       *(f32 *)(o + 0x1230) < 0.25f && object->velocity.y < 0.0f)) {
+    if (!(*(f32 *)((u8 *)object->p54->p24 + 0xbc) > 0.0f) ||
+        object->b24d != 0 || ((i32 *)object->p50->p0c)[5] == 0)
+      object->requested_anim = object->s162c;
+  }
+}
+
+// GLOBAL: LEGOBATMAN 0x00967804
+extern i32 (*g_unk00967804)(GameObject_s *);
+// GLOBAL: LEGOBATMAN 0x00ac757c
+extern i32 (*g_unk00ac757c)(char *, i32);
+
+// FUNCTION: LEGOBATMAN 0x004cf830
+void Animate_JEDI(GameObject_s *object) {
+  GameObject_s *self = object;
+  if ((object->flags130c & 0x4000000) != 0) {
+    if (((object->flags130c & 0x80000) != 0 ||
+         object->weapon_scale_state == 1) &&
+        ((i32 *)object->p50->p0c)[39] != 0)
+      object->requested_anim = 0x27;
+    else
+      object->requested_anim = 0xb;
+  } else {
+    u64 flags = CInfo[object->b9db].flags;
+    if ((flags & 0x10) != 0) {
+      object->requested_anim = object->s9d0;
+    } else {
+      SetDefaultCharacterAnim(object);
+      if (object->b9db == 0) {
+        ((MoveUnk4cc880Obj *)object)->Update();
+      } else if (Unk005cfd70((char *)object) != 0) {
+        object->requested_anim = 5;
+      } else if (object->b9db == 0x1b && (object->flags130c & 0x80) == 0 &&
+                 (object->flags130c & 0x500) == 0) {
+        object->requested_anim = ((i32 *)object->p50->p0c)[39] != 0 ? 39 : 11;
+      } else if (object->b9db == 0x1b || object->b9db == 0x1d ||
+                 object->b9db == 0x12 || object->b9db == 8) {
+        if (((object->flags130c & 0x80000) != 0 ||
+             object->weapon_scale_state == 1) &&
+            ((i32 *)object->p50->p0c)[39] != 0)
+          object->requested_anim = 0x27;
+        else
+          object->requested_anim = 0xb;
+      } else if (object->requested_anim != 5) {
+        if ((object->p112c->flags5a & 2) == 0 && object->p112c->f28 > 0.0f) {
+          if (g_unk00967804(object) != 0 &&
+              ((i32 *)object->p50->p0c)[224] != 0) {
+            object->requested_anim = 0xe0;
+          } else {
+            Unk004caa70Pick((Unk004caa70 *)object, object->p112c->f28,
+                            (*(u32 *)((u8 *)object->p54->p24 + 0x13c) & 8) ==
+                                0);
+          }
+        } else if (((object->flags130c & 0x80000) != 0 ||
+                    object->weapon_scale_state == 1) &&
+                   ((i32 *)object->p50->p0c)[25] != 0) {
+          object->requested_anim = 0x19;
+        }
+      }
+      if (g_unk00ac757c != 0 && g_unk00ac757c((char *)object, 0)) {
+        switch (object->requested_anim) {
+        case 1:
+          object->requested_anim = 0x75;
+          break;
+        case 4:
+          object->requested_anim = 0x71;
+          break;
+        case 0:
+          object->requested_anim = 0x72;
+          break;
+        case 3:
+          object->requested_anim = 0x73;
+          break;
+        case 5:
+          object->requested_anim = 0x74;
+          break;
+        }
+      }
+      FUN_004cab90((MvAnim004cab90 *)object);
+    }
+  }
+  FUN_0040207c(object);
+  u16 anim = object->requested_anim;
+  if (anim == 5 || ((object->p54->model_flags & 0x20) != 0 &&
+                    (anim == 0x28 || anim == 0x4b || anim == 0x4c))) {
+    self->f123c += FRAMETIME;
+  } else {
+    self->f123c = 0.0f;
+  }
+  AnimationWeaponEffect(object);
+}
 
 struct Unk4cfbb0Sub {
   char pad0[0x14];
