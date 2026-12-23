@@ -2072,12 +2072,6 @@ static void Hub_DrawSuperBonusStats(i32 index, f32 phase) {
   }
 }
 
-// Keeps Hub_DrawSuperBonusStats alive and static until its caller (0x004a0fb0)
-// is in this file.
-void Unk_InlineUser_004979c0(i32 index, f32 phase) {
-  Hub_DrawSuperBonusStats(index, phase);
-}
-
 // FUNCTION: LEGOBATMAN 0x00497e30
 void Unk_00497e30(WORLDINFO_s *wi) {
   if (wi != NULL && wi->current_level != NULL &&
@@ -2668,12 +2662,6 @@ static void Hub_DrawEpisodeStats(i32 index, f32 phase) {
                 HubEpisodeSubtitleSize, 0, HubEpisodeRed, HubEpisodeGreen,
                 HubEpisodeBlue, 1.7f, 1, NULL, 0, alpha);
   }
-}
-
-// Keeps Hub_DrawEpisodeStats alive and static until its caller (0x004a0fb0)
-// is in this file.
-void Unk_InlineUser_00498950(i32 index, f32 phase) {
-  Hub_DrawEpisodeStats(index, phase);
 }
 
 // FUNCTION: LEGOBATMAN 0x00499190
@@ -4076,12 +4064,6 @@ extern f32 g_unk009c96f8;
 extern f32 g_unk009c96f0;
 extern i32 g_unk009c96ec;
 
-// Keeps Hub_DrawMiniKitPanel alive and static until its caller (0x004a0fb0) is
-// in this file.
-void Unk_InlineUser_004974c0(void) {
-  Hub_DrawMiniKitPanel(g_unk009c96ec, g_unk009c96f0);
-}
-
 extern f32 g_unk009c90b0;
 extern f32 g_unk009c912c;
 extern f32 g_unk009cca78;
@@ -5214,6 +5196,288 @@ void Hub_Draw3D(WORLDINFO_s *world) {
       NuMtxTranslate((numtx_s *)matrix, (nuvec_s *)&position);
       NuSpecialDrawAtAlpha(&g_unk009ca3b4, (numtx_s *)matrix,
                            (f32)(g_unk009c96dc * (f64)0.2f + (f64)0.8f));
+    }
+  }
+}
+
+extern i32 g_unk009cae58;
+// GLOBAL: LEGOBATMAN 0x009cae5c
+extern f32 g_unk009cae5c;
+// GLOBAL: LEGOBATMAN 0x0093ea10
+extern f32 g_unk0093ea10;
+extern i16 g_unk009cd710;
+// GLOBAL: LEGOBATMAN 0x009cd79c
+extern i16 g_unk009cd79c;
+extern i32 AREACOUNT;
+extern i32 EPISODECOUNT;
+extern i32 GOLDBRICKPOINTS;
+extern u8 *MissionSys;
+extern i32 g_unk00ab092c;
+extern void *g_9c9fc0;
+extern i32 HubArea;
+extern f32 HubAreaTime;
+extern i32 HubLastArea;
+extern f32 HubEpisodeTime;
+// GLOBAL: LEGOBATMAN 0x009c9118
+extern i32 HubEpisode;
+// GLOBAL: LEGOBATMAN 0x009c917c
+extern f32 HubStatsTime;
+struct UnkMissionSysView;
+struct UnkMissionSave;
+i32 Missions_NumCompleted(UnkMissionSysView *system, UnkMissionSave *save,
+                          i32 complete);
+void Unk004ecb50();
+
+struct HubPanelArea {
+  u8 pad0[0x7c];
+  i32 flags; // 0x7c
+  u8 pad80[0x8c - 0x80];
+  u16 challenge_trial_time; // 0x8c
+  i8 episode_index;         // 0x8e
+  u8 pad8f[0xbc - 0x8f];
+};
+struct HubPanelSave {
+  u8 pad0[3];
+  u8 area_complete; // 0x03
+  u8 pad4[4];
+  f32 challenge_trial_time; // 0x08
+};
+
+static __forceinline void Unk_HubDrawViewerPanel(i32 index, f32 phase) {
+  if (*(i32 *)(ADataList + index * 0xbc + 0x7c) & 0x100) {
+    Hub_DrawSuperBonusStats(index, phase);
+  } else {
+    Hub_DrawMiniKitPanel(index, phase);
+  }
+}
+
+// from saga-pc legogame/hub.cpp Hub_DrawPanel
+// FUNCTION: LEGOBATMAN 0x004a0fb0
+void Hub_DrawPanel(WORLDINFO_s *world) {
+  char text[256];
+  if (g_unk009cae58 != 0) {
+    f32 fade = 0.0f;
+    if (g_unk009cae5c < 2.0f) {
+      fade = 0.0f;
+    } else if (g_unk009cae5c < 2.5f) {
+      fade = (f32)((g_unk009cae5c - 2.0) * 2.0);
+    } else if (g_unk009cae5c < 7.5) {
+      fade = 1.0f;
+    } else if (g_unk009cae5c < 8.0f) {
+      fade = (f32)(1.0f - (g_unk009cae5c - 7.5) * 2.0f);
+    }
+    if (fade > 0.0f) {
+      SmartTextEx(TTab[g_unk009cd710], 0.0f,
+                  (f32)((HubEpisodeTitleY + HubEpisodeSubtitleY) * 0.5), 1.0f,
+                  0.8f, 0.8f, 0.8f, 0, HubEpisodeRed, HubEpisodeGreen,
+                  HubEpisodeBlue, 1.7f, 1, NULL, 0, (i32)(fade * 128.0));
+    }
+  }
+  Unk004ecb50();
+
+  if (HubArea != -1 && HubAreaTime > 0.0f) {
+    const i32 alpha = (i32)(128.0 * HubAreaTime);
+    if (HubArea == 100) {
+      i32 mini_count = 0;
+      i32 mini_total = 0;
+      i32 char_count = 0;
+      i32 char_total = 0;
+      i32 buildup_count = 0;
+      i32 buildup_total = 0;
+      i32 story_count = 0;
+      i32 story_total = 0;
+      i32 free_count = 0;
+      i32 free_total = 0;
+      i32 red_count = 0;
+      i32 red_total = 0;
+      i32 i = 0;
+      for (; i < EPISODECOUNT; ++i) {
+        Episode_CountOpenAreas(i, -1);
+        mini_count += EpMiniKitCount;
+        mini_total += EpMiniKitTotal;
+        char_count += EpCharKitCount;
+        char_total += EpCharKitTotal;
+        buildup_count += EpBuildUpCount;
+        buildup_total += EpBuildUpTotal;
+        if (g_unk00ab090c != 0) {
+          story_count += EpStoryBuildUpCount;
+          story_total += EpStoryBuildUpTotal;
+          free_count += EpFreePlayBuildUpCount;
+          free_total += EpFreePlayBuildUpTotal;
+        }
+        red_count += EpRedBrickCount;
+        red_total += EpRedBrickTotal;
+      }
+      g_unk0093ea0c = g_unk0093ea10;
+      f32 x;
+      if (g_unk00ab090c != 0) {
+        x = HubAreaPanelX[1];
+        if (x > -99.0f) {
+          FUN_0040150a(x, g_unk00966830 + HubEpisodeSubtitleY - g_unk00966838,
+                       100, 100, NuSinApprox((i32)(16384.0 * HubAreaTime)),
+                       1.0f, 1.0f, 0);
+          sprintf(text, "%i/%i", story_count, story_total);
+          Text3DEx(text, x, HubEpisodeSubtitleY, 1.0f,
+                   g_unk00966834 * g_unk0093ea0c, g_unk00966834, g_unk00966834,
+                   0, 0xff, 0, 0x7f, alpha);
+          SmartTextEx(TTab[g_unk009cd8d8], x,
+                      HubTrueJediLabelOffset + HubEpisodeSubtitleY, 1.0f,
+                      HubTrueJediLabelScale, HubTrueJediLabelScale,
+                      HubTrueJediLabelScale, 0, HubTrueJediLabelRed,
+                      HubTrueJediLabelGreen, HubTrueJediLabelBlue,
+                      HubTrueJediLabelWidth, 1, NULL, 0,
+                      (i32)(HubTrueJediTypeAlpha * HubAreaTime));
+        }
+        x = HubAreaPanelX[4];
+        if (x > -99.0f) {
+          FUN_0040150a(x, g_unk00966830 + HubEpisodeSubtitleY - g_unk00966838,
+                       100, 100, NuSinApprox((i32)(16384.0 * HubAreaTime)),
+                       1.0f, 1.0f, 0);
+          sprintf(text, "%i/%i", free_count, free_total);
+          Text3DEx(text, x, HubEpisodeSubtitleY, 1.0f,
+                   g_unk00966834 * g_unk0093ea0c, g_unk00966834, g_unk00966834,
+                   0, 0xff, 0, 0x7f, alpha);
+          SmartTextEx(TTab[g_unk009cd8dc], x,
+                      HubTrueJediLabelOffset + HubEpisodeSubtitleY, 1.0f,
+                      HubTrueJediLabelScale, HubTrueJediLabelScale,
+                      HubTrueJediLabelScale, 0, HubTrueJediLabelRed,
+                      HubTrueJediLabelGreen, HubTrueJediLabelBlue,
+                      HubTrueJediLabelWidth, 1, NULL, 0,
+                      (i32)(HubTrueJediTypeAlpha * HubAreaTime));
+        }
+      } else {
+        x = HubAreaPanelX[1];
+        if (x > -99.0f) {
+          FUN_0040150a(x, g_unk00966830 + HubEpisodeSubtitleY - g_unk00966838,
+                       100, 100, NuSinApprox((i32)(16384.0 * HubAreaTime)),
+                       1.0f, 1.0f, 0);
+          sprintf(text, "%i/%i", buildup_count, buildup_total);
+          Text3DEx(text, x, HubEpisodeSubtitleY, 1.0f,
+                   g_unk00966834 * g_unk0093ea0c, g_unk00966834, g_unk00966834,
+                   0, 0xff, 0, 0x7f, alpha);
+        }
+      }
+      x = HubAreaPanelX[0];
+      if (x > -99.0f) {
+        Hub_DrawMiniKitCount(mini_count, x, HubEpisodeSubtitleY, mini_total,
+                             HubAreaTime);
+      }
+      x = HubAreaPanelX[2];
+      if (x > -99.0f) {
+        Hub_DrawImportantBrick(180, x, HubEpisodeSubtitleY, HubAreaTime,
+                               red_count, red_total);
+      }
+      if (GOLDBRICKPOINTS > 0) {
+        x = HubAreaPanelX[3];
+        if (x > -99.0f) {
+          Hub_DrawImportantBrick(181, x, HubEpisodeSubtitleY, HubAreaTime,
+                                 *(u8 *)(g_unk009c59cc + 0x7bd6),
+                                 GOLDBRICKPOINTS);
+        }
+      }
+      if (g_unk00ab0968 != 0) {
+        x = HubAreaPanelX[5];
+        if (x > -99.0f) {
+          g_unk009c974c = 1;
+          Hub_DrawMiniKitCount(char_count, x, HubEpisodeSubtitleY, char_total,
+                               HubAreaTime);
+        }
+      }
+      g_unk0093ea0c = 1.0f;
+    } else if (HubArea == 101) {
+      if (MissionSys != NULL) {
+        Hub_DrawImportantBrick(
+            g_unk00ab092c != 0 ? 181 : -1, 0.0f, HubEpisodeSubtitleY,
+            HubAreaTime,
+            Missions_NumCompleted((UnkMissionSysView *)MissionSys,
+                                  (UnkMissionSave *)(g_unk009c59cc + 0x7c60),
+                                  0),
+            MissionSys[0x1c]);
+      }
+    } else if (HubArea == 102) {
+      i32 gold_total = 0;
+      i32 gold_count = 0;
+      HubPanelArea *area = (HubPanelArea *)ADataList;
+      HubPanelSave *save = (HubPanelSave *)(g_unk009c59cc + 0x77d8);
+      for (i32 i = 0; i < AREACOUNT; ++i, ++area) {
+        if ((area->flags & 0x62) != 0 || area->episode_index != -1 ||
+            (area->flags & 0x10) != 0 || (area->flags & 0x2000) != 0) {
+          continue;
+        }
+        if ((area->flags & 0x100) != 0) {
+          if (EpisodeGoldBrickForSuperBonus != 0) {
+            ++gold_total;
+            if (save[i].area_complete != 0) {
+              ++gold_count;
+            }
+          }
+        } else if ((area->flags & 4) != 0) {
+          ++gold_total;
+          if (save[i].challenge_trial_time < area->challenge_trial_time) {
+            ++gold_count;
+          }
+        } else if ((area->flags & 0x800) == 0) {
+          ++gold_total;
+          if (save[i].area_complete != 0) {
+            ++gold_count;
+          }
+        }
+      }
+      Hub_DrawImportantBrick(181, 0.0f, HubEpisodeTitleY, HubAreaTime,
+                             gold_count, gold_total);
+      SmartTextEx(TTab[g_unk009cd79c], 0.0f, HubEpisodeSubtitleY, 1.0f,
+                  HubEpisodeSubtitleSize, HubEpisodeSubtitleSize,
+                  HubEpisodeSubtitleSize, 0, HubEpisodeRed, HubEpisodeGreen,
+                  HubEpisodeBlue, 1.7f, 1, NULL, 0, alpha);
+    } else if (HubArea >= 0 && HubArea < EPISODECOUNT) {
+      Hub_DrawEpisodeStats(HubArea, HubAreaTime);
+    }
+  }
+
+  if (HubLastArea != -1 && HubEpisodeTime > 0.0f) {
+    if (((HubPanelArea *)ADataList)[HubLastArea].flags & 0x100) {
+      HubDrawSuperBonusStats(
+          (HubStatsArea *)&((HubPanelArea *)ADataList)[HubLastArea],
+          HubEpisodeTime);
+    } else if (((HubPanelArea *)ADataList)[HubLastArea].flags & 4) {
+      HubDrawBonusStats(HubEpisodeTime, HubLastArea, -1, -1);
+    } else {
+      FUN_00496b60(HubEpisodeTime, HubLastArea, -1);
+    }
+  }
+
+  if (GetMenuID() == 14 || GetMenuID() == 15) {
+    if (g_unk009c9130 != 0) {
+      Hub_DrawMiniKitPanel(g_unk009c96ec, g_unk009c96f0);
+    } else {
+      Unk_HubDrawViewerPanel(g_unk009c910c, 1.0f);
+    }
+  } else if (g_unk009c910c != -1 && g_unk009c90b0 > 0.0f) {
+    Unk_HubDrawViewerPanel(g_unk009c910c, g_unk009c90b0);
+  }
+
+  if (HubEpisode != -1 && HubStatsTime > 0.0f) {
+    if (HubEpisode == 999) {
+      const u8 *buildit = (u8 *)g_9c9fc0;
+      const u8 *game = (u8 *)g_unk009c59cc;
+      const i32 total = buildit[0x70] * 2;
+      Hub_DrawImportantBrick(181, 0.0f, HubEpisodeSubtitleY, HubStatsTime,
+                             game[0x7bd6] > total ? total : game[0x7bd6],
+                             total);
+    } else {
+      char *info = (char *)HubAreaInfo_Get();
+      if (info != NULL) {
+        u8 **gizmo = *(u8 ***)(info + HubEpisode * 0x40 + 0x34);
+        if (gizmo != NULL) {
+          u8 *buildit = *gizmo;
+          i32 count = *(u8 *)(g_unk009c59cc + 0x7bd6);
+          if (count > buildit[0x70]) {
+            count = buildit[0x70];
+          }
+          Hub_DrawImportantBrick(181, 0.0f, HubEpisodeSubtitleY, HubStatsTime,
+                                 count, buildit[0x70]);
+        }
+      }
     }
   }
 }
