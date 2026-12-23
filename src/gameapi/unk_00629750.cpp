@@ -915,8 +915,6 @@ void SecurityDoors_LateUpdate(void *world_ptr, void *sys_ptr, f32 dt) {
   }
 }
 
-void SecurityDoors_Draw(void *world, void *sys, f32 dt);
-
 struct Unk62acf0Entry {
   char pad0[0x150];
   nuvec_s pos150;
@@ -939,6 +937,192 @@ struct Unk62acf0World {
 };
 extern const f32 g_unk00851344;
 f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+
+struct numtx_s;
+struct nuhspecial_s;
+struct APICHARACTERMODEL;
+struct SecCharSys_0062b540;
+extern SecCharSys_0062b540 *apicharsys;
+APICHARACTERMODEL *APICharacterLoaded(i32 character_id);
+unsigned __int64 Cheats_CheckFlags(unsigned __int64 flags);
+void SetZeroLights(void);
+void SetLevelLights(void *set, f32 scale);
+i32 FUN_00401c58(char *model, void *animation, void *matrix, void *secondary,
+                 void *reflection, void *auxiliary, char *object, u32 flags,
+                 void *character_data);
+void FloorTarget_Draw(WORLDINFO_s *world, nuvec_s *position, u16 x_rotation,
+                      u16 z_rotation, f32 alpha, f32 scale, i32 object0,
+                      i32 object1);
+void NuMtxPreRotateY(numtx_s *m, i32 a);
+void NuMtxGetTranslation(numtx_s *m, nuvec_s *t);
+int NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
+extern const f32 g_unk00850fac;
+extern const f32 g_unk008510a4;
+// GLOBAL: LEGOBATMAN 0x00a96020
+extern f32 g_unk00a96020;
+// GLOBAL: LEGOBATMAN 0x00a96028
+extern f32 g_unk00a96028;
+
+struct Unk62adf0Mtx {
+  f32 m[16];
+};
+struct Unk62adf0AnimPacket {
+  u32 data[0x12];
+};
+struct Unk62adf0Special {
+  char pad0[0xe];
+  u8 active; // 0x0e
+  u8 padf;
+};
+struct Unk62adf0World {
+  char pad0[0x2af4];
+  void *rtl_set; // 0x2af4
+  char pad2af8[0x2b04 - 0x2af8];
+  Unk62adf0Special *specials; // 0x2b04
+};
+struct Unk62adf0Door {
+  Unk62adf0Mtx mtx[5];
+  char pad140[0x16c - 0x140];
+  u16 flags;  // 0x16c
+  u16 pad16e; // 0x16e
+  u16 yrot;   // 0x170
+  u16 pad172;
+  nuvec_s target;  // 0x174
+  nuvec_s locator; // 0x180
+  u16 target_xrot; // 0x18c
+  u16 target_zrot; // 0x18e
+  u32 pad190;      // 0x190
+  u32 mini[8];     // 0x194
+  u8 pad1b4[0x1b8 - 0x1b4];
+  i16 character_id; // 0x1b8
+  i8 type;          // 0x1ba
+  u8 pad1bb;
+  f32 target_alpha; // 0x1bc
+  f32 frame;        // 0x1c0
+  char pad1c4[0x1d0 - 0x1c4];
+};
+struct Unk62adf0Anim {
+  i16 id;
+  u16 pad2;
+};
+struct Unk62adf0Type {
+  char pad0[6];
+  Unk62adf0Anim anim[5]; // 0x06
+  char pad1a[0x34 - 0x1a];
+  nuvec_s hold; // 0x34
+  char pad40[0x52 - 0x40];
+  i16 anim5;      // 0x52
+  nuvec_s offset; // 0x54
+  char pad60[0x64 - 0x60];
+  u32 (*callback)(void *door, void *character_data, u32 flags); // 0x64
+  char pad68[0x84 - 0x68];
+  f32 frame_max; // 0x84
+  char pad88[0x8c - 0x88];
+};
+struct Unk62adf0CharInfo {
+  char pad0[0x158];
+  u32 draw_flags; // 0x158
+  char pad15c[0x214 - 0x15c];
+  i8 locator; // 0x214
+  char pad215[0x229 - 0x215];
+  i8 hide_layer; // 0x229
+};
+struct Unk62adf0CharData {
+  char pad0[0x24];
+  Unk62adf0CharInfo *info; // 0x24
+  char pad28[0x48 - 0x28];
+};
+struct Unk62adf0Model {
+  char pad0[0x6c];
+};
+struct Unk62adf0CharSys {
+  char pad0[0x18];
+  Unk62adf0Model *models;       // 0x18
+  i16 *model_ids;               // 0x1c
+  Unk62adf0CharData *char_data; // 0x20
+};
+
+#define UNK62ADF0_SYS ((Unk62adf0CharSys *)apicharsys)
+
+// STUB: LEGOBATMAN 0x0062adf0
+void SecurityDoors_Draw(void *world_ptr, void *sys_ptr, f32 dt) {
+  if (world_ptr == NULL)
+    return;
+  SECURITYDOORSYS *sys = (SECURITYDOORSYS *)sys_ptr;
+  if (sys == NULL)
+    return;
+  Unk62adf0World *world = (Unk62adf0World *)world_ptr;
+  Unk62adf0Door *door = (Unk62adf0Door *)sys->doors;
+  if (door == NULL || door->type < 0)
+    return;
+  NuFmod(g_unk00a96020, g_unk00850fac);
+  NuFmod(g_unk00a96028, g_unk008510a4);
+  for (i32 i = 0; i < sys->count; i++, door++) {
+    Unk62adf0Type *type;
+    nuvec_s pos;
+    u16 rot;
+    Unk62adf0Mtx mtx;
+    door->flags &= 0x7ff7;
+    if (!(door->flags & 2))
+      continue;
+    type = &((Unk62adf0Type *)SecurityDoorTypes)[door->type];
+    for (i32 k = 0; k < 5; k++) {
+      if (type->anim[k].id != -1 && world->specials[type->anim[k].id].active) {
+        mtx = door->mtx[k];
+        if (NuSpecialDrawAt((nuhspecial_s *)&world->specials[type->anim[k].id],
+                            (numtx_s *)&mtx))
+          door->flags |= 8;
+      }
+    }
+    SecurityDoor_GetCurrentPosAndYRot((PosRotView *)door, (f32 *)&pos,
+                                      (i16 *)&rot);
+    if (door->character_id >= 0 && (door->flags & 0x4000) &&
+        APICharacterLoaded(door->character_id) != NULL) {
+      Unk62adf0AnimPacket packet;
+      Unk62adf0Mtx locators[20];
+      NuMtxSetTranslation(&mtx, &type->hold);
+      NuMtxRotateY(&mtx, rot + 0x8000);
+      NuMtxTranslate(&mtx, &pos);
+      AnimPacket_MiniToFull((MINIANIMPACKET_s *)door->mini,
+                            (ANIMPACKET_s *)&packet);
+      if (Cheats_CheckFlags(1))
+        SetZeroLights();
+      u32 flags = UNK62ADF0_SYS->char_data[door->character_id].info->draw_flags;
+      i32 layer = UNK62ADF0_SYS->char_data[door->character_id].info->hide_layer;
+      if (layer != -1)
+        flags &= ~(1 << layer);
+      if (((Unk62adf0Type *)SecurityDoorTypes)[door->type].callback != 0)
+        flags = ((Unk62adf0Type *)SecurityDoorTypes)[door->type].callback(
+            door, &UNK62ADF0_SYS->char_data[door->character_id], flags);
+      if (FUN_00401c58(
+              (char *)&UNK62ADF0_SYS
+                  ->models[UNK62ADF0_SYS->model_ids[door->character_id]],
+              &packet, &mtx, NULL, NULL, locators, NULL, flags,
+              &UNK62ADF0_SYS->char_data[door->character_id]))
+        door->flags |= 8;
+      if (Cheats_CheckFlags(1))
+        SetLevelLights(world->rtl_set, 1.0f);
+      i32 locator = UNK62ADF0_SYS->char_data[door->character_id].info->locator;
+      if (locator != -1) {
+        NuMtxGetTranslation((numtx_s *)&locators[locator], &door->locator);
+        door->flags |= 0x8000;
+      }
+    }
+    if (door->target_alpha > 0.0f)
+      FloorTarget_Draw((WORLDINFO_s *)world, &door->target, door->target_xrot,
+                       door->target_zrot, door->target_alpha, 1.0f, -1, -1);
+    if (type->anim5 != -1 && (door->flags & 0x40) &&
+        door->frame < type->frame_max && world->specials[type->anim5].active) {
+      EvalAnim(&world->specials[type->anim5], door->frame, &mtx, 0);
+      NuMtxTranslate(&mtx, &type->offset);
+      NuMtxRotateY(&mtx, rot);
+      NuMtxTranslate(&mtx, &pos);
+      NuMtxPreRotateY((numtx_s *)&mtx, door->yrot);
+      NuSpecialDrawAt((nuhspecial_s *)&world->specials[type->anim5],
+                      (numtx_s *)&mtx);
+    }
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x0062acf0
 Unk62acf0Entry *SecurityDoor_FindNearest(Unk62acf0World *world, nuvec_s *pos,
