@@ -159,7 +159,7 @@ i32 Door_Start;
 i32 Door_NextSock = -1;
 
 NUFPAR *NuFParCreateMem(char *name, char *buffer, i32 bufferSize);
-void NuFParPushCom(NUFPAR *parser, void *commands);
+i32 NuFParPushCom(NUFPAR *parser, void *commands);
 i32 NuFParGetLine(NUFPAR *parser);
 i32 NuFParGetWord(NUFPAR *parser);
 i32 NuFParInterpretWord(NUFPAR *parser);
@@ -325,7 +325,7 @@ extern LEVELDATA *LDataList;
 extern f32 g_unk0085cae0;
 f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
-// STUB: LEGOBATMAN 0x00615490
+// FUNCTION: LEGOBATMAN 0x00615490
 u8 *FindDoorEntry_00615490(u8 *ctx, i32 level, i32 id, nuvec_s *pos) {
   u8 *e = *(u8 **)(ctx + 0x47a8);
   u8 *best;
@@ -342,14 +342,20 @@ u8 *FindDoorEntry_00615490(u8 *ctx, i32 level, i32 id, nuvec_s *pos) {
     if ((u16)a == 0xffff) {
       continue;
     }
-    if (id == -1 || a != id) {
+    // The `!pos` return is written in both arms: c2 merges the copies, but
+    // counts both uses of pos when it hands out ebp and ebx.
+    if (id != -1 && a == id) {
+      if (!pos) {
+        return e;
+      }
+    } else {
       if (level == -1 ||
           (i32) * (i8 *)((u8 *)LDataList + a * 0x150 + 0xab) != level) {
         continue;
       }
-    }
-    if (!pos) {
-      return e;
+      if (!pos) {
+        return e;
+      }
     }
     f32 d = NuVecDistSqr(pos, (nuvec_s *)(e + 0xd4), 0);
     if (d < bestDist) {
@@ -955,7 +961,7 @@ void Minicam_AddSubtitle(const MINICAM_ADDSUBTITLE_s *add) {
 // GLOBAL: LEGOBATMAN 0x00963708
 i32 door_gizmotype_id = -1;
 
-void AddGizmo(struct GIZMOSYS_s *gizmo_sys, i32 type_id, void *a, void *object);
+GIZMO *AddGizmo(GIZMOSYS_s *gizmo_sys, i32 type_id, char *name, void *object);
 i32 GizmoGetUniqueName(GIZMOSYS_s *gizmo_sys, char *prefix, char *name,
                        char *result, i32 result_size);
 

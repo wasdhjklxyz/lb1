@@ -934,17 +934,18 @@ i32 KillGameObject(GameObject_s *obj, i32 reason, i32 unused) {
       group->member_is_alive &=
           ~(u32)((unsigned __int64)1 << object->group_index);
       MGO_Row_s *row = &object->group->rows[object->group_row];
-      row->is_alive &= ~(u8)((unsigned __int64)1
-                             << (object->group_index -
-                                 object->group_row * group->count_across));
+      row->is_alive &=
+          ~(u8)((unsigned __int64)1
+                << (object->group_index -
+                    object->group_row * object->group->count_across));
       group = object->group;
       if (group->leader == (MGO_Member_s *)object) {
         group->leader = NULL;
         group = object->group;
         if (group->flags & 4) {
           for (i = group->member_count - 1; i >= 0; --i) {
-            if (group->members[i] != NULL) {
-              candidate = group->members[i]->owner;
+            if (object->group->members[i] != NULL) {
+              candidate = object->group->members[i]->owner;
               if (object != candidate && (candidate->flags1fc & 1) != 0 &&
                   (candidate->flags1fc & 0x1000) != 0 && candidate->dead == 0) {
                 group->leader = (MGO_Member_s *)candidate;
@@ -955,7 +956,7 @@ i32 KillGameObject(GameObject_s *obj, i32 reason, i32 unused) {
         } else {
           for (i = 0; i < object->group->member_count; ++i) {
             group = object->group;
-            if (group->members[i] == NULL) {
+            if (object->group->members[i] == NULL) {
               continue;
             }
             candidate = group->members[i]->owner;
@@ -1117,6 +1118,7 @@ i32 KillGameObject(GameObject_s *obj, i32 reason, i32 unused) {
     if (VehicleArea != 0 && (object->b24c == 0 || object->b24c == 1)) {
       DebFreeInstantly(&g_unk0093a4c4[object->b24c]);
     }
+    return 1;
   }
   return 1;
 }
@@ -1168,7 +1170,7 @@ void Player_ClearContext(GameObject_s *object, i32 mode);
 void Player_ResetContexts(GameObject_s *object);
 void ResetAnimPacket(ANIMPACKET_s *packet, i32 animation);
 extern "C" f32 AnimDuration(i32 character_id, i32 animation, f32 start_frame,
-                            f32 end_frame, i32 flag);
+                            f32 end_frame, i32 subtract_blend_out);
 
 // FUNCTION: LEGOBATMAN 0x0043c900
 void PlayerTakeHit(GameObject_s *obj, GameObject_s *att) {

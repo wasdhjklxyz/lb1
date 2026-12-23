@@ -706,10 +706,10 @@ extern i32 turret_gizmotype_id;
 // GLOBAL: LEGOBATMAN 0x00961104
 extern i32 blowup_gizmotype_id;
 
-void GizTurrets_Hit(void *world, GIZTURRET_s *turret, nuvec_s *pos, i32 a,
-                    i32 damage);
-void GizmoBlowupBlowup(GIZMOBLOWUP_s *blowup, i32 a, i32 b, i32 damage,
-                       GameObject_s *obj, i32 c);
+i32 GizTurrets_Hit(void *world, GIZTURRET_s *turret, nuvec_s *hit_position,
+                   i32 player, i32 damage);
+i32 GizmoBlowupBlowup(GIZMOBLOWUP_s *blowup, i32 effects, i32 hit_type,
+                      i32 damage, GameObject_s *object, i32 hit_context);
 f32 NuAToF(char *string);
 
 // GLOBAL: LEGOBATMAN 0x00967e84
@@ -845,7 +845,7 @@ typedef struct GIZFORCEPROGRESS_s {
   u8 a70[0x40]; // 0x70
 } GIZFORCEPROGRESS;
 
-void AddGizmo(GIZMOSYS_s *gizmo_sys, i32 type_id, void *a, void *object);
+GIZMO *AddGizmo(GIZMOSYS_s *gizmo_sys, i32 type_id, char *name, void *object);
 void *GameBufferAlloc(variptr_u *buf, variptr_u *buf_end, i32 size);
 void *GizmoBufferAlloc(VARIPTR *buf, VARIPTR *buf_end, i32 size);
 void Unk00604f10(void *parts, i32 visible);
@@ -854,12 +854,12 @@ void *Unk00603bc0(variptr_u *buf, variptr_u *buf_end, void *pool,
                   struct GAMEANIMSYS_s *anim_sys);
 i16 Unk005de820(void *world, i32 id);
 
-i32 EdFileReadInt();
-char EdFileReadChar();
-i16 EdFileReadShort();
-f32 EdFileReadFloat();
-void EdFileRead(void *buf, i32 len);
-void EdFileReadNuVec(nuvec_s *v);
+extern "C" i32 EdFileReadInt(void);
+extern "C" char EdFileReadChar(void);
+extern "C" i16 EdFileReadShort(void);
+extern "C" f32 EdFileReadFloat(void);
+extern "C" void EdFileRead(void *buf, i32 len);
+extern "C" void EdFileReadNuVec(nuvec_s *out);
 void GizmoFileReadGameAnimSet(GAMEANIMSET_s *set, void *world,
                               void (*fn)(GAMEANIMOBJ_s *, u8), u8 version,
                               char *type_name, char *name);
@@ -1863,7 +1863,7 @@ GIZMO_s *GizForces_GetBestBoltTarget(GizForceSetRef *set, f32 *result_distance,
   return NULL;
 }
 
-// STUB: LEGOBATMAN 0x004883b0
+// FUNCTION: LEGOBATMAN 0x004883b0
 i32 GizForces_BoltHit(WORLDINFO_s *world, GizForceHitSys *sys,
                       GameObject_s *object, nuvec_s *points, i32 point_count,
                       f32 radius, nuvec_s *minimum, nuvec_s *maximum,
@@ -1876,9 +1876,12 @@ i32 GizForces_BoltHit(WORLDINFO_s *world, GizForceHitSys *sys,
       if (!(force->flags & 2) || !(force->flags & 1) ||
           (force->flags & 0x10000))
         continue;
+      // The z bound is read through the gizmo, not `force`: it fixes the
+      // operand order of the next addition.
       if (maximum->x < force->position.x - force->f68 ||
           minimum->x > force->position.x + force->f68 ||
-          maximum->z < force->position.z - force->f68 ||
+          maximum->z < ((GIZFORCE_s *)sys->gizmos[index]->object)->position.z -
+                           force->f68 ||
           minimum->z > force->position.z + force->f68 ||
           maximum->y < force->position.y - force->f68 ||
           minimum->y > force->position.y + force->f68)
@@ -2064,7 +2067,7 @@ i32 SuperWeirdo(GameObject_s *object);
 i32 Cheat_IsOn(CHEAT_s *cheat);
 i32 NewRayCastScaleYMask(nuvec_s *position, nuvec_s *movement, f32 radius,
                          f32 y_scale, i32 terrain_mask, i32 flags);
-i32 TerrainPlatId(void);
+extern "C" i32 TerrainPlatId(void);
 
 static __forceinline GIZFORCE_s *GfGroup_Last(GfGroup *group) {
   return (GIZFORCE_s *)group->forces[group->count - 1];
@@ -2115,7 +2118,7 @@ i32 FUN_00489c60(GIZFORCESYS_s *system, GameObject_s *game_object) {
       continue;
     group = force->group;
     if (group != NULL) {
-      if (group->count != 0 && force != GfGroup_Last(group)) {
+      if (force->group->count != 0 && force != GfGroup_Last(force->group)) {
         if (group->flags24 & 1)
           continue;
         if (force->anim_set->state == 2)
@@ -2174,7 +2177,7 @@ i32 FUN_00489c60(GIZFORCESYS_s *system, GameObject_s *game_object) {
   if (los != NULL) {
     record = g_unk009c71c0;
     for (i = 0; i < count; ++i, ++record) {
-      f32 time = (f32)los->queried_at[record->index];
+      f32 time = (f32)object->los->queried_at[record->index];
       if (time < oldest_time) {
         oldest_time = time;
         oldest = record;
