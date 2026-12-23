@@ -732,6 +732,13 @@ static __forceinline u32 AiBaddieFlags(Ai445230Data *data) {
   return 0;
 }
 
+static __forceinline u32 AiObjBaddieFlags(Ai445230Obj *obj) {
+  if (obj != NULL) {
+    return obj->data->f4 & 0x204;
+  }
+  return 0;
+}
+
 static __forceinline u32 AiPartyFlags(Ai445230Data *const &data) {
   if (g_unk00960894->area != NULL &&
       !(*(u32 *)((u8 *)g_unk00960894->area + 0x7c) & 0x4000)) {
@@ -742,7 +749,7 @@ static __forceinline u32 AiPartyFlags(Ai445230Data *const &data) {
 
 // Makes the two sides forget each other and works out whether the party is
 // under cover (saga-pc MakeBaddiesForgetAboutParty).
-// STUB: LEGOBATMAN 0x00445230
+// FUNCTION: LEGOBATMAN 0x00445230
 void FUN_00445230(i32 check_hostility) {
   i32 counts[2];
 #define baddie_count counts[0]
@@ -848,7 +855,7 @@ void FUN_00445230(i32 check_hostility) {
     if ((player->disguise != NULL && AiBaddieFlags(player->disguise) != 0) ||
         ((FreePlay != 0 ||
           (*(u32 *)((u8 *)g_unk00960894->current_level + 0x64) & 0x1000000)) &&
-         AiBaddieFlags(player->data) != 0 && player->takeover_source == NULL)) {
+         AiObjBaddieFlags(player) != 0 && player->takeover_source == NULL)) {
       party_under_cover = 1;
     }
     if ((player->data->f4 & 0x80000) == 0) {
@@ -1310,11 +1317,10 @@ struct Ai446470World {
 // Object arrives in esi (register convention). Steers a climber along the
 // surface: refreshes the cached climb slot, else sets the movement position
 // (+0x3a4) to the neighbouring vertex in the direction of the connection.
-// STUB: LEGOBATMAN 0x00446470
+// FUNCTION: LEGOBATMAN 0x00446470
 static void FUN_00446470(Ai446470Obj *o) {
   nuvec_s *from;
   i32 near_a, near_b, near_from;
-  Ai446470Surf *surf, **surfs;
   nuvec_s *a, *p;
   if (o->climb == NULL || o->climb->connection != o->f3ec) {
     o->climb =
@@ -1327,18 +1333,18 @@ static void FUN_00446470(Ai446470Obj *o) {
   } else {
     from = &o->pos;
   }
-  surfs = o->surf;
-  if (surfs != NULL) {
-    u8 *nodes = (u8 *)o->conn->nodes;
-    u8 *an = nodes + ((u8 *)o->f3ec)[(o->f3f0 == 0) + 0x10] * 0x5c;
-    u8 *bn0 = nodes + ((u8 *)o->f3ec)[o->f3f0 + 0x10] * 0x5c;
-    Ai446470Node *bn = (Ai446470Node *)bn0;
+  if (o->surf != NULL) {
+    u8 *an = (u8 *)o->conn->nodes +
+             ((WallShuffleConn *)o->f3ec)->node_indices[o->f3f0 == 0] * 0x5c;
+    u8 *bn = (u8 *)o->conn->nodes +
+             ((WallShuffleConn *)o->f3ec)->node_indices[o->f3f0] * 0x5c;
     a = (nuvec_s *)(an + 4);
-    FUN_0065f200(*surfs, a, NULL, &near_a, NULL, NULL, NULL, NULL);
-    FUN_0065f200(*surfs, &bn->pos, NULL, &near_b, NULL, NULL, NULL, NULL);
+    FUN_0065f200(*o->surf, (nuvec_s *)(an + 4), NULL, &near_a, NULL, NULL, NULL,
+                 NULL);
+    FUN_0065f200(*o->surf, (nuvec_s *)(bn + 4), NULL, &near_b, NULL, NULL, NULL,
+                 NULL);
     FUN_0065f200(*o->surf, from, NULL, &near_from, NULL, NULL, NULL, NULL);
     p = NULL;
-    surf = *o->surf;
     if (near_a > near_b) {
       if (near_from < (*o->surf)->count - 1)
         p = &(*o->surf)->verts[near_from + 1];
@@ -1347,18 +1353,21 @@ static void FUN_00446470(Ai446470Obj *o) {
         p = &(*o->surf)->verts[near_from - 1];
     }
     if (p != NULL) {
-      o->pos3a4.x = p->x;
-      o->pos3a4.y = p->y;
-      o->pos3a4.z = p->z;
+      nuvec_s *d = &o->pos3a4;
+      d->x = p->x;
+      d->y = p->y;
+      d->z = p->z;
       o->f3a0 = 0.0f;
     } else {
-      o->pos3a4 = *a;
+      nuvec_s *d = &o->pos3a4;
+      *d = *a;
       o->f3a0 = 0.0f;
     }
   } else {
-    o->f394 = o->climb->impact_x + o->climb->normal.x;
-    o->f398 = o->f60;
-    o->f39c = o->climb->impact_z + o->climb->normal.z;
+    nuvec_s *d = (nuvec_s *)&o->f394;
+    d->x = o->climb->impact_x + o->climb->normal.x;
+    d->y = o->f60;
+    d->z = o->climb->impact_z + o->climb->normal.z;
     o->f3a0 = 0.0f;
   }
 }
@@ -2456,7 +2465,7 @@ extern float g_unk009c5fe0[];
 
 // Updates which path connections the controllers have opened (saga-pc
 // AIPathCnxControlSysUpdate).
-// STUB: LEGOBATMAN 0x00448540
+// FUNCTION: LEGOBATMAN 0x00448540
 void FUN_00448540(Ai447fb0System *system) {
   Ai448540Controller *controller;
   i32 end;
@@ -2473,34 +2482,33 @@ void FUN_00448540(Ai447fb0System *system) {
     controller->flags_word &= (u16)~0x20u;
     active = 1;
     switch (controller->target_type) {
-    case 0:
+    case 0: {
       if ((controller->flags_word & 4) != 0 &&
           NuSpecialGetVisibilityFn((nuhspecial_s *)&controller->target) == 0) {
         active = 0;
         break;
       }
-      animation = (Ai448540Instance *)NuSpecialGetInstAnim(&controller->target);
-      if (animation == NULL) {
-        goto frame_one;
-      }
-      if (controller->special->anims[animation->index] == NULL) {
-        goto frame_one;
-      }
-      end = (i32)NuAnimEndFrame_0070b990(
-          controller->special->anims[animation->index]);
-      if (end > 1024) {
-        end = 1024;
-      }
-      frame = (i32)animation->ltime;
-      if (frame < 1) {
-      frame_one:
+      Unk4483e0Special **sp = &controller->special;
+      animation = (Ai448540Instance *)NuSpecialGetInstAnim(sp);
+      if (animation != NULL && (*sp)->anims[animation->index] != NULL) {
+        void *data = (*sp)->anims[animation->index];
+        end = (i32)NuAnimEndFrame_0070b990(data);
+        if (end > 1024) {
+          end = 1024;
+        }
+        frame = (i32)animation->ltime;
+        if (frame < 1) {
+          frame = 1;
+        } else if (frame > end) {
+          frame = end;
+        }
+      } else {
         frame = 1;
-      } else if (frame > end) {
-        frame = end;
       }
       --frame;
       active = controller->on_frames[frame / 32] & (1 << (frame % 32));
       break;
+    }
     case 1:
       cut = (Ai448540Cutscene *)controller->target;
       end = (i32)cut->scene->duration;
@@ -2521,6 +2529,11 @@ void FUN_00448540(Ai447fb0System *system) {
         active = 0;
       }
       break;
+    case 11:
+      if (*(u16 *)(controller->target_bytes + 0x70) != 1) {
+        active = 0;
+      }
+      break;
     case 3:
       if (GizmoGetOutput((GIZMOSYS_s *)g_unk00960894->gizmoSys2b0c,
                          (GIZMO_s *)controller->target,
@@ -2532,8 +2545,17 @@ void FUN_00448540(Ai447fb0System *system) {
       if ((controller->target_bytes[0xa8] & 8) != 0) {
         if ((*(u32 *)(controller->target_bytes + 0xa0) & 0x20000000) != 0) {
           active = 0;
+        } else {
+          active = 1;
         }
       } else if ((controller->target_bytes[0xa0] & 1) != 0) {
+        active = 0;
+      } else {
+        active = 1;
+      }
+      break;
+    case 6:
+      if ((controller->target_bytes[0xa] & 2) == 0) {
         active = 0;
       }
       break;
@@ -2550,11 +2572,6 @@ void FUN_00448540(Ai447fb0System *system) {
       }
       --frame;
       active = controller->on_frames[frame / 32] & (1 << (frame % 32));
-      break;
-    case 6:
-      if ((controller->target_bytes[0xa] & 2) == 0) {
-        active = 0;
-      }
       break;
     case 7:
       if (Giz_Check_004875b0((Giz004875b0 *)controller->target) == 0) {
@@ -2580,13 +2597,8 @@ void FUN_00448540(Ai447fb0System *system) {
       }
       break;
     }
-    case 11:
-      if (*(u16 *)(controller->target_bytes + 0x70) != 1) {
-        active = 0;
-      }
-      break;
     case 12:
-      if (controller->level <= controller->connection->level) {
+      if (!(controller->connection->level < controller->level)) {
         active = 0;
       }
       break;
