@@ -794,20 +794,19 @@ f32 BezierLineLength(VuVec &start, VuVec &first_control, VuVec &end,
 }
 
 // from saga-pc editor/edlevelall.cpp
-// STUB: LEGOBATMAN 0x0079a9b0
+// FUNCTION: LEGOBATMAN 0x0079a9b0
 i32 BezierLinePos(VuVec &result, VuVec &start, VuVec &first_control, VuVec &end,
                   VuVec &second_control, f32 distance) {
   f32 t = 0.5f;
   f32 step = 0.25f;
-  __declspec(align(16)) VuVec points[6];
+  VuVec points[6];
   for (i32 count = 0; count < 256; count++) {
-    f32 complement = 1.0f - t;
-    VuVecCopy(points[0], first_control * t + second_control * complement);
-    VuVecCopy(points[1], start * t + first_control * complement);
-    VuVecCopy(points[2], second_control * t + end * complement);
-    VuVecCopy(points[3], points[1] * t + points[0] * complement);
-    VuVecCopy(points[4], points[0] * t + points[2] * complement);
-    VuVecCopy(points[5], points[3] * t + points[4] * complement);
+    VuVecCopy(points[0], first_control * t + second_control * (1.0f - t));
+    VuVecCopy(points[1], start * t + first_control * (1.0f - t));
+    VuVecCopy(points[2], second_control * t + end * (1.0f - t));
+    VuVecCopy(points[3], points[1] * t + points[0] * (1.0f - t));
+    VuVecCopy(points[4], points[0] * t + points[2] * (1.0f - t));
+    VuVecCopy(points[5], points[3] * t + points[4] * (1.0f - t));
     points[5].w = 1.0f;
     f32 length = BezierLineLength(start, points[1], points[5], points[3]);
     f32 difference = distance - length;
