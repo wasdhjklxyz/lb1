@@ -2879,6 +2879,44 @@ void Unk_KeepCutSceneTriggerSysUpdate(INSTNUGCUTSCENE *instance, f32 frame) {
   CutSceneTriggerSysUpdate(instance, frame);
 }
 
+nuvec_s *NuSpecialGetPos(nuhspecial_s *sp);
+int NuSpecialExistsFn(nuhspecial_s *sp);
+
+// FUNCTION: LEGOBATMAN 0x006cc9b0
+// from saga-pc nu2api/cutscene_include.cpp
+void instNuGCutSceneCalculateAverageCentre(INSTNUGCUTSCENE *instance,
+                                           NUMTX *matrix, NUVEC *out) {
+  f32 count = 0.0f;
+  i32 i;
+  out->x = 0.0f;
+  out->y = 0.0f;
+  out->z = 0.0f;
+  if (instance == NULL || instance->scene == NULL ||
+      instance->scene->rigid_system == NULL ||
+      instance->rigid_instance->rigids == NULL) {
+    return;
+  }
+  for (i = 0; i < instance->scene->rigid_system->count; ++i) {
+    if (NuSpecialExistsFn(&instance->rigid_instance->rigids[i].special) != 0) {
+      NUVEC *position =
+          NuSpecialGetPos(&instance->rigid_instance->rigids[i].special);
+      out->x += position->x;
+      out->y += position->y;
+      out->z += position->z;
+      count += 1.0;
+    }
+  }
+  if (count > 0.0f) {
+    count = 1.0f / count;
+    out->x *= count;
+    out->y *= count;
+    out->z *= count;
+  }
+  if (matrix != NULL) {
+    NuVecMtxTransform(&instance->center, &instance->center, matrix);
+  }
+}
+
 // GLOBAL: LEGOBATMAN 0x00ad7500
 extern CUT_CLEANUP_ENTRY *g_Defrag_ad7500;
 // GLOBAL: LEGOBATMAN 0x00ad7508
@@ -3429,6 +3467,96 @@ void CutTriggerActivatePending(void) {
     g_unk00ad751c = pending;
   }
 }
+// FUNCTION: LEGOBATMAN 0x006cde10
+// from saga-pc nu2api/cutscene_include.cpp
+CUT_TRIGGER_SET *CutTriggerSetCreate(CUT_TRIGGER_FILE *file, NUGSCN *scene,
+                                     CUT_SCRIPT *scripts, VARIPTR *buffer,
+                                     VARIPTR *end, i32 pending) {
+  CUT_TRIGGER_SET *set = NULL;
+  CUT_TRIGGER_SET *list;
+  i32 i;
+  if (file != NULL && scene != NULL && scripts != NULL) {
+    buffer->addr = (buffer->addr + 0xf) & ~0xfU;
+    set = (CUT_TRIGGER_SET *)buffer->void_ptr;
+    buffer->addr += sizeof(CUT_TRIGGER_SET);
+    memset(set, 0, sizeof(CUT_TRIGGER_SET));
+    if (pending != 0) {
+      set->prev = NULL;
+      list = g_unk00ad751c;
+      set->next = list;
+      if (list != NULL) {
+        list->prev = set;
+      }
+      g_unk00ad751c = set;
+    } else {
+      set->prev = NULL;
+      list = g_unk00ad74d4;
+      set->next = list;
+      if (list != NULL) {
+        list->prev = set;
+      }
+      g_unk00ad74d4 = set;
+    }
+    set->scene = scene;
+    set->file = file;
+    set->scripts = scripts;
+    set->states = (CUT_TRIGGER_STATE *)buffer->void_ptr;
+    buffer->addr += file->count * sizeof(CUT_TRIGGER_STATE);
+    memset(set->states, 0, file->count * sizeof(CUT_TRIGGER_STATE));
+    for (i = 0; i < file->count; ++i) {
+      set->states[i].state = file->entries[i].initial_state;
+    }
+  }
+  return set;
+}
+
+extern "C" int NuFileLoadBuffer(char *filepath, void *buf, int buf_size);
+
+// FUNCTION: LEGOBATMAN 0x006cdf40
+// from saga-pc nu2api/cutscene_include.cpp
+CUT_TRIGGER_FILE *CutTriggerFileLoad(char *path, VARIPTR *buffer,
+                                     VARIPTR *end) {
+  CUT_TRIGGER_FILE *file;
+  CUT_TRIGGER_ENTRY *entry;
+  CUT_TRIGGER_SHAPE *shape;
+  i32 size;
+  i32 i;
+  i32 j;
+  buffer->addr = (buffer->addr + 0xf) & ~0xfU;
+  size = NuFileLoadBuffer(path, buffer->void_ptr, end->addr - buffer->addr);
+  if (size == 0) {
+    return NULL;
+  }
+  file = (CUT_TRIGGER_FILE *)buffer->void_ptr;
+  buffer->addr += size;
+  if (file->version != 1) {
+    FUN_006c8d20(path, file->version);
+  }
+  file->delta = (i32)file - file->delta;
+  file->entries = file->entries != NULL
+                      ? (CUT_TRIGGER_ENTRY *)((u32)file->entries + file->delta)
+                      : NULL;
+  if (file->entries != NULL) {
+    for (i = 0; i < file->count; ++i) {
+      entry = &file->entries[i];
+      entry->name =
+          entry->name != NULL ? (char *)((u32)entry->name + file->delta) : NULL;
+      entry->shapes =
+          entry->shapes != NULL
+              ? (CUT_TRIGGER_SHAPE *)((u32)entry->shapes + file->delta)
+              : NULL;
+      if (entry->shapes != NULL) {
+        for (j = 0; j < entry->shape_count; ++j) {
+          shape = &entry->shapes[j];
+          shape->data = shape->data != NULL
+                            ? (void *)((u32)shape->data + file->delta)
+                            : NULL;
+        }
+      }
+    }
+  }
+  return file;
+}
 
 // FUNCTION: LEGOBATMAN 0x006ce030
 // from saga-pc nu2api/cutscene_include.cpp
@@ -3582,6 +3710,48 @@ i32 CutTriggerEntryTest(CUT_TRIGGER_ENTRY *entry, NUVEC *pos_in, f32 radius) {
         return 1;
       }
       break;
+    }
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x006ce620
+// from saga-pc nu2api/cutscene_include.cpp
+i32 CutTriggerSetTest(CUT_TRIGGER_SET *set, char *name, NUVEC *pos, f32 radius,
+                      i32 include_hidden) {
+  CUT_TRIGGER_FILE *file = set->file;
+  NUGSCN *gscene;
+  CUT_TRIGGER_ENTRY *entry;
+  nuinstance_s *instance;
+  i32 i;
+  for (i = 0; i < file->count; ++i) {
+    if (NuStrICmp(file->entries[i].name, name) == 0) {
+      entry = &file->entries[i];
+      gscene = set->scene;
+      switch (entry->kind) {
+      case 1:
+        if ((entry->flags & 8) != 0 && include_hidden == 0) {
+          break;
+        }
+        if (entry->scene_instance >= 0) {
+          instance = &gscene->instances[entry->scene_instance];
+          if ((instance->flags & 1) == 0) {
+            break;
+          }
+          if (instance->animation != NULL) {
+            if (CutTriggerEntryTestMtx(entry, &instance->animation->mtx, pos,
+                                       radius) != 0) {
+              return 1;
+            }
+          } else if (CutTriggerEntryTestMtx(entry, &instance->mtx, pos,
+                                            radius) != 0) {
+            return 1;
+          }
+        } else if (CutTriggerEntryTest(entry, pos, radius) != 0) {
+          return 1;
+        }
+        break;
+      }
     }
   }
   return 0;

@@ -1926,6 +1926,26 @@ struct Unk006aefa0 {
 
 extern "C" void NuListAppend(NULISTHDR *list, NULISTLNK *node);
 
+static AIPATHCNX *GetNextConnection(const AIPACKET *packet, i32 *direction);
+
+// FUNCTION: LEGOBATMAN 0x006aef00
+i32 FUN_006aef00(AIPACKET *packet, nuvec_s *position) {
+  i32 direction;
+  AIPATHCNX *connection;
+  if (packet->path_info.connection != packet->fallback_path_info.connection) {
+    connection = GetNextConnection(packet, &direction);
+    if (connection != NULL) {
+      if (position != NULL) {
+        *position = packet->path_info.path
+                        ->nodes[connection->node_indices[direction == 0]]
+                        .position;
+      }
+      return 1;
+    }
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x006aef70
 void Unk_006aef70(void) {}
 
@@ -1975,6 +1995,30 @@ NULISTLNK *FUN_006af040(AIMessageSys_006af000 *sys, NULISTLNK *message) {
     return (NULISTLNK *)NuListGetHead(&sys->list);
   }
   return NuListGetNext(&sys->list, message);
+}
+
+int NuStrNICmp(const char *a, const char *b, int n);
+
+// FUNCTION: LEGOBATMAN 0x006af070
+void FUN_006af070(AIMessageSys_006af000 *sys, char *name, NULISTLNK *message) {
+  if (sys != NULL) {
+    if (message == NULL) {
+      if (name == NULL) {
+        return;
+      }
+      for (message = (NULISTLNK *)NuListGetHead(&sys->list); message != NULL;
+           message = NuListGetNext(&sys->list, message)) {
+        if (NuStrNICmp(name, (char *)message + 8, 32) == 0) {
+          break;
+        }
+      }
+    }
+    if (message != NULL) {
+      NuListRemove(&sys->list, message);
+      memset(message, 0, sizeof(AIMessage_006af000));
+      NuListAppend((NULISTHDR *)((char *)sys + 8), message);
+    }
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x006af100
@@ -2936,6 +2980,44 @@ struct Unk_006b23f0_s {
 
 // FUNCTION: LEGOBATMAN 0x006b23f0
 i32 Unk_006b23f0_s::Get() { return value; }
+
+struct Unk006b2400Node {
+  Unk006b2400Node *next; // 0x0
+  Unk006b2400Node *prev; // 0x4
+};
+struct Unk006b2400List {
+  Unk006b2400Node *first; // 0x0
+  Unk006b2400Node *last;  // 0x4
+  i32 count;              // 0x8
+  void InsertAfter(Unk006b2400Node *entry, Unk006b2400Node *position);
+};
+
+// FUNCTION: LEGOBATMAN 0x006b2400
+void Unk006b2400List::InsertAfter(Unk006b2400Node *entry,
+                                  Unk006b2400Node *position) {
+  if (position != NULL) {
+    entry->prev = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->prev = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->prev = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 struct Unk006b2460Node {
   Unk006b2460Node *prev; // 0x0
@@ -6036,6 +6118,21 @@ void FUN_006b8c30(void *a, Unk6b8c30Self *self, Unk6b8c30Tgt *tgt, f32 d) {
   } else {
     Unk6aed60((Unk6aecb0Self *)self, (Unk6aecb0Tgt *)tgt);
   }
+}
+
+// FUNCTION: LEGOBATMAN 0x006b8d90
+Unk006aefa0 *FUN_006b8d90(VARIPTR *cursor, VARIPTR *end, i32 count) {
+  Unk006aefa0 *sys =
+      (Unk006aefa0 *)AISysBufferAlloc(cursor, end, sizeof(Unk006aefa0));
+  if (sys != NULL) {
+    memset(sys, 0, sizeof(*sys));
+    sys->items = (char *)AISysBufferAlloc(cursor, end, count * 0x30);
+    if (sys->items != NULL) {
+      sys->count = count;
+      FUN_006aefa0(sys);
+    }
+  }
+  return sys;
 }
 
 // FUNCTION: LEGOBATMAN 0x006b8e20

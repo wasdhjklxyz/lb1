@@ -33,7 +33,9 @@ struct CUTSCENEPLAYEROBJ_s {
 };
 
 struct instnugcutscene_s {
-  u8 pad0[0x88];
+  u8 pad0[0x18];
+  NUMTX matrix; // 0x18
+  u8 pad58[0x88 - 0x58];
   u32 flags88; // 0x88: 2 playing, 8 loop
   u8 pad8c[0x90 - 0x8c];
   f32 current_frame; // 0x90
@@ -1335,6 +1337,48 @@ static void CutSceneUpdateTextureAnimationsPrivate(CUTINFO *cut) {
   }
 }
 
+typedef struct cut_load_character_s CUT_LOAD_CHARACTER;
+struct cut_load_character_s {
+  u8 pad0[0x5c];
+  u8 flags; // 0x5c: 2 model only
+};
+struct CutEvalCharacterInstance {
+  struct CutEvalObject *model;
+};
+struct CutEvalObject {
+  u8 pad0[0x5c];
+  NUVEC position; // 0x5c
+  u8 pad68[0xb8 - 0x68];
+  NUMTX transform; // 0xb8
+};
+
+void NuGCutCharAnimProcess(CUT_LOAD_CHARACTER *character, f32 frame,
+                           NUMTX *matrix, i32 *visible, u32 *animation_index,
+                           f32 *animation_rate, f32 *blend_time,
+                           f32 *start_frame, i32 *layer_mask);
+void NuMtxMul(NUMTX *m, NUMTX *m0, NUMTX *m1);
+
+// FUNCTION: LEGOBATMAN 0x0061b290
+void CutScene_EvalCharacter(instnugcutscene_s *owner, void *load,
+                            CutEvalCharacterInstance *instance,
+                            CUT_LOAD_CHARACTER *character, f32 frame) {
+  CutEvalObject *object = 0;
+  NUMTX matrix;
+  i32 visible;
+  if ((character->flags & 2) == 0) {
+    object = instance->model;
+  }
+  NuGCutCharAnimProcess(character, frame, &matrix, &visible, 0, 0, 0, 0, 0);
+  instnugcutscene_s *state = owner;
+  if ((state->flags88 & 0x80) != 0) {
+    NuMtxMul(&matrix, &matrix, &state->matrix);
+  }
+  if (object != 0) {
+    object->transform = matrix;
+    object->position = *(NUVEC *)&matrix.m30;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x0061b340
 static i32 CutScenePlayOncePrivate(CutWorld *world, CUTINFO *cut) {
   CUTSYS *system = world->cutscene_sys;
@@ -1557,6 +1601,53 @@ i32 FUN_0061b620(char *a, char *b) {
     return 1;
   }
   return 0;
+}
+
+struct AnimHdrView;
+typedef struct cut_load_locator_s CUT_LOAD_LOCATOR;
+struct cut_load_locator_s {
+  u8 pad0[0x40];
+  NUVEC pivot; // 0x40
+  u8 pad4c[0x50 - 0x4c];
+  AnimHdrView *animation; // 0x50
+  u8 pad54[0x58 - 0x54];
+  u8 flags; // 0x58
+};
+struct DcoCutScene {
+  u8 pad0[4];
+  i16 blaster_object_0; // 0x4
+  i16 blaster_object_1; // 0x6
+};
+extern DcoCutScene *CutSceneSys;
+
+void NuAnimDataCalcTimeV2(AnimHdrView *animation, f32 frame,
+                          NUANIM_TIME2 *time);
+i32 NuGCutLocatorIsVisble(CUT_LOAD_LOCATOR *locator, f32 frame,
+                          NUANIM_TIME2 *time, f32 *scale, f32 *rate);
+f32 *NuGCutLocatorCalcMtx(CUT_LOAD_LOCATOR *locator, f32 frame, NUMTX *matrix,
+                          NUANIM_TIME2 *time);
+void NuMtxPreTranslate(numtx_s *m, nuvec_s *t);
+i32 Draw3DObjectMtx(struct WORLDINFO_s *world, i32 object_index, numtx_s *mtx);
+
+// FUNCTION: LEGOBATMAN 0x0061b690
+void LocatorFunction_Blaster(void *owner, void *system, void *instance,
+                             CUT_LOAD_LOCATOR *locator, f32 frame,
+                             NUMTX *parent, i32 unused) {
+  NUANIM_TIME2 time;
+  NuAnimDataCalcTimeV2(locator->animation, frame, &time);
+  if (NuGCutLocatorIsVisble(locator, frame, &time, 0, 0) == 0) {
+    return;
+  }
+  NUMTX matrix;
+  NuGCutLocatorCalcMtx(locator, frame, &matrix, &time);
+  if ((locator->flags & 4) != 0) {
+    NuMtxPreTranslate(&matrix, &locator->pivot);
+  }
+  if (parent != 0) {
+    NuMtxMul(&matrix, &matrix, parent);
+  }
+  Draw3DObjectMtx(0, CutSceneSys->blaster_object_0, &matrix);
+  Draw3DObjectMtx(0, CutSceneSys->blaster_object_1, &matrix);
 }
 
 struct CutResetState {

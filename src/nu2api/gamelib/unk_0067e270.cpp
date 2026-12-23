@@ -135,10 +135,26 @@ typedef struct SOCK_s {
   f32 overlap_blend_ratio;        // 0xf0
   struct SockObject *objects;     // 0xf4
   u16 object_count;               // 0xf8
-  u8 pad3[0x120 - 0xfa];
+  u8 pad3[0xfc - 0xfa];
+  struct {
+    u8 value;
+    i8 edge;
+  } blend_entries[4]; // 0xfc
+  i32 blend_count;    // 0x104
+  f32 f108;
+  f32 f10c;
+  f32 f110;
+  f32 f114;
+  f32 f118;
+  f32 f11c;
   f32 camera_tilt_angle_change; // 0x120, saga-pc socksys.h
   f32 camera_tilt_angle_rate;   // 0x124, saga-pc socksys.h
-  u8 pad4[0x184 - 0x128];
+  f32 f128;
+  i32 f12c;
+  f32 f130;
+  i32 f134;
+  i32 f138;
+  u8 pad4[0x184 - 0x13c];
 } SOCK;
 
 typedef struct SOCKSYS_s {
@@ -160,14 +176,15 @@ void NuFParDestroy(NUFPAR *parser);
 // GLOBAL: LEGOBATMAN 0x02a14dcc
 extern NUGSCN *sockpar_scene;
 // GLOBAL: LEGOBATMAN 0x00ad39b8
-extern VARIPTR *sockpar_buffer_ptr;
+static VARIPTR *sockpar_buffer_ptr = 0;
 // GLOBAL: LEGOBATMAN 0x00ad39cc
-extern VARIPTR *sockpar_buffer_end;
+static VARIPTR *sockpar_buffer_end = 0;
 // GLOBAL: LEGOBATMAN 0x02a14e2c
 extern SOCK *sockpar_sock;
 // GLOBAL: LEGOBATMAN 0x009693f8
 extern u8 SockSys_ConfigKeywords[];
 
+#include "../nu3d/nuhspecial.h"
 #include "../numath/nuvec.h"
 
 void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
@@ -1328,6 +1345,39 @@ i32 SockParseName(NUFPAR *parser, void *) {
   }
 }
 
+i32 NuSpecialFind(nugscn_s *scene, nuhspecial_s *out, char *name, i32 flags);
+
+// from saga-pc nu2api/socksysall.c
+// FUNCTION: LEGOBATMAN 0x00680870
+void SockParObj(NUFPAR *parser, void *) {
+  if (sockpar_buffer_ptr == NULL) {
+    return;
+  }
+  if (sockpar_buffer_end == NULL) {
+    return;
+  }
+  if (sockpar_scene == NULL) {
+    return;
+  }
+  sockpar_buffer_ptr->addr = (sockpar_buffer_ptr->addr + 3) & ~3u;
+  sockpar_sock->objects = (SockObject *)sockpar_buffer_ptr->void_ptr;
+  sockpar_sock->object_count = 0;
+  while (NuFParGetWord(parser) != 0) {
+    if (NuSpecialFind(sockpar_scene,
+                      &((nuhspecial_s *)
+                            sockpar_sock->objects)[sockpar_sock->object_count],
+                      parser->word_buf, 1) != 0) {
+      ++sockpar_sock->object_count;
+    }
+  }
+  if (sockpar_sock->object_count > 0) {
+    sockpar_buffer_ptr->addr +=
+        sockpar_sock->object_count * sizeof(nuhspecial_s);
+  } else {
+    sockpar_sock->objects = NULL;
+  }
+}
+
 // from saga-pc nu2api/socksysall.c
 // FUNCTION: LEGOBATMAN 0x00680950
 i32 GetSockEdgeEnum(char *name) {
@@ -1338,6 +1388,17 @@ i32 GetSockEdgeEnum(char *name) {
     return 1;
   }
   return -1;
+}
+
+// from saga-pc nu2api/socksysall.c
+// FUNCTION: LEGOBATMAN 0x00680990
+void SockParBlend(NUFPAR *parser, void *) {
+  i32 value = NuFParGetInt(parser);
+  i32 edge;
+  NuFParGetWord(parser);
+  edge = GetSockEdgeEnum(parser->word_buf);
+  sockpar_sock->blend_entries[sockpar_sock->blend_count].edge = (i8)edge;
+  sockpar_sock->blend_entries[sockpar_sock->blend_count++].value = (u8)value;
 }
 
 struct SockEdgeView {
@@ -1372,6 +1433,66 @@ i32 SockParCamCutPlayerReset(NUFPAR *parser, void *) {
                       ->e[((SockEdgeView *)sockpar_sock)->count++]
                       .name,
                   parser->word_buf);
+}
+
+struct SockParContext {
+  u8 pad0[8];
+  SOCKSYS *sock_sys; // 0x08
+  SOCK *sock;        // 0x0c
+};
+
+void NuFParPopCom(NUFPAR *parser);
+// Empty (folded) in this build; the call still passes the file name.
+void Unk_0067e250(void);
+
+// from saga-pc nu2api/socksysall.c
+// FUNCTION: LEGOBATMAN 0x00680be0
+void SockSysConfigureNuFPar(NUFPAR *parser, void *data) {
+  SockParContext *context = (SockParContext *)data;
+  i32 sock_index;
+
+  if (context->sock_sys == NULL) {
+    return;
+  }
+  if (parser == NULL) {
+    return;
+  }
+
+  sockpar_buffer_ptr = NULL;
+  sockpar_buffer_end = NULL;
+  sockpar_scene = NULL;
+  sock_index = NuFParGetInt(parser);
+  if (sock_index < 0 || sock_index >= 32) {
+    return;
+  }
+
+  context->sock = &context->sock_sys->socks[sock_index];
+  sockpar_sock = context->sock;
+  sockpar_sock->blend_count = 0;
+  sockpar_sock->f108 = -1.0f;
+  sockpar_sock->f10c = -1.0f;
+  sockpar_sock->f110 = -1.0f;
+  sockpar_sock->f114 = -1.0f;
+  sockpar_sock->f118 = -1.0f;
+  sockpar_sock->f11c = -1.0f;
+  sockpar_sock->camera_tilt_angle_change = -1.0f;
+  sockpar_sock->camera_tilt_angle_rate = 0.0f;
+  sockpar_sock->f128 = 0.0f;
+  sockpar_sock->f12c = 0;
+  sockpar_sock->f130 = 40.0f;
+  sockpar_sock->f138 = 0;
+
+  NuFParPushComCTX(parser, SockSys_ConfigKeywords);
+  while (NuStrICmp(parser->line_buf, "sock_end") != 0) {
+    if (NuFParGetWord(parser) != 0) {
+      NuFParInterpretWordCTX(parser, context);
+    }
+    if (NuFParGetLine(parser) == 0) {
+      ((void (*)(char *))Unk_0067e250)(parser->file_name);
+      return;
+    }
+  }
+  NuFParPopCom(parser);
 }
 
 // from saga legoapi/props/system/socksysall.cpp (32 socks here, not 64)

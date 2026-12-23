@@ -70,6 +70,18 @@ extern f32 g_unk00851108, g_unk00851124;
 f32 FUN_00507640(i32 a);
 void *AddGameMsg(Unk48b910Msg *m);
 
+// from saga-pc legogame/gizmopickup.cpp (PowerUp_UpdateMsg)
+// FUNCTION: LEGOBATMAN 0x0048b870
+static void FUN_0048b870(void *message) {
+  *(u16 *)((char *)message + 0xe2) =
+      (u16)(i32)(*(u16 *)((char *)message + 0xe2) + 16384.0 * FRAMETIME);
+  if (*(i8 *)((char *)message + 0x101) == 0 ||
+      *(i8 *)((char *)message + 0x101) == 1) {
+    *(f32 *)((char *)message + 0x8c) =
+        FUN_00507640(*(i8 *)((char *)message + 0x101)) + STATSPOSY;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x0048b910
 static void FUN_0048b910(i32 flag) {
   Unk48b910Vec v;
@@ -111,7 +123,6 @@ struct nupad_s;
 void NewRumble(nupad_s *pad, f32 strength, i32 frames);
 void NewBuzz(nupad_s *pad, f32 duration, i32 mode);
 void Cheat_StartPowerUp(nuvec_s *position, GameObject_s *object);
-void FUN_0048b870(void *);
 static void FUN_0048b9d0(void *);
 
 // from saga-pc legogame/gizmopickup.cpp
@@ -199,6 +210,47 @@ extern f32 g_unk0093e344;
 void AddVariableShotDebrisEffect(i32 effect, NUVEC *position, i32 count,
                                  i16 z_rotation, i16 y_rotation);
 
+extern f32 g_unk0096681c, g_unk00966820, g_unk00966830, g_unk0096682c;
+extern f32 g_unk00ad10d8;
+extern i32 g_unk00aca434;
+
+// from saga-pc legogame/gizmopickup.cpp (_Pup_CollectCharKit)
+// STUB: LEGOBATMAN 0x0048bd00
+void FUN_0048bd00(void *world, char *pickup, i32 type, char *object) {
+  Unk48b910Vec target;
+  Unk48b910Msg msg;
+  LEVEL_OBJECT_RUNTIME_s *objects;
+  NewBuzz(**(nupad_s ***)(object + 0x112c), 0.2f, 0);
+  AddGameDebris(WORLD->p138, 0xc, (nuvec_s *)(pickup + 8));
+  objects = WORLD->lev_objs;
+  if (objects[0xb1].active == 0) {
+    return;
+  }
+  target.x = g_unk0096681c;
+  target.y = g_unk00966820 + g_unk00966830;
+  target.z = 1.0f;
+  msg = AddGameMsg_Default;
+  msg.position = pickup + 8;
+  msg.target = &target;
+  msg.scale = AreaPickupScale;
+  msg.target_scale = g_unk0096682c;
+  msg.w18 = 0x2112d;
+  msg.delay = 1.0f;
+  *(i16 *)((char *)&msg + 0x26) = 0xb1;
+  msg.p2c = (void *)&objects[0xb1].special;
+  *(u32 *)((char *)&msg + 0x3c) = 0x647b60;
+  *(u32 *)((char *)&msg + 0x48) = 0x647dd0;
+  *(u8 *)((char *)&msg + 0x4d) = 1;
+  char *queued = (char *)AddGameMsg(&msg);
+  if (queued != 0) {
+    *(u8 *)(queued + 0x102) = 6;
+  }
+  g_unk00ad10d8 = 2.0f;
+  if (g_unk00aca434 < 10) {
+    g_unk00aca434++;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x0048be60
 static void FUN_0048be60(i32 index, nuvec_s *position) {
   i32 effect = ((Unk48be60Tbl *)WORLD->p138)->ids[index * 5];
@@ -230,7 +282,23 @@ extern f32 g_unk0094381c, g_unk00943820, g_unk00943818, g_unk00851120,
     g_unk009cca80;
 extern i32 g_unkaca420;
 extern u8 *g_unk009c59cc;
-void FUN_0048c8e0(void *);
+extern f32 RedBrickScale;
+extern char *GameCam;
+struct GAMECAMERA_s;
+void GameCam_Judder(GAMECAMERA_s *camera, f32 amount, i32 axis, NUVEC *source);
+void NewRumbleAllPlayers(float strength, float duration, i32 frames, i32);
+
+// from saga-pc legogame/gizmopickup.cpp (EndRedBrickMessage)
+// FUNCTION: LEGOBATMAN 0x0048c8e0
+static void FUN_0048c8e0(void *message) {
+  if (g_unkaca420 != 0) {
+    g_unkaca420 = 2;
+  }
+  RedBrickScale = 2.0f;
+  GameAudio_PlaySfx(0x39, 0, 0, 0);
+  NewRumbleAllPlayers(0.6f, 0.0f, 0, 0);
+  GameCam_Judder((GAMECAMERA_s *)GameCam, -0.2f, 0, 0);
+}
 
 struct CoinMsg {
   char *text;
@@ -457,7 +525,7 @@ void FUN_0048c970(nuvec_s *pos) {
     msg.position = pos;
     msg.target = &v;
     *(u32 *)((char *)&msg + 0x3c) = 0x647b60;
-    *(u32 *)((char *)&msg + 0x48) = 0x48c8e0;
+    *(void **)((char *)&msg + 0x48) = (void *)FUN_0048c8e0;
     *(u8 *)((char *)&msg + 0x4d) = 1;
     *(u32 *)((char *)&msg + 0x18) = 0x2112d;
     AddGameMsg(&msg);
@@ -472,11 +540,9 @@ struct Unk48cae0Piece {
   i16 level;
   i16 pad;
 };
-extern f32 g_unk0096681c, g_unk00966820, g_unk00966830, g_unk0096682c;
-extern f32 g_unk00a95ff0, g_unk00ad10d8;
+extern f32 g_unk00a95ff0;
 extern Unk48cae0Piece g_unk00ad10e0[];
 extern i32 g_unk00aca428, g_unk00aca424, g_unk00ab0950;
-extern char *GameCam;
 f32 NuFmod(f32 a, f32 b);
 void Hint_SetHintFromId(i32 id, i32 force, i32 allow_completed);
 i32 RotDiff(u16 current, u16 target);
@@ -1195,6 +1261,70 @@ void FUN_0048e510(char *obj) {
                               *(u8 *)(buf + 0x16), p, 1);
     }
   }
+}
+
+struct CoinRuntimeView {
+  char pad0[8];
+  nuvec_s position; // 0x8
+  char pad14[2];
+  u8 model_variant; // 0x16
+  char pad17;
+  u16 flags; // 0x18
+  char pad1a[2];
+  f32 floor;              // 0x1c
+  u16 shadow_x, shadow_z; // 0x20
+  u8 room;                // 0x24
+  u8 type_index;          // 0x25
+  u16 rotation;           // 0x26
+  f32 timer;              // 0x28
+};
+struct CoinRuntimeSysView {
+  i32 pad0;
+  CoinRuntimeView *temporary; // 0x4
+  i32 pad8;
+  i32 cursor; // 0xc
+};
+struct CoinPartView {
+  char pad0[0x30];
+  nuvec_s position; // 0x30
+  char pad3c[0x142 - 0x3c];
+  i16 part_id; // 0x142
+  char pad144[4];
+  u32 active; // 0x148
+};
+struct nugscn_s;
+i16 NuPortalWhichRoom(nugscn_s *scene, nuvec_s *position);
+
+// from saga-pc legogame/gizmopickup.cpp (PartStop_Coin)
+// FUNCTION: LEGOBATMAN 0x0048e620
+void FUN_0048e620(CoinPartView *part) {
+  if (netclient != 0) {
+    part->active &= ~1;
+    return;
+  }
+  CoinRuntimeSysView *system = *(CoinRuntimeSysView **)((char *)WORLD + 0x5220);
+  CoinRuntimeView *pickup = &system->temporary[system->cursor];
+  ++system->cursor;
+  if ((*(CoinRuntimeSysView **)((char *)WORLD + 0x5220))->cursor >= 64) {
+    (*(CoinRuntimeSysView **)((char *)WORLD + 0x5220))->cursor = 0;
+  }
+  if (pickup->flags & 1) {
+    GizmoPickup_CollectCoin(WORLD, &pickup->position, pickup->type_index,
+                            pickup->model_variant, 0, 1);
+  }
+  FUN_0048dd90(part->part_id, (Unk0048dd90Obj *)pickup);
+  pickup->flags = (pickup->flags & 0xfff7) | 0x17;
+  pickup->position = part->position;
+  pickup->rotation = 0;
+  pickup->room = WORLD->scn140 != 0
+                     ? NuPortalWhichRoom(WORLD->scn140, &pickup->position)
+                     : -1;
+  pickup->floor = 2000000.0f;
+  pickup->timer = 5.0f;
+  pickup->shadow_x = 0;
+  pickup->shadow_z = 0;
+  pickup->flags = (pickup->flags | 0x20) & ~0x40;
+  part->active &= ~1;
 }
 
 // from saga-pc legogame/gizmopickup.cpp
