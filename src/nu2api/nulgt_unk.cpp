@@ -1767,11 +1767,7 @@ struct Unk721a80Scene {
   u8 pad00[0x110];
   NUDISPLAY_LIST_VIEW *display_list; // 0x110
 };
-struct nuhspecial_s {
-  Unk721a80Scene *scene; // 0x00
-  void *special;
-  Unk721a80Special *display_special; // 0x08
-};
+#include "nu3d/nuhspecial.h"
 
 // GLOBAL: LEGOBATMAN 0x009a7274
 extern i32 g_unk009a7274;
@@ -1787,7 +1783,7 @@ void NuDisplayListBurstRndrSpecial(nuhspecial_s *handle, u32 count,
   if (handle == NULL) {
     return;
   }
-  Unk721a80Special *special = handle->display_special;
+  Unk721a80Special *special = (Unk721a80Special *)handle->display_special;
   u32 visible_count;
   if (clip != 0) {
     visible_count = 0;
@@ -1811,7 +1807,7 @@ void NuDisplayListBurstRndrSpecial(nuhspecial_s *handle, u32 count,
     ++lod;
     object = &special->clip_objects[lod];
   }
-  NUDISPLAY_LIST_VIEW *scene = handle->scene->display_list;
+  NUDISPLAY_LIST_VIEW *scene = ((Unk721a80Scene *)handle->scene)->display_list;
   scene->render_flags |= 2;
   for (u32 material = 0; material < static_cast<u32>(object->material_count);
        ++material) {

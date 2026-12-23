@@ -60,10 +60,7 @@ void FUN_0043de90(GameObject_s *go, i32 animation, i32 excluded, i32 mode,
 i32 KillGameObject(GameObject_s *obj, i32 a, i32 b);
 struct WORLDINFO_s;
 struct numtx_s;
-struct nuhspecial_s {
-  void *scene;
-  void *special;
-};
+#include "../nu2api/nu3d/nuhspecial.h"
 extern nuhspecial_s g_unk009ca300[];
 extern i32 blowup_gizmotype_id;
 extern f32 DAT_00a97cb8;

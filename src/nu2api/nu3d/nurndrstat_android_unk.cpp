@@ -1806,9 +1806,7 @@ struct debris_part_header_s {       // 0xa4c
   DEBRIS_PARTICLE_FRAME frames[64]; // 0x04c
 };
 
-struct nuhspecial_s {
-  void *scene;
-};
+#include "nuhspecial.h"
 struct numtx_s;
 void NuSpecialConstAlpha(int enabled, f32 alpha);
 int NuDisplayListRndrSpecial(nuhspecial_s *handle, numtx_s *matrix, int a,
