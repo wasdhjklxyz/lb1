@@ -656,6 +656,25 @@ void NuDisplayListDrawItems(void *items) {
   NuDisplayListExecute(items, CurrentItemTable);
 }
 
+struct Unk006f14e0SortPri {
+  u32 f0;
+  void *items;
+  char pad8[0x1c];
+};
+
+struct Unk006f14e0List {
+  char pad0[0x60];
+  i32 sort_count;
+  Unk006f14e0SortPri *sort_pris;
+};
+
+// FUNCTION: LEGOBATMAN 0x006f14e0
+void NuDisplayListDrawSortPris(Unk006f14e0List *display) {
+  for (i32 i = 0; i < display->sort_count; ++i) {
+    NuDisplayListExecute(display->sort_pris[i].items, CurrentItemTable);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x006f15e0
 void NuDisplayListAddCmd87(void *state) {
   u8 *ptr = (u8 *)state;
@@ -1962,6 +1981,16 @@ void FUN_006f3720(void) {
   for (int i = 0; i != 32; i++) {
     g_unk0299656c[i] = 0;
     FUN_006e4dd0((Unk6e4dd0Tex *)&g_unk00b10ad8[i]);
+  }
+}
+
+extern void FUN_006e47f0(void *tex);
+
+// FUNCTION: LEGOBATMAN 0x006f3770
+void FUN_006f3770(void) {
+  for (i32 i = 0; i != 32; ++i) {
+    g_unk0299656c[i] = 0;
+    FUN_006e47f0(&g_unk00b10ad8[i]);
   }
 }
 
@@ -4215,6 +4244,27 @@ i32 Unk006f68d0Iter::Diff(const Unk006f68d0Iter &other) const {
   return ptr - other.ptr;
 }
 
+struct Unk006f69b0Cont {
+  int f0;
+  char *lo;
+  char *hi;
+};
+
+struct Unk006f6900Iter {
+  Unk006f69b0Cont *cont;
+  char *ptr;
+  Unk006f6900Iter(char *p, Unk006f69b0Cont *c);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f6900
+Unk006f6900Iter::Unk006f6900Iter(char *p, Unk006f69b0Cont *c) : cont(0) {
+  if (c == 0 || c->lo > p || p > c->hi) {
+    __invalid_parameter_noinfo();
+  }
+  cont = c;
+  ptr = p;
+}
+
 struct Unk006f6940Iter {
   void *cont;
   char *ptr;
@@ -4229,11 +4279,20 @@ int Unk006f6940Iter::Diff(const Unk006f6940Iter &o) {
   return (ptr - o.ptr) >> 3;
 }
 
-struct Unk006f69b0Cont {
-  int f0;
-  char *lo;
-  char *hi;
+struct Unk006f6970Iter {
+  Unk006f69b0Cont *cont;
+  char *ptr;
+  Unk006f6970Iter(char *p, Unk006f69b0Cont *c);
 };
+
+// FUNCTION: LEGOBATMAN 0x006f6970
+Unk006f6970Iter::Unk006f6970Iter(char *p, Unk006f69b0Cont *c) : cont(0) {
+  if (c == 0 || c->lo > p || p > c->hi) {
+    __invalid_parameter_noinfo();
+  }
+  cont = c;
+  ptr = p;
+}
 
 struct Unk006f69b0Iter {
   Unk006f69b0Cont *cont;
@@ -5568,6 +5627,82 @@ PairIterPostInc2 PairIterPostInc2::PostInc(int) {
   }
   ++ptr;
   return tmp;
+}
+
+struct Unk006fa350Iter {
+  Unk006f69b0Cont *cont;
+  char *ptr;
+  Unk006fa350Iter(char *p, Unk006f69b0Cont *c);
+};
+
+// FUNCTION: LEGOBATMAN 0x006fa350
+Unk006fa350Iter::Unk006fa350Iter(char *p, Unk006f69b0Cont *c) : cont(0) {
+  if (c == 0 || c->lo > p || p > c->hi) {
+    __invalid_parameter_noinfo();
+  }
+  cont = c;
+  ptr = p;
+}
+
+struct Unk006fa390Iter {
+  Unk006f69b0Cont *cont;
+  char *ptr;
+  Unk006fa390Iter(char *p, Unk006f69b0Cont *c);
+};
+
+// FUNCTION: LEGOBATMAN 0x006fa390
+Unk006fa390Iter::Unk006fa390Iter(char *p, Unk006f69b0Cont *c) : cont(0) {
+  if (c == 0 || c->lo > p || p > c->hi) {
+    __invalid_parameter_noinfo();
+  }
+  cont = c;
+  ptr = p;
+}
+
+struct Unk006fa3d0Iter {
+  Unk006f69b0Cont *cont;
+  char *ptr;
+  Unk006fa3d0Iter &operator+=(int n) {
+    if (cont == 0) {
+      __invalid_parameter_noinfo();
+    }
+    char *p = ptr + n * 8;
+    if (p > cont->hi || p < cont->lo) {
+      __invalid_parameter_noinfo();
+    }
+    ptr += n * 8;
+    return *this;
+  }
+  Unk006fa3d0Iter operator+(int n) const;
+};
+
+// FUNCTION: LEGOBATMAN 0x006fa3d0
+Unk006fa3d0Iter Unk006fa3d0Iter::operator+(int n) const {
+  Unk006fa3d0Iter tmp = *this;
+  return tmp += n;
+}
+
+struct Unk006fa410Iter {
+  Unk006f69b0Cont *cont;
+  char *ptr;
+  Unk006fa410Iter &operator+=(int n) {
+    if (cont == 0) {
+      __invalid_parameter_noinfo();
+    }
+    char *p = ptr + n * 8;
+    if (p > cont->hi || p < cont->lo) {
+      __invalid_parameter_noinfo();
+    }
+    ptr += n * 8;
+    return *this;
+  }
+  Unk006fa410Iter operator+(int n) const;
+};
+
+// FUNCTION: LEGOBATMAN 0x006fa410
+Unk006fa410Iter Unk006fa410Iter::operator+(int n) const {
+  Unk006fa410Iter tmp = *this;
+  return tmp += n;
 }
 
 // FUNCTION: LEGOBATMAN 0x006fa470
