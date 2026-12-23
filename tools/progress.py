@@ -48,13 +48,12 @@ Inputs (all tracked, so this works on a fresh clone, without the exe):
 
 Library functions (FID/EH-named by ghidra) are excluded from the denominator.
 """
-import bisect, colorsys, csv, datetime, hashlib, json, os, re, shutil, subprocess, sys
+import ast, bisect, colorsys, csv, datetime, hashlib, json, os, re, shutil, subprocess, sys
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 
 from claims import files, spans, text_of
-from manifest import LAYOUT_EXEMPT
 
 ROOT = Path(__file__).resolve().parent.parent
 # Game code in .text (docs/recon.md). The CRT and the other static libraries
@@ -848,6 +847,14 @@ def badge(path, label, done, size):
 
 
 # --- data.json: everything the GitHub Pages site needs ------------------------
+def split_files():
+    """The files of manifest.py's LAYOUT_EXEMPT. Read, not imported: manifest
+    needs pefile, which the workflows that build the site do not install."""
+    tree = ast.parse((ROOT / "tools/manifest.py").read_text())
+    return sorted(next(ast.literal_eval(n.value) for n in tree.body
+                       if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) == "LAYOUT_EXEMPT"))
+
+
 def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist, who, paid):
     where, src_name = {}, {}
     # the declarator after the annotation: past comments, #if 0 and statements
@@ -916,7 +923,7 @@ def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist
         # fuzzy % is from before its file last changed; trailing nulls dropped
         "units": units,
         # the files that are not one run of addresses
-        "split": sorted(LAYOUT_EXEMPT),
+        "split": split_files(),
         "functions": rows,
         "blockers": [list(b[:3]) for b in BLOCKERS],
         "notes": {a: n for a, (_, n) in notes.items() if n},
