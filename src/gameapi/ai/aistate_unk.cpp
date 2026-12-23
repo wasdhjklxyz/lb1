@@ -2370,16 +2370,6 @@ void FUN_006a9f40(void *context, AIPATH *path, AIPATHNODE *node) {
 }
 f32 NuVecXZDistSqr(NUVEC *a, NUVEC *b, NUVEC *delta);
 
-#define WITHIN_RESULT(distance_value, width_value)                             \
-  if (path_info != NULL) {                                                     \
-    path_info->narrow_path = narrow;                                           \
-    path_info->on_path = 1;                                                    \
-    path_info->direction = 0;                                                  \
-    path_info->connection = connection;                                        \
-    path_info->distance = (distance_value);                                    \
-    path_info->width = (width_value);                                          \
-  }
-
 // STUB: LEGOBATMAN 0x006aa110
 __declspec(noinline) i32 WithinConnection(
     void *context, NUVEC *position, AIPATH *path, AIPATHCNX *connection,
@@ -2438,12 +2428,10 @@ __declspec(noinline) i32 WithinConnection(
     second_radius = second->radius;
   }
 
-  {
-    i32 index0 = connection->node_indices[0];
-    if (first->has_special != 0 &&
-        (path->updated_node_bits[(u32)index0 / 8] & (1 << (index0 % 8))) == 0) {
-      FUN_006a9f40(context, path, first);
-    }
+  if (first->has_special != 0 &&
+      (path->updated_node_bits[connection->node_indices[0] / 8] &
+       (1 << (connection->node_indices[0] % 8))) == 0) {
+    FUN_006a9f40(context, path, first);
   }
   {
     i32 index1 = connection->node_indices[1];
@@ -2468,22 +2456,36 @@ __declspec(noinline) i32 WithinConnection(
     delta.x = position->x - first->position.x;
     delta.z = position->z - first->position.z;
     distance_squared = delta.x * delta.x + delta.z * delta.z;
-    if (first_radius * first_radius >= distance_squared) {
-      WITHIN_RESULT(local.z / connection->horizontal_distance, local.x)
+    if (distance_squared <= first_radius * first_radius) {
+      if (path_info != NULL) {
+        path_info->narrow_path = narrow;
+        path_info->on_path = 1;
+        path_info->direction = 0;
+        path_info->connection = connection;
+        path_info->distance = local.z / connection->horizontal_distance;
+        path_info->width = local.x;
+      }
       return 1;
     }
     return 0;
   } else {
-    f32 abs_local_x = local.x < 0.0f ? -local.x : local.x;
     i32 intersection_angle;
     NUVEC wall;
     NUVEC offset;
 
-    if (abs_local_x > first_radius && abs_local_x > second_radius) {
+    if (local.x < 0.0f) {
+      if (-local.x > first_radius && -local.x > second_radius) {
+        return 0;
+      }
+    } else {
+      if (local.x > first_radius && local.x > second_radius) {
+        return 0;
+      }
+    }
+    if (local.z < -first_radius) {
       return 0;
     }
-    if (local.z < -first_radius ||
-        local.z > connection->horizontal_distance + second_radius) {
+    if (local.z > connection->horizontal_distance + second_radius) {
       return 0;
     }
 
@@ -2501,7 +2503,14 @@ __declspec(noinline) i32 WithinConnection(
       }
       if (NuVecXZDistSqr(position, &first->position, &offset) <=
           first_radius * first_radius) {
-        WITHIN_RESULT(local.z / connection->horizontal_distance, local.x)
+        if (path_info != NULL) {
+          path_info->narrow_path = narrow;
+          path_info->on_path = 1;
+          path_info->direction = 0;
+          path_info->connection = connection;
+          path_info->distance = local.z / connection->horizontal_distance;
+          path_info->width = local.x;
+        }
         return 1;
       }
       return 0;
@@ -2516,7 +2525,14 @@ __declspec(noinline) i32 WithinConnection(
         }
         if (NuVecXZDistSqr(position, &second->position, &offset) <=
             second_radius * second_radius) {
-          WITHIN_RESULT(local.z / connection->horizontal_distance, local.x)
+          if (path_info != NULL) {
+            path_info->narrow_path = narrow;
+            path_info->on_path = 1;
+            path_info->direction = 0;
+            path_info->connection = connection;
+            path_info->distance = local.z / connection->horizontal_distance;
+            path_info->width = local.x;
+          }
           return 1;
         }
         return 0;
@@ -2557,7 +2573,14 @@ __declspec(noinline) i32 WithinConnection(
     }
   }
 
-  WITHIN_RESULT(local.z / connection->horizontal_distance, local.x)
+  if (path_info != NULL) {
+    path_info->narrow_path = narrow;
+    path_info->on_path = 1;
+    path_info->direction = 0;
+    path_info->connection = connection;
+    path_info->distance = local.z / connection->horizontal_distance;
+    path_info->width = local.x;
+  }
   return 1;
 }
 
