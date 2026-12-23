@@ -143,7 +143,7 @@ extern "C" f32 NuFsqrt(f32 f);
 void FUN_0071b5e0(f32 x0, f32 y0, f32 z0, f32 x1, f32 y1, f32 z1, u32 colour);
 
 // Draws a wireframe sphere of radius 0.1 around center.
-// STUB: LEGOBATMAN 0x00729af0
+// FUNCTION: LEGOBATMAN 0x00729af0
 void Unk_00729af0(NUVEC *center, u32 colour) {
   const f32 radius = 0.1f;
   NUVEC first;
@@ -170,7 +170,7 @@ void Unk_00729af0(NUVEC *center, u32 colour) {
       second_radius = radius * NuSinApprox((7 - latitude) * 0x1000);
     }
     first_height = NuFsqrt(radius_squared - first_radius * first_radius);
-    second_height = NuFsqrt(radius_squared - second_radius * second_radius);
+    second_height = NuFsqrt((radius * radius) - second_radius * second_radius);
     if (latitude > 4) {
       first_height = -first_height;
     }
