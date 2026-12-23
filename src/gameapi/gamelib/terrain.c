@@ -1884,6 +1884,148 @@ void TerrDrawPlat(TERRAIN_SHAPE *terrain, i16 index) {
                   CurTerr->groups[index].origin.z + points[0].z + normal->z,
                   (green << 8) + blue);
 }
+// FUNCTION: LEGOBATMAN 0x00565b00
+void TerrDrawPlatCol(TERRAIN_SHAPE *terrain, i16 index, i32 colour) {
+  NUVEC4 points[6];
+  i32 i;
+  f32 t;
+  NUVEC4 *normal;
+
+  i32 visible = 1;
+  if (CurTerr->platforms[CurTerr->groups[index].scene_index].instance_flags !=
+      NULL) {
+    if (CurTerr->platforms[CurTerr->groups[index].scene_index]
+            .display_list_backed) {
+      visible = *CurTerr->platforms[CurTerr->groups[index].scene_index]
+                     .instance_flags &
+                2;
+    } else if ((*CurTerr->platforms[CurTerr->groups[index].scene_index]
+                     .instance_flags &
+                1) == 0) {
+      visible = 0;
+    }
+  }
+  if (!visible) {
+    return;
+  }
+
+  for (i = 0; i < 3; ++i) {
+    points[i].x = terrain->vectors[i].x;
+    points[i].y = terrain->vectors[i].y;
+    points[i].z = terrain->vectors[i].z;
+    points[i].w = 0.0f;
+  }
+  normal = &points[4];
+  normal->x = terrain->normals[0].x * (f64)0.4f;
+  normal->y = terrain->normals[0].y * (f64)0.4f;
+  normal->z = terrain->normals[0].z * (f64)0.4f;
+  points[4].w = 0.0f;
+
+  if (CurTerr->platforms[CurTerr->groups[index].scene_index].rotating) {
+    NuVec4MtxTransformVU0(
+        &points[0], &points[0],
+        CurTerr->platforms[CurTerr->groups[index].scene_index].scene_object);
+    NuVec4MtxTransformVU0(
+        &points[1], &points[1],
+        CurTerr->platforms[CurTerr->groups[index].scene_index].scene_object);
+    NuVec4MtxTransformVU0(
+        &points[2], &points[2],
+        CurTerr->platforms[CurTerr->groups[index].scene_index].scene_object);
+    NuVec4MtxTransformVU0(
+        normal, normal,
+        CurTerr->platforms[CurTerr->groups[index].scene_index].scene_object);
+  }
+
+  if (terrain->normals[1].y > 65535.0) {
+    for (i = 0; i <= 1; ++i) {
+      t = (f32)i;
+      NuRndrLine3dDbg(CurTerr->groups[index].origin.x + points[0].x,
+                      CurTerr->groups[index].origin.y + points[0].y,
+                      CurTerr->groups[index].origin.z + points[0].z,
+                      CurTerr->groups[index].origin.x + points[1].x +
+                          (points[2].x - points[1].x) * t,
+                      CurTerr->groups[index].origin.y + points[1].y +
+                          (points[2].y - points[1].y) * t,
+                      CurTerr->groups[index].origin.z + points[1].z +
+                          (points[2].z - points[1].z) * t,
+                      colour);
+    }
+    for (i = 0; i <= 1; ++i) {
+      t = (f32)i;
+      NuRndrLine3dDbg(CurTerr->groups[index].origin.x + points[1].x,
+                      CurTerr->groups[index].origin.y + points[1].y,
+                      CurTerr->groups[index].origin.z + points[1].z,
+                      CurTerr->groups[index].origin.x + points[0].x +
+                          (points[2].x - points[0].x) * t,
+                      CurTerr->groups[index].origin.y + points[0].y +
+                          (points[2].y - points[0].y) * t,
+                      CurTerr->groups[index].origin.z + points[0].z +
+                          (points[2].z - points[0].z) * t,
+                      colour);
+    }
+  } else {
+    points[3].x = terrain->vectors[3].x;
+    points[3].y = terrain->vectors[3].y;
+    points[3].z = terrain->vectors[3].z;
+    points[3].w = 0.0f;
+    NuVec4MtxTransformVU0(
+        &points[3], &points[3],
+        CurTerr->platforms[CurTerr->groups[index].scene_index].scene_object);
+    points[5].x = terrain->normals[1].x * (f64)0.4f;
+    points[5].y = terrain->normals[1].y * (f64)0.4f;
+    points[5].z = terrain->normals[1].z * (f64)0.4f;
+    points[5].w = 0.0f;
+    NuVec4MtxTransformVU0(
+        normal, normal,
+        CurTerr->platforms[CurTerr->groups[index].scene_index].scene_object);
+    for (i = 0; i <= 1; ++i) {
+      t = (f32)i;
+      NuRndrLine3dDbg(CurTerr->groups[index].origin.x + points[0].x +
+                          (points[1].x - points[0].x) * t,
+                      CurTerr->groups[index].origin.y + points[0].y +
+                          (points[1].y - points[0].y) * t,
+                      CurTerr->groups[index].origin.z + points[0].z +
+                          (points[1].z - points[0].z) * t,
+                      CurTerr->groups[index].origin.x + points[2].x +
+                          (points[3].x - points[2].x) * t,
+                      CurTerr->groups[index].origin.y + points[2].y +
+                          (points[3].y - points[2].y) * t,
+                      CurTerr->groups[index].origin.z + points[2].z +
+                          (points[3].z - points[2].z) * t,
+                      colour);
+    }
+    for (i = 0; i <= 1; ++i) {
+      t = (f32)i;
+      NuRndrLine3dDbg(CurTerr->groups[index].origin.x + points[0].x +
+                          (points[2].x - points[0].x) * t,
+                      CurTerr->groups[index].origin.y + points[0].y +
+                          (points[2].y - points[0].y) * t,
+                      CurTerr->groups[index].origin.z + points[0].z +
+                          (points[2].z - points[0].z) * t,
+                      CurTerr->groups[index].origin.x + points[1].x +
+                          (points[3].x - points[1].x) * t,
+                      CurTerr->groups[index].origin.y + points[1].y +
+                          (points[3].y - points[1].y) * t,
+                      CurTerr->groups[index].origin.z + points[1].z +
+                          (points[3].z - points[1].z) * t,
+                      colour);
+    }
+    NuRndrLine3dDbg(CurTerr->groups[index].origin.x + points[3].x,
+                    CurTerr->groups[index].origin.y + points[3].y,
+                    CurTerr->groups[index].origin.z + points[3].z,
+                    CurTerr->groups[index].origin.x + points[3].x + points[5].x,
+                    CurTerr->groups[index].origin.y + points[3].y + points[5].y,
+                    CurTerr->groups[index].origin.z + points[3].z + points[5].z,
+                    0xff);
+  }
+  NuRndrLine3dDbg(CurTerr->groups[index].origin.x + points[0].x,
+                  CurTerr->groups[index].origin.y + points[0].y,
+                  CurTerr->groups[index].origin.z + points[0].z,
+                  CurTerr->groups[index].origin.x + points[0].x + normal->x,
+                  CurTerr->groups[index].origin.y + points[0].y + normal->y,
+                  CurTerr->groups[index].origin.z + points[0].z + normal->z,
+                  0xff);
+}
 
 // FUNCTION: LEGOBATMAN 0x005662f0
 void TerrDrawImpactPol(void) {
