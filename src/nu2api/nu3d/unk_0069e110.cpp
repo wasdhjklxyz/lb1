@@ -52,6 +52,21 @@ struct Unk_0069dc80_s {
 // FUNCTION: LEGOBATMAN 0x0069dc80
 i32 Unk_0069dc80_s::Get() { return value; }
 
+// std::string's buffer pointer, two out-of-line copies (StdString below).
+struct Unk_0069dc90_s {
+  u32 proxy;
+  union {
+    char buf[16];
+    char *ptr;
+  } u;
+  u32 size;
+  u32 cap; // 0x18
+  char *Myptr();
+};
+
+// FUNCTION: LEGOBATMAN 0x0069dc90
+char *Unk_0069dc90_s::Myptr() { return cap >= 16 ? u.ptr : u.buf; }
+
 struct Unk_0069dca0_s {
   Unk_0069dca0_s *Get(i32 a);
 };
@@ -59,12 +74,27 @@ struct Unk_0069dca0_s {
 // FUNCTION: LEGOBATMAN 0x0069dca0
 Unk_0069dca0_s *Unk_0069dca0_s::Get(i32 a) { return this; }
 
+// std::allocator::deallocate, out of line.
+struct Unk_0069dcb0_s {
+  void Deallocate(void *p, u32 n);
+};
+
+// FUNCTION: LEGOBATMAN 0x0069dcb0
+void Unk_0069dcb0_s::Deallocate(void *p, u32 n) { operator delete(p); }
+
 struct Unk_0069dcc0_s {
   Unk_0069dcc0_s *Get(i32 a);
 };
 
 // FUNCTION: LEGOBATMAN 0x0069dcc0
 Unk_0069dcc0_s *Unk_0069dcc0_s::Get(i32 a) { return this; }
+
+struct Unk_0069dcd0_s {
+  void Deallocate(void *p, u32 n);
+};
+
+// FUNCTION: LEGOBATMAN 0x0069dcd0
+void Unk_0069dcd0_s::Deallocate(void *p, u32 n) { operator delete(p); }
 
 // FUNCTION: LEGOBATMAN 0x0069dd20
 i32 Unk_0069dd20(void) { return 0x3fffffff; }
@@ -864,6 +894,20 @@ stdext::checked_uninitialized_copy<ShaderParserInclude **,
 
 // FUNCTION: LEGOBATMAN 0x006a0070
 LogicError070::~LogicError070() {}
+
+struct Unk_006a00b0_s {
+  u32 proxy;
+  union {
+    char buf[16];
+    char *ptr;
+  } u;
+  u32 size;
+  u32 cap; // 0x18
+  char *Myptr();
+};
+
+// FUNCTION: LEGOBATMAN 0x006a00b0
+char *Unk_006a00b0_s::Myptr() { return cap >= 16 ? u.ptr : u.buf; }
 
 // FUNCTION: LEGOBATMAN 0x006a00c0
 extern "C" const char *__fastcall logic_error_what(void *this_,
