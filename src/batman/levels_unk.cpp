@@ -529,13 +529,15 @@ void Unk_DestroyLight_00509140(void *) {
 }
 
 struct Unk509160State {
-  char pad0[0x50];
+  nuvec_s pos; // 0x00
+  char pad0c[0x50 - 0xc];
   f32 f50;
-  char pad54[0xc];
-  u16 h60;
-  u16 h62;
-  char pad64[0xc];
+  char pad54[8];
+  u16 h60; // 0x5c
+  u16 h62; // 0x5e
+  char pad60[0x10];
 };
+// GLOBAL: LEGOBATMAN 0x009cec88
 extern Unk509160State g_unk009cec88;
 struct Unk509160Light {
   i32 mode;
@@ -633,11 +635,7 @@ extern GIZAIMESSAGE_s *g_unk009cecc8;
 // GLOBAL: LEGOBATMAN 0x009ceccc
 extern nuvec_s g_unk009ceccc;
 // GLOBAL: LEGOBATMAN 0x009cece8
-extern GIZMOBLOWUP_s *g_unk009cece8;
-// GLOBAL: LEGOBATMAN 0x009cecec
-extern GIZMOBLOWUP_s *g_unk009cecec;
-// GLOBAL: LEGOBATMAN 0x009cecf0
-extern GIZMOBLOWUP_s *g_unk009cecf0;
+extern GIZMOBLOWUP_s *g_unk009cece8[3];
 
 // FUNCTION: LEGOBATMAN 0x00509240
 void RoofBottoms_A_Reset(WORLDINFO_s *world) {
@@ -651,9 +649,9 @@ void RoofBottoms_A_Reset(WORLDINFO_s *world) {
   NuSpecialFind(world->scn140, &g_unk009cecac, "policeBomb", 0);
   g_unk009cecb8 = AIPathFindLocatorSet(world->aiSys2bf8, "Chopper");
   g_unk009cecbc = AIPathFindLocatorSet(world->aiSys2bf8, "Flare");
-  g_unk009cece8 = GizmoBlowUp_FindByName(world, "HelicopterBLOW1");
-  g_unk009cecec = GizmoBlowUp_FindByName(world, "HelicopterBLOW2");
-  g_unk009cecf0 = GizmoBlowUp_FindByName(world, "HelicopterBLOW3");
+  g_unk009cece8[0] = GizmoBlowUp_FindByName(world, "HelicopterBLOW1");
+  g_unk009cece8[1] = GizmoBlowUp_FindByName(world, "HelicopterBLOW2");
+  g_unk009cece8[2] = GizmoBlowUp_FindByName(world, "HelicopterBLOW3");
   g_unk009cecc0 = CheckGizAIMessage(gizaimessagesys, "GoToLocator", 0);
   g_unk009cecc4 = CheckGizAIMessage(gizaimessagesys, "DropFlare", 0);
   g_unk009cecc8 = CheckGizAIMessage(gizaimessagesys, "DropBomb", 0);
@@ -1028,6 +1026,121 @@ void FUN_005096b0(i32 a, GameObject_s *obj, nuvec_s *pos) {
           *((u8 *)g_unk_009cecf4 + 4) = 1;
         }
       }
+    }
+  }
+}
+
+struct AILOCATORSET_s {
+  char name[0x10];
+  i8 locator_count;
+  u8 pad11[3];
+  u8 *locator_entries;
+};
+struct GIZMOBLOWUP_s {
+  u8 pad0[0xa0];
+  u32 flags;
+};
+struct GIZAIMESSAGE_s {
+  u8 pad0[0x28];
+  f32 value;
+};
+i32 qrand(void);
+f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+// GLOBAL: LEGOBATMAN 0x009456d8
+extern f32 g_unk009456d8;
+// GLOBAL: LEGOBATMAN 0x009cecdc
+extern f32 g_unk009cecdc;
+// GLOBAL: LEGOBATMAN 0x009cece0
+extern f32 g_unk009cece0;
+
+// STUB: LEGOBATMAN 0x00509a70
+void RoofBottoms_A_Update(WORLDINFO_s *world) {
+  if (g_unk009cec9c != NULL && g_unk009cecbc != NULL) {
+    i32 i;
+    for (i = 0; i < 3; i++) {
+      if (g_unk009cece8[i] != NULL) {
+        g_unk009cece8[i]->flags &= ~0x800000;
+      }
+    }
+    if (g_unk009cecc0 != NULL && g_unk009cecc0->value > 0.0f) {
+      if (g_unk009cecc0->value == 1.0f) {
+        g_unk009cec94 += FRAMETIME * 0.25;
+        if (g_unk009cec94 > 1.0f) {
+          g_unk009cec94 = 1.0f;
+        }
+        g_unk009cec9c->hover_height_override =
+            g_unk009456d4 - (g_unk009456d4 - 0.1f) * g_unk009cec94;
+      } else if (g_unk009cecc0->value == 2.0f) {
+        *(nuvec_s **)((u8 *)g_unk009cec9c + 0x15fc) = &g_unk009ceccc;
+        AILOCATOR_s *loc = *(AILOCATOR_s **)((u8 *)g_unk009cec9c->p4 + 0xa8);
+        if (loc != NULL) {
+          g_unk009ceccc = loc->pos;
+        }
+        g_unk009cecdc = 3.0f;
+        g_unk009cece0 = 3.0f;
+        g_unk009cec9c->hover_height_override = 0.1f;
+      } else {
+        *(nuvec_s **)((u8 *)g_unk009cec9c + 0x15fc) = &g_unk009ceccc;
+        AILOCATOR_s *loc = *(AILOCATOR_s **)((u8 *)g_unk009cec9c->p4 + 0xa8);
+        if (loc != NULL) {
+          g_unk009ceccc = loc->pos;
+        }
+        g_unk009cecdc = 1.0f;
+        g_unk009cece0 = 3.0f;
+        g_unk009cec9c->hover_height_override = 0.0f;
+        if ((g_unk009cec9c->flags1fc & 0x1000) == 0) {
+          g_unk009cecc0->value = 0.0f;
+          for (i = 0; i < 3; i++) {
+            if (g_unk009cece8[i] != NULL) {
+              g_unk009cece8[i]->flags |= 0x800000;
+              GizmoBlowupBlowup(g_unk009cece8[i], 1, -1, -1, 0, 1);
+            }
+          }
+        }
+      }
+    }
+    if (g_unk009cecc4 != NULL && g_unk009cecc4->value == 1.0f) {
+      AILOCATOR_s *cur = *(AILOCATOR_s **)((u8 *)g_unk009cec9c->p4 + 0xa8);
+      u32 j;
+      for (j = 0; j < g_unk009cecb8->locator_count; j++) {
+        if (&(*(AILOCATOR_s **)((u8 *)world->aiSys2bf8 +
+                                0x234))[g_unk009cecb8->locator_entries[j]] ==
+            cur) {
+          break;
+        }
+      }
+      if (j < 4) {
+        g_unk009cec98 = 1;
+        g_unk009cec88.pos =
+            (*(AILOCATOR_s **)((u8 *)world->aiSys2bf8 +
+                               0x234))[g_unk009cecbc->locator_entries[j]]
+                .pos;
+      } else {
+        g_unk009cec98 = 0;
+        i32 n = qrand() % 2;
+        if ((((GameObject_s *)Player[n])->b1fc & 0x80) == 0) {
+          n ^= 1;
+        }
+        g_unk009cec88.pos = ((GameObject_s *)Player[n])->position;
+        for (j = 0; j < 4; j++) {
+          if (NuVecDistSqr(
+                  &g_unk009cec88.pos,
+                  &(*(AILOCATOR_s **)((u8 *)world->aiSys2bf8 +
+                                      0x234))[g_unk009cecbc->locator_entries[j]]
+                       .pos,
+                  NULL) < g_unk009456d8) {
+            g_unk009cec88.pos = g_unk009cec9c->position;
+            g_unk009cec88.pos.y -= 1.0;
+            break;
+          }
+        }
+      }
+      FUN_005096b0(0, g_unk009cec9c, &g_unk009cec88.pos);
+      g_unk009cecc4->value = 0.0f;
+    }
+    if (g_unk009cecc8 != NULL && g_unk009cecc8->value == 1.0f) {
+      FUN_005096b0(1, g_unk009cec9c, &g_unk009cec88.pos);
+      g_unk009cecc8->value = 0.0f;
     }
   }
 }
