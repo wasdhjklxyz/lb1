@@ -1743,7 +1743,7 @@ extern i32 g_unk009a7274;
 void Unk_00721a70(i32 value) { g_unk009a7274 = value; }
 
 // from saga-pc nu2api/nu3d_includes.cpp
-// STUB: LEGOBATMAN 0x00721a80
+// FUNCTION: LEGOBATMAN 0x00721a80
 void NuDisplayListBurstRndrSpecial(nuhspecial_s *handle, u32 count,
                                    NUMTX *matrices, i32 clip) {
   u16 visible[1024];
@@ -1781,8 +1781,9 @@ void NuDisplayListBurstRndrSpecial(nuhspecial_s *handle, u32 count,
     NUMTL *display_material =
         scene->display_materials[object->material_ids[material]];
     NUDISPLAYLIST *list = display_material->display_list;
-    u8 *used = (u8 *)scene->material_used[(scene->render_flags >> 15) & 1];
-    used[list->material_id / 8] |= 1 << (list->material_id % 8);
+    ((u8 *)scene->material_used[(scene->render_flags >> 15) &
+                                1])[list->material_id / 8] |=
+        (u8)(1 << (list->material_id % 8));
     FUN_006f4d60((PartList_s *)list, g_unkb102c8);
     VARIPTR *buffer =
         NuDisplayListLinkItems((Unk006f16d0Item *)list, visible_count * 2);
@@ -1819,9 +1820,9 @@ void NuDisplayListBurstRndrSpecial(nuhspecial_s *handle, u32 count,
             FUN_006f17b0((DLVari *)buffer, (DLMtx *)matrix,
                          (DLVec *)scene->display_materials[list->material_id],
                          (i32 *)geometry_data);
-        void *faceon = (void *)Unk_006f1b10(
-            (i32)buffer, (i32)scene->items[object->item_indices[material]].next,
-            (i32)matrix);
+        geometry_data = scene->items[object->item_indices[material]].next;
+        void *faceon =
+            (void *)Unk_006f1b10((i32)buffer, (i32)geometry_data, (i32)matrix);
         list->items->type = 0x90;
         list->items->id = 3;
         list->items->next = transform;
