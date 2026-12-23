@@ -1447,7 +1447,7 @@ extern "C" i32 PcInputPlayerOnKeyboardPort(i32 player) {
 }
 
 struct PC_INPUT_CONFIG {
-  char pad0[0x40];
+  char name[0x40];
   u32 product_id;
   char pad44[0x5e - 0x44];
   i16 key;
@@ -1456,6 +1456,7 @@ struct PC_INPUT_CONFIG {
   u8 axis_bindings[4][3];
   u8 buttons[16][2];
 };
+// GLOBAL: LEGOBATMAN 0x0094aac0
 extern PC_INPUT_CONFIG PcStaticInputConfigs[24];
 
 struct FindCfgRuntime {
@@ -1467,6 +1468,7 @@ struct FindCfgRuntime {
     char p[0x17c - 4];
   } devices[14];
   PC_INPUT_CONFIG *FindConfig(u8 mask, i32 port, i32 key);
+  PC_INPUT_CONFIG *FindConfigByName(u8 mask, const char *name);
 };
 
 // FUNCTION: LEGOBATMAN 0x0051d5f0
@@ -1496,6 +1498,35 @@ PC_INPUT_CONFIG *FindCfgRuntime::FindConfig(u8 mask, i32 port, i32 key) {
          ++i) {
       if (PcStaticInputConfigs[i].product_id == devices[port].d &&
           (key < 0 || PcStaticInputConfigs[i].key == key)) {
+        return &PcStaticInputConfigs[i];
+      }
+    }
+  }
+  return NULL;
+}
+
+// from saga-pc nu2api/PCInput.cpp
+// FUNCTION: LEGOBATMAN 0x0051d710
+PC_INPUT_CONFIG *FindCfgRuntime::FindConfigByName(u8 mask, const char *name) {
+  if (mask & 4) {
+    for (i32 i = 0; i < 64; ++i) {
+      if (NuStrICmp(secondary[i].name, name) == 0) {
+        return &secondary[i];
+      }
+    }
+  }
+  if (mask & 2) {
+    for (i32 i = 0; i < 64; ++i) {
+      if (NuStrICmp(primary[i].name, name) == 0) {
+        return &primary[i];
+      }
+    }
+  }
+  if (mask & 1) {
+    for (u32 i = 0;
+         i < sizeof(PcStaticInputConfigs) / sizeof(PcStaticInputConfigs[0]);
+         ++i) {
+      if (NuStrICmp(PcStaticInputConfigs[i].name, name) == 0) {
         return &PcStaticInputConfigs[i];
       }
     }
@@ -1988,6 +2019,45 @@ i32 NuKeyboard_db(i32 key) {
     return 1;
   }
   return 0;
+}
+
+// GLOBAL: LEGOBATMAN 0x009d02b0
+static i32 PcKeyboardPressedKey = 0;
+// GLOBAL: LEGOBATMAN 0x009d02b4
+static i32 PcKeyboardPreviousKey = 0;
+// GLOBAL: LEGOBATMAN 0x009d02b8
+static i32 PcKeyboardHeldKey = 0;
+extern Unk009d0888Obj g_unk009d0888;
+
+// from saga-pc nu2api/PCInput.cpp
+// FUNCTION: LEGOBATMAN 0x0051fe80
+void PcKeyboardReadKey(i32 *key, i32 *pressed, i32 *shift, i32 *repeat) {
+  i8 page = g_nuKeyboardPageIndex;
+  i32 i;
+  PcKeyboardPreviousKey = PcKeyboardHeldKey;
+  if (g_nuKeyboardPages[page * 0x100 + PcKeyboardHeldKey] == 0) {
+    PcKeyboardHeldKey = 0;
+  }
+  for (i = 0; i < g_unk009d0888.key_count; ++i) {
+    if (i != 0x2a && i != 0x36 && g_nuKeyboardPages[page * 0x100 + i] != 0 &&
+        i != PcKeyboardPreviousKey) {
+      PcKeyboardHeldKey = i;
+      break;
+    }
+  }
+  PcKeyboardPressedKey =
+      PcKeyboardPreviousKey != PcKeyboardHeldKey ? PcKeyboardHeldKey : 0;
+  if (shift != NULL) {
+    *shift = g_nuKeyboardPages[page * 0x100 + 0x2a] != 0 ||
+             g_nuKeyboardPages[page * 0x100 + 0x36] != 0;
+  }
+  if (key != NULL) {
+    *key = PcKeyboardHeldKey;
+  }
+  if (pressed != NULL) {
+    *pressed = PcKeyboardPressedKey;
+  }
+  *repeat = PcKeyboardKeyAutoRepeat(PcKeyboardHeldKey) ? PcKeyboardHeldKey : 0;
 }
 
 // GLOBAL: LEGOBATMAN 0x009d01a8
