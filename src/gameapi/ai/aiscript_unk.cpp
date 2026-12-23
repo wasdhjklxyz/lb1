@@ -1662,9 +1662,8 @@ f32 Condition_CurrentLocatorIs(AISYS_s *sys, AISCRIPTPROCESS_s *process,
 }
 
 // FUNCTION: LEGOBATMAN 0x006a3780
-f32 Condition_Player2InTriggerArea(AISYS_s *sys, AISCRIPTPROCESS_s *process,
-                                   AIPACKET_s *packet, char *str,
-                                   void *argument) {
+f32 Condition_InTriggerArea(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                            AIPACKET_s *packet, char *str, void *argument) {
   if (packet != NULL) {
     AiMaskHolder *object = (AiMaskHolder *)packet->pd0;
     if (object != NULL) {
@@ -1727,6 +1726,28 @@ f32 Condition_GotTriggerArea(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   // 0xa4: the process's current trigger area.
   if (process->unknown_a0 != NULL)
     return 1.0f;
+  return 0.0f;
+}
+
+// FUNCTION: LEGOBATMAN 0x006a3c30
+f32 Condition_Player2InTriggerArea(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                                   AIPACKET_s *packet, char *str,
+                                   void *argument) {
+  if (sys != NULL) {
+    // 0x169c: player 2.
+    AiMaskHolder *object = ((AiMaskCtx *)sys)->h2;
+    if (object != NULL) {
+      AIAREA_s *area = (AIAREA_s *)argument;
+      if (area == NULL)
+        area = process->unknown_a0;
+      if (area != NULL && area->owner != NULL) {
+        i32 index = area - (AIAREA_s *)((AiSlotOwner *)area->owner)->base;
+        __int64 mask = (i32)(1u << index);
+        if (object->mask & mask)
+          return 1.0f;
+      }
+    }
+  }
   return 0.0f;
 }
 
