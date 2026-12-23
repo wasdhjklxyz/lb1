@@ -204,29 +204,31 @@
     $("#skyline").innerHTML =
       layer("far", '<defs><linearGradient id="mist" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-opacity="0"/><stop offset="1" stop-opacity=".6"/></linearGradient></defs>' +
         `${far}<rect x="-30" y="150" width="1660" height="210" fill="url(#mist)"/>`) +
+      '<div id="patrol"></div>' + // the far helicopter's beat: behind the middle row, in front of the last
       layer("mid", `${mid}${pane(" b")}<rect x="-30" y="230" width="1660" height="130" fill="url(#mist)" opacity=".55"/>`) +
       layer("near", near + pane("")) +
-      layer("actors", FIG + FIG);
+      '<canvas class="spot"></canvas>' + // the searchlight's pool on the front row
+      layer("actors", FIG + FIG + FIG);
 
-    // each police helicopter flies over the city and back, its searchlight on the roofs (style.css)
-    const HELI = '<svg viewBox="0 0 92 40"><circle class="disc" cx="9" cy="15" r="8"/><path d="M5 9h8l3 9 28 1v6L11 20H8Z"/><path d="M40 21Q42 12 60 12Q84 13 88 24Q86 32 72 32H52Q40 31 40 21Z"/>' +
-      '<path class="rail" d="M54 31l-3 6M72 31l3 6M46 37h34q5 0 6-4M62 12V7"/></svg>';
-    $("#air").innerHTML = ["a", "b", "c"].map(k =>
-      `<div class="heli ${k}"><div class="bob"><div class="craft"><i class="search"></i>${HELI}<i class="rotor"></i><i class="lamp"></i></div></div></div>`).join("");
+    let cast = [], heroSeen = true, pass = 0;
+    // the man the police are after, while he is out: where, and which way he is going
+    const cops = police(roofs, () => cast[2] && cast[2].px != null ? [cast[2].px, cast[2].py - 14, pass & 1 ? -1 : 1] : null);
 
-    // Two caped figures cross the front row's roofs, one way and then back. Each plans its own way over, afresh
-    // every time: run, jump (the smaller one likes a somersault), climb a wall, glide, or fire a line and reel in.
-    // A plan is a list of legs in time; a pose is a list of joint angles, so one move eases into the next.
+    // A man is chased over the front row's roofs by two caped figures, one way and then back. Each plans its own
+    // way over, afresh every time: he runs, jumps and climbs; they also glide or fire a line and reel in, and the
+    // smaller one likes a somersault. A plan is a list of legs in time; a pose is a list of joint angles, so one
+    // move eases into the next.
     if (!calm && roofs.length > 1) {
       const rad = Math.PI / 180, n = v => v.toFixed(1), sm = v => (v = Math.max(0, Math.min(1, v)), v * v * (3 - 2 * v)), bump = u => sm(Math.min(u, 1 - u) / .2);
       const mix = (a, b, w) => a.map((v, i) => v + (b[i] - v) * w);
       const pick = o => { let r = Math.random() * o.reduce((s, [w]) => s + w, 0); return (o.find(([w]) => (r -= w) < 0) || o[0])[1]; };
       const plan = (dir, f) => {
-        const R = dir > 0 ? roofs : roofs.map(([a, b, y]) => [b, a, y]).reverse(), legs = [], hang = 25 * f.s;
-        let t = 0, px = R[0][0] - dir * (f.who ? 70 : 110), py = R[0][2] - (f.who ? 22 : 60), rest = 1;
+        const R = dir > 0 ? roofs : roofs.map(([a, b, y]) => [b, a, y]).reverse(), legs = [], arrive = [], hang = 25 * f.s;
+        const man = f.who === 2, acrobat = f.who === 1; // neither caped nor wired, he only has his legs and arms
+        let t = 0, px = R[0][0] - dir * (f.who ? 70 : 110), py = R[0][2] - (f.who ? 22 : 60);
         const leg = (k, d, x, y, o) => { legs.push({ k, t, d, x0: px, y0: py, x, y, ...o }); t += d; px = x; py = y; };
         const jump = (x, y, sure) => { // the smaller one turns most jumps into a somersault, forwards or back, and jumps higher for it
-          const g = Math.abs(x - px), flip = f.who && (sure || Math.random() < .6) ? Math.random() < .3 ? -1 : 1 : 0, d = Math.max(flip ? .56 : 0, .34 + g / 230 + Math.abs(y - py) / 300);
+          const g = Math.abs(x - px), flip = acrobat && (sure || Math.random() < .6) ? Math.random() < .3 ? -1 : 1 : 0, d = Math.max(flip ? .56 : 0, .34 + g / 230 + Math.abs(y - py) / 300);
           leg("jump", d, x, y, { h: 7 + g * .1 + Math.max(0, py - y) * .3 + (flip ? 9 : 0), flip });
         };
         const line = (ax, ay, x, y, sag) => { leg("aim", .28, px, py, { ax, ay }); leg("reel", .2 + Math.hypot(x - px, y - py) / 260, x, y, { ax, ay, sag }); };
@@ -237,7 +239,8 @@
             if (gap <= 90 && dy >= -24 && dy <= (f.who ? 110 : 75)) o.push([f.who ? 5 : 3, "jump"]);
             if (gap <= 55 && dy < -24 && dy >= -95) o.push([3, "climb"]);
             if (!f.who && (dy >= 26 || gap > 80 && dy >= -5)) o.push([4, "glide"]);
-            if (!o.length || gap > 40 || dy < -24) o.push([2, "line"]);
+            if (man) { if (!o.length) o.push([1, dy < -24 ? "climb" : "jump"]); }
+            else if (!o.length || gap > 40 || dy < -24) o.push([2, "line"]);
             const m = pick(o);
             if (m === "jump") jump(ex, y);
             else if (m === "glide") leg("glide", .35 + gap / 170 + Math.abs(dy) / 240, ex, y);
@@ -249,18 +252,16 @@
             } else line(a, y, ex, y, dy > -12 ? Math.min(16, gap * .14) : 0);
           }
           const end = b - dir * 4, far = Math.abs(end - px);
-          if (f.who && far > 90 && Math.random() < .35) { // and sometimes one in the middle of a roof, for the fun of it
+          if (acrobat && far > 90 && Math.random() < .35) { // and sometimes one in the middle of a roof, for the fun of it
             const go = px + dir * far * (.2 + Math.random() * .4);
             leg("run", Math.abs(go - px) / f.v, go, y); jump(go + dir * 30, y, 1);
           }
-          if (rest && Math.random() < .14 && Math.abs(end - px) > 40 && a > 150 && a < 1450) { // once a crossing, a stop to look around
-            const stop = px + (end - px) * (.3 + Math.random() * .4);
-            rest = 0; leg("run", Math.abs(stop - px) / f.v, stop, y); leg("perch", .7 + Math.random() * .7, stop, y);
-          }
           leg("run", Math.abs(end - px) / f.v, end, y);
+          arrive.push(t);
         });
-        line(px + dir * 150, py - 90, px + dir * 150, py - 90, 0); // and away, off the edge of the picture
-        return { legs, T: t };
+        // and away, off the edge of the picture
+        if (man) jump(px + dir * 150, py + 40); else line(px + dir * 150, py - 90, px + dir * 150, py - 90, 0);
+        return { legs, arrive, T: t };
       };
       const at = (L, u) => {
         const k = L.k, e = sm(u), dx = L.x - L.x0, dy = L.y - L.y0;
@@ -271,7 +272,7 @@
       };
       // A pose, in degrees: lean; thigh and knee of each leg; shoulder and elbow of each arm; a turn of the whole
       // body; how far it is off the ground (0 to 1); how far the cape is spread (0 to 1).
-      const STAND = [2, 14, 10, -14, 4, 10, 20, -15, 25, 0, 0, 0], CROUCH = [30, 75, 130, 55, 135, 25, 40, 10, 50, 0, 0, 0], TUCK = [35, 100, 125, 92, 125, 55, 110, 45, 110, 0, 1, 0];
+      const TUCK = [35, 100, 125, 92, 125, 55, 110, 45, 110, 0, 1, 0];
       const pose = (L, u, f, x, y, dir, t) => {
         const k = L.k, w = bump(u);
         if (k === "run") {
@@ -289,7 +290,6 @@
         if (k === "leap") return [18 - 12 * u, 55 - 10 * u, 60 + 30 * u, 60 * u - 30, 30 + 60 * u, 70 + 95 * u, 30 - 25 * u, 190 * u - 40, 30, 0, sm(u / .2), 0];
         if (k === "scale") { const s = Math.sin(y * .55); return [6, 55 + 25 * s, 100 + 25 * s, 55 - 25 * s, 100 - 25 * s, 165 + 12 * s, 12 - 10 * s, 165 - 12 * s, 12 + 10 * s, 0, 1, 0]; }
         if (k === "mantle") { const m = Math.sin(Math.PI * u); return [6 + 30 * m, 55 - 45 * u + 45 * m, 100 - 90 * u + 30 * m, 55 - 63 * u, 100 - 92 * u, 165 - 150 * u, 12 + 60 * m, 165 - 165 * u, 12 + 60 * m, 0, 1 - sm(u), 0]; }
-        if (k === "perch") return mix(STAND, CROUCH, w);
         // aim and reel: one arm along the line, the body turned towards it
         const reel = k === "reel", up = Math.max(-30, Math.min(120, Math.atan2(dir * (L.ax - x), y - 17 * f.s - L.ay) / rad));
         const turn = reel ? Math.max(-10, Math.min(55, up * .5)) * w : 0, sw = reel ? 8 * Math.sin(t * 6) : 0;
@@ -320,6 +320,7 @@
         // the cape trails behind the way the figure is moving, a little late, and flutters with speed
         const vx = f.px == null || !dt ? 0 : (x - f.px) / dt, vy = f.px == null || !dt ? 0 : (y - f.py) / dt, late = 1 - Math.exp(-dt * 8);
         f.px = x; f.py = y; f.cx += (-vx / 110 - f.cx) * late; f.cy += (.55 - vy / 110 - f.cy) * late;
+        if (f.who === 2) return; // no cape, no line
         const fl = (Math.sin(t * 11 + f.who * 2) * (3 + Math.min(6, Math.hypot(vx, vy) / 16)) - rot) * rad, cl = Math.hypot(f.cx, f.cy) || 1;
         const wx = dir * f.cx / cl, wy = f.cy / cl, cx = wx * Math.cos(fl) - wy * Math.sin(fl), cy = wx * Math.sin(fl) + wy * Math.cos(fl);
         const len = f.who ? 9.5 : 14 - 2 * wide, wid = f.who ? 2.8 : 3.4 + 8 * wide, pt = (a, b) => `${n(nx + cx * a - cy * b)} ${n(ny + cy * a + cx * b)}`;
@@ -333,17 +334,21 @@
           [["x1", hx], ["y1", hy], ["x2", hx + (L.ax - hx) * far], ["y2", hy + (L.ay - hy) * far]].forEach(([k, v]) => f.rope.setAttribute(k, n(v)));
         }
       };
-      const cast = $$("#skyline .fig").map((g, who) => {
+      cast = $$("#skyline .fig").map((g, who) => { // Batman, Robin, the man they are after
         const [rope, body] = g.children, [cape, leg, arm, torso, head] = body.children;
-        head.setAttribute("r", who ? 2.6 : 2.4);
-        return { g, rope, body, cape, leg, arm, torso, head, who, s: who ? .8 : 1, v: who ? 96 : 100, lag: who * .9 };
+        head.setAttribute("r", [2.4, 2.6, 2.5][who]);
+        if (who === 2) rope.style.display = "none";
+        return { g, rope, body, cape, leg, arm, torso, head, who, s: [1, .8, .92][who], v: [100, 96, 104][who], lag: 0 };
       });
-      let pass = 0, t0 = 0, last = 0, total = 0, seen = true;
-      const start = at0 => { // both plan the crossing; the smaller one keeps pace with the bigger
-        const dir = pass & 1 ? -1 : 1, [big, small] = cast;
+      let t0 = 0, last = 0, total = 0, seen = true;
+      const start = at0 => { // all three plan the crossing; the capes set off late enough never to pass him
+        const dir = pass & 1 ? -1 : 1, man = cast[2];
         cast.forEach(f => { f.plan = plan(dir, f); f.i = 0; f.px = null; f.cx = 0; f.cy = .55; f.rate = 1; });
-        small.rate = Math.max(.88, Math.min(1.14, small.plan.T / big.plan.T));
-        total = Math.max(big.plan.T, small.plan.T / small.rate + small.lag); t0 = at0;
+        [[cast[0], 1.1], [cast[1], 2.1]].forEach(([f, behind]) => {
+          f.rate = Math.max(.9, Math.min(1.15, f.plan.T / man.plan.T));
+          f.lag = Math.max(behind, ...man.plan.arrive.map((t, i) => t + behind - f.plan.arrive[i] / f.rate));
+        });
+        total = Math.max(...cast.map(f => f.plan.T / f.rate + f.lag)); t0 = at0;
       };
       start(performance.now() + 1500);
       new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe($("#skyline"));
@@ -351,15 +356,16 @@
         requestAnimationFrame(tick);
         const t = (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000);
         last = now;
+        if (heroSeen) cops(dt);
         if (!seen) return;
         cast.forEach(f => draw(f, (t - f.lag) * f.rate, pass & 1 ? -1 : 1, dt));
-        if (t > total + 1) { pass++; start(now + (pass & 1 ? 6000 : 14000)); }
+        if (t > total) { pass++; start(now + 1500 + Math.random() * 2000); }
       };
       requestAnimationFrame(tick);
     }
     const hero = $(".hero");
     // nothing in the hero animates while it is scrolled off the screen
-    new IntersectionObserver(es => hero.classList.toggle("away", !es[0].isIntersecting)).observe(hero);
+    new IntersectionObserver(es => { heroSeen = es[0].isIntersecting; hero.classList.toggle("away", !heroSeen); }).observe(hero);
     if (!calm) { // parallax: the further back, the slower it leaves
       const back = [[$("#skyline .far"), 70], [$("#skyline .mid"), 30], [$("#sky"), 120]];
       let queued = false;
@@ -370,6 +376,197 @@
       };
       addEventListener("scroll", () => { if (!queued) queued = true, requestAnimationFrame(drift); }, { passive: true });
     }
+  }
+
+  // Two police helicopters over Gotham, all black. One walks a slow beat behind the city. The other works the
+  // front row: it searches, its light jumping from place to place as a hand would throw it, and when the man
+  // being chased over the roofs shows himself it locks on and follows, loses him, looks again. Both fly by
+  // tilting, so they lean to set off, flare to stop and rock as they settle. Returns the step that moves them
+  // on by dt seconds. `crook` says where the man is in the city's drawing and which way he is going.
+  function police(roofs, crook) {
+    const HELI = '<svg viewBox="0 0 92 40"><ellipse class="blur" cx="60" cy="6.5" rx="47" ry="2.2"/><circle class="disc" cx="9" cy="15" r="8"/><path d="M5 9h8l3 9 28 1v6L11 20H8Z"/><path d="M40 21Q42 12 60 12Q84 13 88 24Q86 32 72 32H52Q40 31 40 21Z"/>' +
+      '<path class="rail" d="M54 31l-3 6M72 31l3 6M46 37h34q5 0 6-4M62 12V7"/></svg>';
+    const scene = $(".scene"), beam = css("--beam");
+    for (const id of ["#air", "#patrol"])
+      $(id).innerHTML = `<i class="search"></i><div class="heli"><div class="craft">${HELI}<i class="rotor"></i><i class="tail"></i><i class="lamp"></i></div></div>`;
+    const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
+    // the hero in px (W x H), the skyline at its foot (SH) and where its 1600 x 360 drawing lands (s, ox, oy)
+    let W = 0, H = 0, SH = 0, s = 1, ox = 0, oy = 0, small = 1, now = 0, frame = 0;
+    const sx = vx => ox + vx * s, sy = vy => H - SH + oy + vy * s;
+    const roofAt = x => { const vx = (x - ox) / s, r = roofs.find(([a, b]) => vx >= a && vx <= b); return sy(r ? r[2] : 345); };
+    const top = () => H * .3, low = () => Math.max(top() + 40, H - SH * .72);
+
+    // the front row lit up: its shapes in the searchlight's colour, the roof edges brightest
+    const lightmap = document.createElement("canvas"), pool = $("#skyline .spot");
+    function paint() {
+      const solid = document.createElement("canvas"), rim = document.createElement("canvas");
+      for (const c of [solid, rim, lightmap]) { c.width = W; c.height = SH; }
+      const g = solid.getContext("2d");
+      g.setTransform(s, 0, 0, s, ox, oy);
+      g.fillStyle = `rgb(${beam})`;
+      for (const e of $$("#skyline .near > rect, #skyline .near > path:not([class])"))
+        if (e.tagName === "rect") g.fillRect(...["x", "y", "width", "height"].map(a => +e.getAttribute(a)));
+        else g.fill(new Path2D(e.getAttribute("d")));
+      const r = rim.getContext("2d");
+      r.drawImage(solid, 0, 0);
+      r.globalCompositeOperation = "destination-out";
+      r.drawImage(solid, 0, 2);
+      const m = lightmap.getContext("2d");
+      m.globalAlpha = .28; m.drawImage(solid, 0, 0);
+      m.globalAlpha = .8; m.drawImage(rim, 0, 0);
+    }
+
+    const copter = (id, o) => ({
+      el: $(".heli", $(id)), craft: $(".craft", $(id)), beam: $(".search", $(id)),
+      x: 0, y: 0, vx: 0, vy: 0, tilt: 0, spin: 0, yaw: 0, goal: 0, turned: -9, tx: 0, ty: 0, next: 0,
+      ax: 0, ay: 0, from: [0, 0], to: [0, 0], p: 1, d: 1, hold: 0, drag: false, len: 1, ...o,
+    });
+    const cop = copter("#air", { size: 1.15, vmax: 150, amax: 55, chase: false, notice: 1, at: null, dir: 1, lost: 0, lock: 0, slip: 5, off: 0 });
+    const beat = copter("#patrol", { size: .55, vmax: 40, amax: 12 });
+
+    // it flies as a helicopter does: the rotor tilts, late and a little past the mark, and the tilt is what moves it
+    function fly(c, dt, heading) {
+      const G = 230, air = .3, vmax = c.vmax * small, amax = c.amax * small;
+      // never quite holding station
+      const tx = c.tx + (Math.sin(now * .31 + c.size * 9) * 16 + Math.sin(now * .83) * 6) * small, ty = c.ty + Math.sin(now * .53 + c.size * 5) * 9;
+      const want = clamp((tx - c.x) * .45, -vmax, vmax), push = clamp((want - c.vx) * .9, -amax, amax);
+      c.spin += (5.8 * (clamp((push + air * c.vx) / G, -.3, .3) - c.tilt) - 1.7 * c.spin) * dt;
+      c.tilt += c.spin * dt;
+      c.vx += (G * c.tilt - air * c.vx) * dt;
+      c.vy += (clamp((ty - c.y) * .5, -26, 26) - c.vy * 1.05) * dt;
+      c.x += c.vx * dt; c.y += c.vy * dt;
+      // it comes round only for a long leg, not often, and takes its time about it
+      const goal = heading || (Math.abs(c.tx - c.x) > 180 * small ? Math.sign(c.tx - c.x) : 0);
+      if (goal && now - c.turned > 7 && c.goal !== (goal > 0 ? 0 : Math.PI)) { c.goal = goal > 0 ? 0 : Math.PI; c.turned = now; }
+      c.yaw += clamp(c.goal - c.yaw, -1.5 * dt, 1.5 * dt);
+    }
+
+    // the light's next look: a quick throw to a spot and a moment on it, now and then a slow drag across
+    function look(c, x, y, slow) {
+      c.drag = slow || Math.random() < .18;
+      c.from = [c.ax, c.ay]; c.to = [x, y]; c.p = 0;
+      c.d = c.drag ? rand(1.3, 2.4) : .18 + Math.hypot(x - c.ax, y - c.ay) / 1000;
+      c.hold = c.drag ? rand(0, .4) : Math.random() < .3 ? rand(.1, .3) : rand(.5, 1.7);
+    }
+    // carries the light through the look in hand; true when it is time for another
+    function sweep(c, dt) {
+      if (c.p < 1) {
+        c.p = Math.min(1, c.p + dt / c.d);
+        const e = c.drag ? c.p * c.p * (3 - 2 * c.p) : 1 - (1 - c.p) ** 3;
+        c.ax = c.from[0] + (c.to[0] - c.from[0]) * e; c.ay = c.from[1] + (c.to[1] - c.from[1]) * e;
+      } else if ((c.hold -= dt) > 0) { // never quite still in the hand
+        c.ax = c.to[0] + Math.sin(now * 6.1) * 1.5 + Math.sin(now * 1.9) * 4; c.ay = c.to[1] + Math.sin(now * 4.3) * 1.5;
+      } else return true;
+      return false;
+    }
+
+    function hunt(dt) {
+      const c = cop, f = crook(), x = f ? sx(f[0]) : -1, seen = x > 10 && x < W - 10 ? [x, sy(f[1])] : null;
+      if (!seen) c.notice = rand(.4, 1.6); // it takes a moment to pick him out
+      if (seen && (c.chase || (c.notice -= dt) <= 0)) {
+        if (!c.chase) Object.assign(c, { chase: true, lock: rand(.3, .5), slip: rand(4, 8), off: 0 });
+        c.at = seen; c.dir = f[2];
+      } else if (c.chase) { // gone: hang about where he was last seen
+        Object.assign(c, { chase: false, lost: rand(3, 6), next: rand(7, 11), p: 1, hold: 0, tx: clamp(c.at[0], W * .12, W * .88) });
+      }
+
+      if (c.chase) {
+        const [px, py] = c.at;
+        c.tx = px - c.dir * 90 * small; c.ty = clamp(py - 230 * small, top(), low());
+        fly(c, dt, c.dir);
+        if (c.lock > 0) { const w = Math.min(1, dt / c.lock); c.ax += (px - c.ax) * w; c.ay += (py - c.ay) * w; c.lock -= dt; return; }
+        // the hand loses him for a moment now and then, and finds him again
+        if ((c.slip -= dt) < 0) { c.off = rand(50, 110) * (Math.random() < .5 ? -1 : 1) * small; c.slip = rand(4, 9); }
+        if (c.off && Math.random() < dt * 2) c.off = 0;
+        c.ax = ease(c.ax, px + c.off + Math.sin(now * 7.3) * 3 + Math.sin(now * 2.9) * 5, c.off ? 4 : 8, dt);
+        c.ay = ease(c.ay, py + Math.sin(now * 5.1) * 3, 8, dt);
+        return;
+      }
+      // nobody in sight: hang somewhere and search below, mostly a few seconds, sometimes most of a minute
+      if ((c.next -= dt) <= 0) Object.assign(c, { tx: rand(.12, .88) * W, ty: rand(top(), low()), next: Math.random() < .25 ? rand(30, 55) : rand(9, 18) });
+      fly(c, dt);
+      c.lost -= dt;
+      if (sweep(c, dt)) {
+        const to = c.lost > 0 ? c.at[0] + rand(-130, 130) * small : c.x + c.vx + rand(-170, 170) * small;
+        look(c, to, roofAt(to) + rand(-6, 34));
+      }
+    }
+
+    function patrol(dt) {
+      const c = beat;
+      if ((c.next -= dt) <= 0) {
+        const off = Math.random() < .2, tx = off ? Math.random() < .5 ? -120 : W + 120 : rand(.08, .92) * W;
+        Object.assign(c, { tx, ty: rand(top(), H - SH * .85), next: !off && Math.random() < .3 ? rand(45, 70) : rand(20, 34) });
+      }
+      fly(c, dt);
+      if (sweep(c, dt)) look(c, c.x + rand(-180, 180) * small, H - SH * rand(.35, .6), Math.random() < .5);
+    }
+
+    // full strength close to, about a third of it from high up
+    const strength = len => clamp(1.45 - len / 380, .35, 1);
+    function draw(c) {
+      const far = c === beat, base = far ? H - SH : 0; // the far one is placed within the skyline
+      // coming round, it swings out towards us: a circle seen from the side
+      const turn = Math.sin(c.yaw), size = c.size * small * (1 + .14 * turn), x = c.x, y = c.y + 14 * turn * small;
+      const cs = Math.cos(c.yaw), face = (cs < 0 ? -1 : 1) * Math.max(.38, Math.abs(cs));
+      c.el.style.transform = `translate(${x}px,${y - base}px) scale(${size})`;
+      c.craft.style.transform = `rotate(${c.tilt}rad) scaleX(${face})`;
+      // the lamp hangs under the nose, at (28, 13) from the middle
+      const cos = Math.cos(c.tilt), sin = Math.sin(c.tilt), lx = x + size * (28 * face * cos - 13 * sin), ly = y + size * (28 * face * sin + 13 * cos);
+      const dx = c.ax - lx, dy = c.ay - ly, len = c.len = Math.hypot(dx, dy);
+      // it runs a little past where it is aimed and dies away there, fainter the further it has to reach
+      c.beam.style.transform = `translate(${lx}px,${ly - base}px) rotate(${-Math.atan2(dx, dy)}rad) scale(${clamp(len / 320, .4, 1) * small * (far ? .6 : 1)},${len * 1.18 / 400})`;
+      c.beam.style.opacity = strength(len) * (far ? .55 : 1);
+    }
+
+    // the near light's pool on the front row: wider and weaker the further off the helicopter is
+    function shine() {
+      const g = pool.getContext("2d"), cw = pool.width, ch = pool.height;
+      // whole pixels only: off the grid, the lit edges crawl against the buildings'
+      const left = Math.round(cop.ax - cw / 2), up = Math.round(cop.ay - (H - SH) - ch / 2);
+      pool.style.transform = `translate(${left}px,${up}px)`;
+      pool.style.opacity = strength(cop.len);
+      const round = (radius, stops) => { // a flattened round of light in the middle of the canvas
+        const p = g.createRadialGradient(cw / 2, cw / 2, 0, cw / 2, cw / 2, radius);
+        stops.forEach(([at, a]) => p.addColorStop(at, `rgba(${beam},${a})`));
+        g.fillStyle = p;
+        g.setTransform(1, 0, 0, ch / cw, 0, 0); g.fillRect(0, 0, cw, cw); g.setTransform(1, 0, 0, 1, 0, 0);
+      };
+      const radius = cw / 2 * clamp(.45 + cop.len / 600, .55, 1);
+      g.globalCompositeOperation = "source-over";
+      g.clearRect(0, 0, cw, ch);
+      g.drawImage(lightmap, left, up, cw, ch, 0, 0, cw, ch);
+      g.globalCompositeOperation = "destination-in";
+      round(radius, [[0, 1], [.45, .75], [1, 0]]);
+      g.globalCompositeOperation = "destination-over"; // and the haze it makes in the air there
+      round(radius, [[0, .13], [.5, .07], [1, 0]]);
+    }
+
+    function step(dt) {
+      if (!W) return;
+      now += dt;
+      hunt(dt); patrol(dt);
+      draw(cop); draw(beat);
+      // the pool is the one thing repainted: soft light, so one pixel per px and every other frame will do
+      if (++frame & 1) shine();
+    }
+
+    new ResizeObserver(() => {
+      const first = !W, was = W;
+      W = scene.clientWidth; H = scene.clientHeight; SH = $("#skyline").clientHeight;
+      s = Math.max(W / 1600, SH / 360); ox = (W - 1600 * s) / 2; oy = SH - 360 * s;
+      small = W <= 640 ? .7 : 1;
+      paint();
+      pool.width = 260 * small; pool.height = 170 * small;
+      if (first) {
+        Object.assign(cop, { x: W * .7, y: H * .42, tx: W * .7, ty: H * .42, next: rand(6, 9), yaw: Math.PI, goal: Math.PI, ax: W * .62 });
+        Object.assign(beat, { x: W * .18, y: H * .34, tx: W * .8, ty: H * .36, next: 30, ax: W * .22, ay: H - SH * .5 });
+        cop.ay = roofAt(cop.ax);
+      } else for (const c of [cop, beat]) Object.assign(c, { x: c.x * W / was, tx: c.tx * W / was, ax: c.ax * W / was, p: 1, hold: 0 });
+      draw(cop); draw(beat); shine();
+    }).observe(scene);
+    return step;
   }
 
   // the hero's numbers get a frame on screen before the maps and panels are built
