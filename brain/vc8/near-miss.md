@@ -412,3 +412,13 @@ the diff shows. Right: what the source was. All seen on the address given.
   expression count, two of them flipped the pair (0x006b7880).
 - [confirmed] **A short tail in several arms, `fldz` before `add esp`**: one statement pair after the
   whole `if/else`. A later test's load order: test the field just stored, not the local (0x004c7390).
+- [confirmed] **`spell.py` prints `STILL A CALL`**: plain `inline` was not enough, write the helper
+  `__forceinline`, as its matched callers may already do (0x005354c0).
+- [confirmed] **`xor eax, eax; push eax; push eax` where ours has `push 0` twice**: `int a[2];
+  memset(a, 0, sizeof a);`, then pass `a[0], a[1]` (0x00534ff0).
+- [confirmed] **A value loaded and masked in a register with no null test, ours tests the field
+  pointer**: an inline getter that takes the owning object and null-checks that,
+  `if (obj != NULL) return obj->data->f4 & 0x204; return 0;`. The caller knows the object is not
+  null, so the test folds away and the masked value stays (0x00445230).
+- [confirmed] **A pointer field loaded again after a float store to the same object**: store through
+  a local, `nuvec_s *d = &o->pos; d->x = ...; d->y = ...` (0x00446470).
