@@ -1521,6 +1521,28 @@ i32 Unk5b98a0(void) {
   return 0;
 }
 
+extern GameObject_s *player;
+extern GameObject_s *player2;
+
+// STUB: LEGOBATMAN 0x005b99c0
+i32 FUN_005b99c0(void) {
+  if (g_unk00960894->giz_obstacle_sys) {
+    GIZOBSTACLE *ob = g_unk00960894->giz_obstacle_sys->obstacles;
+    for (i32 i = 0; i < g_unk00960894->giz_obstacle_sys->count; i++, ob++) {
+      if ((ob->flags & 2) && (ob->flags & 1) && !(ob->flags & 0x40000) &&
+          ob->f74 > 1.0f) {
+        if ((player != NULL &&
+             NuVecDistSqr(&player->position, &ob->position, NULL) < 2.25f) ||
+            (player2 != NULL &&
+             NuVecDistSqr(&player2->position, &ob->position, NULL) < 2.25f)) {
+          return 1;
+        }
+      }
+    }
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x005b9aa0
 i32 FUN_005b9aa0(Unk5b9aaObj *obj) {
   i32 total = 0;
@@ -1539,6 +1561,31 @@ i32 FUN_005b9aa0(Unk5b9aaObj *obj) {
     }
   }
   return total;
+}
+
+i32 GameAnimSet_JumpToStart(GAMEANIMOBJ *set);
+
+// FUNCTION: LEGOBATMAN 0x005b9ae0
+void GizmoObstacle_Activate(GIZMO *gizmo, i32 activate) {
+  if (gizmo == NULL) {
+    return;
+  }
+  GIZOBSTACLE *obstacle = (GIZOBSTACLE *)gizmo->object;
+  if (activate) {
+    if (!(obstacle->flags & 1)) {
+      GameAnimSet_JumpToStart(obstacle->parts);
+    }
+  } else if (obstacle->flags & 1) {
+    obstacle->flags |= 0x100000;
+    GameAnimSet_SetRepeating(obstacle->parts, 0);
+    obstacle->flags &= ~0x100000;
+  }
+  obstacle->flags &= ~0x400;
+  obstacle->active = activate != 0;
+  if (activate) {
+    obstacle->flags &= ~0x40200;
+    GameAnimSet_EvaluateState(obstacle->parts);
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x005b9b80
