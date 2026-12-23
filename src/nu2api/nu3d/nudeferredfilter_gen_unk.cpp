@@ -427,7 +427,7 @@ static void FUN_00708e90(i32 file, u32 *values) {
   NuFileWriteInt(file, values[3]);
 }
 
-// Keeps FUN_00708e90 alive and static until its caller is in this file.
+// Keeps a copy of FUN_00708e90: FUN_00709550 inlines it.
 void Unk_InlineUser_00708e90(u32 *a, u32 *b, i32 file) {
   FUN_00708e90(file, a);
   FUN_00708e90(file, b);
@@ -690,7 +690,7 @@ extern "C" i32 NuMovieGrabBegin(void) {
   return 0;
 }
 
-// STUB: LEGOBATMAN 0x00709550
+// FUNCTION: LEGOBATMAN 0x00709550
 void FUN_00709550(void) {
   u32 avih[14];
   Unk708f60Data strh;
