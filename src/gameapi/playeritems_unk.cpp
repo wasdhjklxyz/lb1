@@ -6945,7 +6945,7 @@ struct Unk63a750Obj {
   u8 pad18c[0x1fc - 0x18c];
   u32 flags; // 0x1fc
   u8 pad200[0x24c - 0x200];
-  u8 player_index; // 0x24c
+  i8 player_index; // 0x24c
   u8 pad24d[0x257 - 0x24d];
   u8 b257;
   u8 pad258[0x9ac - 0x258];
@@ -7015,7 +7015,7 @@ extern f32 g_unk00965620;
 // GLOBAL: LEGOBATMAN 0x00ab3994
 extern u8 *g_unk00ab3994;
 
-// STUB: LEGOBATMAN 0x0063a750
+// FUNCTION: LEGOBATMAN 0x0063a750
 nuvec_s *FUN_0063a750(Unk63a750Obj *attacker, Unk63a750Obj *target, f32 unused,
                       f32 gap) {
   nuvec_s *hit_position = NULL;
@@ -7052,7 +7052,7 @@ nuvec_s *FUN_0063a750(Unk63a750Obj *attacker, Unk63a750Obj *target, f32 unused,
         if (damage != -1 && Cheats_CheckFlags(0x800) != 0) {
           damage *= 2;
         }
-        if (target->player_index == 0xff &&
+        if (target->player_index == -1 &&
             (attacker->def->data->flags13c & 0x800000)) {
           damage = -1;
         }
@@ -7092,7 +7092,7 @@ nuvec_s *FUN_0063a750(Unk63a750Obj *attacker, Unk63a750Obj *target, f32 unused,
           target->velocity_x += NuSinApprox(angle) * impulse;
           target->velocity_z += NuSinApprox(angle + 0x4000) * impulse;
         }
-        if ((attacker->flags & 0x80) && target->player_index == 0xff &&
+        if ((attacker->flags & 0x80) && target->player_index == -1 &&
             !(target->f1534 > 0.0f) && !(target->f1410 & 0x4000000) &&
             ((g_unk00ace0ac && (attacker->def->data->flags148 & 0x100000)) ||
              (g_unk00ace0b0 && (attacker->def->data->flags148 & 0x200000)))) {
