@@ -283,6 +283,20 @@ PC_SHADER_MATERIAL_FILTER::LayerWord PC_SHADER_MATERIAL_FILTER::GetLayerWord() {
   return layers;
 }
 
+struct Unk00693aa0Pair {
+  u32 lo, hi;
+};
+struct Unk00693aa0Key {
+  Unk00693aa0Pair pair;
+  Unk00693aa0Key *Set(Unk00693aa0Pair value);
+};
+
+// FUNCTION: LEGOBATMAN 0x00693aa0
+Unk00693aa0Key *Unk00693aa0Key::Set(Unk00693aa0Pair value) {
+  NuMemCpy(this, &value, sizeof(value));
+  return this;
+}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc nu2api/ShaderObjectKey.cpp
 // FUNCTION: LEGOBATMAN 0x00693ac0
