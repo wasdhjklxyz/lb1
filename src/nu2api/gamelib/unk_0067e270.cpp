@@ -1203,6 +1203,11 @@ void SockParMidforce(NUFPAR *parser) {
 // FUNCTION: LEGOBATMAN 0x00680230
 void SockParMidForceDown(NUFPAR *, void *) { sockpar_sock->flags |= 8; }
 
+// FUNCTION: LEGOBATMAN 0x00680240
+void Unk_00680240(NUFPAR *parser, void *) {
+  sockpar_sock->look_scale = NuFParGetFloat(parser);
+}
+
 // from saga-pc nu2api/socksysall.c
 // FUNCTION: LEGOBATMAN 0x00680260
 void SockParCamScaleLateral(NUFPAR *, void *) { sockpar_sock->flags |= 0x200; }
@@ -1258,12 +1263,42 @@ void SockParCamLateralRatio(NUFPAR *parser, void *) {
   sockpar_sock->camera_lateral_ratio = ratio;
 }
 
+// FUNCTION: LEGOBATMAN 0x006803f0
+void Unk_006803f0(NUFPAR *parser, void *) {
+  sockpar_sock->camera_vertical_ratio = NuFParGetFloat(parser);
+}
+
 // from saga-pc nu2api/socksysall.c (exact there, same size)
 // FUNCTION: LEGOBATMAN 0x00680410
 void SockParCamOffset(NUFPAR *parser, void *) {
   sockpar_sock->camera_arena_offset.x = NuFParGetFloat(parser);
   sockpar_sock->camera_arena_offset.y = NuFParGetFloat(parser);
   sockpar_sock->camera_arena_offset.z = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680450
+void Unk_00680450(NUFPAR *parser, void *) {
+  sockpar_sock->camera_arena_offset.x = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680470
+void Unk_00680470(NUFPAR *parser, void *) {
+  sockpar_sock->camera_arena_offset.y = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680490
+void Unk_00680490(NUFPAR *parser, void *) {
+  sockpar_sock->camera_arena_offset.z = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x006804b0
+void Unk_006804b0(NUFPAR *parser, void *) {
+  sockpar_sock->camera_rail_offset = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x006804d0
+void Unk_006804d0(NUFPAR *parser, void *) {
+  sockpar_sock->camera_rail_offset = NuFParGetFloat(parser);
 }
 
 // from saga-pc nu2api/socksysall.c (exact there, same size)
@@ -1273,6 +1308,21 @@ void SockParOffsetBlendRatio(NUFPAR *parser, void *) {
   sockpar_sock->camera_arena_blend.z = ratio;
   sockpar_sock->camera_arena_blend.y = ratio;
   sockpar_sock->camera_arena_blend.x = ratio;
+}
+
+// FUNCTION: LEGOBATMAN 0x00680530
+void Unk_00680530(NUFPAR *parser, void *) {
+  sockpar_sock->camera_arena_blend.x = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680550
+void Unk_00680550(NUFPAR *parser, void *) {
+  sockpar_sock->camera_arena_blend.y = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680570
+void Unk_00680570(NUFPAR *parser, void *) {
+  sockpar_sock->camera_arena_blend.z = NuFParGetFloat(parser);
 }
 
 // from saga-pc nu2api/socksysall.c
