@@ -2690,6 +2690,39 @@ void MenuSmartTextEx(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
               max_lines, box, suppress, alpha);
 }
 
+// GLOBAL: LEGOBATMAN 0x0099e4b4
+extern char *apitxt_GAMESAVING;
+
+// FUNCTION: LEGOBATMAN 0x006c6cd0
+static void MenuDrawSavingMessage(void) {
+  f32 scale = MenuTextScale;
+  MenuSmartTextEx(apitxt_GAMESAVING, 0.0f, -0.2f, 1.0f, scale, scale, scale, 0,
+                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0,
+                  MenuA);
+}
+
+// GLOBAL: LEGOBATMAN 0x0099e438
+extern char *apitxt_GAMESAVED;
+
+// FUNCTION: LEGOBATMAN 0x006c6d50
+static void MenuDrawSavedMessage(void) {
+  f32 scale = MenuTextScale;
+  MenuSmartTextEx(apitxt_GAMESAVED, 0.0f, -0.2f, 1.0f, scale, scale, scale, 0,
+                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0,
+                  MenuA);
+}
+
+// GLOBAL: LEGOBATMAN 0x0099e4b8
+extern char *apitxt_GAMELOADING;
+
+// FUNCTION: LEGOBATMAN 0x006c6eb0
+void Unk_006c6eb0(void) {
+  f32 scale = MenuTextScale;
+  MenuSmartTextEx(apitxt_GAMELOADING, 0.0f, -0.4f, 1.0f, scale, scale, scale, 0,
+                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0,
+                  MenuA);
+}
+
 // GLOBAL: LEGOBATMAN 0x0099e450
 extern char *g_unk0099e450;
 
@@ -2712,7 +2745,18 @@ static void MenuDrawFormattedMessage(void) {
                   NULL, 0, MenuA);
 }
 
+// GLOBAL: LEGOBATMAN 0x0099e4d4
+extern char *apitxt_DELETECOMPLETE;
+
 // from saga-pc gameapi/gamemenuall.cpp
+// FUNCTION: LEGOBATMAN 0x006c7290
+static void MenuDrawDeletedMessage(void) {
+  f32 scale = MenuTextScale;
+  MenuSmartTextEx(apitxt_DELETECOMPLETE, 0.0f, 0.0f, 1.0f, scale, scale, scale,
+                  0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3, NULL, 0,
+                  MenuA);
+}
+
 // FUNCTION: LEGOBATMAN 0x006c73e0
 void MenuDrawNotEnoughSpace(MENU *menu) {
   char message[1024];
@@ -2759,15 +2803,6 @@ extern "C" void MenuDrawFormatting(MENU *menu) {
 }
 
 extern char *apitxt_DELETING;
-
-extern char *apitxt_DELETECOMPLETE;
-
-static void MenuDrawDeletedMessage(void) {
-  f32 scale = MenuTextScale;
-  MenuSmartTextEx(apitxt_DELETECOMPLETE, 0.0f, 0.0f, 1.0f, scale, scale, scale,
-                  0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3, NULL, 0,
-                  MenuA);
-}
 
 static void MenuDrawDeletingMessage(void) {
   f32 scale = MenuTextScale;
@@ -2833,20 +2868,9 @@ void MenuDrawDeleting(MENU *menu) {
   }
 }
 
-extern char *apitxt_GAMESAVING;
-
 extern char *apitxt_FAILEDTOSAVE;
 
 extern char *apitxt_FAILEDTOOVERWRITE;
-
-extern char *apitxt_GAMESAVED;
-
-static void MenuDrawSavedMessage(void) {
-  f32 scale = MenuTextScale;
-  MenuSmartTextEx(apitxt_GAMESAVED, 0.0f, -0.2f, 1.0f, scale, scale, scale, 0,
-                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0,
-                  MenuA);
-}
 
 static void MenuDrawSaveFailedMessage(void) {
   f32 scale = MenuTextScale;
@@ -2859,13 +2883,6 @@ static void MenuDrawSaveFailedMessage(void) {
                     0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3, NULL, 0,
                     MenuA);
   }
-}
-
-static void MenuDrawSavingMessage(void) {
-  f32 scale = MenuTextScale;
-  MenuSmartTextEx(apitxt_GAMESAVING, 0.0f, -0.2f, 1.0f, scale, scale, scale, 0,
-                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0,
-                  MenuA);
 }
 
 static i32 MenuSaveResultShown = 0;
