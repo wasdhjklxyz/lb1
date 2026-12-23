@@ -226,6 +226,9 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## stack slots and x87
 
+- [confirmed] **`fimul [m]` in the original, `fild; fmulp` in ours, on a colour byte**: put the channel
+  in an `f32` local first, `f32 fb = (f32)(colour & 0xff); x = (u32)(fb * 0.5);` (0x0064c5d0). Why:
+  `ref/saga-pc/docs/compiler/x87.md` ("Integer operands: `fimul`, `fiadd`, `fidivr`").
 - [confirmed] **`#pragma optimize("", off)` code**: the slots follow the *names* of the locals,
   not their order (0x005908a0, 0x005909e0).
 - [confirmed] **A wrong frame size**: a default belongs in the `else` (0x006cf820); a local
@@ -294,6 +297,10 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## inlined code
 
+- [confirmed] **A loop unrolled in one function and rolled where another does the same work**: the
+  unrolled neighbour is one plain function, `for (i = 0; i < 2; i++, r++)` with a stepped element
+  pointer. VC8 unrolls it in its own body and inlines the rolled loop into later callers in the
+  file, so call it instead of writing a helper (0x0064eea0; 0x0064ef10, 80.6 to 98.2).
 - [confirmed] **Code with its own null test, pool or copy loop inside**: a real function of
   the file; call it, with constant arguments too (0x007a0020, 0x00513240, 0x00598eb0). The
   difference may be in that function (0x0079f030).

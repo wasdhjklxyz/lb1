@@ -28,9 +28,11 @@ are theirs; locating, compiling and reading the original go through
 tools/match.py and tools/diffclass.py here.
 """
 import argparse
+import atexit
 import bisect
 import collections
 import difflib
+import os
 import re
 import struct
 import sys
@@ -86,10 +88,13 @@ def lines_at(entries, offset):
 
 
 def compile_listing(src):
-    """Compile `src` with /FAsc; return (object path, listing path)."""
+    """Compile `src` with /FAsc; return (object path, listing path), both this
+    process's own and gone when it ends: two calls on one file must not share them."""
     OUT.mkdir(parents=True, exist_ok=True)
-    stem = OUT / src.relative_to(match.ROOT).as_posix().replace("/", "__")
+    stem = OUT / f"{src.relative_to(match.ROOT).as_posix().replace('/', '__')}.{os.getpid()}"
     obj, listing = Path(f"{stem}.obj"), Path(f"{stem}.cod")
+    atexit.register(obj.unlink, missing_ok=True)
+    atexit.register(listing.unlink, missing_ok=True)
     obj.unlink(missing_ok=True)
     result = match.cl(src, "/FAsc", f"/FaZ:{listing}", f"/FoZ:{obj}")
     if result.returncode or not obj.is_file():
