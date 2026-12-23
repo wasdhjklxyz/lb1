@@ -91,6 +91,13 @@ def apply(text, sites):
     """Apply non-overlapping sites to text (byte offsets in latin-1)."""
     data = text.encode("latin-1")
     edits = sorted((e for s in sites for e in s.edits), key=lambda e: (-e[0], -e[1]))
+    joined = []  # insertions at one offset (nested parentheses) are one edit
+    for edit in edits:
+        if joined and edit[0] == edit[1] == joined[-1][0] == joined[-1][1] and not (edit[2] + joined[-1][2]).strip("()"):
+            joined[-1] = (edit[0], edit[1], edit[2] + joined[-1][2])
+        else:
+            joined.append(edit)
+    edits = joined
     for left, right in zip(edits, edits[1:]):
         if right[1] > left[0] or (right[0] == left[0] and right[1] == left[1]):
             raise ValueError("overlapping edits")
@@ -1796,6 +1803,155 @@ def rule_join_tail(func):
                            f"{line}, {k} from each case")
 
 
+def rule_parens(func):
+    """A pair of parentheses around a float product, sum, cast or negation, added or taken away.
+
+    Each pair in the source is one entry more (0x00716bc0 matches by parentheses alone), and it computes
+    the same. The note is the shape and the statement's line: `+product at 12`."""
+    floats = (ci.TypeKind.FLOAT, ci.TypeKind.DOUBLE)
+    wrappers = (K.PAREN_EXPR, K.UNEXPOSED_EXPR)
+
+    def shape(node):
+        if node.kind == K.BINARY_OPERATOR:
+            return {"*": "product", "/": "product", "+": "sum", "-": "sum"}.get(func.operator(node))
+        if node.kind == K.CSTYLE_CAST_EXPR:
+            return "cast"
+        if node.kind == K.UNARY_OPERATOR and func.src(node).startswith("-"):
+            return "neg"
+        return None
+
+    def context(node):
+        """The first ancestor that is no parenthesis, and whether `node` hangs under its first child."""
+        up = func.up(node)
+        while up is not None and up.kind in wrappers:
+            node, up = up, func.up(up)
+        if up is None:
+            return None, False
+        return up, func.key(func.children(up)[0]) == func.key(node)
+
+    def whole(up, first):
+        """Is what hangs there the whole right-hand side, initializer or returned value?"""
+        return up.kind in (K.VAR_DECL, K.RETURN_STMT) or not first \
+            and up.kind in (K.BINARY_OPERATOR, K.COMPOUND_ASSIGNMENT_OPERATOR) and func.operator(up).endswith("=") \
+            and func.operator(up) not in ("==", "!=", "<=", ">=")
+
+    def statement(node):
+        """The line where the statement around `node` begins."""
+        while (up := func.up(node)) is not None and (up.kind.is_expression() or up.kind == K.VAR_DECL):
+            node = up
+        return node.extent.start.line
+
+    for node in func.nodes:
+        if node.type.get_canonical().kind not in floats:
+            continue
+        if node.kind == K.PAREN_EXPR:
+            inner = _bare(func, node)
+            kind = shape(inner)
+            up, first = context(node)
+            if kind is None or up is None:
+                continue
+            outer = shape(up)
+            # without the pair the expression must still parse as before
+            if not (whole(up, first) or kind in ("cast", "neg") or up.kind == K.CALL_EXPR
+                    or kind == "product" and (outer == "sum" or outer == "product" and first)
+                    or kind == "sum" and outer == "sum" and first):
+                continue
+            a, b = func.span(node)
+            yield Site([(a, a + 1, ""), (b - 1, b, "")], "parens", f"-{kind} at {statement(node)}")
+            continue
+        kind = shape(node)
+        if kind is None or func.up(node) is None or func.up(node).kind == K.PAREN_EXPR:
+            continue
+        up, first = context(node)
+        if up is None:
+            continue
+        if whole(up, first):
+            kind = "rhs"
+        elif shape(up) == kind:
+            kind = "sub" + kind
+        a, b = func.span(node)
+        yield Site([(a, a, "("), (b, b, ")")], "parens", f"+{kind} at {statement(node)}")
+
+
+def rule_early_return(func):
+    """A tail written twice: an arm of an `if` leaves early with its own copy of the closing statements.
+
+    `if (c) { A } M; T` <-> `if (!c) { M; T; return; } A; M; T`, or with the copy in the `if` arm, and
+    the merged form of each. VC8 merges the copies after it has handed out registers, so the deleted
+    one has used its turns in the EAX, ECX, EDX rotation: every scratch register after it is one or two
+    steps on (0x0073a5e0, `c2trace.py registers --scratch`)."""
+    loops = (K.FOR_STMT, K.WHILE_STMT, K.DO_STMT)
+    fixed = (K.DECL_STMT, K.CASE_STMT, K.DEFAULT_STMT, K.LABEL_STMT)
+
+    def inner(arm):
+        return func.children(arm) if arm.kind == K.COMPOUND_STMT else [arm]
+
+    def span_src(stmts):
+        return func.data[func.full(stmts[0])[0]:func.full(stmts[-1])[1]].decode("latin-1") if stmts else ""
+
+    def lines(*parts):
+        return "\n".join(p for p in parts if p)
+
+    for block in [func.body, *(n for n in func.nodes if n.kind == K.COMPOUND_STMT)]:
+        stmts = func.children(block)
+        if len(stmts) < 2:
+            continue
+        up = func.up(block)
+        if stmts[-1].kind == K.RETURN_STMT:
+            jump = ""
+        elif block == func.body and func.returns_void:
+            jump = "return;"
+        elif up is not None and up.kind in loops:
+            jump = "continue;"
+        else:
+            continue
+        for at, stmt in enumerate(stmts[:-1]):
+            if stmt.kind != K.IF_STMT:
+                continue
+            cond, then, *other = func.children(stmt)
+            after = stmts[at + 1:]
+            arm = inner(then)
+            a, b = func.full(stmt)[0], func.full(stmts[-1])[1]
+            line = f"line {stmt.location.line}"
+            yes, no = func.src(cond), rewrite.negate(func, cond)
+            then_src = func.full_src(then)
+            else_src = func.full_src(other[0]) if other else ""
+            if arm and arm[-1].kind in (K.RETURN_STMT, K.CONTINUE_STMT):
+                # merge: the arm's copy of the tail goes
+                own = arm if jump == "" else arm[:-1]
+                if jump and (arm[-1].kind != (K.CONTINUE_STMT if jump == "continue;" else K.RETURN_STMT)
+                             or func.children(arm[-1])):
+                    continue
+                for k in range(min(len(own), len(after)), 0, -1):
+                    if [_same(func.full_src(s)) for s in own[-k:]] != [_same(func.full_src(s)) for s in after[-k:]]:
+                        continue
+                    kept, mid, tail = own[:-k], after[:-k], after[-k:]
+                    rest = lines(else_src, span_src(mid))
+                    if kept:
+                        said = f"if ({yes}) {{\n{span_src(kept)}\n}}" + (f" else {{\n{rest}\n}}" if rest else "")
+                    else:
+                        said = f"if ({no}) {{\n{rest}\n}}" if rest else ""
+                    yield Site([(a, b, lines(said, span_src(tail)))], "early_return", f"{line}, {k} merged")
+                    break
+                continue
+            for k in range(1, min(3, len(after)) + 1):
+                mid, tail = after[:-k], after[-k:]
+                if any(s.kind in fixed for s in tail):
+                    break
+                early = lines(span_src(mid), span_src(tail), jump)
+                rest = lines(span_src(mid), span_src(tail))
+                if other:
+                    # the arms keep their own middle: only the tail is written twice
+                    forms = [("else leaves", no, lines(else_src, early), lines(then_src, rest)),
+                             ("if leaves", yes, lines(then_src, early), lines(else_src, rest))]
+                else:
+                    forms = [("else leaves", no, early, lines(then_src, rest)),
+                             ("if leaves", yes, lines(then_src, early), rest)]
+                for what, test, leaving, staying in forms:
+                    yield Site([(a, b, f"if ({test}) {{\n{leaving}\n}}\n{staying}")], "early_return",
+                               f"{line}, {what}, {k} twice")
+
+
 # What `permute.py --each entries` tries: the rule above and the ones that add or drop an entry, or
 # change which symbol the function mentions first.
 ENTRY_KINDS = frozenset({
@@ -1803,8 +1959,10 @@ ENTRY_KINDS = frozenset({
     "hoist_load", "reload", "keep_value", "read_back", "two_steps", "one_step", "merge_assign",
     "compound_assign", "expand_assign", "swap_decls", "sink_decl", "hoist_decl", "decl_order",
     "split_init", "join_init", "element_pointer", "inline_pointer", "nest_test", "join_test", "own_counter",
-    "flag_tests", "join_tail",
+    "flag_tests", "join_tail", "parens",
 })
+
+
 
 
 RULES = [rule_entries, rule_decl_order, rule_split_multi_decl, rule_copy_param, rule_reuse_variable, rule_split_local,
@@ -1812,7 +1970,7 @@ RULES = [rule_entries, rule_decl_order, rule_split_multi_decl, rule_copy_param, 
          rule_ternary, rule_element_pointer, rule_inline_pointer, rule_inline_cast, rule_int_type, rule_signs, rule_struct_copy,
          rule_decl_init, rule_stored_value, rule_two_steps, rule_override, rule_switch, rule_nest_test, rule_guard_loop,
          rule_move_statement, rule_float_type, rule_copy_tail, rule_reload, rule_own_counter, rule_flag_tests,
-         rule_join_tail,
+         rule_join_tail, rule_parens, rule_early_return,
          rule_rewrite, rule_unnatural]
 
 
