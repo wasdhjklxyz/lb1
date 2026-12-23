@@ -600,6 +600,33 @@ void PC_INPUT_RUNTIME_CAPVIEW::AdvanceCaptureRecords() {
   completed_mask = 0;
 }
 
+// GLOBAL: LEGOBATMAN 0x009cf6e8
+static const char *PcKeyboardLayoutNames[256] = {0};
+// GLOBAL: LEGOBATMAN 0x009cfd50
+static char PcKeyboardLayoutText[512] = {0};
+
+struct Unk0051dea0View {
+  void GenerateAsciiKeyTable(i32 layout_id);
+};
+
+// FUNCTION: LEGOBATMAN 0x0051dea0
+void Unk0051dea0View::GenerateAsciiKeyTable(i32 layout_id) {
+  char *text = PcKeyboardLayoutText;
+  char name[16];
+  sprintf(name, "%08.8i32x", layout_id);
+  HKL layout = LoadKeyboardLayoutA(name, 1);
+  for (i32 key = 0; key < 255; ++key) {
+    PcKeyboardLayoutNames[key] = "?";
+    u32 character = MapVirtualKeyExA(key, 3, layout);
+    if (character >= 0x20 && character <= 0x5a) {
+      PcKeyboardLayoutNames[key] = text;
+      text[0] = character;
+      text[1] = 0;
+      text += 2;
+    }
+  }
+}
+
 extern i32 g_PcInputValue_009cff88;
 
 // FUNCTION: LEGOBATMAN 0x0051df60
@@ -1474,6 +1501,32 @@ PC_INPUT_CONFIG *FindCfgRuntime::FindConfig(u8 mask, i32 port, i32 key) {
     }
   }
   return NULL;
+}
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc nu2api/PCInput.cpp
+// FUNCTION: LEGOBATMAN 0x0051f040
+extern "C" void PcInputAuxiliaryMasks(u32 *buttons, u32 *axes, i32 bank) {
+  PC_INPUT_RUNTIME *runtime = (PC_INPUT_RUNTIME *)g_inputRemap;
+  u32 button_mask = 0;
+  u32 axis_mask = 0;
+  for (i32 action = 0; action < 32; ++action) {
+    i32 active;
+    i32 axis;
+    i32 button;
+    if (((PC_INPUT_RUNTIME_CMDVIEW *)runtime)
+            ->GetCommand(action, &active, &axis, &button, NULL) &&
+        active != 0 && runtime->auxiliary_bindings[bank][action].kind != 0) {
+      if (button >= 0) {
+        button_mask |= 1 << button;
+      }
+      if (axis >= 0) {
+        axis_mask |= 1 << axis;
+      }
+    }
+  }
+  *buttons = button_mask;
+  *axes = axis_mask;
 }
 
 // FUNCTION: LEGOBATMAN 0x0051f0d0
@@ -2465,6 +2518,8 @@ struct PC_INPUT_RUNTIME {
                         PC_INPUT_RAW_SAMPLE *raw,
                         PC_INPUT_MOUSE_RUNTIME *motion, u8 **keys);
   i32 SampleDevice(i32 port, PC_INPUT_RAW_SAMPLE *sample);
+  u32 MergeKeyMouseButton(i32 port, u32 buttons, i32 key, i32 mouse_button,
+                          i32 axis, i32 direction, u32 bit);
 };
 
 } // namespace pcfull
@@ -3174,6 +3229,27 @@ extern "C" void PcInputAssignButtonBinding(i32 button, i32 port, i32 kind,
   for (i32 action = 0; action < 32; ++action) {
     runtime->GetCommand(action, NULL, NULL, &command_button, NULL);
     if (command_button == button) {
+      ((Fwd521f40View *)runtime)
+          ->AssignBinding(action, port, kind, value, unused, auxiliary, bank,
+                          excluded);
+      return;
+    }
+  }
+}
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc nu2api/PCInput.cpp
+// FUNCTION: LEGOBATMAN 0x005224a0
+extern "C" void PcInputAssignAxisBinding(i32 axis, i32 active, i32 port,
+                                         i32 kind, i32 value, i32 unused,
+                                         i32 auxiliary, i32 bank,
+                                         u32 excluded) {
+  PC_INPUT_RUNTIME_CMDVIEW *runtime = (PC_INPUT_RUNTIME_CMDVIEW *)g_inputRemap;
+  i32 command_active;
+  i32 command_axis;
+  for (i32 action = 0; action < 32; ++action) {
+    runtime->GetCommand(action, &command_active, &command_axis, NULL, NULL);
+    if (command_axis == axis && command_active == active) {
       ((Fwd521f40View *)runtime)
           ->AssignBinding(action, port, kind, value, unused, auxiliary, bank,
                           excluded);
@@ -3989,6 +4065,27 @@ i32 pcfull::PC_INPUT_RUNTIME::TranslateBindings(i32 port, PC_INPUT_SAMPLE *out,
   out->analog[7] = (u8)(sums[7] >> 7);
   out->buttons = buttons;
   return 1;
+}
+
+// from saga-pc nu2api/PCInput.cpp
+// FUNCTION: LEGOBATMAN 0x005214b0
+u32 pcfull::PC_INPUT_RUNTIME::MergeKeyMouseButton(i32 port, u32 buttons,
+                                                  i32 key, i32 mouse_button,
+                                                  i32 axis, i32 direction,
+                                                  u32 bit) {
+  if (key >= 0 && g_nuKeyboardPages[g_nuKeyboardPageIndex * 256 + key]) {
+    buttons |= bit;
+  }
+  if (mouse_button >= 0 && mouse.buttons[mouse_button]) {
+    buttons |= bit;
+  }
+  if (axis >= 0) {
+    if ((direction > 0 && mouse.delta[axis] > 0.0f) ||
+        (direction < 0 && mouse.delta[axis] < 0.0f)) {
+      buttons |= bit;
+    }
+  }
+  return buttons;
 }
 
 // FUNCTION: LEGOBATMAN 0x0051f650
