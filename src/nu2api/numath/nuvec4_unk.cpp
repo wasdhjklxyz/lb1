@@ -438,7 +438,7 @@ struct Unk693340Filter {
 
 // The original's constructor body. Not spelled as the ShaderMtlDescFilter
 // constructor: that one before 0x00693130 changes its register allocation.
-// STUB: LEGOBATMAN 0x00692960
+// FUNCTION: LEGOBATMAN 0x00692960
 Unk693340Filter *Unk693340Filter::Construct(nushadermtldesc_s const *desc_,
                                             numtl_s const *mtl_, i32 a, i32 b) {
   Init(desc_, mtl_, a, b);
@@ -507,9 +507,15 @@ i32 VirtualStackAllocator::Alloc(i32 size, i32 align) {
 // FUNCTION: LEGOBATMAN 0x00692a40
 i32 VirtualStackAllocator::GetUsed2() const { return current - start; }
 
-// STUB: LEGOBATMAN 0x00692a50
+// FUNCTION: LEGOBATMAN 0x00692a50
 void *Unk_00692a50(i32 size, VirtualStackAllocator &allocator, i32 align) {
-  return (void *)allocator.Alloc(size, align);
+  if (align <= 0) {
+    align = size < 0x10 ? size : 0x10;
+  }
+  allocator.current = (allocator.current + align - 1) & ~(align - 1);
+  void *result = (void *)allocator.current;
+  allocator.current += size;
+  return result;
 }
 
 // FUNCTION: LEGOBATMAN 0x00692a90
@@ -1280,9 +1286,11 @@ static __forceinline void FilterInit(Unk693340Filter *f,
 }
 
 // The original at 0x00693340 is a plain `this` method: it returns nothing.
+// `inline`: its caller 0x00692960 does not use the registers it leaves alone.
 // FUNCTION: LEGOBATMAN 0x00693340
-void Unk693340Filter::Init(nushadermtldesc_s const *desc_, numtl_s const *mtl_,
-                           i32 a, i32 b) {
+__declspec(noinline) inline void
+Unk693340Filter::Init(nushadermtldesc_s const *desc_, numtl_s const *mtl_,
+                      i32 a, i32 b) {
   FilterInit(this, desc_, mtl_, a, b);
 }
 
