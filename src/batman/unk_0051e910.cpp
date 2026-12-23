@@ -3320,13 +3320,14 @@ i32 pcfull::PC_INPUT_RUNTIME::SampleDevice(i32 port,
   return 1;
 }
 
-// STUB: LEGOBATMAN 0x00520f60
+// FUNCTION: LEGOBATMAN 0x00520f60
 i32 pcfull::PC_INPUT_RUNTIME::TranslateBindings(i32 port, PC_INPUT_SAMPLE *out,
                                                 i32 valid,
                                                 PC_INPUT_RAW_SAMPLE *raw,
                                                 PC_INPUT_MOUSE_RUNTIME *motion,
                                                 u8 **keys) {
   u8 *key_state = *keys;
+  u32 buttons = 0;
   i32 step;
   if (ramp_seconds == 0.0f) {
     step = 32768;
@@ -3336,19 +3337,19 @@ i32 pcfull::PC_INPUT_RUNTIME::TranslateBindings(i32 port, PC_INPUT_SAMPLE *out,
       step = 1;
     }
   }
-  if (port >= 10 && port < 14 && keyboard_ui_override) {
+  i32 device = port;
+  if (device >= 10 && device < 14 && keyboard_ui_override) {
     step = 32768;
   }
   i16 sums[8];
   memset(sums, 0, sizeof(sums));
-  u32 buttons = 0;
   for (i32 n = 0; n < shutdown_state; ++n) {
     PC_INPUT_BINDING *binding = &devices[port].bindings[n];
     PC_INPUT_COMMAND *command = &commands[n];
     i16 *retained = (i16 *)&devices[port].reset_pairs[n].first;
     i32 index = binding->value;
-    u8 pressed = 0;
     u8 digital = 1;
+    u8 pressed = 0;
     if (index >= 0) {
       i32 value;
       switch (binding->kind) {
@@ -3365,6 +3366,12 @@ i32 pcfull::PC_INPUT_RUNTIME::TranslateBindings(i32 port, PC_INPUT_SAMPLE *out,
             }
             pressed = value > 0;
             value *= 8;
+            if (value > 32767) {
+              value = 32767;
+            }
+            if (value < -32767) {
+              value = -32767;
+            }
           } else {
             if (PcMouseAxisModes[index] == 2) {
               if (motion->accumulated[index] > 256.0f) {
@@ -3404,17 +3411,17 @@ i32 pcfull::PC_INPUT_RUNTIME::TranslateBindings(i32 port, PC_INPUT_SAMPLE *out,
             } else {
               value = 0;
             }
-          }
-          if (value > 32767) {
-            value = 32767;
-          }
-          if (value < -32767) {
-            value = -32767;
+            if (value > 32767) {
+              value = 32767;
+            }
+            if (value < -32767) {
+              value = -32767;
+            }
           }
           if (command->active == 2 || command->active == 3) {
-            *retained = value > 0 ? (i16)value : 0;
+            *retained = (i16)(value > 0 ? value : 0);
           } else {
-            *retained = value < 0 ? (i16)value : 0;
+            *retained = (i16)(value < 0 ? value : 0);
           }
           digital = 0;
         }
@@ -3440,9 +3447,9 @@ i32 pcfull::PC_INPUT_RUNTIME::TranslateBindings(i32 port, PC_INPUT_SAMPLE *out,
             value = 32767;
           }
           if (command->active == 2 || command->active == 3) {
-            *retained = value > 0 ? (i16)value : 0;
+            *retained = (i16)(value > 0 ? value : 0);
           } else {
-            *retained = value < 0 ? (i16)value : 0;
+            *retained = (i16)(value < 0 ? value : 0);
           }
           i32 magnitude = abs(*retained);
           pressed = magnitude > axis_threshold;
@@ -3450,37 +3457,47 @@ i32 pcfull::PC_INPUT_RUNTIME::TranslateBindings(i32 port, PC_INPUT_SAMPLE *out,
         }
         break;
       }
-      if (command->button >= 0) {
-        if (pressed || (!digital && (*retained > axis_threshold ||
-                                     *retained < -axis_threshold))) {
-          buttons |= 1u << command->button;
+      i8 button = command->button;
+      if (button >= 0) {
+        if (pressed) {
+          buttons |= 1u << button;
+        } else if (!digital) {
+          if (*retained > axis_threshold) {
+            buttons |= 1u << button;
+          }
+          if (*retained < -axis_threshold) {
+            buttons |= 1u << button;
+          }
         }
       }
     }
     if (command->axis >= 0) {
       if (digital) {
-        i32 value = *retained;
+        i32 value;
         if (pressed) {
           if (command->active == 2 || command->active == 3) {
-            value += step;
+            value = *retained + step;
             if (value > 32767) {
               value = 32767;
             }
           } else {
-            value -= step;
+            value = *retained - step;
             if (value < -32768) {
               value = -32768;
             }
           }
-        } else if (value < 0) {
-          value += step;
-          if (value > 0) {
-            value = 0;
-          }
         } else {
-          value -= step;
+          value = *retained;
           if (value < 0) {
-            value = 0;
+            value += step;
+            if (value > 0) {
+              value = 0;
+            }
+          } else {
+            value -= step;
+            if (value < 0) {
+              value = 0;
+            }
           }
         }
         *retained = (i16)value;
@@ -3488,12 +3505,14 @@ i32 pcfull::PC_INPUT_RUNTIME::TranslateBindings(i32 port, PC_INPUT_SAMPLE *out,
       sums[command->axis] = (i16)((u16)sums[command->axis] + (u16)*retained);
     }
   }
-  for (i32 axis = 0; axis < 4; ++axis) {
-    out->analog[axis] = (u8)((sums[axis] + 32768) >> 8);
-  }
-  for (i32 axis = 4; axis < 8; ++axis) {
-    out->analog[axis] = (u8)(sums[axis] >> 7);
-  }
+  out->analog[0] = (u8)((sums[0] + 32768) >> 8);
+  out->analog[1] = (u8)((sums[1] + 32768) >> 8);
+  out->analog[2] = (u8)((sums[2] + 32768) >> 8);
+  out->analog[3] = (u8)((sums[3] + 32768) >> 8);
+  out->analog[4] = (u8)(sums[4] >> 7);
+  out->analog[5] = (u8)(sums[5] >> 7);
+  out->analog[6] = (u8)(sums[6] >> 7);
+  out->analog[7] = (u8)(sums[7] >> 7);
   out->buttons = buttons;
   return 1;
 }
