@@ -658,7 +658,8 @@ void Unk_DestroyLight_00509140(void *) {
 
 struct Unk509160State {
   nuvec_s pos; // 0x00
-  char pad0c[0x50 - 0xc];
+  char pad0c[0x44 - 0xc];
+  nuvec_s target; // 0x44
   f32 f50;
   char pad54[8];
   u16 h60; // 0x5c
@@ -760,8 +761,6 @@ extern GIZAIMESSAGE_s *g_unk009cecc0;
 extern GIZAIMESSAGE_s *g_unk009cecc4;
 // GLOBAL: LEGOBATMAN 0x009cecc8
 extern GIZAIMESSAGE_s *g_unk009cecc8;
-// GLOBAL: LEGOBATMAN 0x009ceccc
-extern nuvec_s g_unk009ceccc;
 // GLOBAL: LEGOBATMAN 0x009cece8
 extern GIZMOBLOWUP_s *g_unk009cece8[3];
 
@@ -769,7 +768,7 @@ extern GIZMOBLOWUP_s *g_unk009cece8[3];
 void RoofBottoms_A_Reset(WORLDINFO_s *world) {
   g_unk009cec9c = GetNamedGameObject(world->aiSys2bf8, "policeChopper");
   if (g_unk009cec9c != NULL) {
-    g_unk009ceccc = g_unk009cec9c->position;
+    g_unk009cec88.target = g_unk009cec9c->position;
     g_unk009cec9c->hover_height_override = g_unk009456d4;
     g_unk009cec9c->flags1418 |= 0x8000000;
   }
@@ -1177,7 +1176,7 @@ extern f32 g_unk009cecdc;
 // GLOBAL: LEGOBATMAN 0x009cece0
 extern f32 g_unk009cece0;
 
-// STUB: LEGOBATMAN 0x00509a70
+// FUNCTION: LEGOBATMAN 0x00509a70
 void RoofBottoms_A_Update(WORLDINFO_s *world) {
   if (g_unk009cec9c != NULL && g_unk009cecbc != NULL) {
     i32 i;
@@ -1195,19 +1194,19 @@ void RoofBottoms_A_Update(WORLDINFO_s *world) {
         g_unk009cec9c->hover_height_override =
             g_unk009456d4 - (g_unk009456d4 - 0.1f) * g_unk009cec94;
       } else if (g_unk009cecc0->value == 2.0f) {
-        *(nuvec_s **)((u8 *)g_unk009cec9c + 0x15fc) = &g_unk009ceccc;
+        *(nuvec_s **)((u8 *)g_unk009cec9c + 0x15fc) = &g_unk009cec88.target;
         AILOCATOR_s *loc = *(AILOCATOR_s **)((u8 *)g_unk009cec9c->p4 + 0xa8);
         if (loc != NULL) {
-          g_unk009ceccc = loc->pos;
+          g_unk009cec88.target = loc->pos;
         }
         g_unk009cecdc = 3.0f;
         g_unk009cece0 = 3.0f;
         g_unk009cec9c->hover_height_override = 0.1f;
       } else {
-        *(nuvec_s **)((u8 *)g_unk009cec9c + 0x15fc) = &g_unk009ceccc;
+        *(nuvec_s **)((u8 *)g_unk009cec9c + 0x15fc) = &g_unk009cec88.target;
         AILOCATOR_s *loc = *(AILOCATOR_s **)((u8 *)g_unk009cec9c->p4 + 0xa8);
         if (loc != NULL) {
-          g_unk009ceccc = loc->pos;
+          g_unk009cec88.target = loc->pos;
         }
         g_unk009cecdc = 1.0f;
         g_unk009cece0 = 3.0f;
@@ -2835,7 +2834,8 @@ void FUN_0050bcc0(void) {
   }
   for (i32 i = 0; i < *(u8 *)(g_unk507d70_boss + 0x15c6); i++) {
     if ((&g_unk009ca23c)[i] != NULL &&
-        ((*(u32 *)((char *)(&g_unk009ca23c)[i] + 0xa0) & 0xa00) ||
+        ((*(u32 *)((char *)(&g_unk009ca23c)[i] + 0xa0) & 0x800) ||
+         (*(u32 *)((char *)(&g_unk009ca23c)[i] + 0xa0) & 0x200) ||
          *(u8 *)((char *)(&g_unk009ca23c)[i] + 0x11c) == 0)) {
       ObjHitObj(0, g_unk507d70_boss, 1, 1, 1, 1);
       *(u32 *)((char *)(&g_unk009ca23c)[i] + 0xa0) &= ~0x800;
@@ -5088,101 +5088,80 @@ extern i32 g_unk0085f558[6];
 void FUN_00401c58(void *a, void *b, void *c, i32 d, i32 e, i32 f, i32 g, i32 h,
                   void *i);
 
-struct Unk513a40Pos {
-  ShopTextVec v[2];
-  Unk513a40Pos() {
-    v[0] = ShopTextVec(0.35f, 0.775f, 0.0f, 1.0f);
-    v[1] = ShopTextVec(0.65f, 0.74f, 0.0f, 1.0f);
-  }
-};
-
-// STUB: LEGOBATMAN 0x00513a40
+// FUNCTION: LEGOBATMAN 0x00513a40
 void ShopComputer::FUN_00513a40() {
-  static Unk513a40Pos pos;
+  static ShopTextVec pos[2] = {ShopTextVec(0.35f, 0.775f, 0.0f, 1.0f),
+                               ShopTextVec(0.65f, 0.74f, 0.0f, 1.0f)};
   char *base = (char *)this;
-  void **q = (void **)(base + 0x3dc);
-  for (i32 k = 0; k < 2; k++, q++) {
+  for (i32 k = 0; k < 2; k++) {
+    void **q = &((void **)(base + 0x3dc))[k];
     if (q[-2] == 0 || q[0] == 0)
       continue;
-    ShopTextVec a = pos.v[k];
+    ShopTextVec a = pos[k];
     a.z = depth;
-    f32 out[4];
+    ShopTextVec outv;
+    f32 *out = &outv.x;
     FUN_005c40b0(out, &a.x);
-    f32 m1[16], m2[16], m3[16];
-    NuMtxCopyInline(m1, g_unk00969630);
-    i32 rot[3];
-    rot[0] = g_unk0085f558[k * 3];
-    rot[1] = g_unk0085f558[k * 3 + 1] + 0x8000;
-    rot[2] = g_unk0085f558[k * 3 + 2];
-    FUN_00512830(m1, rot);
-    NuMtxCopyInline(m2, g_unk00969630);
-    m2[0] = g_unk0085f574[k];
-    m2[5] = g_unk0085f574[k];
-    m2[10] = g_unk0085f574[k];
-    m2[15] = 1.0f;
-    FUN_005129a0(m3, m2, m1);
-    NuMtxCopyInline(m1, m3);
+    VuMtx m1;
+    m1.FUN_00512c50(*(VuMtx *)g_unk00969630);
+    struct Rot {
+      i32 x, y, z;
+    };
+    Rot rot = ((Rot *)g_unk0085f558)[k];
+    rot.y += 0x8000;
+    m1.FUN_00512c30(&rot.x);
+    ShopTextVec s(g_unk0085f574[k], g_unk0085f574[k], g_unk0085f574[k], 1.0f);
+    VuMtx m2;
+    m2.FUN_00512c50(*(VuMtx *)g_unk00969630);
+    m2.FUN_00512c00(*(VuVector *)&s);
+    m1.FUN_00512c50(m2.FUN_00512c90(m1));
     static ShopTextVec sc(1.0f, 1.0f, 0.1f, 1.0f);
-    NuMtxCopyInline(m2, g_unk00969630);
-    m2[0] = sc.x;
-    m2[5] = sc.y;
-    m2[10] = sc.z;
-    m2[15] = sc.w;
-    FUN_005129a0(m3, m1, m2);
-    NuMtxCopyInline(m1, m3);
-    FUN_005129a0(m3, m1, (f32 *)(base + 0x120));
-    NuMtxCopyInline(m1, m3);
-    m1[12] = out[0];
-    m1[13] = out[1];
-    m1[14] = out[2];
-    m1[15] = 1.0f;
+    m2.FUN_00512c50(*(VuMtx *)g_unk00969630);
+    m2.FUN_00512c00(*(VuVector *)&sc);
+    m1.FUN_00512c70(m2);
+    m1.FUN_00512c70(*(VuMtx *)(base + 0x120));
+    m1.t[0] = out[0];
+    m1.t[1] = out[1];
+    m1.t[2] = out[2];
+    m1.t[3] = 1.0f;
     char *anim = base + 0x340 + k * 0x48;
-    FUN_00401c58(q[-2], anim, m1, 0, 0, 0, 0,
+    FUN_00401c58(q[-2], anim, m1.m, 0, 0, 0, 0,
                  *(i32 *)(*(char **)((char *)q[0] + 0x24) + 0x158), q[0]);
   }
 }
 
 extern u8 g_unk00945e40[8];
 
-static __forceinline u32 Unk515860Col(const u8 *c, f32 alpha,
-                                      Unk00512cf0Mtl *mtl) {
-  u8 a = (u8)(i32)((f32)c[2] * alpha);
-  u8 r = c[3];
-  u8 g = c[0];
-  u8 b = c[1];
-  i32 dyn = DynamicMaterialManager::IsDynamicMaterial((numtl_s *)mtl);
-  if (mtl != 0 && !dyn) {
-    r = (u8)(i32)(mtl->r * (f32)r);
-    g = (u8)(i32)(mtl->g * (f32)g);
-    b = (u8)(i32)(mtl->b * (f32)b);
-  }
-  return ((u32)a << 24) | ((u32)b << 16) | ((u32)g << 8) | r;
-}
-
-// STUB: LEGOBATMAN 0x00515860
+// FUNCTION: LEGOBATMAN 0x00515860
 void ShopComputer::FUN_00515860() {
   static ShopTextVec lo(0.275f, 0.2f, 0.0f, 0.0f);
   static ShopTextVec hi(0.75f, 0.8f, 0.0f, 0.0f);
-  f32 dx = hi.x - lo.x;
-  f32 dy = hi.y - lo.y;
-  f32 step = (f32)(dy / 6.0);
-  f32 *p = (f32 *)((char *)this + 0x348);
+  ShopTextVec d;
+  f32 right = hi.x;
+  d.x = right - lo.x;
+  d.y = hi.y - lo.y;
+  f32 step = (f32)(d.y / 6.0);
   for (i32 i = 0; i < 6; i++) {
     ShopTextVec v40 = lo;
-    ShopTextVec v30 = lo;
-    v40.y = (f32)i * step + lo.y;
-    f32 y2 = step + v40.y;
-    v30.y = (f32)(y2 - 0.01);
-    v30.x = *p * dx + v30.x;
-    u32 col = Unk515860Col(g_unk00945e40 + 4, f380, (Unk00512cf0Mtl *)mtl384);
-    FUN_005c47e0(&v40.x, &v30.x, col, mtl384, depth, 0);
-    p++;
+    v40.y += (f32)i * step;
+    ShopTextVec v30 = v40;
+    v30.y = (f32)((f32)(v30.y + step) - (f64)0.01f);
+    v30.x = ((f32 *)((char *)this + 0x348))[i] * d.x + v30.x;
+    f32 z = depth;
+    FUN_005c47e0(&v40.x, &v30.x,
+                 Unk_00512cf0(g_unk00945e40[7], g_unk00945e40[4],
+                              g_unk00945e40[5], (u8)(g_unk00945e40[6] * f380),
+                              (Unk00512cf0Mtl *)mtl384, 0),
+                 mtl384, z, 0);
   }
   ShopTextVec v50 = lo;
-  v50.x = (f32)(v50.x - 0.03);
-  v50.y = (f32)((f37c + 0.5) * step) + lo.y;
-  u32 col = Unk515860Col(g_unk00945e40, f380, (Unk00512cf0Mtl *)mtl384);
-  RenderSolidCircle(&v50.x, 0.02f, 0x10, mtl384, col);
+  v50.y = (f32)((f37c + 0.5) * step + lo.y);
+  v50.x = (f32)(v50.x - (f64)0.03f);
+  f32 al = g_unk00945e40[2];
+  RenderSolidCircle(&v50.x, 0.02f, 0x10, mtl384,
+                    Unk_00512cf0(g_unk00945e40[3], g_unk00945e40[0],
+                                 g_unk00945e40[1], (u8)(al * f380),
+                                 (Unk00512cf0Mtl *)mtl384, 0));
 }
 
 // FUNCTION: LEGOBATMAN 0x005163f0
