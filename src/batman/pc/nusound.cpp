@@ -448,15 +448,17 @@ extern "C" void NuFileGetAppDirectory(char *dest);
 void Unk_00533c40(void);
 void Unk_00533c60(void);
 
-// STUB: LEGOBATMAN 0x00534180
+// Stand-in for the empty debug hook 0x00533c40: a known body that clobbers
+// nothing lets FUN_00534180 keep desc.bytes in eax across the call.
+static void FUN_00533c40(...) {}
+
+// FUNCTION: LEGOBATMAN 0x00534180
 int Unk534180Obj::FUN_00534180(char *name, int index) {
   WavReader reader;
   WAVEFORMATEX format;
   Unk534180Desc desc;
-  void *first;
-  void *second;
-  unsigned first_bytes;
-  unsigned second_bytes;
+  void *data[2];
+  unsigned data_bytes[2];
   unsigned read_bytes;
   char path[0x104];
   char directory[0x104];
@@ -466,53 +468,55 @@ int Unk534180Obj::FUN_00534180(char *name, int index) {
   if (index > g_nuSoundUnk009e6de4) {
     Unk_00533c40();
   }
-  if (factory != 0) {
-    if (g_nuSoundUnk009e6e18 != 0) {
-      sprintf(path, "%s", name);
-    } else {
-      NuFileGetAppDirectory(directory);
-      sprintf(path, "%s%s", directory, name);
+  if (factory == 0) {
+    slots[index].failed = 1;
+    return 0;
+  }
+  if (g_nuSoundUnk009e6e18 != 0) {
+    sprintf(path, "%s", name);
+  } else {
+    NuFileGetAppDirectory(directory);
+    sprintf(path, "%s%s", directory, name);
+  }
+  if (reader.Open((nudathdr_s *)g_nuSoundUnk009e6e18, path, &format) >= 0) {
+    memset(&desc, 0, sizeof(desc));
+    desc.size = sizeof(desc);
+    desc.flags = 0xb8;
+    desc.guid = g_unk0090ac54;
+    desc.bytes = reader.GetSize();
+    desc.wfx = &format;
+    if (desc.bytes > 0x0fffffff) {
+      FUN_00533c40(path, 0x0fffffff);
     }
-    if (reader.Open((nudathdr_s *)g_nuSoundUnk009e6e18, path, &format) >= 0) {
-      memset(&desc, 0, sizeof(desc));
-      desc.size = sizeof(desc);
-      desc.flags = 0xb8;
-      desc.guid = g_unk0090ac54;
-      desc.bytes = reader.GetSize();
-      desc.wfx = &format;
-      if (desc.bytes > 0x0fffffff) {
-        ((void (*)(char *, int))Unk_00533c40)(path, 0x0fffffff);
-      }
-      if (desc.bytes < 4) {
-        ((void (*)(char *, int))Unk_00533c40)(path, 4);
-      }
-      slots[index].frequency = format.nSamplesPerSec;
-      int result =
-          factory->CreateSoundBuffer(&desc, (void **)&slots[index].buffer, 0);
-      if (result < 0) {
-        ((void (*)(char *))Unk_00533c60)(path);
-        reader.Close();
-        slots[index].failed = 1;
-        return 0;
-      }
-      result = slots[index].buffer->Lock(0, desc.bytes, &first, &first_bytes,
-                                         &second, &second_bytes, 0);
-      if (result < 0) {
-        ((void (*)(char *))Unk_00533c60)(path);
-        reader.Close();
-        slots[index].failed = 1;
-        return 0;
-      }
-      result = reader.Read((unsigned char *)first, first_bytes, &read_bytes);
-      if (result < 0 || read_bytes != desc.bytes) {
-        ((void (*)(char *))Unk_00533c60)(path);
-        slots[index].failed = 1;
-      }
-      slots[index].buffer->Unlock(first, first_bytes, second, second_bytes);
+    if (desc.bytes < 4) {
+      FUN_00533c40(path, 4);
+    }
+    slots[index].frequency = format.nSamplesPerSec;
+    int result =
+        factory->CreateSoundBuffer(&desc, (void **)&slots[index].buffer, 0);
+    if (result < 0) {
+      ((void (*)(char *))Unk_00533c60)(path);
       reader.Close();
-      slots[index].valid = 1;
-      return 1;
+      slots[index].failed = 1;
+      return 0;
     }
+    result = slots[index].buffer->Lock(0, desc.bytes, &data[0], &data_bytes[0],
+                                       &data[1], &data_bytes[1], 0);
+    if (result < 0) {
+      ((void (*)(char *))Unk_00533c60)(path);
+      reader.Close();
+      slots[index].failed = 1;
+      return 0;
+    }
+    result = reader.Read((unsigned char *)data[0], data_bytes[0], &read_bytes);
+    if (result < 0 || read_bytes != desc.bytes) {
+      ((void (*)(char *))Unk_00533c60)(path);
+      slots[index].failed = 1;
+    }
+    slots[index].buffer->Unlock(data[0], data_bytes[0], data[1], data_bytes[1]);
+    reader.Close();
+    slots[index].valid = 1;
+    return 1;
   }
   slots[index].failed = 1;
   return 0;
