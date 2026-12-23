@@ -4,8 +4,10 @@
 #include "../gameapi/area_unk.h"
 #include "../gameapi/gameapi_types.h"
 #include "../gameapi/gizmo_unk.h"
+#include "../gameapi/sfx_unk.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nutrig.h"
+#include "../nu2api/numusic/numusic_unk.h"
 #include "worldinfo_unk.h"
 #include <stddef.h>
 
@@ -255,6 +257,25 @@ void GizActions_PlayObstacle(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
   obstacle->stay_shut = stay_shut;
 }
 
+// FUNCTION: LEGOBATMAN 0x00483a40
+void GizActions_PlayOverlay(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
+                            i32 count) {
+  char *name = 0;
+  for (i32 i = 0; i < count; i++) {
+    char *value = NuStrIStr(params[i], "name");
+    if (value != 0) {
+      name = value + NuStrLen("name") + 1;
+    }
+  }
+  if (name != 0) {
+    i32 handle = music_man.GetTrackHandle(8, name);
+    if (handle != -1) {
+      music_man.SelectTrackByHandle(8, handle);
+      music_man.PlayTrack(8);
+    }
+  }
+}
+
 void PlayRadio(char *special, char *blowup, i32 loop);
 
 struct GAMEANIMSET_s;
@@ -453,6 +474,25 @@ void GizActions_ActivateEpisodeLevelSelect(GIZFLOW_s *flow, FLOWBOX_s *box,
   Unk_004988f0((Hub4988f0Obj *)HubEpisodeInfo_FindFromEpisodeIndex(episode));
 }
 
+enum HubSwitchMode {};
+void Hub_SignalSwitchHeroVillain(HubSwitchMode mode);
+
+// FUNCTION: LEGOBATMAN 0x00484110
+void GizActions_HubSwitchHeroVillain(GIZFLOW_s *flow, FLOWBOX_s *box,
+                                     char **params, i32 count) {
+  for (i32 i = 0; i < count; i++) {
+    char *value = NuStrIStr(params[i], "dest=");
+    if (value != 0) {
+      value += NuStrLen("dest=");
+      if (NuStrICmp(value, "hero") == 0) {
+        Hub_SignalSwitchHeroVillain((HubSwitchMode)1);
+      } else if (NuStrICmp(value, "villain") == 0) {
+        Hub_SignalSwitchHeroVillain((HubSwitchMode)2);
+      }
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x004841a0
 void GizActions_PlayCutscene(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
                              i32 count) {
@@ -542,6 +582,46 @@ void GizActions_SetRailSpecial(void *flow, void *box, char **params,
       }
     }
     Rail_SetJump(*(void **)(world + 0x528c), player_id, jump);
+  }
+}
+
+i32 GetSfxId(char *name);
+
+// FUNCTION: LEGOBATMAN 0x00484db0
+void GizActions_PlaySfxInit(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
+                            i32 count) {
+  char *name = 0;
+  char *world = (char *)WorldInfo_CurrentlyActive();
+  for (i32 i = 0; i < count; i++) {
+    char *value = NuStrIStr(params[i], "name");
+    if (value != 0) {
+      name = value + NuStrLen("name") + 1;
+    }
+  }
+  if (name != 0) {
+    i32 id = GetSfxId(name);
+    if (id != -1) {
+      ((u16 *)(world + 0x2b20))[id / 16] |= 1 << (id % 16);
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00484e70
+void GizActions_PlaySfx(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
+                        i32 count) {
+  char *name = 0;
+  WorldInfo_CurrentlyActive();
+  for (i32 i = 0; i < count; i++) {
+    char *value = NuStrIStr(params[i], "name");
+    if (value != 0) {
+      name = value + NuStrLen("name") + 1;
+    }
+  }
+  if (name != 0) {
+    i32 id = GetSfxId(name);
+    if (id != -1) {
+      GameAudio_PlaySfxById(id, 0, 0, 0);
+    }
   }
 }
 
