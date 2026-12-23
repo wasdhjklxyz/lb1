@@ -2862,20 +2862,23 @@ struct CutFadeCut {
 extern void *g_unk00a97cf0;
 void FUN_0071af80(i32 x, i32 y, i32 w, i32 h, u32 colour, void *material);
 
-// STUB: LEGOBATMAN 0x0061ce10
+// FUNCTION: LEGOBATMAN 0x0061ce10
 void FUN_0061ce10(void *p) {
-  CutFadeCut *c = (CutFadeCut *)p;
   struct {
-    f32 value, start, end;
+    f32 value;
   } s;
+  struct {
+    f32 time, r, g, b;
+  } f;
   if (g_unk00a97cf0 == 0) {
     return;
   }
+  CutFadeCut *c = (CutFadeCut *)p;
   if (c->down > 0.0f) {
     s.value = c->fps * c->down;
-    s.start = c->scene->end - s.value;
-    if (c->inst->frame > s.start) {
-      s.value = (c->inst->frame - s.start) / s.value;
+    f.time = c->scene->end - s.value;
+    if (c->inst->frame > f.time) {
+      s.value = (c->inst->frame - f.time) / s.value;
       if (s.value > 1.0f) {
         s.value = 1.0f;
       }
@@ -2889,8 +2892,8 @@ void FUN_0061ce10(void *p) {
   }
   if (c->up > 0.0f) {
     s.value = c->fps * c->up;
-    s.end = s.value + 1.0f;
-    bool fading = c->inst->frame < s.end;
+    f.r = s.value + 1.0f;
+    bool fading = c->inst->frame < f.r;
     if (fading) {
       s.value = 1.0f - (c->inst->frame - 1.0f) / s.value;
       if (s.value < 0.0f || s.value == 0.0f) {
@@ -2903,9 +2906,6 @@ void FUN_0061ce10(void *p) {
   }
   for (i32 i = 0; i < 2; i++) {
     if (c->types[i] == 0) {
-      struct {
-        f32 time, r, g, b;
-      } f;
       if ((f.time = c->fades[i][0]) >= 1.0f && (f.r = c->fades[i][1]) >= 1.0f &&
           (f.g = c->fades[i][2]) >= 1.0f && (f.b = c->fades[i][3]) >= 1.0f &&
           f.r >= f.time && f.r <= f.g && f.b >= f.g) {

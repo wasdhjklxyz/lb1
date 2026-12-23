@@ -306,8 +306,8 @@ static void CutSceneLocatorDebrisUpdate(CutLocLocator_s *locator,
                                         CutLocSys_s *system,
                                         CutLocState_s *instance, f32 frame,
                                         numtx_s *parent) {
-  CutLocType_s *type = &system->types[locator->type_index];
-  u16 effect = type->function_index;
+  CutLocType_s *types = system->types;
+  u16 effect = types[locator->type_index].function_index;
   NUANIM_TIME2 time;
   f32 scale;
   f32 rate;
@@ -317,7 +317,7 @@ static void CutSceneLocatorDebrisUpdate(CutLocLocator_s *locator,
     return;
   }
   if (debtab[effect] == NULL) {
-    Unk_006c8d20(type->name);
+    Unk_006c8d20(types[locator->type_index].name);
   }
   if (locator->animation != NULL) {
     NuAnimDataCalcTimeV2(locator->animation, frame, &time);
@@ -383,8 +383,8 @@ static void CutSceneLocatorDebrisUpdate(CutLocLocator_s *locator,
 
 // Stand-in for 0x006cae70 (lives in gcutscn.cpp): gives FUN_006d0ba0 its
 // register convention (locator in eax, system in ecx).
-static void CutSceneLocatorVfxUpdate(CutLocLocator_s *locator,
-                                     CutLocSys_s *system,
+static void CutSceneLocatorVfxUpdate(CutLocSys_s *system,
+                                     CutLocLocator_s *locator,
                                      CutLocState_s *instance, f32 frame,
                                      numtx_s *parent) {
   i32 effect = system->types[locator->type_index].function_index;
@@ -422,6 +422,31 @@ static void CutSceneLocatorVfxUpdate(CutLocLocator_s *locator,
   }
 }
 
+struct CutLookAtTexture_s {
+  u8 pad0[8];
+  u16 *frames;     // 0x08
+  i16 frame_count; // 0x0c
+  u8 pad0e[0x20 - 0xe];
+};
+struct CutLookAtMaterial_s {
+  u8 pad0[0x74];
+  i16 texture_id; // 0x74
+};
+struct CutLookAtHierarchy_s {
+  u8 pad0[0xc];
+  CutLookAtMaterial_s **materials; // 0x0c
+  u8 pad10[0x64 - 0x10];
+  CutLookAtTexture_s *textures; // 0x64
+};
+struct CutLookAtState_s {
+  CutLookAtHierarchy_s *hierarchy; // 0x00
+  f32 blend;                       // 0x04
+  u16 character;                   // 0x08
+  u16 material;                    // 0x0a
+  u16 texture;                     // 0x0c
+};
+void NuMtlUpdate(CutLookAtMaterial_s *material);
+
 // Stand-in for 0x006cfdf0 (lives in gcutscn.cpp): gives FUN_006d0ba0 its
 // register convention (instance in edx).
 static void CutSceneLocatorLookAtUpdate(CutLocLocator_s *locator,
@@ -433,19 +458,29 @@ static void CutSceneLocatorLookAtUpdate(CutLocLocator_s *locator,
   if ((magic & 0xffffff00) != 0x414e4900) {
     return;
   }
-  char *state = (char *)instance->index;
+  CutLookAtState_s *state = (CutLookAtState_s *)instance->index;
   instGetLookAtLocatorInfo(owner, state);
-  if (*(u16 *)(state + 8) == 0 || *(void **)state == NULL) {
+  if (state->character == 0 || state->hierarchy == NULL) {
     return;
   }
-  f32 *values = NuGCutLocatorCalcMtx(locator, frame, &locator_matrix, NULL);
+  CutLookAtHierarchy_s *hierarchy = state->hierarchy;
+  f32 *values = NuGCutLocatorCalcMtx(locator, frame, joints, NULL);
   if ((locator->flags & 0x4) != 0) {
-    NuMtxPreTranslate(&locator_matrix, &locator->pivot);
+    NuMtxPreTranslate(joints, &locator->pivot);
   }
   if (parent != NULL) {
-    NuMtxMul(&locator_matrix, &locator_matrix, parent);
+    NuMtxMul(joints, joints, parent);
   }
-  NuMtxMul(&joints[0], &locator_matrix, (numtx_s *)values);
+  i32 selected = (i32)((f64)values[4] + 0.5);
+  if (state->texture == 0) {
+    return;
+  }
+  CutLookAtMaterial_s *material = hierarchy->materials[state->material - 1];
+  if (selected < hierarchy->textures[state->texture - 1].frame_count) {
+    material->texture_id =
+        hierarchy->textures[state->texture - 1].frames[selected];
+    NuMtlUpdate(material);
+  }
 }
 
 typedef void (*CutLocFunction_t)(void *owner, CutLocSys_s *system,
@@ -468,7 +503,7 @@ extern void (*g_unk00ad75bc)(CutLocSys_s *system, CutLocState_s *instance,
 // GLOBAL: LEGOBATMAN 0x00ad75c4
 extern CutLocFunctionEntry_s *CutSceneLocatorFunctions;
 
-// STUB: LEGOBATMAN 0x006d0ba0
+// FUNCTION: LEGOBATMAN 0x006d0ba0
 void FUN_006d0ba0(void *inst, void *sys, void *state, void *loc, f32 frame,
                   void *matrix, i32 paused) {
   CutLocLocator_s *locator = (CutLocLocator_s *)loc;
@@ -491,7 +526,7 @@ void FUN_006d0ba0(void *inst, void *sys, void *state, void *loc, f32 frame,
     }
   } else if (type->flags & 0x10) {
     if (paused == 0) {
-      CutSceneLocatorVfxUpdate(locator, system, instance, frame,
+      CutSceneLocatorVfxUpdate(system, locator, instance, frame,
                                (numtx_s *)matrix);
     }
   } else if (type->flags & 0x4) {
