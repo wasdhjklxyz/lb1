@@ -565,6 +565,66 @@ struct Object00412f80 {
   u16 flags; // 0x25e
 };
 
+// from saga-pc legogame/hub.cpp (Indy_PrepareWhipSwing)
+// FUNCTION: LEGOBATMAN 0x00412be0
+i32 FUN_00412be0(Packet00411d90 *packet, Object00412f80 *object) {
+  char *owner = (char *)object->owner;
+  if (UAT(owner, 0x15d4, f32) <= 0.0f) {
+    PathNode00411d90 *destination =
+        &packet->path
+             ->nodes[packet->connection->node_indices[packet->direction == 0]];
+    if (UAT(owner, 0x9db, u8) == 0xf) {
+      packet->movement_destination = destination->position;
+      packet->movement_stopping_distance = 0.0f;
+      UnkAISet((UnkAIResetView *)owner, (u32)destination, 0, 2);
+      object->flags |= 0x2000;
+      return 1;
+    }
+    if (FUN_0044c150((GameObject_s *)owner, (TeleportNodeView *)destination, 0,
+                     0) != 0)
+      return 1;
+    packet->movement_destination =
+        packet->path->nodes[packet->connection->node_indices[packet->direction]]
+            .position;
+    packet->movement_stopping_distance = 0.0f;
+    UAT(UAT(owner, 0x112c, char *), 4, u32) |= g_unk0095f730;
+    UAT(UAT(owner, 0x112c, char *), 8, u32) |= g_unk0095f730;
+    GameObjectSetCanUse((GameObject_s *)owner, 0, 3, 1, 0.0f);
+    object->flags |= 0x2000;
+    return 1;
+  } else {
+    packet->movement_destination = UAT(object, 0x5c, nuvec_s);
+    packet->movement_stopping_distance = 0.0f;
+    object->flags |= 0x2000;
+    return 1;
+  }
+}
+
+// from saga-pc legogame/hub.cpp (Indy_PrepareBigJump)
+// FUNCTION: LEGOBATMAN 0x00412e60
+i32 FUN_00412e60(Packet00411d90 *packet, Object00412f80 *object) {
+  char *owner = (char *)object->owner;
+  PathNode00411d90 *destination =
+      &packet->path
+           ->nodes[packet->connection->node_indices[packet->direction == 0]];
+  if ((packet->connection->traversal_flags[packet->direction] & 0x800) != 0) {
+    packet->movement_destination =
+        packet->path->nodes[packet->connection->node_indices[packet->direction]]
+            .position;
+    packet->flags |= 0x800000;
+    packet->movement_stopping_distance = 0.0f;
+    object->flags |= 0x2000;
+    return 1;
+  }
+  if (FUN_0044c150((GameObject_s *)owner, (TeleportNodeView *)destination, 0,
+                   0) != 0)
+    return 1;
+  StartBigJump((GameObject_s *)owner, &destination->position, 0, 0.5f, 1.0f, 0,
+               0);
+  UnkAISet((UnkAIResetView *)owner, (u32)destination, 0, 3);
+  return 0;
+}
+
 // from saga-pc legogame/starwars_gameai.cpp (StarWars_MidSpecialMove_BigJump)
 // FUNCTION: LEGOBATMAN 0x00412f80
 i32 FUN_00412f80(void *system, void *packet, Object00412f80 *object) {
@@ -594,6 +654,32 @@ i32 FUN_00412fe0(Packet00411d90 *packet, Object00412f80 *object) {
     return 1;
   }
   return 0;
+}
+
+// from saga-pc legogame/batman_gameai.cpp (Batman_MidSpecialMove_Glide)
+// FUNCTION: LEGOBATMAN 0x00413080
+i32 FUN_00413080(void *system, void *packet, Object00412f80 *object) {
+  char *owner = (char *)object->owner;
+  UAT(owner, 0x394, nuvec_s) = UAT(UAT(owner, 0x418, char *), 4, nuvec_s);
+  UAT(owner, 0x3a0, f32) = 0.0f;
+  object->flags |= 0x4000;
+  UAT(owner, 0x1414, u32) |= 0x20000;
+  if (UAT(owner, 0x15cb, u8) == 0) {
+    if (UAT(owner, 0x9db, u8) == 0) {
+      UAT(owner, 0x15cb, u8) = 1;
+    } else {
+      UAT(UAT(owner, 0x112c, char *), 8, u32) |= g_unk0095f728;
+      return 1;
+    }
+  }
+  if (UAT(owner, 0x9db, u8) == 0x44 ||
+      (UAT(owner, 0x9db, u8) != 0 &&
+       (UAT(owner, 0x24d, u8) != 0 ||
+        UAT(owner, 0x60, f32) < UAT(UAT(owner, 0x418, char *), 0x18, f32)))) {
+    UnkAIReset((UnkAIResetView *)owner);
+    return 0;
+  }
+  return 1;
 }
 
 static __inline i32 Stop413470(Packet00411d90 *packet, void *p2) {
@@ -789,6 +875,73 @@ i32 FUN_004145c0(Packet00411d90 *packet, Object00412f80 *object) {
       UnkAISet((UnkAIResetView *)participant, (u32)destination, 0, 3);
     }
     return 1;
+  }
+  return 0;
+}
+
+struct Unk006be0e0Proc;
+i32 AIScriptSetBaseScriptStateByName(Unk006be0e0Proc *processor, char *name);
+// GLOBAL: LEGOBATMAN 0x009c600c
+extern f32 drop_back_in_timer;
+typedef i32 (*PrepareSpecialMoveFn00414670)(Packet00411d90 *, Object00412f80 *,
+                                            i32);
+struct PrepareSpecialMove00414670 {
+  u32 capabilities;
+  PrepareSpecialMoveFn00414670 prepare;
+};
+// GLOBAL: LEGOBATMAN 0x009359c0
+extern PrepareSpecialMove00414670 g_unk009359c0[];
+
+// from saga-pc legogame/starwars_gameai.cpp
+// (StarWars_PreparingForSpecialMove)
+// FUNCTION: LEGOBATMAN 0x00414670
+i32 Batman_PreparingForSpecialMove(Packet00411d90 *packet,
+                                   Object00412f80 *object, i32 checks) {
+  char *owner = (char *)object->owner;
+  u32 capabilities;
+  PrepareSpecialMove00414670 *entry;
+
+  if (packet->connection->traversal_flags[packet->direction] != 0 &&
+      (packet->connection->traversal_flags[packet->direction] & 0x40000000) ==
+          0) {
+    capabilities = packet->connection->traversal_flags[packet->direction] &
+                   packet->capabilities;
+    if ((packet->connection->traversal_flags[packet->direction] & 0x8000) !=
+            0 &&
+        (UAT(UAT(UAT(owner, 0x54, char *), 0x24, char *), 0x13c, u8) & 0x40) ==
+            0 &&
+        UAT(owner, 0x13bc, void *) == 0 && UAT(owner, 0x9db, u8) != 0x3c &&
+        (capabilities & 0xffff7fff) == 0) {
+      AIScriptSetBaseScriptStateByName(UAT(object, 4, Unk006be0e0Proc *),
+                                       "TakeOverJump");
+      return 1;
+    }
+    if (capabilities != 0 &&
+        (packet->connection->traversal_flags[packet->direction] & 0x98000000) ==
+            0) {
+      for (entry = g_unk009359c0; entry->prepare != 0; ++entry) {
+        if ((entry->capabilities & capabilities) != 0) {
+          if (entry->prepare(packet, object, checks) != 0)
+            return 1;
+          break;
+        }
+      }
+    } else {
+      packet->movement_destination = UAT(object, 0x5c, nuvec_s);
+      packet->movement_stopping_distance = 0.0f;
+      object->flags |= 0x2000;
+      return 1;
+    }
+  }
+  if ((packet->flags & 0x20000000) != 0 && (UAT(owner, 0x9ed, u8) & 2) == 0 &&
+      drop_back_in_timer > 0.0f &&
+      (packet->connection->traversal_flags[packet->direction] & 0xd8000000) ==
+          0) {
+    FUN_0044c150(
+        (GameObject_s *)owner,
+        (TeleportNodeView *)&packet->path
+            ->nodes[packet->connection->node_indices[packet->direction == 0]],
+        0, 0);
   }
   return 0;
 }
@@ -1050,7 +1203,6 @@ void AISysRegisterPathCnxType(char *name, char *short_name, u32 connection_flag,
 void SetUnk00ad6954(i32 v);
 void SetUnk00ad6958(i32 v);
 void Batman_PathCnxCallback(void);
-void Batman_PreparingForSpecialMove(void);
 void Batman_MidSpecialMove(void);
 
 // FUNCTION: LEGOBATMAN 0x004154e0

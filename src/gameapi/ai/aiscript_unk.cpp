@@ -1031,6 +1031,44 @@ extern AIPACKET_s *AiEvalExpressionPacket;
 i32 AiEvalExpressionNameLoopup(char *expr, f32 *float_out, i32 *int_out);
 f32 NuRDPFVar(char *input, nurdpgetvarfn *get_var_fn);
 
+// FUNCTION: LEGOBATMAN 0x006a3400
+i32 AiEvalExpressionNameLoopup(char *expr, f32 *float_out, i32 *int_out) {
+  f32 value;
+  i32 got_value;
+
+  got_value = 0;
+  value = 0.0f;
+  if (NuStrICmp(expr, "Rand") == 0) {
+    got_value = 1;
+    value = NuRandFloat();
+  } else if (NuStrICmp(expr, "false") == 0) {
+    got_value = 1;
+    value = 0.0f;
+  } else if (NuStrICmp(expr, "true") == 0) {
+    got_value = 1;
+    value = 1.0f;
+  } else if (NuStrICmp(expr, "max") == 0) {
+    got_value = 1;
+    value = FLT_MAX;
+  }
+  if (got_value == 0) {
+    if (g_unk00ad6928 != 0) {
+      got_value = ((AiGameParamToFloatFn *)g_unk00ad6928)(
+          AiEvalExpressionPacket, AiEvalExpressionProcessor, expr, &value);
+    }
+    if (got_value == 0) {
+      value = AIParamToFloat(AiEvalExpressionProcessor, expr);
+    }
+  }
+  if (float_out != NULL) {
+    *float_out = value;
+  }
+  if (int_out != NULL) {
+    *int_out = (i32)value;
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x006a34d0
 f32 AIParamToFloatEx(AIPACKET_s *packet, AISCRIPTPROCESS *processor,
                      char *param) {
@@ -1858,6 +1896,23 @@ f32 Condition_OpponentOnSamePath(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 0.0f;
 }
 
+void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
+
+// FUNCTION: LEGOBATMAN 0x006a3ed0
+f32 Condition_YawToOpponent(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                            AIPACKET_s *packet, char *str, void *argument) {
+  if (packet != NULL && packet->pe4 != NULL) {
+    nuvec_s difference;
+    difference.x = packet->pe4->pos5c.x - packet->pd0->pos5c.x;
+    difference.z = packet->pe4->pos5c.z - packet->pd0->pos5c.z;
+    // difference.y is left unwritten before this in-place rotation.
+    NuVecRotateY(&difference, &difference,
+                 -*(u16 *)((char *)packet->pd0 + 0x246));
+    return (f64)NuAtan2D(difference.x, difference.z) * (360.0 / 65536.0);
+  }
+  return -180.0f;
+}
+
 // FUNCTION: LEGOBATMAN 0x006a3f60
 f32 Condition_OpponentBelow(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                             AIPACKET_s *packet, char *str, void *argument) {
@@ -1899,6 +1954,40 @@ f32 Condition_OriginRangeXZ(AISYS_s *sys, AISCRIPTPROCESS_s *process,
     }
   }
   return 0.0f;
+}
+
+// FUNCTION: LEGOBATMAN 0x006a4060
+f32 Condition_OpponentToOrigin(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                               AIPACKET_s *packet, char *str, void *argument) {
+  if (packet != NULL && packet->pe4 != NULL) {
+    if (GetAICreatureOriginFn != NULL) {
+      nuvec_s *origin = GetAICreatureOriginFn(sys, packet);
+      if (origin != NULL)
+        return NuVecDist(&packet->pe4->pos5c, origin, NULL);
+    }
+    if (sys != NULL && packet->origin_index != 0xff) {
+      AICREATURE_s *creature = &sys->creatures[packet->origin_index];
+      return NuVecDist(&packet->pe4->pos5c, &creature->pos, NULL);
+    }
+  }
+  return FLT_MAX;
+}
+
+// FUNCTION: LEGOBATMAN 0x006a40f0
+f32 Condition_PlayerToOrigin(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                             AIPACKET_s *packet, char *str, void *argument) {
+  if (packet != NULL && sys != NULL && ((Unk6a42c0Sys *)sys)->p1698 != NULL) {
+    nuvec_s *origin;
+    if (GetAICreatureOriginFn != NULL &&
+        (origin = GetAICreatureOriginFn(sys, packet)) != NULL)
+      return NuVecDist(&((Unk6a42c0Sys *)sys)->p1698->pos, origin, NULL);
+    if (packet->origin_index != 0xff) {
+      AICREATURE_s *creature = &sys->creatures[packet->origin_index];
+      return NuVecDist(&((Unk6a42c0Sys *)sys)->p1698->pos, &creature->pos,
+                       NULL);
+    }
+  }
+  return FLT_MAX;
 }
 
 // FUNCTION: LEGOBATMAN 0x006a4180

@@ -732,6 +732,46 @@ extern i32 g_unk009a1a7c;
 extern "C" void PCDeviceSetRenderState(i32 state, u32 value);
 
 // from saga-pc nu2api/nu3d_pc_includes.cpp
+// FUNCTION: LEGOBATMAN 0x006fdf30
+static void Unk_006fdf30(i32 mode) {
+  switch (mode) {
+  case 0:
+    PCDeviceSetRenderState(0x16, 1);
+    PCDeviceSetRenderState(0xf, 0);
+    PCDeviceSetRenderState(0x1b, 0);
+    PCDeviceSetRenderState(7, 0);
+    PCDeviceSetRenderState(0x34, 0);
+    break;
+  case 2:
+    PCDeviceSetRenderState(0x16, 1);
+    PCDeviceSetRenderState(0xf, 0);
+    PCDeviceSetRenderState(0x1b, 0);
+    PCDeviceSetRenderState(7, 1);
+    PCDeviceSetRenderState(0xe, 0);
+    PCDeviceSetRenderState(0x17, 4);
+    break;
+  case 1:
+    PCDeviceSetRenderState(0x16, 1);
+    PCDeviceSetRenderState(0xf, 0);
+    PCDeviceSetRenderState(0x1b, 0);
+    PCDeviceSetRenderState(7, 1);
+    PCDeviceSetRenderState(0xe, 1);
+    PCDeviceSetRenderState(0x17, 8);
+    break;
+  case 4:
+    PCDeviceSetRenderState(0x16, 1);
+    PCDeviceSetRenderState(0xf, 1);
+    PCDeviceSetRenderState(0x1b, 1);
+    PCDeviceSetRenderState(7, 1);
+    PCDeviceSetRenderState(0x17, 4);
+    break;
+  }
+}
+
+// Keeps Unk_006fdf30 alive and static until its real caller is matched.
+void Unk_InlineUser_006fdf30(i32 mode) { Unk_006fdf30(mode); }
+
+// from saga-pc nu2api/nu3d_pc_includes.cpp
 // FUNCTION: LEGOBATMAN 0x006fe2d0
 static void Unk_006fe2d0(i32 mode) {
   g_unk009a1a7c = mode;
@@ -2230,6 +2270,34 @@ static __forceinline void PostBlurTapSet(UnkPostBlurVec4 *v, f32 x, f32 y,
 extern f32 g_unk009a7654; // saga: PostBlurHighInputBias
 // GLOBAL: LEGOBATMAN 0x009a7650
 extern f32 g_unk009a7650; // saga: PostBlurHighOutputBias
+// GLOBAL: LEGOBATMAN 0x029f3e40
+extern Unk006fe540Shaders *g_unk029f3e40; // saga: PostCombineProgram
+
+// from saga-pc nu2api/nu3d_includes.cpp (PostFilterCombineTextures)
+// FUNCTION: LEGOBATMAN 0x00700200
+void FUN_00700200(UnkGraphicsRenderTexture *tex0,
+                  UnkGraphicsRenderTexture *tex1, void *framebuffer) {
+  FUN_006e5fc0(framebuffer);
+  Nu3dSetShaders(g_unk029f3e40);
+  if (tex0 != 0) {
+    u32 *t = PCGraphicsEffectTextureSampler(tex0);
+    if (g_unk00b09808[0] != t[0] || g_unk00b09808[1] != t[1]) {
+      PCGraphicsSetSamplerTuple(0, PCGraphicsEffectTextureSampler(tex0));
+    }
+  }
+  PCGraphicsBindEffectTexture(tex0, 0);
+  if (tex1 != 0) {
+    u32 *t = PCGraphicsEffectTextureSampler(tex1);
+    if (g_unk00b09810[0] != t[0] || g_unk00b09810[1] != t[1]) {
+      PCGraphicsSetSamplerTuple(1, PCGraphicsEffectTextureSampler(tex1));
+    }
+  }
+  PCGraphicsBindEffectTexture(tex1, 1);
+  FUN_006e84a0();
+  PCGraphicsBindEffectTexture(0, 0);
+  PCGraphicsBindEffectTexture(0, 1);
+}
+
 // GLOBAL: LEGOBATMAN 0x029f3e4c
 extern Unk006fe540Shaders *g_unk029f3e4c; // saga: PostBlur7x7Program
 
