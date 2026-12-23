@@ -7838,11 +7838,12 @@ void *Condition_BeenHitInit(AISYS_s *sys, char *name, AISCRIPT_s *script) {
   return name != NULL ? GetNamedGameObject(sys, name) : NULL;
 }
 
-// STUB: LEGOBATMAN 0x0044fd60
-// original loads `packet` into eax before the fldz (a dead load VC8 only
-// keeps for some construct not found yet)
+// Counts nothing, as saga-pc's: both arms return 0.
+// FUNCTION: LEGOBATMAN 0x0044fd60
 f32 Condition_NumForceObjects(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                               AIPACKET_s *packet, char *str, void *data) {
+  if (OWNER(packet) == NULL)
+    return 0.0f;
   return 0.0f;
 }
 
@@ -8197,25 +8198,22 @@ void *Condition_TakenOverInit(AISYS_s *sys, char *name, AISCRIPT_s *script) {
 }
 
 // STUB: LEGOBATMAN 0x00451150
-// original loads the named object into eax before testing it (ours folds it
-// into cmp [eax], 0) and gives the second string-branch return its own tail
-// (4 tries: if-chains, ||, goto)
 f32 Condition_EitherPlayerTakenOver(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                                     AIPACKET_s *packet, char *str, void *data) {
   if (str != NULL) {
-    if (GetNamedGameObject(sys, str) == NULL)
+    GameObject_s *obj = GetNamedGameObject(sys, str);
+    if (obj == NULL || *(void **)obj == NULL)
       return 0.0f;
-    if (player != NULL && player->p1158 != NULL &&
-        NuStrICmp(player->p54->file, str) == 0 && player->b9db != 0x3b)
+    if ((player != NULL && player->p1158 != NULL &&
+         NuStrICmp(player->p54->file, str) == 0 && player->b9db != 0x3b) ||
+        (player2 != NULL && player2->p1158 != NULL &&
+         NuStrICmp(player2->p54->file, str) == 0 && player2->b9db != 0x3b))
       return 1.0f;
-    if (player2 != NULL && player2->p1158 != NULL &&
-        NuStrICmp(player2->p54->file, str) == 0 && player2->b9db != 0x3b)
-      return 1.0f;
-  } else {
-    if (player != NULL && player->p1158 != NULL && player->b9db != 0x3b)
-      return 1.0f;
-    if (player2 != NULL && player2->p1158 != NULL && player2->b9db != 0x3b)
-      return 1.0f;
+  } else if ((player != NULL && player->p1158 != NULL &&
+              player->b9db != 0x3b) ||
+             (player2 != NULL && player2->p1158 != NULL &&
+              player2->b9db != 0x3b)) {
+    return 1.0f;
   }
   return 0.0f;
 }
