@@ -1120,6 +1120,75 @@ void FUN_004b3d60(MENU *menu) {
   }
 }
 
+struct Unk004b3e80Player {
+  char pad0[0x112c];
+  Unk004b3560Pad *pad; // 0x112c
+  char pad1130[0x1410 - 0x1130];
+  u32 flags_1410; // 0x1410
+};
+// GLOBAL: LEGOBATMAN 0x00ab3960
+extern Unk004b3e80Player *Player[8];
+void FUN_0042e280(i32 player, i32 resume, i32 quiet, i32 unused);
+struct WORLDINFO_s;
+struct LEVELDATA_s;
+LEVELDATA_s *CanSaveAndExit(WORLDINFO_s *world);
+i32 GameAudio_GetSfxId(i32 sfx);
+
+// from saga-pc legogame/menu.cpp (MenuUpdatePauseMain)
+// FUNCTION: LEGOBATMAN 0x004b3e80
+void FUN_004b3e80(MENU *menu) {
+  if (!menu->confirm_pressed) {
+    return;
+  }
+  i32 both = Players_BothActive();
+  if (g_unk009cae30) {
+    both = 0;
+  }
+  g_unk0099e380 = GameAudio_GetSfxId(0x43);
+  i32 item = menu->selected_item;
+  if (item == 0) {
+    ResumeGame(1);
+    return;
+  }
+  i32 next = 2;
+  if (item == 1) {
+    NewMenu(4, -1, -1);
+    return;
+  }
+  if (!g_unk00ab0950) {
+    next = 3;
+    if (item == 2) {
+      if (SuperStory || ChallengeMode || Mission_Active(0)) {
+        GameAudio_PlaySfx(0x45, 0, 0, 0);
+      } else {
+        NewMenu(5, -1, -1);
+      }
+      return;
+    }
+  }
+  if (both) {
+    i32 drop_item = next++;
+    if (item == drop_item) {
+      i32 player = -1;
+      for (i32 i = 0; i < 8; ++i) {
+        if (Player[i] && Player[i]->pad == &g_unk00a96388[pause_i_pad]) {
+          player = i;
+        }
+        if (Player[i]) {
+          Player[i]->flags_1410 &= ~0x2000000u;
+        }
+      }
+      if (player != -1) {
+        FUN_0042e280(player, 1, 0, 0);
+      }
+      return;
+    }
+  }
+  if (item == next) {
+    NewMenu(6, CanSaveAndExit((WORLDINFO_s *)g_unk00960894) != 0 ? 2 : 1, -1);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x004b40f0
 void FUN_004b40f0(MENU *menu) {
   i32 both = Players_BothActive();
