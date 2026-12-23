@@ -2026,6 +2026,39 @@ std::_Copy_backward_opt<Unk006f3620Pair *, Unk006f3620Pair *,
     std::forward_iterator_tag, std::_Nonscalar_ptr_iterator_tag,
     std::_Range_checked_iterator_tag);
 
+// GLOBAL: LEGOBATMAN 0x00b102d4
+extern i32 g_unkb102d4;
+// GLOBAL: LEGOBATMAN 0x00b102d8
+extern u16 PCRndrAmbientId;
+// GLOBAL: LEGOBATMAN 0x00b102ec
+extern i32 PCRndrAmbientFlag;
+// GLOBAL: LEGOBATMAN 0x00b102f0
+extern f32 PCRndrAmbientR;
+// GLOBAL: LEGOBATMAN 0x00b102f4
+extern f32 PCRndrAmbientG;
+// GLOBAL: LEGOBATMAN 0x00b102f8
+extern f32 PCRndrAmbientB;
+// GLOBAL: LEGOBATMAN 0x029f1b40
+extern NUVEC g_unk029f1b40;
+
+static inline void SetAmbientIntensity_006f3650(const NUVEC *colour) {
+  PCRndrAmbientR = colour->x;
+  PCRndrAmbientG = colour->y;
+  PCRndrAmbientB = colour->z;
+  ++g_unkb102d4;
+  ++PCRndrAmbientId;
+  PCRndrAmbientFlag = 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x006f3650
+static void PcSetAmbientLight(const NUVEC *colour) {
+  g_unk029f1b40 = *colour;
+  SetAmbientIntensity_006f3650(colour);
+}
+
+// Keeps PcSetAmbientLight alive and static until its caller is in this file.
+void Unk_InlineUser_006f3650(const NUVEC *colour) { PcSetAmbientLight(colour); }
+
 // FUNCTION: LEGOBATMAN 0x006f3720
 void FUN_006f3720(void) {
   memset(g_unk00b10ad8, 0, 0x700);
@@ -2149,6 +2182,16 @@ Unk006f3890Tex *NuTextureGetDimensions(i32 tex_id);
 static inline i32 Contains006f3890(Unk006f3890Tex *record) {
   i32 index = record - g_Unk029dd080;
   return index >= 0 && index < 16;
+}
+
+struct Unk6e5060Out;
+void FUN_006e5060(Unk6e5060Out *out, i32 tex_id);
+
+// FUNCTION: LEGOBATMAN 0x006f3830
+nueffecttex_s *FUN_006f3830(i32 tex_id) {
+  nueffecttex_s *tex = NuEffectTexAlloc();
+  FUN_006e5060((Unk6e5060Out *)tex, tex_id);
+  return tex;
 }
 
 // FUNCTION: LEGOBATMAN 0x006f3890
@@ -2395,11 +2438,6 @@ extern i32 PCFogEnabled;
 
 extern f32 g_rndr_global_specular;
 extern NUVEC g_rndr_ambient;
-extern u16 PCRndrAmbientId;
-extern i32 PCRndrAmbientFlag;
-extern f32 PCRndrAmbientR;
-extern f32 PCRndrAmbientG;
-extern f32 PCRndrAmbientB;
 
 struct VtxElem {
   unsigned short stream;
@@ -3630,8 +3668,6 @@ extern PrimMtl *g_unk029de420;
 extern u8 g_unk029dcc13;
 // GLOBAL: LEGOBATMAN 0x029f44d0
 extern PartList_s g_unk029f44d0;
-// GLOBAL: LEGOBATMAN 0x00b102d4
-extern i32 g_unkb102d4;
 // GLOBAL: LEGOBATMAN 0x00b102d2
 extern u16 g_unkb102d2;
 // GLOBAL: LEGOBATMAN 0x00b104a4
@@ -4545,6 +4581,26 @@ void FUN_006f6d20(void) {
         }
       }
     }
+  }
+}
+
+void NuTexDestroyId(i32 texture_id);
+// The pool's bookkeeping, right after its 16 records.
+struct Unk006f6dc0Pool {
+  u8 occupied[4];
+  i32 cursor;
+};
+// GLOBAL: LEGOBATMAN 0x029dd980
+extern Unk006f6dc0Pool g_unk029dd980;
+
+// FUNCTION: LEGOBATMAN 0x006f6dc0
+void FUN_006f6dc0(void *, i32 texture_id) {
+  Unk006f3890Tex *texture = NuTextureGetDimensions(texture_id);
+  if (texture != NULL) {
+    NuTexDestroyId(texture_id);
+    i32 index = texture - g_Unk029dd080;
+    g_unk029dd980.occupied[index >> 3] &= ~(1 << (index & 7));
+    g_unk029dd980.cursor = index;
   }
 }
 
