@@ -3996,10 +3996,12 @@ void Unk522d00View::FUN_00522be0(KNOWNJOYPADMAPPINGS *records, i32 count,
       fwrite(records, count * sizeof(*records), 1, file);
       fclose(file);
     }
-    for (i = 0; i < count; ++i) {
-      if (records[i].name[0] && g_unk009cff50) {
-        ((InputRemapClass *)this)
-            ->DebugSaveMappingAsText(directory, &records[i]);
+    if (count > 0) {
+      for (i = 0; i < count; ++i) {
+        if (records[i].name[0] && g_unk009cff50) {
+          ((InputRemapClass *)this)
+              ->DebugSaveMappingAsText(directory, &records[i]);
+        }
       }
     }
   }
@@ -6195,8 +6197,10 @@ struct PcCfgView {
   void FUN_00524d80(void *a, int b, u8 c);
 };
 
-// STUB: LEGOBATMAN 0x00524d00
+// FUNCTION: LEGOBATMAN 0x00524d00
 PcCfgView::PcCfgView() {
+  f0 = -1;
+  f43c = 1;
   f408 = 0;
   f475 = 0;
   f477 = 0;
@@ -6204,8 +6208,6 @@ PcCfgView::PcCfgView() {
   f488 = 0;
   f48c = 0;
   f490 = 0;
-  f0 = -1;
-  f43c = 1;
   f456 = 1;
   f458 = 1;
   f459 = 1;
