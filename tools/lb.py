@@ -567,6 +567,49 @@ def permuted(addr):
               "original does there and write that.\n" + "\n".join(patch.read_text(errors="replace").splitlines()[2:])[:2500])
 
 
+def paired_globals(addr, facts=None):
+    """Globals the original loads again where ours keeps a register, beside one it writes or indexes:
+    likely members of one struct. One line each, from fingerprint.py's `facts`; "" when there is none."""
+    import diffclass
+    import match
+    facts = tool("fingerprint", f"{addr:#x}", keep=40000) if facts is None else facts
+    loaded = re.findall(r"only original reads global (\S+) dword x", facts)
+    if not loaded:
+        return ""
+    original = diffclass.Original()
+    named = {n: a for a, n in original.names.items()}
+    code = [x[3] for x in original.target(addr, original.size(addr))[1]]
+    wrote = r"(?:mov|fstp?|fistp|or|and|xor|add|sub|inc|dec) \w+ ptr \[(?:[^\]]*\+ )?0x([0-9a-f]+)\]"
+    used = {int(m[1], 16) for c in code for m in [re.match(wrote, c), re.search(r"\[[^\]]*e[a-z]{2}(?:\*\d)? \+ 0x([0-9a-f]+)\]", c)] if m}
+    out = []
+    for name in loaded:
+        g = named.get(name) or ((m := re.fullmatch(r"(?:g_(?:unk)?|0x)([0-9a-fA-F]{6,8})", name)) and int(m[1], 16))
+        if not g or not (beside := sorted(h for h in used if 0 < abs(h - g) <= 0x40)):
+            continue
+        reached = through_struct(min(g, *beside) - 0x40, max(g, *beside))
+        out.append(f"{name} ({g:#x}) is loaded again, and {', '.join(f'{h:#x}' for h in beside[:4])} beside it written or indexed"
+                   + (f"; a struct over them is used by {', '.join(reached[:4])}" if reached else ""))
+    return out and "\n".join([*out, "one struct for both? brain/vc8/near-miss.md, \"a global pointer loaded again\""]) or ""
+
+
+def through_struct(lo, hi):
+    """Matched functions that reach a global between lo and hi through a struct cast of its address."""
+    out = []
+    for path in sorted((ROOT / "src").rglob("*.c*")):
+        text = path.read_text(errors="replace")
+        casts = [m for m in re.finditer(r"\*\)\s*&\s*g_(?:unk)?([0-9a-fA-F]{6,8})\b", text) if lo <= int(m[1], 16) <= hi]
+        if not casts:
+            continue
+        words = {re.escape(m[0]) for m in casts}
+        words |= {rf"\b{d}\b" for d in re.findall(r"#define (\w+) [^\n]*(?:" + "|".join(words) + ")", text)}
+        parts = re.split(r"^// (FUNCTION|STUB|SYNTHETIC): LEGOBATMAN (0x[0-9a-fA-F]+).*$", text, flags=re.M)
+        for kind, a, body in zip(parts[1::3], parts[2::3], parts[3::3]):
+            body = re.split(r"(?m)^}", body)[0]
+            if kind == "FUNCTION" and re.search("|".join(words), body):
+                out.append(f"{a} ({path.relative_to(ROOT)})")
+    return out
+
+
 def puzzle(addr):
     """A stub that is almost there: our body, its spots, and matched functions that have the original's code there."""
     r = tsv_row(addr)
@@ -581,6 +624,8 @@ def puzzle(addr):
     targets(addr)
     if odd := disagreeing(addr, r.get("file", "")):
         print("\n## declarations that disagree\n" + odd)
+    if pair := paired_globals(addr):
+        print("\n## globals that may be one struct\n" + pair)
     permuted(addr)
     print("\n## matched functions with the original's instructions at those spots\n" + tool("like", f"{addr:#x}", keep=5000))
     rounds = Rounds(addr)

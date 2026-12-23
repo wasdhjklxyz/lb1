@@ -23,6 +23,10 @@ the diff shows. Right: what the source was. All seen on the address given.
   (0x0047d990).
 - [confirmed] **Neighbouring globals reloaded in the wrong order**: one array, `p[0..2]`
   (0x0050d450).
+- [confirmed] **A global pointer loaded again after a store to the global beside it**: both are
+  members of one struct; reach both through it, in the inlined helpers too. Then write one
+  `if (...) continue;` per test instead of a `||` chain (`CustomiserSlots`: 0x00612dd0,
+  0x00612340, 0x00610df0, 0x00612960).
 - [confirmed] **A `double` constant that is no rounded literal** is a folded expression:
   `0.8499999940395355` is `1.0 - 0.15f` (0x0051b540).
 - [confirmed] **Zero kept in a register and cleared again after an inner loop**: no accumulator
