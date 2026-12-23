@@ -156,6 +156,32 @@ void GizActions_FreeplayLevel(GIZFLOW_s *unused0, FLOWBOX_s *unused1,
   }
 }
 
+struct DOOR_s;
+DOOR_s *Door_FindByName(WORLDINFO_s *world, char *name);
+void FUN_006158f0(WORLDINFO_s *world, DOOR_s *door, GameObject_s *object,
+                  i32 mode);
+
+// FUNCTION: LEGOBATMAN 0x004836a0
+void GizActions_GoThroughDoor(GIZFLOW_s *unused0, FLOWBOX_s *unused1,
+                              char **params, int param_count) {
+  i32 param_index;
+  char *door_name = NULL;
+
+  for (param_index = 0; param_index < param_count; ++param_index) {
+    char *value = NuStrIStr(params[param_index], "Name");
+    if (value != NULL) {
+      door_name = value + NuStrLen("Name=");
+    }
+  }
+
+  if (door_name != NULL) {
+    DOOR_s *door = Door_FindByName(WORLD, door_name);
+    if (door != NULL) {
+      FUN_006158f0(WORLD, door, NULL, 1);
+    }
+  }
+}
+
 // from saga legoapi/gizmo/gizmos/gizactions.cpp
 // FUNCTION: LEGOBATMAN 0x00483750
 void GizActions_PlayObstacle(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
@@ -1789,7 +1815,9 @@ struct GizForceBolt {
   nuvec_s position; // 0x88
   u8 pad94[0xac - 0x94];
   nuvec_s direction; // 0xac
-  u8 padb8[0x103 - 0xb8];
+  u8 padb8[0x100 - 0xb8];
+  u16 hit_platform; // 0x100
+  u8 pad102;
   u8 type_id; // 0x103
 };
 struct GizForceHitSys {
@@ -1839,6 +1867,33 @@ i32 NuAtan2D(f32 dx, f32 dy);
 void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 f32 NuVecDot(nuvec_s *a, nuvec_s *b);
 f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+
+// FUNCTION: LEGOBATMAN 0x00487e60
+static i32 GizForces_BoltHitPlatAll(WORLDINFO_s *world, GizForceHitSys *sys,
+                                    GizForceBolt *bolt, u8 *hit_flags) {
+  if (sys != NULL) {
+    i32 count = sys->count;
+    for (i32 index = 0; index < count; ++index) {
+      GIZFORCE_s *force = (GIZFORCE_s *)sys->gizmos[index]->object;
+      if (!(force->flags & 2) || !(force->flags & 1) ||
+          !(force->flags & 0x100) || (force->flags & 0x10000)) {
+        continue;
+      }
+      GAMEANIMOBJ_s *animation = force->anim_set->objects;
+      while (animation != NULL) {
+        if (((GameAnimObjectData *)animation->object_data)->platform_id ==
+            (i16)bolt->hit_platform) {
+          BoltType_FindByID(bolt->type_id, (BTWorld_s *)world);
+          GizUnk00487ca0(force, world,
+                         bolt->owner != NULL ? bolt->owner->player_index : -1);
+          return 1;
+        }
+        animation = animation->next;
+      }
+    }
+  }
+  return 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x00487f60
 GIZMO_s *GizForces_GetBestBoltTarget(GizForceSetRef *set, f32 *result_distance,
@@ -2040,6 +2095,58 @@ u32 GizForce_TotalScore(void *world) {
 }
 
 f32 GameAnimSet_GetCompletionRatio(GAMEANIMSET_s *set);
+i32 GameAnimSet_GetCentreAndRadius(GAMEANIMSET_s *set, nuvec_s *centre,
+                                   f32 *radius, f32 *radius_xz,
+                                   i32 frame_selection, i32 include_animated,
+                                   i32 include_static);
+
+// FUNCTION: LEGOBATMAN 0x004887a0
+static void GizmoForce_Activate(GIZMO_s *gizmo, i32 active) {
+  if (gizmo == NULL) {
+    return;
+  }
+  GIZFORCE_s *force = (GIZFORCE_s *)gizmo->object;
+  if (active != 0 && !(force->flags & 1)) {
+    GameAnimSet_JumpToStart(force->anim_set);
+  }
+  force->active = active != 0;
+  if (active != 0) {
+    force->f48 = 0.0f;
+    force->f50 = 0.0f;
+    force->flags &= 0xfffeffaf;
+    if (force->flags74 & 8) {
+      force->flags &= ~0x200;
+    }
+    force->flags &= 0xffff87ff;
+    GameAnimSet_EvaluateState(force->anim_set);
+    force->position = force->v10;
+    force->f68 = 1.0f;
+    GameAnimSet_GetCentreAndRadius(force->anim_set, &force->position,
+                                   &force->f68, NULL, 2, 1, 1);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00488890
+static i32 GizmoForce_ActivateRev(GIZMO_s *gizmo, i32 reverse, i32 mode) {
+  if (gizmo == NULL) {
+    return 0;
+  }
+  GIZFORCE_s *force = (GIZFORCE_s *)gizmo->object;
+  if (force == NULL) {
+    return 0;
+  }
+  if (mode & 1) {
+    return reverse != ((force->flags >> 4) & 1);
+  }
+  if (reverse != 0) {
+    FUN_00487080(force);
+    force->flags = (force->flags & ~1) | 0x10;
+  } else {
+    FUN_00487050(force);
+    force->flags = (force->flags & ~0x10) | 1;
+  }
+  return 1;
+}
 
 // FUNCTION: LEGOBATMAN 0x00488930
 void GizForces_Reset(void *world_ptr, void *sys_ptr, void *progress_ptr) {
@@ -2097,9 +2204,6 @@ void GizForces_AddLevelSfx(void *world, void *sys, i32 *sfx_ids, i32 *sfx_count,
 void GizForces_Update(void *world, void *sys, f32 dt);
 void GizForces_Draw(void *world, void *sys, f32 dt);
 i32 GizmoForce_GetOutput(GIZMO_s *gizmo, i32 output, i32 b);
-void GizmoForce_Activate(GIZMO_s *gizmo, i32 active);
-i32 GizmoForce_ActivateRev(GIZMO_s *gizmo, i32 value, i32 query);
-void GizForces_BoltHitPlat(void);
 void GizForces_StoreProgress(void *world, void *sys, void *progress);
 void GizForces_Reset(void *world, void *sys, void *progress);
 
@@ -2367,7 +2471,7 @@ ADDGIZMOTYPE *GizForce_RegisterGizmo(i32 type_id) {
   addtype.fns.get_visibility_fn = NULL;
   addtype.fns.get_pos_fn = GizmoForce_GetPos;
   addtype.fns.using_special_fn = NULL;
-  addtype.fns.bolt_hit_plat_fn = (GIZMOBOLTHITPLATFN)GizForces_BoltHitPlat;
+  addtype.fns.bolt_hit_plat_fn = (GIZMOBOLTHITPLATFN)GizForces_BoltHitPlatAll;
   addtype.fns.get_best_bolt_target_fn = (void *)GizForces_GetBestBoltTarget;
   addtype.fns.bolt_hit_fn = (void *)GizForces_BoltHit;
   addtype.fns.allocate_progress_data_fn = GizForces_AllocateProgressData;
