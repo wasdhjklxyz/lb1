@@ -247,13 +247,25 @@ def main():
         return " + ".join(dict.fromkeys(f"spot {block[n]}: #{typed[n].index(places[n][2][i])}" for n, i in enumerate(pick) if i)) or "as it is"
 
     rank = lambda r: (r.get("exact", False), goal(r), r.get("score", 0), -len(r.get("wrong", ())))
-    better = good and any(good[0][0]) and rank(good[0][2]) > rank(now) and (good[0][2]["exact"] or not lost(good[0][2]) and good[0][2].get("aside", 0) >= now.get("aside", 0))
+
+    def refused(r):
+        """Why --keep passes over a spelling that ranks above what is there, else None."""
+        if r["exact"]:
+            return None
+        if lost(r):
+            return "it calls more or less than the original"
+        fell = now.get("aside", 0) - r.get("aside", 0)
+        if fell > 0 and (fell > 1 or r.get("score", 0) - now.get("score", 0) < 5):  # a big gain outweighs a small fall
+            return f"`slots aside` falls {now.get('aside', 0):g} -> {r.get('aside', 0):g}"
+
+    above = [g for g in good if any(g[0]) and rank(g[2]) > rank(now)]
+    best = next((g for g in above if not refused(g[2])), None)
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `| head` may close early
-    if "--keep" in sys.argv and better:
-        src.write_text(good[0][1], encoding="latin-1")
-        print(f"kept {said(good[0][0])}" + ("; mark it // FUNCTION: and run lb.py end" if good[0][2]["exact"] else ". The source now reads:"))
-        if not good[0][2]["exact"]:
-            print("\n  --\n".join(dict.fromkeys(new[i] for (*_, new, _), i in zip(places, good[0][0]) if i)))
+    if "--keep" in sys.argv and best:
+        src.write_text(best[1], encoding="latin-1")
+        print(f"kept {said(best[0])}" + ("; mark it // FUNCTION: and run lb.py end" if best[2]["exact"] else ". The source now reads:"))
+        if not best[2]["exact"]:
+            print("\n  --\n".join(dict.fromkeys(new[i] for (*_, new, _), i in zip(places, best[0]) if i)))
     print(f"now {now.get('score', '?')}; {len(good)} compiled, {len(broken)} did not")
     if (spot := shown_at()) is not None:
         theirs = original.target(addr, original.size(addr))[1]
@@ -288,7 +300,9 @@ def main():
     if any(re.search(r"C3861|C2065", r["error"]) for _, r in broken) and len(places) > 1 and not all(s[3] for s in places):
         print("a helper and its use belong together: open both spots with the same word, `<<<< a`")
     if "--keep" in sys.argv:
-        print(f"src/ now has {said(good[0][0])}" if better else "src/ is unchanged: nothing scored higher")
+        print(f"src/ now has {said(best[0])}" if best else
+              f"src/ is unchanged: {said(above[0][0])} ({above[0][2]['score']}) ranks higher but {refused(above[0][2])}" if above else
+              "src/ is unchanged: nothing scored higher")
 
 
 if __name__ == "__main__":
