@@ -2911,7 +2911,7 @@ static inline f32 BioVec3LenSq(const BioVec4 &v) {
   return v.x * v.x + v.y * v.y + v.z * v.z;
 }
 
-// STUB: LEGOBATMAN 0x006b0950
+// FUNCTION: LEGOBATMAN 0x006b0950
 BioSpline *GenerateBioSpline(nugspline_s *spline, int a2, int loop,
                              int points_only, f32 pad_height, int flags) {
   if (!spline) {
@@ -2968,7 +2968,8 @@ BioSpline *GenerateBioSpline(nugspline_s *spline, int a2, int loop,
              (nuvec_s *)&bio->points[i]);
   }
   if (n) {
-    BioVec3Scale(bio->centre, 1.0f / n);
+    f32 inv = 1.0f / n;
+    BioVec3Scale(bio->centre, inv);
   }
   if (pad_height == 0.0f) {
     bio->min.y = -FLT_MAX;
@@ -2990,9 +2991,7 @@ BioSpline *GenerateBioSpline(nugspline_s *spline, int a2, int loop,
       bio->normals[i].x = -bio->dirs[i].z;
       bio->normals[i].y = 0.0f;
       bio->normals[i].z = bio->dirs[i].x;
-      BioVec4 *normal = &bio->normals[i];
-      NuVecNorm((nuvec_s *)normal, (nuvec_s *)normal);
-      normal->w = 1.0f;
+      NuVec4NormInline(&bio->normals[i].x, &bio->normals[i].x);
     }
   }
   return bio;
