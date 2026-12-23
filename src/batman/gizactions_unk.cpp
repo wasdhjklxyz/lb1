@@ -123,7 +123,34 @@ struct LEVELDATA_s483510 {
 LEVELDATA_s483510 *Level_FindByName(char *name, i32 *idx_out);
 void *NewCutScene(void *a, void *cutscene_sys, char *name, i32 b);
 void FUN_0060efc0(i32 idx);
+void FUN_0060eff0(WORLDINFO_s *world);
 extern i32 FreePlay;
+
+// FUNCTION: LEGOBATMAN 0x004833e0
+void GizActions_CompleteLevel(GIZFLOW_s *unused0, FLOWBOX_s *unused1,
+                              char **params, int count) {
+  char *cutscene = 0;
+  LEVELDATA_s483510 *level = 0;
+  if (netclient != 0)
+    return;
+  for (i32 index = 0; index < count; ++index) {
+    char *value = NuStrIStr(params[index], "cutscene=");
+    if (value != 0) {
+      cutscene = value + NuStrLen("cutscene=");
+    } else if ((value = NuStrIStr(params[index], "newlevel=")) != 0) {
+      value += NuStrLen("newlevel=");
+      level = Level_FindByName(value, 0);
+    }
+  }
+  if (FreePlay == 0 && cutscene != 0 &&
+      NewCutScene(0, WORLD->cutscene_sys, cutscene, 1) != 0)
+    return;
+  if (FreePlay == 0 && level != 0) {
+    FUN_0060efc0(level->idx);
+  } else {
+    FUN_0060eff0(WORLD);
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x00483510
 void GizActions_FreeplayLevel(GIZFLOW_s *unused0, FLOWBOX_s *unused1,
@@ -981,6 +1008,46 @@ void GizActions_ActivateBelt(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
   *(i32 *)((u8 *)WorldInfo_CurrentlyActive() + 0x5304) = active;
 }
 
+struct SOCK_s {
+  u8 pad0[0x184];
+};
+struct SOCKSYS_s {
+  SOCK_s *socks; // 0x00
+  i32 count;     // 0x04
+};
+SOCK_s *FindSock(SOCKSYS_s *sys, char *name);
+void SockOn(SOCKSYS_s *sys, i32 index);
+void SockOff(SOCKSYS_s *sys, i32 index);
+
+// FUNCTION: LEGOBATMAN 0x004847e0
+void GizActions_EnableSock(GIZFLOW_s *unused0, FLOWBOX_s *unused1,
+                           char **params, i32 count) {
+  i32 i;
+  i32 enabled = 1;
+  i32 index = -1;
+  for (i = 0; i < count; ++i) {
+    char *value = NuStrIStr(params[i], "ix=");
+    if (value != 0) {
+      index = (i32)NuAToF(value + 3);
+    } else {
+      value = NuStrIStr(params[i], "name=");
+      if (value != 0) {
+        SOCK_s *sock = FindSock(WORLD->sock_sys, value + 5);
+        if (sock != 0) {
+          index = sock - WORLD->sock_sys->socks;
+        }
+      } else if (NuStrIStr(params[i], "FALSE") != 0) {
+        enabled = 0;
+      }
+    }
+  }
+  if (enabled != 0) {
+    SockOn(WORLD->sock_sys, index);
+  } else {
+    SockOff(WORLD->sock_sys, index);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x004864a0
 // No Mac symbol; strncpy order (dst, src, size) is the one whose caller
 // matches (src before dst loads the argument registers the other way round).
@@ -1681,6 +1748,55 @@ char *GizmoForce_GetGizmoName(GIZMO_s *gizmo) {
   return gizmo != NULL ? ((GIZFORCE_s *)gizmo->object)->name : NULL;
 }
 
+// FUNCTION: LEGOBATMAN 0x004878d0
+i32 GizmoForce_GetOutput(GIZMO_s *gizmo, i32 output, i32 force_read) {
+  GIZFORCE_s *force = (GIZFORCE_s *)gizmo->object;
+  if (((!(force->flags & 2) && force->s88 == -1) || !(force->flags & 1)) &&
+      force_read == 0) {
+    return 0;
+  }
+  switch (output) {
+  case 0:
+    if (force->anim_set != NULL && force->anim_set->state == 2) {
+      return 1;
+    }
+    break;
+  case 1:
+    if (force->anim_set != NULL && force->anim_set->state != 0) {
+      return 1;
+    }
+    break;
+  case 2:
+    if (force->anim_set != NULL && force->anim_set->state == 0) {
+      return 1;
+    }
+    break;
+  case 3:
+    if (force->group != NULL && (force->group->flags24 & 2)) {
+      return 1;
+    }
+    break;
+  case 4:
+    if (force->group != NULL && (force->group->flags24 & 4)) {
+      return 1;
+    }
+    break;
+  case 5:
+    if (force->flags & 0x10000) {
+      return 1;
+    }
+    break;
+  case 6:
+    return Giz_Check_004875b0((Giz004875b0 *)force);
+  case 7:
+    if (force->flags & 0x200000) {
+      return 1;
+    }
+    break;
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x004879f0
 char *GizmoForce_GetOutputName(GIZMO_s *gizmo, i32 output) {
   switch (output) {
@@ -1724,6 +1840,63 @@ void GizForces_ClearProgress(void *world, void *progress_ptr) {
     memset(progress->a50, 0, sizeof(progress->a50));
     memset(progress->a60, 0, sizeof(progress->a60));
     memset(progress->a70, -1, sizeof(progress->a70));
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00487b30
+void GizForces_StoreProgress(void *world, void *sys_ptr, void *progress_ptr) {
+  GIZFORCEPROGRESS *progress = (GIZFORCEPROGRESS *)progress_ptr;
+  GIZFORCESYS_s *sys = (GIZFORCESYS_s *)sys_ptr;
+  GIZFORCE_s *record;
+  GfGroup *group;
+  i32 index;
+  i32 g;
+  i32 slot;
+  i32 word;
+  u32 bit;
+  GizForces_ClearProgress(world, progress);
+  if (progress == NULL) {
+    return;
+  }
+  record = sys->forces;
+  for (index = 0; index < sys->count; ++index, ++record) {
+    if (index >= 128) {
+      break;
+    }
+    word = index / 32;
+    bit = 1u << (index & 31);
+    if (!record->visible) {
+      progress->a10[word] &= ~bit;
+    }
+    if (!record->active) {
+      progress->a0[word] &= ~bit;
+    }
+    if (record->bit9) {
+      progress->a20[word] |= bit;
+    }
+    if (record->bit11) {
+      progress->a30[word] |= bit;
+    }
+    if (record->bit14) {
+      progress->a40[word] |= bit;
+    }
+    if (record->bit15) {
+      progress->a50[word] |= bit;
+    }
+    if (record->bit16) {
+      progress->a60[word] |= bit;
+    }
+  }
+  for (g = 0; g < 8; ++g) {
+    group = &sys->groups[g];
+    for (slot = 0; slot < 8; ++slot) {
+      if (slot < group->count) {
+        progress->a70[g * 8 + slot] =
+            (u8)((GIZFORCE_s *)group->forces[slot] - sys->forces);
+      } else {
+        progress->a70[g * 8 + slot] = 0xff;
+      }
+    }
   }
 }
 

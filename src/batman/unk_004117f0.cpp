@@ -300,6 +300,9 @@ i32 FUN_00411d90(void *system, Packet00411d90 *packet, void **object) {
   return 1;
 }
 void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
+void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
+struct Unk5e5a20Obj;
+int FUN_005e5a20(Unk5e5a20Obj *o);
 int NuSpecialCompare(nuhspecial_s *a, nuhspecial_s *b);
 extern f32 ai_moveradius;
 // GLOBAL: LEGOBATMAN 0x00935974
@@ -855,6 +858,123 @@ i32 FUN_004140a0(void *system, void *packet, Object00412f80 *object) {
     UAT(UAT(owner, 0x112c, char *), 8, u32) |= g_unk0095f728;
     object->flags |= 0x4000;
   }
+  return 1;
+}
+
+// from saga-pc legogame/starwars_gameai.cpp (StarWars_PrepareObstacle)
+// FUNCTION: LEGOBATMAN 0x00414140
+i32 FUN_00414140(Packet00411d90 *packet, Object00412f80 *object) {
+  i32 far_index;
+  if (packet->path_distance > 0.5f) {
+    far_index = 0;
+  } else {
+    far_index = 1;
+  }
+  PathNode00411d90 *near_node =
+      &packet->path->nodes[packet->connection->node_indices[far_index == 0]];
+  PathNode00411d90 *far_node =
+      &packet->path->nodes[packet->connection->node_indices[far_index]];
+  nuvec_s offset;
+  offset.x = far_node->position.x - near_node->position.x;
+  offset.y = 0.0f;
+  offset.z = far_node->position.z - near_node->position.z;
+  f32 radius = near_node->radius - packet->mover_height;
+  if (radius < 0.0f) {
+    radius = 0.0f;
+  }
+  NuVecScale(&offset, &offset,
+             radius / packet->connection->horizontal_distance);
+  NuVecAdd(&packet->movement_destination, &near_node->position, &offset);
+  offset.x = UAT(packet, 0x16c, f32);
+  offset.y = 0.0f;
+  offset.z = 0.0f;
+  NuVecRotateY(&offset, &offset, UAT(packet->connection, 0x12, i16));
+  NuVecAdd(&packet->movement_destination, &packet->movement_destination,
+           &offset);
+  packet->movement_stopping_distance = 0.0f;
+  f32 distance = NuVecXZDistSqr((nuvec_s *)((char *)object + 0x5c),
+                                &packet->movement_destination, &offset);
+  if (distance < ai_moveradius * ai_moveradius) {
+    Connection00411d90 *current = packet->connection;
+    i32 reset = 0;
+    if (UAT(packet, 0x1d4, Connection00411d90 *) == current) {
+      f32 edge = far_node->radius / current->horizontal_distance;
+      if (far_index != 0) {
+        if (UAT(packet, 0x1e0, f32) < 1.0f - edge) {
+          reset = 1;
+        }
+      } else if (UAT(packet, 0x1e0, f32) > edge) {
+        reset = 1;
+      }
+    }
+    if (reset) {
+      packet->path_connection_state = 0;
+    } else {
+      if (packet->direction == far_index) {
+        return 0;
+      }
+      switch (packet->path_connection_state) {
+      case 0:
+        if (UAT(current, 0x16, u8) == 0) {
+          packet->path_connection_state = 1;
+        }
+        break;
+      case 1:
+        if (UAT(current, 0x16, u8) != 0) {
+          UnkAISet((UnkAIResetView *)object->owner, (u32)far_node, 0, 0);
+        }
+        break;
+      }
+    }
+  } else {
+    packet->path_connection_state = 0;
+  }
+  object->flags |= 0x2000;
+  return 1;
+}
+
+// from saga-pc legogame/starwars_gameai.cpp (StarWars_PrepareHoverTube)
+// FUNCTION: LEGOBATMAN 0x004143a0
+i32 FUN_004143a0(Packet00411d90 *packet, Object00412f80 *object) {
+  char *owner = (char *)object->owner;
+  Connection00411d90 *connection = packet->connection;
+  i32 from = connection->node_indices[packet->direction];
+  i32 to = connection->node_indices[packet->direction == 0];
+  PathNode00411d90 *target = &packet->path->nodes[to];
+  packet->movement_destination = packet->path->nodes[from].position;
+  packet->movement_stopping_distance = 0.0f;
+  if ((connection->traversal_flags[packet->direction] & 0x200) == 0 &&
+      (packet->path->inside_node_bits[to / 8] & (1 << (to % 8))) != 0) {
+    if (FUN_0044c150((GameObject_s *)owner, (TeleportNodeView *)target, 0, 0) !=
+        0)
+      return 1;
+    packet->path_connection_state = 0;
+  } else {
+    if (packet->path_connection_state != 0 &&
+        FUN_0044c150((GameObject_s *)owner, (TeleportNodeView *)target, 0, 0) !=
+            0)
+      return 1;
+    switch (packet->path_connection_state) {
+    case 0:
+      if (FUN_005e5a20((Unk5e5a20Obj *)owner) == 0)
+        break;
+      packet->path_connection_state = 1;
+    case 1:
+      if (FUN_005e5a20((Unk5e5a20Obj *)owner) != 0 &&
+          !(UAT(owner, 0x17c, f32) >
+                UAT(UAT(owner, 0x9bc, char *), 0x38, f32) &&
+            UAT(owner, 0x6c, f32) > 0.0f))
+        break;
+      packet->path_connection_state = 2;
+    case 2:
+      packet->path_connection_state = 0;
+      UnkAISet((UnkAIResetView *)owner, (u32)target, 0, 0);
+      packet->movement_destination = target->position;
+      packet->movement_stopping_distance = 0.0f;
+      break;
+    }
+  }
+  object->flags |= 0x2000;
   return 1;
 }
 
