@@ -98,6 +98,14 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## loads
 
+- [confirmed] **Two `add esp` in straight-line code**: an `if`/`else` whose arms make the same call; the
+  branch left no code (0x006ec180). See "Argument pops" in
+  `ref/saga-pc/docs/compiler/calls-and-hooks.md`.
+- [confirmed] **A shared tail and `ret` in the middle, the big arm behind them jumping back**: test a
+  second time a local the first `if` set: `light = 0; if (c) {..} else { light = v; .. } if (light != 0)
+  { big } else { defaults }`. VC8 threads the test away; the block order stays (0x006ec540). See "Block
+  layout" in `ref/saga-pc/docs/compiler/control-flow.md`.
+
 - [confirmed] **`mov cx,[m]; mov dx,cx` where ours has two `movzx`**: the field is an `i16` wrapped in a
   struct whose inline `operator=` copies it and returns `*this` (`void` or a `u16` field fails),
   written `a = src; b = a;` (0x0062f070).
