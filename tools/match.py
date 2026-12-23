@@ -674,7 +674,9 @@ def main(argv):
     mine = {src for src, _ in todo}
     rest = [src for src in reloccheck.sources() if src not in mine and annotations(src)]
     missing = [src for src in rest if not obj_path(src).exists()]
-    if len(missing) <= 8:  # files new since the last full run
+    # files new since the last full run; a run over whole files (the pre-commit
+    # hook's) builds everything, so that it never passes unchecked
+    if len(missing) <= 8 or files:
         compile_all(missing)
         missing = []
     checker = None if missing else reloccheck.Checker(
