@@ -44,6 +44,9 @@ static void NuVecMtxTransformInline(f32 *out, f32 *v, f32 *m);
 // FUNCTION: LEGOBATMAN 0x00795bd0
 static void NuMtxSetTransInline(f32 *m, f32 *v);
 
+// FUNCTION: LEGOBATMAN 0x00795bf0
+static __declspec(noinline) f32 *NuMtxGetTransInline(f32 *m) { return m + 12; }
+
 #include "../../nu2api/numath/nuvec.h"
 
 // TCS layout, from saga-pc nu2api/nucore/nuvuvectype.h
@@ -131,6 +134,7 @@ void Unk_InlineUser_00795900(f32 *v, f32 a, i32 i) {
   NuMtxCopyInline(v + 32, v + 16);
   NuVecMtxTransformInline(v, v + 4, v + 8);
   NuMtxSetTransInline(v + 16, v);
+  v[49] = NuMtxGetTransInline(v + 32)[0];
 }
 
 // Keeps the header-static copies above alive.
@@ -249,6 +253,14 @@ struct Unk_00795e60_s {
 // FUNCTION: LEGOBATMAN 0x00795e60
 void Unk_00795e60_s::Set(i32 v) { value = v; }
 
+// EdStream's destructor body again, for another derived-class destructor.
+struct Unk_EdStreamDtorC : EdStream {
+  ~Unk_EdStreamDtorC();
+};
+
+// FUNCTION: LEGOBATMAN 0x00795e10
+Unk_EdStreamDtorC::~Unk_EdStreamDtorC() {}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x00795e70
@@ -264,6 +276,19 @@ struct Unk_EdStreamDtorA : EdStream {
 struct Unk_EdStreamDtorB : EdStream {
   ~Unk_EdStreamDtorB();
 };
+
+struct Unk_EdStreamDtorD : EdStream {
+  ~Unk_EdStreamDtorD();
+};
+struct Unk_EdStreamDtorE : EdStream {
+  ~Unk_EdStreamDtorE();
+};
+
+// FUNCTION: LEGOBATMAN 0x00795ea0
+Unk_EdStreamDtorD::~Unk_EdStreamDtorD() {}
+
+// FUNCTION: LEGOBATMAN 0x00795eb0
+Unk_EdStreamDtorE::~Unk_EdStreamDtorE() {}
 
 struct Unk_00795ec0_s {
   u8 unk_00[0x19c];
@@ -400,6 +425,34 @@ i32 Unk_00796090_s::Get() { return value != 0; }
 // FUNCTION: LEGOBATMAN 0x007960d0
 i32 Unk_007960d0(void) { return 0; }
 
+// classes of unknown name (vtables 0x90aca8, 0x90ace0); their scalar deleting
+// destructors are kept alive at the end of this file.
+struct Unk007961a0 {
+  Unk007961a0();
+  virtual ~Unk007961a0() {}
+  virtual void Unk1();
+};
+struct Unk007961e0 {
+  Unk007961e0();
+  virtual ~Unk007961e0() {}
+  virtual void Unk1();
+};
+
+// Their destructor bodies (set the vptr only), as emitted for derived-class
+// destructors.
+struct Unk_007961a0DtorA : Unk007961a0 {
+  ~Unk_007961a0DtorA();
+};
+struct Unk_007961a0DtorB : Unk007961a0 {
+  ~Unk_007961a0DtorB();
+};
+struct Unk_007961e0DtorA : Unk007961e0 {
+  ~Unk_007961e0DtorA();
+};
+
+// FUNCTION: LEGOBATMAN 0x007960e0
+Unk_007961a0DtorA::~Unk_007961a0DtorA() {}
+
 // FUNCTION: LEGOBATMAN 0x007960f0
 const char *Unk_BaseEditorBodies::GetName() { return ""; }
 
@@ -437,9 +490,13 @@ void Unk_BaseEditorBodies::V12() {}
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc editor/edlevelall.cpp
-// classes of unknown name (vtables 0x90aca8, 0x90ace0); only their scalar
-// deleting destructors are in this TU
 // SYNTHETIC: LEGOBATMAN 0x007961a0 Unk007961a0::`scalar deleting destructor'
+
+// FUNCTION: LEGOBATMAN 0x007961c0
+Unk_007961a0DtorB::~Unk_007961a0DtorB() {}
+
+// FUNCTION: LEGOBATMAN 0x007961d0
+Unk_007961e0DtorA::~Unk_007961e0DtorA() {}
 
 // SYNTHETIC: LEGOBATMAN 0x007961e0 Unk007961e0::`scalar deleting destructor'
 
@@ -473,6 +530,15 @@ struct Unk_00796240_s {
 // FUNCTION: LEGOBATMAN 0x00796240
 i32 Unk_00796240_s::Get() { return value; }
 
+struct Unk_00796250_s {
+  u8 unk_00[0x6];
+  i8 value; // 0x6
+  i32 Get();
+};
+
+// FUNCTION: LEGOBATMAN 0x00796250
+i32 Unk_00796250_s::Get() { return value; }
+
 struct Unk_00796260_s {
   u8 unk_00[0x6];
   u8 value; // 0x6
@@ -490,6 +556,21 @@ struct Unk_00796290_s {
 
 // FUNCTION: LEGOBATMAN 0x00796290
 i32 Unk_00796290_s::Get() { return value; }
+
+// Base with only a virtual destructor (vtable 0x86805c), and its destructor
+// body as emitted for two derived-class destructors.
+struct EdClassInterface {
+  virtual ~EdClassInterface() {}
+};
+struct Unk_InterfaceDtorA : EdClassInterface {
+  ~Unk_InterfaceDtorA();
+};
+struct Unk_InterfaceDtorB : EdClassInterface {
+  ~Unk_InterfaceDtorB();
+};
+
+// FUNCTION: LEGOBATMAN 0x007962a0
+Unk_InterfaceDtorA::~Unk_InterfaceDtorA() {}
 
 // Pool delete of a 0x20-byte class.
 // FUNCTION: LEGOBATMAN 0x007962d0
@@ -520,6 +601,9 @@ struct Unk_00796310_s {
 
 // FUNCTION: LEGOBATMAN 0x00796310
 void Unk_00796310_s::Set(i32 v) { value = v; }
+
+// FUNCTION: LEGOBATMAN 0x007963e0
+Unk_InterfaceDtorB::~Unk_InterfaceDtorB() {}
 
 // FUNCTION: LEGOBATMAN 0x00796400
 void Unk_SubSystemBodies::V0() {}
@@ -2079,16 +2163,6 @@ void Unk_StreamUserFn(MemoryBuffer *buffer) {
   delete new Unk_StreamUser(buffer);
 }
 
-struct Unk007961a0 {
-  Unk007961a0();
-  virtual ~Unk007961a0() {}
-  virtual void Unk1();
-};
-struct Unk007961e0 {
-  Unk007961e0();
-  virtual ~Unk007961e0() {}
-  virtual void Unk1();
-};
 Unk007961a0::Unk007961a0() {}
 Unk007961e0::Unk007961e0() {}
 void Unk_DtorUsers() {
