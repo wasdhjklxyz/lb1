@@ -10460,6 +10460,131 @@ i32 Action_AddItem(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
   return 1;
 }
 
+struct GAMEMESSAGE_s;
+typedef struct ADDGAMEMSG_s {
+  char *text;       // 0x00
+  void *position;   // 0x04
+  void *target;     // 0x08
+  f32 scale;        // 0x0c
+  f32 target_scale; // 0x10
+  u8 red;           // 0x14
+  u8 green;         // 0x15
+  u8 blue;          // 0x16
+  u8 alpha;         // 0x17
+  u32 flags;        // 0x18
+  f32 duration;     // 0x1c
+  f32 delay;        // 0x20
+  u32 pad24;
+  void *p28; // 0x28
+  u32 pad2c[3];
+  void (*end_fn)(GAMEMESSAGE_s *); // 0x38
+  u32 pad3c[4];
+  i8 player; // 0x4c
+  u8 b4d;
+  u8 b4e;
+  u8 b4f;
+} ADDGAMEMSG;
+
+void *AddGameMsg(ADDGAMEMSG *message);
+float NuFmod(float a, float b);
+void GameCam_Blend(GAMECAMERA_s *camera, f32 duration, f32 curve, i32 mode);
+
+// GLOBAL: LEGOBATMAN 0x00960c98
+extern ADDGAMEMSG AddGameMsg_Default;
+// GLOBAL: LEGOBATMAN 0x00936e70
+extern char *g_unk00936e70;
+// GLOBAL: LEGOBATMAN 0x00a96020
+extern f32 g_unk00a96020;
+// GLOBAL: LEGOBATMAN 0x00a96028
+extern f32 g_unk00a96028;
+// GLOBAL: LEGOBATMAN 0x009c5830
+extern i32 g_unk009c5830;
+
+// STUB: LEGOBATMAN 0x004711e0
+i32 Action_TagHint(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
+                   char **args, int argc, int first_time, f32 time) {
+  i32 use_two_player = 0;
+  if (packet != 0 && packet->pd0 != 0 && packet->pd0->obj != 0) {
+    GameObject_s *obj = packet->pd0->obj;
+    if (first_time != 0) {
+      process->action_data_4 = 1.0f;
+      process->action_data_5 = 0.7f;
+    }
+    if (obj != 0) {
+      if (FreePlay == 0) {
+        g_unk009c5830 = 2;
+        GameCam_Blend(0, 0.7f, 0.0f, 1);
+      }
+      if (argc != 0) {
+        for (i32 i = 0; i < argc; i++) {
+          char *s = NuStrIStr(args[i], "tagto=");
+          if (s != 0 && FreePlay == 0) {
+            GameObject_s *target = GetNamedGameObject(sys, s + 6);
+            if (target != 0)
+              ((u8 *)obj)[0x9ef] = target->b24c;
+          }
+          s = NuStrIStr(args[i], "area=");
+          if (s != 0 && FreePlay == 0) {
+            AIAREA_s *area = AISysFindArea(sys, s + 5);
+            if (area != 0) {
+              for (i32 j = 0; j < 8; j++) {
+                GameObject_s *p = Player[j];
+                if (p != 0 && (p->flags1fc & 0x80) == 0 && area->owner != 0 &&
+                    (p->area_mask & ((unsigned __int64)1
+                                     << (area - area->owner->areas))) != 0) {
+                  ((u8 *)obj)[0x9ef] = p->b24c;
+                  break;
+                }
+              }
+            }
+          }
+          if (NuStrIStr(args[i], "use_in_two_player") != 0)
+            use_two_player = 1;
+          if (NuStrIStr(args[i], "dont_use_two_player_cam") != 0)
+            g_unk009c5830 = 0;
+        }
+      }
+      if (player == 0 || player2 == 0 || use_two_player != 0) {
+        nuvec_s position = obj->upper_position;
+        f32 amplitude = (f32)(obj->radius * (f64)0.05f);
+        u8 id = obj->b259 & 7;
+        u16 phase_base = (u16)(id << 13);
+        position.x = NuSinApprox((u16)(i32)(NuFmod(g_unk00a96020, 1.5f) / 1.5 *
+                                            65536.0) +
+                                 phase_base) *
+                         amplitude +
+                     position.x;
+        position.y = NuSinApprox((u16)(i32)(NuFmod(g_unk00a96020, 1.174f) /
+                                            (f64)1.174f * 65536.0) +
+                                 phase_base) *
+                         (amplitude * 0.75) +
+                     position.y;
+        position.z = NuSinApprox((u16)(i32)(NuFmod(g_unk00a96020, 1.259f) /
+                                            (f64)1.259f * 65536.0) +
+                                 phase_base) *
+                         amplitude +
+                     position.z;
+        char text[0x80];
+        NuStrCpy(text, g_unk00936e70);
+        ADDGAMEMSG message = AddGameMsg_Default;
+        message.scale = process->action_data_5;
+        message.text = text;
+        message.position = &position;
+        message.alpha =
+            (u8)(i32)((NuSinApprox((u16)(i32)(NuFmod(g_unk00a96028, 0.5f) *
+                                              2.0 * 65536.0)) *
+                           24.0 +
+                       104.0) *
+                      process->action_data_4);
+        message.flags = 0x1083;
+        message.b4f = 4;
+        AddGameMsg(&message);
+      }
+    }
+  }
+  return 0;
+}
+
 struct GoToLevelPathCnx_s {
   u8 pad0[0x28];
 };
