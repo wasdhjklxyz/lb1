@@ -2420,6 +2420,12 @@ void Unk_006af9d0(f32 *m) {
   m[15] = 1.0f;
 }
 
+// FUNCTION: LEGOBATMAN 0x006af9f0
+void Unk_006af9f0(f32 *v, f32 target, f32 rate) {
+  target -= *v;
+  *v = target * rate + *v;
+}
+
 // GLOBAL: LEGOBATMAN 0x00851070
 extern const f32 g_unk00851070;
 // GLOBAL: LEGOBATMAN 0x008673a8
@@ -2513,6 +2519,32 @@ i32 FUN_006b00e0(BugPitPoly4 *v, i32 n, BugPitLerpVec *p) {
     } while (--i != 0);
   }
   return c & 1;
+}
+
+// Stand-in for 0x006a14f0 (lives in aistate_unk.cpp): gives FUN_006b0200 and
+// FUN_006bd010 their register convention.
+static i32 NuVecInBoxInline(f32 *p, f32 *min, f32 *max) {
+  if (p[0] > min[0] && p[0] < max[0] && p[1] > min[1] && p[1] < max[1] &&
+      p[2] > min[2] && p[2] < max[2])
+    return 1;
+  return 0;
+}
+
+struct BugPitProcBox {
+  BugPitPoly4 lo;
+  BugPitPoly4 hi;
+  char pad20[0x14];
+  i32 count;
+  char pad38[0x48];
+  BugPitPoly4 *points;
+};
+
+// FUNCTION: LEGOBATMAN 0x006b0200
+i32 FUN_006b0200(BugPitProcBox *box, BugPitLerpVec *p) {
+  if (!NuVecInBoxInline(&p->x, &box->lo.x, &box->hi.x)) {
+    return 0;
+  }
+  return FUN_006b00e0(box->points, box->count, p);
 }
 
 // FUNCTION: LEGOBATMAN 0x006b0230
@@ -2642,6 +2674,28 @@ struct BugPitFrame {
   BugPitLerpVec pos;
 };
 
+// Local views of the pool object at 0x00ad4388 and of one of its blocks.
+struct ChainNodeB {
+  ChainNodeB *next;
+  u8 pad4[0x2c];
+  i32 size;
+};
+
+struct ChainOwnerB {
+  void Release(ChainNodeB *node, i32 size, char keep);
+};
+
+struct UnkPool00591f90 {
+  void Free(int n);
+};
+
+// FUNCTION: LEGOBATMAN 0x006b0630
+void Unk_006b0630(ChainNodeB **node) {
+  ((ChainOwnerB *)g_memPool)->Release(*node, (*node)->size, 0);
+  *node = 0;
+  ((UnkPool00591f90 *)g_memPool)->Free(0);
+}
+
 // FUNCTION: LEGOBATMAN 0x006b0660
 int BugPitSeqFrame(BugPitSeq *p, f32 t, BugPitFrame *out, int c) {
   if (t < 0.0f) {
@@ -2670,6 +2724,11 @@ int BugPitSeqFrame(BugPitSeq *p, f32 t, BugPitFrame *out, int c) {
   return 1;
 }
 
+// FUNCTION: LEGOBATMAN 0x006b0790
+int FUN_006b0790(BugPitSeq *p, AIVec *pos, BugPitFrame *out, int c) {
+  return BugPitSeqFrame(p, FUN_006afa10(p, pos, c), out, c);
+}
+
 // FUNCTION: LEGOBATMAN 0x006b07c0
 int BugPitSeqEval(BugPitSeq *p, f32 t, int a, int c) {
   if (t < 0.0f) {
@@ -2681,6 +2740,11 @@ int BugPitSeqEval(BugPitSeq *p, f32 t, int a, int c) {
   FUN_006b0560((BugPitLerpVec *)a, (BugPitLerpVec *)p->field80, t, p->count - 1,
                c);
   return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x006b0840
+int FUN_006b0840(BugPitSeq *p, AIVec *pos, int out, int c) {
+  return BugPitSeqEval(p, FUN_006afa10(p, pos, c), out, c);
 }
 
 static __forceinline void BugPitSetPoint(BugPitVec4 *out, const BugPitVec3 &v,
@@ -3059,6 +3123,16 @@ void Unk006b2460List::Remove(Unk006b2460Node *node) {
   count--;
 }
 
+struct Unk006b24a0Grid : AIBugPitGridBase {
+  void CellAt(f32 x, f32 z, int *ix, int *iz);
+};
+
+// FUNCTION: LEGOBATMAN 0x006b24a0
+void Unk006b24a0Grid::CellAt(f32 x, f32 z, int *ix, int *iz) {
+  *ix = (int)((x - originX) * invCellSize);
+  *iz = (int)((z - originZ) * invCellSize);
+}
+
 // FUNCTION: LEGOBATMAN 0x006b24d0
 void AIBugPitGridBase::CellOf(int index, int *ix, int *iz) {
   int q = index / width;
@@ -3229,6 +3303,27 @@ int AIBugPitGrid48::IndexOf(int ix, int iz) {
   if (ix >= 0 && ix < width && iz >= 0 && iz < height)
     return width * iz + ix;
   return cellCount - 1;
+}
+
+struct Unk006b2330Entry {
+  u8 data[0x20];
+};
+
+struct Unk006b2330 {
+  u8 pad0[0x18];
+  i32 count;
+  u8 pad1c[8];
+  Unk006b2330Entry *entries;
+
+  Unk006b2330Entry *Get(i32 index);
+};
+
+// FUNCTION: LEGOBATMAN 0x006b2330
+Unk006b2330Entry *Unk006b2330::Get(i32 index) {
+  if (index >= 0 && index < count) {
+    return &entries[index];
+  }
+  return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x006b2350
@@ -6396,6 +6491,16 @@ int Unk006b93a0Grid::IndexOfPos(const AIVec *pos) {
   return IndexOf((int)d.x, (int)d.z);
 }
 
+struct Unk006b9400Grid : AIBugPitGrid48 {
+  int IndexAt(f32 x, f32 z);
+};
+
+// FUNCTION: LEGOBATMAN 0x006b9400
+int Unk006b9400Grid::IndexAt(f32 x, f32 z) {
+  return IndexOf((int)((x - originX) * invCellSize),
+                 (int)((z - originZ) * invCellSize));
+}
+
 // FUNCTION: LEGOBATMAN 0x006b9430
 AIVec AIBugPitGrid48::CellCenterOf(const AIBugPitCell48 *cell) {
   int index = cell - cells;
@@ -6509,6 +6614,34 @@ void AIBugPitBufferA::Release() {
     g_memPool->Free(data, size, 0);
     data = 0;
   }
+}
+
+struct BugPitPoolAlloc {
+  void *Alloc(i32 size, i32 clear, const char *file, i32 line);
+};
+
+struct BugDensityZone {
+  u8 data[0x20];
+};
+
+// BattleAllocObj<bugThing::BUGDENSITYZONE> in the Mac build.
+struct BugDensityZoneBuffer {
+  BugDensityZone *data;
+  i32 size;
+
+  void Alloc(BugDensityZone *&out, i32 count);
+};
+
+// FUNCTION: LEGOBATMAN 0x006b9610
+void BugDensityZoneBuffer::Alloc(BugDensityZone *&out, i32 count) {
+  i32 bytes = count * sizeof(BugDensityZone);
+  data = (BugDensityZone *)((BugPitPoolAlloc *)g_memPool)
+             ->Alloc(bytes, 1,
+                     "c:\\tt\\legobatman1_clean\\batman_resub2\\gameapi\\ai\\"
+                     "aisys\\AIBugPit.h",
+                     0x23);
+  size = bytes;
+  out = data;
 }
 
 // FUNCTION: LEGOBATMAN 0x006b9640
@@ -9189,6 +9322,36 @@ static __forceinline f32 BugPitRandRange(f32 lo, f32 hi) {
   return v;
 }
 
+struct Unk4f6a50 {
+  Unk4f6a50 *FUN_004f6a50();
+};
+
+// The Unk4f6a50 object at +0x1c, built by FUN_004f6a50.
+struct Unk006bca10Member {
+  u8 data[0x4ac - 0x1c];
+  Unk006bca10Member() { ((Unk4f6a50 *)this)->FUN_004f6a50(); }
+};
+
+struct Unk006bca10Pair {
+  i32 a;
+  i32 b;
+  Unk006bca10Pair() : a(0), b(0) {}
+};
+
+struct Unk006bca10 {
+  Unk006bca10Pair p0;
+  Unk006bca10Pair p1;
+  i32 f10;
+  u8 pad14[8];
+  Unk006bca10Member member;
+  u8 f4ac;
+
+  Unk006bca10();
+};
+
+// FUNCTION: LEGOBATMAN 0x006bca10
+Unk006bca10::Unk006bca10() : f10(100000000) { f4ac = 0; }
+
 // STUB: LEGOBATMAN 0x006bca40
 void BugPitProcNode::FUN_006bca40(void *owner) {
   BugPitProcOwner *o = (BugPitProcOwner *)owner;
@@ -9320,24 +9483,6 @@ void BugPitProcNode::FUN_006bca40(void *owner) {
   flag = 0;
   best = FLT_MAX;
 }
-
-// Stand-in for 0x006a14f0 (lives in aistate_unk.cpp): gives FUN_006bd010 its
-// register convention.
-static i32 NuVecInBoxInline(f32 *p, f32 *min, f32 *max) {
-  if (p[0] > min[0] && p[0] < max[0] && p[1] > min[1] && p[1] < max[1] &&
-      p[2] > min[2] && p[2] < max[2])
-    return 1;
-  return 0;
-}
-
-struct BugPitProcBox {
-  BugPitPoly4 lo;
-  BugPitPoly4 hi;
-  char pad20[0x14];
-  i32 count;
-  char pad38[0x48];
-  BugPitPoly4 *points;
-};
 
 static __forceinline i32 BugPitNoTarget(short flag) {
   if (flag == 0) {
@@ -9646,10 +9791,6 @@ void BugPitFlowOwner::FUN_006bdac0(int a0, BugPitFlowOwner **pp, int a2,
   if (g[2] >= 8.0f)
     g[2] = 0.0f;
 }
-
-struct BugPitPoolAlloc {
-  void *Alloc(i32 size, i32 clear, const char *file, i32 line);
-};
 
 // 1/v, 0 for 0.
 static __forceinline f32 BugPitInverse(f32 v) {
