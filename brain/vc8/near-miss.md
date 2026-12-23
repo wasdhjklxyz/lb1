@@ -102,6 +102,8 @@ the diff shows. Right: what the source was. All seen on the address given.
   mask expression (0x005cc3e0).
 
 ## loads
+- [confirmed] **Two scratch registers swapped before a call**: a `VARIPTR` passed by value from a
+  local, not a `u32` (0x00736e20).
 - [confirmed] **`ecx` reloaded, or not, after a call** tells whether the callee's body was in the
   same file: VC8 keeps `ecx` across a call it has seen leave it alone (0x005ebf50).
 - [confirmed] **Old values kept on the x87 stack and read after stores through a pointer**: separate
@@ -199,6 +201,10 @@ the diff shows. Right: what the source was. All seen on the address given.
   fixed a colour swap (0x006ed040).
 
 ## loops and branches
+- [confirmed] **A cast pointer tested before it is stored**: write the cast expression out in the
+  early-out tests and assign the local only after them (0x005cb1f0).
+- [confirmed] **A compare hoisted above a run of plane stores**: one row pointer per plane
+  (`f32 *p3 = planes[3];`), all declared before the stores (0x00736e20).
 - [confirmed] **A block both arms share is hoisted**: the separate global may really be a member of
   the neighbouring struct; use the member in both arms (0x00509a70).
 - [confirmed] **A swapped operand pair that needs more entries**: `permute.py --each entries`
