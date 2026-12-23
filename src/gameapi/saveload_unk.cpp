@@ -2725,6 +2725,23 @@ void MenuSmartTextEx(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
 // GLOBAL: LEGOBATMAN 0x0099e4b4
 extern char *apitxt_GAMESAVING;
 
+// GLOBAL: LEGOBATMAN 0x0099e4c8
+extern char *apitxt_NODATAAVAILABLE;
+
+// GLOBAL: LEGOBATMAN 0x0099f29c
+extern char *apiGameName;
+
+// from saga-pc gameapi/gamemenuall.cpp
+// FUNCTION: LEGOBATMAN 0x006c6c10
+void Unk_006c6c10(void) {
+  char message[1024];
+  f32 scale = MenuTextScale;
+  sprintf(message, apitxt_NODATAAVAILABLE, apiGameName);
+  MenuSmartTextEx(message, 0.0f, -0.4f, 1.0f, scale, scale, scale, 0,
+                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.7f, 4, NULL, 0,
+                  MenuA);
+}
+
 // FUNCTION: LEGOBATMAN 0x006c6cd0
 static void MenuDrawSavingMessage(void) {
   f32 scale = MenuTextScale;
@@ -2742,6 +2759,30 @@ static void MenuDrawSavedMessage(void) {
   MenuSmartTextEx(apitxt_GAMESAVED, 0.0f, -0.2f, 1.0f, scale, scale, scale, 0,
                   MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0,
                   MenuA);
+}
+
+// GLOBAL: LEGOBATMAN 0x0099e4c0
+extern char *apitxt_FAILEDTOSAVE;
+
+// GLOBAL: LEGOBATMAN 0x0099e4c4
+extern char *apitxt_FAILEDTOOVERWRITE;
+
+// GLOBAL: LEGOBATMAN 0x00ad72dc
+extern i32 Menu_Overwriteflag;
+
+// from saga-pc gameapi/gamemenuall.cpp
+// FUNCTION: LEGOBATMAN 0x006c6dd0
+static void MenuDrawSaveFailedMessage(void) {
+  f32 scale = MenuTextScale;
+  if (Menu_Overwriteflag != 0) {
+    MenuSmartTextEx(apitxt_FAILEDTOOVERWRITE, 0.0f, 0.3f, 1.0f, scale, scale,
+                    scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.6f, 3,
+                    NULL, 0, MenuA);
+  } else {
+    MenuSmartTextEx(apitxt_FAILEDTOSAVE, 0.0f, 0.3f, 1.0f, scale, scale, scale,
+                    0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.6f, 3, NULL, 0,
+                    MenuA);
+  }
 }
 
 // GLOBAL: LEGOBATMAN 0x0099e4b8
@@ -2819,6 +2860,20 @@ static void MenuDrawDeletedMessage(void) {
   f32 scale = MenuTextScale;
   MenuSmartTextEx(apitxt_DELETECOMPLETE, 0.0f, 0.0f, 1.0f, scale, scale, scale,
                   0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3, NULL, 0,
+                  MenuA);
+}
+
+// GLOBAL: LEGOBATMAN 0x0099e4cc
+extern char *g_unk0099e4cc;
+
+// from saga-pc gameapi/gamemenuall.cpp
+// FUNCTION: LEGOBATMAN 0x006c7300
+void Unk_006c7300(void) {
+  char message[1024];
+  f32 scale = MenuTextScale;
+  sprintf(message, g_unk0099e4cc, saveload_autosave + 1);
+  MenuSmartTextEx(message, 0.0f, 0.45f, 1.0f, scale, scale, scale, 0,
+                  MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3, NULL, 0,
                   MenuA);
 }
 
@@ -2922,23 +2977,6 @@ void MenuDrawFileCorrupt(MENU *menu) {
   MenuSmartTextEx(message, 0.0f, 0.0f, 1.0f, MenuTextScale, MenuTextScale,
                   MenuTextScale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.7f,
                   4, NULL, 0, MenuA);
-}
-
-extern char *apitxt_FAILEDTOSAVE;
-
-extern char *apitxt_FAILEDTOOVERWRITE;
-
-static void MenuDrawSaveFailedMessage(void) {
-  f32 scale = MenuTextScale;
-  if (Menu_Overwriteflag != 0) {
-    MenuSmartTextEx(apitxt_FAILEDTOOVERWRITE, 0.0f, 0.0f, 1.0f, scale, scale,
-                    scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3,
-                    NULL, 0, MenuA);
-  } else {
-    MenuSmartTextEx(apitxt_FAILEDTOSAVE, 0.0f, 0.0f, 1.0f, scale, scale, scale,
-                    0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3, NULL, 0,
-                    MenuA);
-  }
 }
 
 static i32 MenuSaveResultShown = 0;
@@ -3045,8 +3083,6 @@ void MenuDrawNoMemoryCard(MENU *menu) {
   DrawMenuEntryEx(menu, apitxt_CANCEL, (u8)MenuA);
 }
 
-void Unk_006c6c10(void);
-
 // FUNCTION: LEGOBATMAN 0x006c79c0
 void MenuDrawWarningCancel(MENU *menu) {
   Unk_006c6c10();
@@ -3070,8 +3106,6 @@ void MenuDrawDeleteConfirm(MENU *menu) {
   DrawMenuEntryEx(menu, apitxt_YES, (u8)MenuA);
   DrawMenuEntryEx(menu, apitxt_NO, (u8)MenuA);
 }
-
-void Unk_006c7300(void);
 
 // FUNCTION: LEGOBATMAN 0x006c7c20
 void MenuDrawWarningOk(MENU *menu) {
@@ -3123,6 +3157,24 @@ void MenuDrawLoadConfirm(MENU *menu) {
   MenuText3DShadow(apitxt_CONFIRMLOAD, 0.0f, -0.3f, 1.0f, MenuTextScale,
                    MenuTextScale, MenuTextScale, 0, MENUNORMALR, MENUNORMALG,
                    MENUNORMALB, (u8)MenuA);
+  menu->draw_y = MENUBOTY - MENUDY;
+  DrawMenuEntryEx(menu, apitxt_YES, (u8)MenuA);
+  DrawMenuEntryEx(menu, apitxt_NO, (u8)MenuA);
+}
+
+// GLOBAL: LEGOBATMAN 0x0099e464
+extern char *apitxt_DOYOUWANTTOABORTLOAD;
+
+// from saga-pc gameapi/gamemenuall.cpp
+// FUNCTION: LEGOBATMAN 0x006c7e20
+void MenuDrawLoadCancel(MENU *menu) {
+  NuStrCpy(MenuHeader, apitxt_LOADGAME);
+  header_r = MENUHEADERR;
+  header_g = MENUHEADERG;
+  header_b = MENUHEADERB;
+  MenuSmartTextEx(apitxt_DOYOUWANTTOABORTLOAD, 0.0f, -0.3f, 1.0f, MenuTextScale,
+                  MenuTextScale, MenuTextScale, 0, MENUNORMALR, MENUNORMALG,
+                  MENUNORMALB, 1.5f, 2, NULL, 0, MenuA);
   menu->draw_y = MENUBOTY - MENUDY;
   DrawMenuEntryEx(menu, apitxt_YES, (u8)MenuA);
   DrawMenuEntryEx(menu, apitxt_NO, (u8)MenuA);
