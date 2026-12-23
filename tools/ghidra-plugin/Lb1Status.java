@@ -25,6 +25,8 @@ final class Lb1Status {
 	final TreeMap<Long, Run> runs = new TreeMap<>();
 	final TreeMap<Long, Fn> fns = new TreeMap<>();
 	private final TreeMap<Long, Name> names = new TreeMap<>();
+	/** The size of the biggest name. */
+	private long widest;
 	private String md5;
 
 	/** The colour of a status that has one (all but "none"). */
@@ -49,6 +51,7 @@ final class Lb1Status {
 				default -> throw new IOException(file + ": unknown row " + line);
 			}
 		}
+		s.widest = s.names.values().stream().mapToLong(Name::size).max().orElse(0);
 		return s;
 	}
 
@@ -66,11 +69,15 @@ final class Lb1Status {
 		return e != null && a < e.getValue().end() ? e.getValue() : null;
 	}
 
+	/** The global that starts at a or, of those around it, the one that starts last. */
 	Name nameAt(long a) {
-		var e = names.floorEntry(a);
-		return e != null && (a == e.getKey() || a < e.getKey() + e.getValue().size())
-				? e.getValue()
-				: null;
+		// not only the nearest: a name inside a bigger one does not end it
+		for (Name n : names.subMap(a - widest, true, a, true).descendingMap().values()) {
+			if (a == n.start() || a < n.start() + n.size()) {
+				return n;
+			}
+		}
+		return null;
 	}
 
 	/** The address of the only function or global called name, or null. */

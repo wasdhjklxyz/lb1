@@ -24,6 +24,9 @@ JAVAC            ?= javac
 PLUGIN           := $(abspath build/ghidra-plugin/Lb1Match)
 PLUGIN_SRC       := $(wildcard tools/ghidra-plugin/*.java)
 PLUGIN_THEME     := tools/ghidra-plugin/lb1.theme.properties
+# rewritten only when the Ghidra, the javac or the list of sources changes
+PLUGIN_STAMP     := build/ghidra-plugin/inputs
+PLUGIN_INPUTS     = $(GHIDRA_INSTALL_DIR) $(JAVAC) $(PLUGIN_SRC)
 
 # --- compiler (tools/vc8.sh) -------------------------------------------------
 TOOLCHAIN ?= toolchain
@@ -137,7 +140,11 @@ ghidra: ghidra-check $(PLUGIN)/lib/Lb1Match.jar
 	GHIDRA_GUI_JAVA_OPTIONS="$$GHIDRA_GUI_JAVA_OPTIONS -Dghidra.external.modules=$(PLUGIN) -Dlb1.root=$(CURDIR) -Dlb1.status=$(PLUGIN)/status.tsv" \
 		$(GHIDRA_RUN) $(abspath $(GHIDRA_PROJ)/$(GHIDRA_NAME).gpr)
 
-$(PLUGIN)/lib/Lb1Match.jar: $(PLUGIN_SRC) $(PLUGIN_THEME)
+$(PLUGIN_STAMP): ghidra-inputs
+	@mkdir -p $(@D)
+	@echo '$(PLUGIN_INPUTS)' | cmp -s - $@ || echo '$(PLUGIN_INPUTS)' > $@
+
+$(PLUGIN)/lib/Lb1Match.jar: $(PLUGIN_SRC) $(PLUGIN_THEME) $(PLUGIN_STAMP)
 	@case "$(CURDIR)" in *" "*) echo "ghidra: the repo's path must not contain spaces" >&2; exit 1;; esac
 	@[ -d "$(GHIDRA_INSTALL_DIR)/Ghidra" ] && command -v "$(JAVAC)" >/dev/null \
 		|| { echo "ghidra: GHIDRA_INSTALL_DIR or javac is missing: enter nix develop again, or see docs/setup.md" >&2; exit 1; }
@@ -209,4 +216,4 @@ fid-apply: ghidra-check
 		-preScript ApplyFid.java $(FIDB) \
 		-postScript DumpStats.java $(STATS)
 
-.PHONY: all verify check progress refresh hooks new next brief play play-setup dxsdk match match-v fmt fmt-check vc8 ghidra-import ghidra-sync ghidra ghidra-check fid fid-import fid-build fid-apply
+.PHONY: all verify check progress refresh hooks new next brief play play-setup dxsdk match match-v fmt fmt-check vc8 ghidra-import ghidra-sync ghidra ghidra-check ghidra-inputs fid fid-import fid-build fid-apply

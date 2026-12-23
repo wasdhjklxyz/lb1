@@ -14,9 +14,10 @@ Rows, tab separated:
 
 status is matched, stub, unmatched, library, linker (what the linker writes)
 or none (padding). A function is matched when src/ says // FUNCTION:, data when
-our objects hold the same bytes at that address (tools/linkstat.py).
+our objects hold the same bytes at that address (tools/linkstat.py). Data of a
+file that doesn't compile is unmatched; linkstat names the file on stderr.
 """
-import bisect, hashlib, sys
+import bisect, hashlib, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -80,7 +81,11 @@ def text(img, home):
         s = max(s, at)
         if s < e:
             if at < s:
-                out.append((at, s, "none", "padding"))
+                # int3 and nop are filler; anything else is code no list knows
+                if img.read(at, s - at).strip(b"\xcc\x90"):
+                    out.append((at, s, "unmatched", "code outside any known function"))
+                else:
+                    out.append((at, s, "none", "padding"))
             out.append((s, e, status, kind))
             at = e
     return rows, out
@@ -96,13 +101,22 @@ def main(out):
     rows, runs = text(img, home)
 
     runs.append((img.base, img.base + img.pe.OPTIONAL_HEADER.SizeOfHeaders, "linker", "PE headers"))
-    for section, area, _, spans in linkstat.areas(img, 0):
+    areas = linkstat.areas(img, 0)
+    first = min(s for section, _, _, spans in areas if section == ".rsrc" for s, _ in spans)
+    runs.append((img.sections[".rsrc"][0], first, "linker", "resource directory"))
+    for section, area, _, spans in areas:
         kind = f"resource: {area}" if section == ".rsrc" else KINDS.get(section) or KINDS.get(area)
         other = "linker" if section == ".idata" or area == "debug" else \
             "library" if section == "CONST" else "unmatched"
         for s, e in spans:
             runs += [(a, b, "matched" if ours else other, kind) for a, b, ours in split(s, e, done)]
-    rows += [f"R\t{s:08x}\t{e:08x}\t{status}\t{kind}" for s, e, status, kind in sorted(runs)]
+    runs.sort()
+    # the zeros that align the next item are not something to match
+    for i, (s, e, status, kind) in enumerate(runs[1:], 1):
+        if (status == "unmatched" and e - s < 4 and e % 4 == 0 and runs[i - 1][1:3] == (s, "matched")
+                and img.read(s, e - s) == bytes(e - s)):
+            runs[i] = (s, e, "none", "padding")
+    rows += [f"R\t{s:08x}\t{e:08x}\t{status}\t{kind}" for s, e, status, kind in runs]
 
     # names: where matched code has a symbol, what src/ defines, then // GLOBAL
     skip = ("$", "__ehhandler$", *linkstat.LITERAL)
@@ -110,7 +124,17 @@ def main(out):
     known.update({va: (size, name, src.relative_to(ROOT).as_posix())
                   for (name, va), (size, src) in data.defined.items() if not name.startswith(skip)})
     pretty = match.demangle({name for _, name, _ in known.values()})
-    known = {va: (size, pretty.get(name, name), path) for va, (size, name, path) in known.items()}
+
+    def short(raw):
+        """The identifier src/ uses; vtables and function statics stay whole."""
+        d = pretty.get(raw, raw)
+        if "`" in d:
+            return d
+        if d == raw:                        # a C symbol: its own underscores stay
+            return re.sub(r"^[_@]|@\d+$", "", raw)
+        return reloccheck.data_key(d, raw)
+
+    known = {va: (size, short(name), path) for va, (size, name, path) in known.items()}
     for p, path in sources:
         for name, va in reloccheck.parse_globals(p.read_text(errors="ignore")):
             known[va] = (known.get(va, (0,))[0], name, path)

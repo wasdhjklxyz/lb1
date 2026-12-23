@@ -67,6 +67,8 @@ final class Lb1SourceProvider extends ComponentProviderAdapter {
 
 	private Program program;
 	private Address address;
+	/** The run "Next not matched" last went to. */
+	private Lb1Status.Run jumped;
 
 	Lb1SourceProvider(Lb1MatchPlugin plugin) {
 		super(plugin.getTool(), "LB1 Source", plugin.getName());
@@ -131,7 +133,7 @@ final class Lb1SourceProvider extends ComponentProviderAdapter {
 			}
 		};
 		refresh.setToolBarData(new ToolBarData(Icons.REFRESH_ICON));
-		refresh.setDescription("Compare src/ with the exe again");
+		refresh.setDescription("Compile src/ and read the statuses again");
 		addLocalAction(refresh);
 
 		setDefaultWindowPosition(WindowPosition.RIGHT);
@@ -153,12 +155,21 @@ final class Lb1SourceProvider extends ComponentProviderAdapter {
 		if (address == null) {
 			return;
 		}
-		Lb1Status.Run run = Lb1Status.current.nextOpen(address.getOffset());
-		if (run == null) {
+		// the cursor lands on the start of the data item the run begins in, which may
+		// be in an earlier run: carry on from the run, not from the cursor
+		long from = address.getOffset();
+		if (jumped != null) {
+			CodeUnit unit = program.getListing().getCodeUnitContaining(address);
+			if (unit != null && unit.contains(address.getNewAddress(jumped.start()))) {
+				from = jumped.start();
+			}
+		}
+		jumped = Lb1Status.current.nextOpen(from);
+		if (jumped == null) {
 			plugin.getTool().setStatusInfo("LB1: nothing of this kind is left to match");
 		}
 		else {
-			goTo(run.start());
+			goTo(jumped.start());
 		}
 	}
 
@@ -230,6 +241,13 @@ final class Lb1SourceProvider extends ComponentProviderAdapter {
 		Lb1Status.Name name = status.nameAt(at);
 		Listing listing = program.getListing();
 		AddressSpace space = address.getAddressSpace();
+		if (name == null) {
+			// on an element of an array whose size the status does not know
+			CodeUnit unit = listing.getCodeUnitContaining(address);
+			if (unit != null) {
+				name = status.nameAt(unit.getMinAddress().getOffset());
+			}
+		}
 		long start;
 		long size;
 		if (name != null) {
@@ -312,11 +330,12 @@ final class Lb1SourceProvider extends ComponentProviderAdapter {
 			return;
 		}
 		StringBuilder html = new StringBuilder("<html>used by:");
+		// with the address: a static helper has a copy per file, all of one name
 		found.forEach((entry, label) -> html.append("<br><a href=\"")
 				.append(Long.toHexString(entry))
 				.append("\">")
 				.append(HTMLUtilities.escapeHTML(label))
-				.append("</a>"));
+				.append(String.format("</a> 0x%06x", entry)));
 		users.setText(html.toString());
 		users.setVisible(true);
 	}
@@ -333,6 +352,7 @@ final class Lb1SourceProvider extends ComponentProviderAdapter {
 					: switch (status) {
 						case "library" -> "Static library code, not decompiled";
 						case "linker" -> "Written by the linker";
+						case "matched" -> "Matched, but no // GLOBAL says where in src/";
 						default -> "Not in src/";
 					});
 			return;
@@ -350,7 +370,7 @@ final class Lb1SourceProvider extends ComponentProviderAdapter {
 		if (text == null) {
 			// a vtable or other compiler table has a file but no annotation
 			message(function ? "Changed since the last refresh"
-					: "No // GLOBAL names it: the compiler emits it\nfrom " + file);
+					: "No // GLOBAL marks it. It is built from\n" + file);
 			return;
 		}
 		message(text);

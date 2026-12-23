@@ -55,8 +55,8 @@ make ghidra                   # open the GUI (see "one-time ghidra GUI setup")
 ```
 
 The devshell also exports `ANALYZE_HEADLESS`/`GHIDRA_RUN` (nix wraps ghidra
-in exec shims, so there is no stock install dir) and `LB1_TOOLCHAIN`,
-`VC8`, `WINSDK6`, `DXSDK`. Wine lives in a separate shell
+in exec shims), `GHIDRA_INSTALL_DIR`/`JAVAC` (what `make ghidra` builds its
+plugin with) and `LB1_TOOLCHAIN`, `VC8`, `WINSDK6`, `DXSDK`. Wine lives in a separate shell
 (`nix develop .#play`) that `make play` enters by itself, so nobody else
 downloads it.
 
@@ -171,22 +171,26 @@ Never open the GUI while `make ghidra-import`, `make ghidra-sync` or
 
 `make ghidra` also shows what `src/` matches, through a plugin it builds from
 `tools/ghidra-plugin/` into `build/` (a bare `ghidra` does not load it). It
-first compares `src/` with the exe, so it needs VC8, then colours the listing
-of `LEGOBatman.exe` without changing the project:
+first compiles `src/`, so it needs VC8, then colours the listing of
+`LEGOBatman.exe` without changing the project:
 
 | colour | meaning |
 | --- | --- |
 | green | matched |
 | amber | stub |
 | red | not matched |
-| blue | static library |
+| blue | static library or compiler-generated code |
 | purple | written by the linker |
+
+A function is green when `src/` marks it `// FUNCTION:`; `make match` judges
+that, not the view. Data is green when the objects built from `src/` hold the
+exe's bytes at that address.
 
 The "LB1 Source" panel shows the status of what the cursor is on and its code
 in `src/`, read again at every move; on data, the functions that use it.
 Double-click a name to go there. Its two buttons go to the next item of the
-same kind that is not matched, and compare `src/` with the exe again (after you
-edit or pull). For the whole image at a glance, pick "Show LB1 status" in the
+same kind that is not matched, and compile `src/` and read the statuses again
+(after you edit or pull). For the whole image at a glance, pick "Show LB1 status" in the
 listing's overview menu. The colours are `color.lb1.*` in Ghidra's theme editor.
 
 ## one-time ghidra GUI setup

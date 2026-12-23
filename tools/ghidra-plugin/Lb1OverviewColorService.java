@@ -1,7 +1,7 @@
 package lb1;
 
 import java.awt.Color;
-import java.util.List;
+import java.util.*;
 
 import javax.swing.SwingUtilities;
 
@@ -21,15 +21,15 @@ import ghidra.util.Msg;
  * nobody has to tick Lb1MatchPlugin in File > Configure.
  */
 public class Lb1OverviewColorService implements OverviewColorService {
-	private static OverviewColorComponent bar;
+	/** The bars of every window; weak, a closed window's goes with it. */
+	private static final Set<OverviewColorComponent> BARS =
+		Collections.newSetFromMap(new WeakHashMap<>());
 
 	private Program program;
 
-	/** Draws the bar again, after the status was loaded. */
+	/** Draws the bars again, after the status was loaded. */
 	static void repaint() {
-		if (bar != null) {
-			bar.refreshAll();
-		}
+		BARS.forEach(OverviewColorComponent::refreshAll);
 	}
 
 	@Override
@@ -55,7 +55,9 @@ public class Lb1OverviewColorService implements OverviewColorService {
 
 	private Lb1Status.Run runAt(Address a) {
 		Lb1Status s = Lb1Status.current;
-		return s == null || program == null || !a.isMemoryAddress() || !s.covers(program) ? null
+		// no address: the listing view is empty
+		return s == null || program == null || a == null || !a.isMemoryAddress() ||
+			!s.covers(program) ? null
 				: s.runAt(a.getOffset());
 	}
 
@@ -94,6 +96,6 @@ public class Lb1OverviewColorService implements OverviewColorService {
 
 	@Override
 	public void setOverviewComponent(OverviewColorComponent component) {
-		bar = component;
+		BARS.add(component);
 	}
 }

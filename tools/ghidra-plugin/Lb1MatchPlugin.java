@@ -33,6 +33,9 @@ import ghidra.util.task.TaskMonitor;
 )
 //@formatter:on
 public class Lb1MatchPlugin extends ProgramPlugin {
+	/** The plugins of the open CodeBrowsers, which share one status. */
+	private static final Set<Lb1MatchPlugin> OPEN = new HashSet<>();
+
 	private final List<MarkerSet> markers = new ArrayList<>();
 	private Program marked;
 	private Lb1SourceProvider provider;
@@ -52,6 +55,7 @@ public class Lb1MatchPlugin extends ProgramPlugin {
 		}
 		provider = new Lb1SourceProvider(this);
 		provider.setVisible(true);
+		OPEN.add(this);
 		// added after the tool was restored, so a program may be open already
 		ProgramManager manager = tool.getService(ProgramManager.class);
 		if (manager != null && manager.getCurrentProgram() != null) {
@@ -61,6 +65,7 @@ public class Lb1MatchPlugin extends ProgramPlugin {
 
 	@Override
 	protected void dispose() {
+		OPEN.remove(this);
 		uncolour();
 		if (provider != null) {
 			provider.removeFromTool();
@@ -138,7 +143,7 @@ public class Lb1MatchPlugin extends ProgramPlugin {
 
 	/** Runs status.py again and shows what it says now. */
 	void refresh() {
-		tool.execute(new Task("Comparing src/ with the exe", false, false, true) {
+		tool.execute(new Task("Compiling src/", false, false, true) {
 			@Override
 			public void run(TaskMonitor monitor) {
 				String root = System.getProperty("lb1.root");
@@ -152,6 +157,14 @@ public class Lb1MatchPlugin extends ProgramPlugin {
 						Msg.showError(this, null, "LB1: refresh failed", output);
 						return;
 					}
+					// status.py goes on without these, and their data turns red
+					List<String> skipped = output.lines()
+							.filter(line -> line.startsWith("linkstat: skipping"))
+							.toList();
+					if (!skipped.isEmpty()) {
+						Msg.showWarn(this, null, "LB1: not all of src/ compiles",
+							String.join("\n", skipped));
+					}
 					Lb1Status next = Lb1Status.load();
 					Swing.runLater(() -> apply(next));
 				}
@@ -162,14 +175,18 @@ public class Lb1MatchPlugin extends ProgramPlugin {
 		});
 	}
 
-	private void apply(Lb1Status next) {
+	private static void apply(Lb1Status next) {
 		Lb1Status.current = next;
+		OPEN.forEach(Lb1MatchPlugin::redraw);
+		Lb1OverviewColorService.repaint();
+	}
+
+	private void redraw() {
 		ProgramManager manager = tool.getService(ProgramManager.class);
 		Program program = manager == null ? null : manager.getCurrentProgram();
 		if (program != null) {
 			colour(program);
 		}
-		Lb1OverviewColorService.repaint();
 		provider.refreshView();
 	}
 }
