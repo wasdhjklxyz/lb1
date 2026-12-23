@@ -285,6 +285,8 @@ the diff shows. Right: what the source was. All seen on the address given.
   0x00649410).
 
 ## stack slots and x87
+- [confirmed] **A large frame with several matrix users**: declare the matrices once at the top of
+  the function and reuse them in the later blocks (0x006137e0, 68.4 to 85.4).
 - [confirmed] **Frame too big with address-taken temporaries**: give each section its own block
   with its own locals, so they share stack slots (0x0052c230).
 - [confirmed] **One product by the float result, the next by a double copy of it** (`fld st0;
