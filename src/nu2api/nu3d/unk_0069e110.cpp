@@ -5,6 +5,7 @@
 #include "../numath/nutrig_unk.h"
 #include <memory>
 #include <string>
+#include <vector>
 #include <xmemory>
 
 extern "C" void __cdecl _invalid_parameter_noinfo(void);
@@ -110,6 +111,11 @@ ShaderIterAdd &ShaderIterAdd::Add(i32 n) {
 }
 
 struct ShaderParserInclude;
+
+// FUNCTION: LEGOBATMAN 0x0069de00
+template bool
+std::basic_string<char, std::char_traits<char>, std::allocator<char>>::_Inside(
+    const char *);
 
 // FUNCTION: LEGOBATMAN 0x0069de60
 template ShaderParserInclude **
@@ -264,6 +270,12 @@ i32 ShaderIterDiffB::Diff(const ShaderIterDiffB &other) const {
   }
   return ptr - other.ptr;
 }
+
+// FUNCTION: LEGOBATMAN 0x0069e4e0
+template std::_Vector_const_iterator<ShaderParserInclude *,
+                                     std::allocator<ShaderParserInclude *>>::
+    _Vector_const_iterator(ShaderParserInclude **,
+                           const std::_Container_base *);
 
 struct ShaderIterNe {
   void *container;
@@ -521,6 +533,16 @@ ShaderIterPostInc ShaderIterPostInc::PostInc(int) {
   return tmp;
 }
 
+// FUNCTION: LEGOBATMAN 0x0069efa0
+template void
+std::basic_string<char, std::char_traits<char>, std::allocator<char>>::_Tidy(
+    bool, unsigned int);
+
+// FUNCTION: LEGOBATMAN 0x0069eff0
+template std::_Vector_iterator<ShaderParserInclude *,
+                               std::allocator<ShaderParserInclude *>>::
+    _Vector_iterator(ShaderParserInclude **, const std::_Container_base *);
+
 struct ShaderIterAdd2 {
   struct View {
     char pad0[4];
@@ -580,6 +602,14 @@ Unk0069f030String &Unk0069f030String::erase(u32 pos, u32 n) {
 
 // FUNCTION: LEGOBATMAN 0x0069f0c0
 void __stdcall Unk_0069f0c0(i32 a, i32 b) {}
+
+typedef std::vector<ShaderParserInclude *>::iterator ShaderIncludeIt;
+
+// FUNCTION: LEGOBATMAN 0x0069f0d0
+template ShaderIncludeIt
+std::_Vector_iterator<ShaderParserInclude *,
+                      std::allocator<ShaderParserInclude *>>::operator+(int)
+    const;
 
 // FUNCTION: LEGOBATMAN 0x0069f110
 void StdString::FUN_0069f110(u32 n, u32 keep) {
@@ -881,7 +911,6 @@ struct ShaderParserIncludeVector {
                               ShaderParserInclude **dest);
 };
 
-#include <vector>
 struct ShaderParserNode {
   int pad0;
   ShaderParserNode *next;
@@ -1929,6 +1958,9 @@ inline PtrVecIt &PtrVecIt::operator+=(i32 off) {
   ptr += off;
   return *this;
 }
+
+// FUNCTION: LEGOBATMAN 0x006a0800
+template bool std::vector<ShaderParserInclude *>::_Buy(unsigned int);
 
 // FUNCTION: LEGOBATMAN 0x006a0850
 void PtrVecInsert::InsertN(PtrVecIt where, u32 count, int *const &val) {
