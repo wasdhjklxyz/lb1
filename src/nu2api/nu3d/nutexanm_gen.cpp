@@ -2146,6 +2146,31 @@ void AnimationDiagnosticNoOp(...);
 
 extern NURNDRLIBSCENE currentScene;
 
+// name is a pairing hint (saga-pc twin)
+// FUNCTION: LEGOBATMAN 0x00714890
+extern "C" void NuLightBurnoutEffect(i32 unused, f32 threshold, f32 intensity,
+                                     f32 flare) {
+  currentScene.burnout_enabled = 1;
+  currentScene.burnout_intensity =
+      intensity <= 2.0f ? (u8)(127.0 * intensity) : 255;
+  currentScene.burnout_flare = flare;
+  currentScene.burnout_threshold = threshold;
+  currentScene.burnout_parameters.enabled = 1;
+  currentScene.burnout_parameters.intensity_mode = 0;
+  currentScene.burnout_parameters.source_available = 0;
+  currentScene.burnout_parameters.start_angle = 0.0f;
+  currentScene.burnout_parameters.min_intensity = 0.0f;
+  currentScene.burnout_parameters.end_angle = 180.0f;
+  currentScene.burnout_parameters.max_intensity = intensity;
+  currentScene.burnout_parameters.intensity = 1.0f;
+  currentScene.burnout_parameters.dispersion = flare;
+  currentScene.burnout_parameters.fragment_glow = 0.0f;
+  currentScene.burnout_parameters.threshold = threshold;
+  if (intensity == 0.0f || threshold == 1.0f) {
+    currentScene.burnout_parameters.enabled = 0;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00714980
 void Unk_SetPostBlock(void *unused, Unk714980Block *src) {
   g_unk029f2b88 = *src;

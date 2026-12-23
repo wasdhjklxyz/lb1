@@ -762,6 +762,13 @@ PCDeviceGetVertexDeclaration(IDirect3DVertexDeclaration9 **declaration) {
   g_unk009d6970 = device->GetVertexDeclaration(declaration);
 }
 
+// FUNCTION: LEGOBATMAN 0x005308a0
+extern "C" void PCDeviceGetVertexShader(IDirect3DVertexShader9 **shader) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->GetVertexShader(shader);
+}
+
 // GLOBAL: LEGOBATMAN 0x009d0a48
 extern PC_VIEWPORT g_unk009d0a48;
 
@@ -789,11 +796,39 @@ extern "C" void PCDeviceProcessVertices(u32 source_start, u32 destination_index,
       (IDirect3DVertexDeclaration9 *)declaration, flags);
 }
 
+// FUNCTION: LEGOBATMAN 0x00530a30
+extern "C" void PCDeviceSetClipStatus(const D3DCLIPSTATUS9 *status) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->SetClipStatus(status);
+}
+
+// FUNCTION: LEGOBATMAN 0x00530a50
+extern "C" void PCDeviceSetCurrentTexturePalette(u32 palette) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->SetCurrentTexturePalette(palette);
+}
+
+// FUNCTION: LEGOBATMAN 0x00530ac0
+extern "C" void PCDeviceSetDepthStencilSurface(IDirect3DSurface9 *surface) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->SetDepthStencilSurface(surface);
+}
+
 // FUNCTION: LEGOBATMAN 0x00530ae0
 extern "C" void PCDeviceSetDialogBoxMode(i32 enable) {
   IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
   extern i32 g_unk009d6970;
   g_unk009d6970 = device->SetDialogBoxMode(enable);
+}
+
+// FUNCTION: LEGOBATMAN 0x00530b90
+extern "C" void PCDeviceSetMaterial(const D3DMATERIAL9 *material) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->SetMaterial(material);
 }
 
 // FUNCTION: LEGOBATMAN 0x00530ca0
@@ -880,6 +915,13 @@ extern "C" void PCDeviceSetSamplerState(u32 stage, i32 state, u32 value) {
           ->SetSamplerState(stage, (D3DSAMPLERSTATETYPE)state, value);
 }
 
+// FUNCTION: LEGOBATMAN 0x00530eb0
+extern "C" void PCDeviceSetScissorRect(const RECT *rect) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->SetScissorRect(rect);
+}
+
 // FUNCTION: LEGOBATMAN 0x00530ef0
 // does not compile yet: C2061: syntax error : identifier 'PC_BUFFER_RESOURCE'
 extern "C" void PCDeviceSetStreamSource(u32 stream, void *buffer, u32 offset,
@@ -947,6 +989,13 @@ extern "C" i32 PCDeviceShowCursor(i32 show) {
 extern "C" i32 PCDeviceTestCooperativeLevel() {
   IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
   return device->TestCooperativeLevel();
+}
+
+// FUNCTION: LEGOBATMAN 0x00531210
+extern "C" void PCDeviceValidateDevice(DWORD *passes) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->ValidateDevice(passes);
 }
 
 struct Unk_VtObj {
