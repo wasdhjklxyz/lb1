@@ -832,6 +832,12 @@ void FUN_006e53d0(void) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x006e5440
+static __declspec(noinline) void FUN_006e5440(i32 *value) { value[1]--; }
+
+// Keeps FUN_006e5440 alive and static: its callers are not known.
+void Unk_InlineUser_006e5440(i32 *value) { FUN_006e5440(value); }
+
 // FUNCTION: LEGOBATMAN 0x006e5450
 static __declspec(noinline) i32 FUN_006e5450(i32 *value) { return *value; }
 
@@ -844,11 +850,34 @@ static __declspec(noinline) i32 FUN_006e5460(i32 *value) { return *value; }
 // Keeps FUN_006e5460 alive and static: its callers are not known.
 i32 Unk_InlineUser_006e5460(i32 *value) { return FUN_006e5460(value); }
 
+// FUNCTION: LEGOBATMAN 0x006e5470
+static __declspec(noinline) void FUN_006e5470(i32 *value) { value[1]--; }
+
+// Keeps FUN_006e5470 alive and static: its callers are not known.
+void Unk_InlineUser_006e5470(i32 *value) { FUN_006e5470(value); }
+
+struct Unk006f6410Obj;
+void FUN_006964a0(char *, Unk006f6410Obj *);
+
+// FUNCTION: LEGOBATMAN 0x006e5480
+static __declspec(noinline) void FUN_006e5480(char *p, Unk006f6410Obj *o) {
+  FUN_006964a0(p, o);
+}
+
+// Keeps FUN_006e5480 alive and static: its callers are not known.
+void Unk_InlineUser_006e5480(char *p, Unk006f6410Obj *o) { FUN_006e5480(p, o); }
+
 // FUNCTION: LEGOBATMAN 0x006e5490
 static __declspec(noinline) i32 FUN_006e5490(i32 *value) { return *value; }
 
 // Keeps FUN_006e5490 alive and static: its callers are not known.
 i32 Unk_InlineUser_006e5490(i32 *value) { return FUN_006e5490(value); }
+
+// FUNCTION: LEGOBATMAN 0x006e54a0
+static __declspec(noinline) void FUN_006e54a0(i32 *value) { value[1]--; }
+
+// Keeps FUN_006e54a0 alive and static: its callers are not known.
+void Unk_InlineUser_006e54a0(i32 *value) { FUN_006e54a0(value); }
 
 // GLOBAL: LEGOBATMAN 0x009d10c4
 extern i32 g_unk009d10c4;
@@ -861,6 +890,12 @@ extern u8 g_unk00b10a48[];
 
 // FUNCTION: LEGOBATMAN 0x006e54e0
 u8 *Unk_006e54e0(void) { return g_unk00b10a48; }
+
+// GLOBAL: LEGOBATMAN 0x00b10a18
+extern char g_unk00b10a18[];
+
+// FUNCTION: LEGOBATMAN 0x006e54f0
+char *Unk_006e54f0(void) { return g_unk00b10a18; }
 
 // GLOBAL: LEGOBATMAN 0x00b10aa8
 extern u8 g_unk00b10aa8[];
@@ -986,6 +1021,30 @@ void Unk_InlineUser_006e5520(f32 *p) {
   FUN_006e5670((i32 *)(p + 0x1c));
 }
 
+struct NuTexMat16 {
+  u32 d[16];
+};
+// GLOBAL: LEGOBATMAN 0x00b109d0
+extern NuTexMat16 g_unk00b109d0;
+// GLOBAL: LEGOBATMAN 0x029965b0
+extern NuTexMat16 g_unk029965b0;
+// GLOBAL: LEGOBATMAN 0x00b08080
+extern NuTexMat16 g_unk00b08080;
+// GLOBAL: LEGOBATMAN 0x0299659c
+extern u32 g_unk0299659c;
+
+// FUNCTION: LEGOBATMAN 0x006e56e0
+NuTexMat16 *Unk_006e56e0(void) { return &g_unk00b109d0; }
+
+// FUNCTION: LEGOBATMAN 0x006e56f0
+NuTexMat16 *Unk_006e56f0(void) { return &g_unk029965b0; }
+
+// FUNCTION: LEGOBATMAN 0x006e5700
+NuTexMat16 *Unk_006e5700(void) { return &g_unk00b08080; }
+
+// FUNCTION: LEGOBATMAN 0x006e5710
+u32 *Unk_006e5710(void) { return &g_unk0299659c; }
+
 extern "C" void PCDeviceSetRenderState(i32 state, u32 value);
 extern i32 g_rndr_9a1a7c;
 
@@ -1052,6 +1111,17 @@ static void FUN_006e5760(i32 mode) {
 void Unk_InlineUser_006e5760(i32 mode) {
   FUN_006e5760(mode);
   FUN_006e5760(mode + 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x006e5b00
+static __declspec(noinline) void PcDisplaySetHandlerMaterial(i32 material) {
+  g_unk029dcbf4 = material;
+}
+
+// Keeps PcDisplaySetHandlerMaterial alive and static: its callers are not
+// known.
+void Unk_InlineUser_006e5b00(i32 material) {
+  PcDisplaySetHandlerMaterial(material);
 }
 
 // FUNCTION: LEGOBATMAN 0x006e5b10
@@ -1991,12 +2061,6 @@ void Unk_InlineUser_006e7020(void **a, void **b, void **c) {
   FUN_006e7020(0);
 }
 
-struct NuTexMat16 {
-  u32 d[16];
-};
-extern NuTexMat16 g_unk00b109d0;
-extern NuTexMat16 g_unk029965b0;
-extern NuTexMat16 g_unk00b08080;
 extern NuTexMat16 g_unk029965f8;
 extern NuTexMat16 g_unk02996118;
 extern u32 g_unk00ad3b80;
