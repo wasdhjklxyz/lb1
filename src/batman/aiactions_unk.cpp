@@ -6231,6 +6231,94 @@ static inline GameObject_s *NamedGameObject(AISYS_s *sys, char *name) {
 void SlowWeaponIn(GameObject_s *object);
 extern u32 g_unk0095f73c;
 
+struct MoveObj;
+void FindForcePushTarget(MoveObj *object, i32 activate, i32 target_filter);
+extern u32 g_unk0095f730;
+
+struct ForcePushFlags {
+  u32 pad0 : 10;
+  u32 highlight_only : 1; // 0x400
+};
+
+// FUNCTION: LEGOBATMAN 0x00465030
+i32 Action_ForcePush(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                     AIPACKET_s *packet, char **args, int argc, int flags,
+                     f32 time) {
+  if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL)
+    return 1;
+  GameObject_s *obj = packet->pd0->obj;
+  if (flags) {
+    process->action_data_3 = NULL;
+    for (i32 i = 0; i < argc; i++) {
+      if (NuStrICmp(args[i], "target=opponent") == 0) {
+        process->action_data_3 = packet->pe4;
+        if (process->action_data_3 == NULL)
+          return 1;
+      } else if (NuStrICmp(args[i], "target=nearestplayer") == 0) {
+        GameObject_s *nearest = NULL;
+        f32 best = g_unk00851344;
+        i32 j;
+        for (j = 0; j < 2; j++) {
+          if (Player[j] != NULL && (Player[j]->b1fc & 0x80)) {
+            f32 dist = NuVecDistSqr(&obj->v80, &Player[j]->v80, NULL);
+            if (dist < best) {
+              nearest = Player[j];
+              best = dist;
+            }
+          }
+        }
+        if (nearest != NULL)
+          process->action_data_3 = nearest;
+      } else if (NuStrICmp(args[i], "target=nearestparty") == 0) {
+        GameObject_s *nearest = NULL;
+        f32 best = g_unk00851344;
+        i32 j;
+        for (j = 0; j < 8; j++) {
+          if (Player[j] != NULL) {
+            f32 dist = NuVecDistSqr(&obj->v80, &Player[j]->v80, NULL);
+            if (dist < best) {
+              nearest = Player[j];
+              best = dist;
+            }
+          }
+        }
+        if (nearest != NULL)
+          process->action_data_3 = nearest;
+      } else {
+        char *value = NuStrIStr(args[i], "target=");
+        if (value != NULL) {
+          process->action_data_3 = GetNamedGameObject(sys, value + 7);
+          if (process->action_data_3 == NULL)
+            return 1;
+        } else if (NuStrICmp(args[i], "forcepush_highlight_only") == 0) {
+          process->action_data_1 = 1;
+        }
+      }
+    }
+    if (obj->b9db == 0x1b && process->action_data_1 == 0 &&
+        obj->force_target != NULL && process->action_data_3 == NULL) {
+      obj->p112c->flags5a |= 0x10;
+      obj->i11bc = (i32)obj->force_target;
+      ((ForcePushFlags *)&obj->flags130c)->highlight_only =
+          process->action_data_1;
+      obj->b9db = -1;
+      obj->flags130c &= ~0x100000;
+      FindForcePushTarget((MoveObj *)obj, 0, 0);
+    }
+  }
+  obj->p112c->flags5a |= 0x10;
+  obj->p112c->buttons8 |= g_unk0095f730;
+  obj->i11bc = (i32)process->action_data_3;
+  ((ForcePushFlags *)&obj->flags130c)->highlight_only = process->action_data_1;
+  if (process->action_object != NULL) {
+    if (process->action_object != obj->force_target)
+      return 1;
+  } else if (obj->b9db == 0x1b && obj->force_target != NULL) {
+    process->action_object = obj->force_target;
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x004653d0
 i32 Action_ZapOpponent(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                        AIPACKET_s *packet, char **args, int argc, int flags,
@@ -12485,6 +12573,62 @@ i32 FUN_00475880(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
     char *s = NuStrIStr(args[i], "name=");
     if (s != NULL)
       s += NuStrLen("name=");
+  }
+  return 1;
+}
+
+// STUB: LEGOBATMAN 0x004758e0
+i32 FUN_004758e0(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
+                 char **args, int argc, int flags, f32 time) {
+  GameObject_s *obj;
+  i32 i;
+
+  if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL)
+    return 1;
+  obj = packet->pd0->obj;
+  if (flags) {
+    process->action_data_4 = 4.0f;
+    process->action_data_2 = 2;
+    process->action_data_6 = obj->u246;
+    process->action_data_7 = 0x2aaa;
+    for (i = 0; i < argc; i++) {
+      char *s;
+      if (NuStrICmp(args[i], "spray") == 0) {
+        process->action_data_1 = 1;
+      } else if ((s = NuStrIStr(args[i], "time=")) != NULL) {
+        process->action_data_4 = AIParamToFloat(process, s + 5);
+      } else if ((s = NuStrIStr(args[i], "roty")) != NULL) {
+        u16 degrees = (u16)AIParamToFloat(process, s + NuStrLen("roty") + 1);
+        process->action_data_6 = (u16)(degrees * 182.04444885253906);
+      }
+    }
+  }
+  if (process->action_data_1 == 0) {
+    process->action_timer = FRAMETIME + process->action_timer;
+    if (process->action_timer >= process->action_data_4)
+      return 1;
+    if (packet->pe4 == NULL)
+      return 0;
+    obj->facing_angle =
+        NuAtan2D(((GameObject_s *)packet->pe4)->v80.x - obj->v80.x,
+                 ((GameObject_s *)packet->pe4)->v80.z - obj->v80.z);
+    GameObjectSetCanUse(obj, 0, 9, 2, 0.0f);
+    obj->p112c->buttons8 |= g_unk0095f730;
+    *(u32 *)((u8 *)obj->p112c + 4) |= g_unk0095f730;
+    return 0;
+  } else if (process->action_data_1 == 1) {
+    process->action_timer = FRAMETIME + process->action_timer;
+    if (process->action_timer >= process->action_data_4)
+      return 1;
+    u16 wobble = (u16)(FUN_0044c5d0((i32)(process->action_timer * 65536.0 *
+                                          process->action_data_2 /
+                                          process->action_data_4)) *
+                       process->action_data_7);
+    obj->facing_angle = wobble + process->action_data_6;
+    GameObjectSetCanUse(obj, 0, 9, 2, 0.0f);
+    obj->p112c->buttons8 |= g_unk0095f730;
+    *(u32 *)((u8 *)obj->p112c + 4) |= g_unk0095f730;
+    return 0;
   }
   return 1;
 }
