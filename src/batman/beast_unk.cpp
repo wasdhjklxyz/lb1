@@ -1213,6 +1213,41 @@ void FUN_004cfbb0(GameObject_s *obj) {
   }
 }
 
+i32 RotDiff(u16 current, u16 target);
+extern "C" f32 NuFsqrt(f32 f);
+
+// GLOBAL: LEGOBATMAN 0x00aca574
+extern i32 g_unk00aca574;
+
+// STUB: LEGOBATMAN 0x004cfc70
+void FUN_004cfc70(GameObject_s *obj) {
+  Unk_GameObject112c *info = obj->p112c;
+  if ((CInfo[obj->b9db].flags & 0x10) != 0 &&
+      ((void **)obj->p50->p0c)[obj->s9d0] != 0) {
+    obj->requested_anim = obj->s9d0;
+  } else if ((obj->flags1310 & 0x10000000) != 0 && g_unk00aca574 == 0) {
+    if (obj->s162c != -1 && ((void **)obj->p50->p0c)[obj->s162c] != 0) {
+      obj->requested_anim = obj->s162c;
+    } else {
+      obj->requested_anim = *(i16 *)((char *)obj + 0x1632);
+    }
+  } else {
+    i16 anim = *(i16 *)((char *)obj + 0x1632);
+    if (anim == -1 || ((void **)obj->p50->p0c)[anim] == 0) {
+      anim = obj->s162c;
+    }
+    obj->requested_anim = anim;
+    NuFsqrt(obj->velocity.x * obj->velocity.x +
+            obj->velocity.z * obj->velocity.z);
+    RotDiff(*(u16 *)((char *)obj + 0x15aa), obj->u246);
+    if (info->f28 > (f64)0.8f && ((void **)obj->p50->p0c)[0x26] != 0) {
+      obj->requested_anim = 0x26;
+    } else if (info->f28 > (f64)0.8f && ((void **)obj->p50->p0c)[0x4f] != 0) {
+      obj->requested_anim = 0x4f;
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x004cfe00
 void Animate_SpecialHalf(GameObject_s *obj) {
   Unk4cfe00Info *info;
@@ -1256,8 +1291,6 @@ extern i32 g_unk009ca85c;
 extern i32 g_unk009ca860;
 // GLOBAL: LEGOBATMAN 0x009ca864
 extern i32 g_unk009ca864;
-// GLOBAL: LEGOBATMAN 0x00aca574
-extern i32 g_unk00aca574;
 // GLOBAL: LEGOBATMAN 0x009364d4
 extern u16 g_unk009364d4;
 // GLOBAL: LEGOBATMAN 0x009364d8
