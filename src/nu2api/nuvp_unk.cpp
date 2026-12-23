@@ -1624,126 +1624,133 @@ extern "C" void NuRndrAxisArrows(nuvec_s *position, void *unused, f32 length,
   NuRndrAxisArrowsMtx(&matrix, length, material);
 }
 
+struct __declspec(align(16)) CurveV4 {
+  f32 x, y, z, w;
+};
+// The end of the last ribbon segment: its two corners (w of the first is the
+// texture v) and the distance along the curve.
 // GLOBAL: LEGOBATMAN 0x02a10c20
-extern f32 g_unk02a10c20[9];
-// GLOBAL: LEGOBATMAN 0x008513fc
-extern f32 g_unk008513fc;
+static CurveV4 g_unk02a10c20;
+// GLOBAL: LEGOBATMAN 0x02a10c30
+static CurveV4 g_unk02a10c30;
+// GLOBAL: LEGOBATMAN 0x02a10c40
+static f32 g_unk02a10c40;
 extern "C" i32 NuVideoGetAspect(void);
 f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-extern const f32 g_unk00859ad0[3];
 
-// The original takes `a` in eax and `acc` in edi (LTCG-style register
-// convention) so the stub only approximates the real signature.
-// STUB: LEGOBATMAN 0x0071e2d0
-static u8 _AddCurvePoint(f32 *a, f32 *acc, u8 draw, f32 *c, f32 w, f32 h,
-                         i32 flag, f32 s, u32 colour, f32 v0, f32 v1,
-                         PrimVtx_s **out) {
-  f32 asp;
+#define CURVE_VTX(px, py, pz, pu, pv)                                          \
+  {                                                                            \
+    FUN_006fda90(colour);                                                      \
+    f32 v_ = (pv);                                                             \
+    PrimVtx_s *o = g_unk029dcd34->vertex_ptr;                                  \
+    o->u = (pu);                                                               \
+    o->v = v_;                                                                 \
+    NuPrim2DAddXYZ(px, py, pz);                                                \
+  }
+
+// FUNCTION: LEGOBATMAN 0x0071e2d0
+static u8 _AddCurvePoint(CurveV4 *a, u8 draw, CurveV4 *c, f32 w, f32 *acc,
+                         f32 h, i32 flag, f32 s, u32 colour, f32 v0, f32 v1,
+                         CurveV4 **out) {
+  f32 aspect;
   switch (NuVideoGetAspect()) {
   case 1:
-    asp = g_unk00859ad0[2];
+    aspect = 1.7777778f;
     break;
   case 2:
-    asp = g_unk00859ad0[1];
+    aspect = 1.6f;
     break;
   default:
-    asp = g_unk00859ad0[0];
+    aspect = 1.3333334f;
     break;
   }
+  CurveV4 p = *a;
+  CurveV4 q = *c;
+  q.z = p.z;
   f32 step = s * (1.0f / h);
-  f32 P[4] = {a[0], a[1], a[2], a[3]};
-  f32 Q[4] = {c[0], c[1], P[2], c[3]};
-  if (!(0.0f < a[2]) || !(0.0f < c[2]) || !(0.0f < s)) {
+  if (a->z <= 0.0f || c->z <= 0.0f) {
     *acc += step;
     return 0;
   }
-  f32 d[3] = {Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]};
-  if (d[0] == 0.0f && d[1] == 0.0f && d[2] == 0.0f) {
+  if (s <= 0.0f) {
     *acc += step;
     return 0;
   }
-  NuVecNorm((nuvec_s *)d, (nuvec_s *)d);
-  f32 pv[4];
-  pv[0] = -d[1];
-  pv[1] = d[0] * asp;
-  pv[2] = 0.0f;
-  NuVecNorm((nuvec_s *)pv, (nuvec_s *)pv);
-  pv[3] = 1.0f;
-  f32 r0[2], r1[2];
-  r0[0] = r0[1] = NuFdiv(w, a[3]);
-  r1[0] = r1[1] = NuFdiv(w, c[3]);
+  CurveV4 d;
+  d.x = q.x - p.x;
+  d.y = q.y - p.y;
+  d.z = q.z - p.z;
+  if (d.x == 0.0f && d.y == 0.0f && d.z == 0.0f) {
+    *acc += step;
+    return 0;
+  }
+  NuVecNorm((nuvec_s *)&d, (nuvec_s *)&d);
+  CurveV4 side;
+  side.x = -d.y;
+  side.y = d.x * aspect;
+  side.z = 0.0f;
+  NuVecNorm((nuvec_s *)&side, (nuvec_s *)&side);
+  side.w = 1.0f;
+  CurveV4 ra, rc;
+  ra.x = NuFdiv(w, a->w);
+  ra.y = ra.x;
+  rc.x = NuFdiv(w, c->w);
+  rc.y = rc.x;
   if (flag) {
+    a = c;
+    ra = rc;
     *acc += step;
-    r0[0] = r1[0];
-    r0[1] = r1[1];
   }
-  f32 P0 = r0[0] * pv[0];
-  f32 Q0 = r1[0] * pv[0];
-  f32 P1 = r0[1] * pv[1];
-  f32 Q1 = r1[1] * pv[1];
-  P[0] = a[0] + P0;
-  P[1] = a[1] + P1;
-  P[2] = a[2];
-  Q[0] = a[0] - Q0;
-  Q[1] = a[1] - Q1;
-  Q[2] = a[2];
+  p.x = a->x + ra.x * side.x;
+  p.y = a->y + ra.y * side.y;
+  p.z = a->z;
+  q.x = a->x - ra.x * side.x;
+  q.y = a->y - ra.y * side.y;
+  q.z = a->z;
   if (*out) {
-    (*out)->x = a[0];
-    (*out)->y = a[1];
-    (*out)->z = a[0] + 5.0f * pv[0] * P0;
-    (*out)->c = a[1] + 5.0f * pv[1] * P1;
-    *out += 1;
+    (*out)->x = a->x;
+    (*out)->y = a->y;
+    (*out)->z = a->x + ra.x * side.x * 5.0;
+    (*out)->w = a->y + ra.y * side.y * 5.0;
+    (*out)++;
   }
   if (draw) {
-    f32 old = g_unk02a10c20[8];
-    f32 t = (v1 - (v0 - old)) / old;
+    f32 start = v0 - g_unk02a10c40;
+    f32 t = (v1 - start) / g_unk02a10c40;
     if (t > 1.0f) {
       t = 1.0f;
-    } else if (!(0.0f <= t)) {
+    } else if (t < 0.0f) {
       return 0;
     }
-    f32 *o = g_unk02a10c20;
-    P[0] = o[4] + (P[0] - o[4]) * t;
-    P[1] = o[5] + (P[1] - o[5]) * t;
-    P[2] = o[6] + (P[2] - o[6]) * t;
-    Q[0] = o[0] + (Q[0] - o[0]) * t;
-    Q[1] = o[1] + (Q[1] - o[1]) * t;
-    Q[2] = o[2] + (Q[2] - o[2]) * t;
-    f32 oldacc = o[3];
-    *acc = oldacc + (*acc - oldacc) * t;
-#define CV(px, py, pz, uu, vv)                                                 \
-  FUN_006fda90(colour);                                                        \
-  g_unk029dcd34->vertex_ptr->u = uu;                                           \
-  g_unk029dcd34->vertex_ptr->v = vv;                                           \
-  NuPrim2DAddXYZ(px, py, pz);
-    CV(o[4], o[5], o[6], 0.0f, oldacc)
-    CV(P[0], P[1], P[2], 0.0f, *acc)
-    CV(o[0], o[1], o[2], 1.0f, oldacc)
-    CV(o[0], o[1], o[2], 1.0f, oldacc)
-    CV(P[0], P[1], P[2], 0.0f, *acc)
-    CV(Q[0], Q[1], Q[2], 1.0f, *acc)
-#undef CV
+    p.x = (p.x - g_unk02a10c30.x) * t + g_unk02a10c30.x;
+    p.y = (p.y - g_unk02a10c30.y) * t + g_unk02a10c30.y;
+    p.z = (p.z - g_unk02a10c30.z) * t + g_unk02a10c30.z;
+    q.x = (q.x - g_unk02a10c20.x) * t + g_unk02a10c20.x;
+    q.y = (q.y - g_unk02a10c20.y) * t + g_unk02a10c20.y;
+    q.z = (q.z - g_unk02a10c20.z) * t + g_unk02a10c20.z;
+    *acc = (*acc - g_unk02a10c20.w) * t + g_unk02a10c20.w;
+    CURVE_VTX(g_unk02a10c30.x, g_unk02a10c30.y, g_unk02a10c30.z, 0.0f,
+              g_unk02a10c20.w);
+    CURVE_VTX(p.x, p.y, p.z, 0.0f, *acc);
+    CURVE_VTX(g_unk02a10c20.x, g_unk02a10c20.y, g_unk02a10c20.z, 1.0f,
+              g_unk02a10c20.w);
+    CURVE_VTX(g_unk02a10c20.x, g_unk02a10c20.y, g_unk02a10c20.z, 1.0f,
+              g_unk02a10c20.w);
+    CURVE_VTX(p.x, p.y, p.z, 0.0f, *acc);
+    CURVE_VTX(q.x, q.y, q.z, 1.0f, *acc);
   }
-  g_unk02a10c20[4] = P[0];
-  g_unk02a10c20[5] = P[1];
-  g_unk02a10c20[6] = P[2];
-  g_unk02a10c20[7] = P[3];
-  g_unk02a10c20[0] = Q[0];
-  g_unk02a10c20[1] = Q[1];
-  g_unk02a10c20[2] = Q[2];
-  g_unk02a10c20[3] = *acc;
-  g_unk02a10c20[8] = s;
+  g_unk02a10c30 = p;
+  g_unk02a10c20 = q;
+  g_unk02a10c20.w = *acc;
+  g_unk02a10c40 = s;
   *acc += step;
-  if (g_unk008513fc < *acc && !flag) {
-    *acc -= 4.0f;
-    g_unk02a10c20[3] -= 4.0f;
+  if (*acc > 4.0f && !flag) {
+    *acc -= 4.0;
+    g_unk02a10c20.w -= 4.0;
   }
   return 1;
 }
 
-struct CurveV4 {
-  f32 x, y, z, w;
-};
 extern "C" void NuVec4MtxTransformVU0(CurveV4 *out, CurveV4 *in, void *m);
 void NuVecScale(nuvec_s *out, nuvec_s *v, float s);
 // GLOBAL: LEGOBATMAN 0x009a7050
@@ -1796,7 +1803,7 @@ extern "C" void NuRndrCurve(f32 *pts, i32 count, i32 sub, f32 width, f32 h,
   FUN_006ef3d0(1);
   width = width / (f32)(g_unk009a1e40 >> 1);
   FUN_006f5b20(12, 7, material);
-  PrimVtx_s *out = 0;
+  CurveV4 *out = 0;
   f32 acc = 0.0f;
   CurveV4 P0, M, prev, cur, A, B;
   CurveProject(&P0, pts[0], pts[1], pts[2]);
@@ -1805,8 +1812,8 @@ extern "C" void NuRndrCurve(f32 *pts, i32 count, i32 sub, f32 width, f32 h,
                (f32)((pts[5] - pts[1]) * half + pts[1]),
                (f32)((pts[6] - pts[2]) * half + pts[2]));
   f32 len = CurveDist(&P0, &M);
-  u8 r = _AddCurvePoint((f32 *)&P0, &acc, 0, (f32 *)&M, width, h, 0, len,
-                        colour, 0.0f, maxd, &out);
+  u8 r = _AddCurvePoint(&P0, 0, &M, width, &acc, h, 0, len, colour, 0.0f, maxd,
+                        &out);
   i32 cnt = r ? 6 : 0;
   f32 dist = len + (f32)g_unk00851130;
   f32 step = 1.0f / (f32)sub;
@@ -1828,8 +1835,8 @@ extern "C" void NuRndrCurve(f32 *pts, i32 count, i32 sub, f32 width, f32 h,
       cur.y = prev.y * w0 + A.y * w1 + B.y * w2;
       cur.z = prev.z * w0 + A.z * w1 + B.z * w2;
       cur.w = prev.w * w0 + A.w * w1 + B.w * w2;
-      r = _AddCurvePoint((f32 *)&cur, &acc, r, (f32 *)&prev, width, h, 0, dist,
-                         colour, 0.0f, maxd, &out);
+      r = _AddCurvePoint(&cur, r, &prev, width, &acc, h, 0, dist, colour, 0.0f,
+                         maxd, &out);
       if (r)
         cnt += 6;
       dist += seglen;
@@ -1841,8 +1848,8 @@ extern "C" void NuRndrCurve(f32 *pts, i32 count, i32 sub, f32 width, f32 h,
   CurveProject(&cur, pts[count * 4 - 4], pts[count * 4 - 3],
                pts[count * 4 - 2]);
   CurveDist(&prev, &cur);
-  r = _AddCurvePoint((f32 *)&cur, &acc, r, (f32 *)&prev, width, h, 1, dist,
-                     colour, 0.0f, maxd, &out);
+  r = _AddCurvePoint(&cur, r, &prev, width, &acc, h, 1, dist, colour, 0.0f,
+                     maxd, &out);
   if (r)
     cnt += 6;
   if (cnt == 0) {
