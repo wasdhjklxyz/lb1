@@ -300,8 +300,12 @@ h3 { margin: 0 0 12px; font: 700 12px/1.2 var(--mono); letter-spacing: .14em; te
 .blk .n small { display: inline; font: 12px var(--mono); margin-left: 6px; }
 
 /* --- start here ------------------------------------------------------------ */
-.start { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 20px; align-items: start; }
-.how { position: sticky; top: 72px; }
+.start { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 20px; }
+@media (min-width: 1001px) { /* side by side: the steps set the height, the list fills it and scrolls if it is longer */
+  .ready { display: flex; flex-direction: column; }
+  #next { flex: 1; contain: size; display: flex; flex-direction: column; overflow-y: auto; }
+  #next .next { flex: 1 0 auto; }
+}
 .next { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 6px; border-top: 1px solid var(--line); }
 .next:first-child { border-top: 0; }
 .next b { display: block; font: 600 14px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -377,7 +381,6 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
   .stats div:nth-child(3) { border-left: 0; padding-left: 0; }
   .fine { grid-template-columns: 1fr; gap: 18px; }
   .start { grid-template-columns: 1fr; }
-  .how { position: relative; top: 0; }
 }
 @media (max-width: 640px) {
   .wrap { padding: 0 14px; }
