@@ -599,6 +599,29 @@ void FUN_00509410(Fun509410Part *p) {
   }
 }
 
+struct GameObject_s;
+GameObject_s *GetNamedGameObject(AISYS_s *sys, char *name);
+struct AIAREA_s;
+AIAREA_s *AISysFindArea(AISYS_s *sys, char *name);
+void FUN_005f8b20(int *p);
+void SurfaceMaskOn(u32 *surface_mask);
+extern u8 g_unk009623b4;
+extern char *g_unk507d70_boss;
+extern i32 g_unk009ca160[8];
+extern i32 g_unk009ca2dc[8];
+// GLOBAL: LEGOBATMAN 0x00aca1f4
+extern u32 g_unk00aca1f4;
+
+// FUNCTION: LEGOBATMAN 0x00509f60
+void RoofTops_B_Reset(WORLDINFO_s *world) {
+  FUN_005f8b20((int *)&g_unk009623b4);
+  SurfaceMaskOn(&g_unk00aca1f4);
+  g_unk507d70_boss =
+      (char *)GetNamedGameObject(world->aiSys2bf8, "GyroCopter_1");
+  g_unk009ca160[0] = (i32)AISysFindArea(world->aiSys2bf8, "NoFlyZone");
+  g_unk009ca2dc[0] = (i32)AIPathFindLocator(world->aiSys2bf8, "hele_pickup");
+}
+
 // from saga legoapi/world/levels/episodeIV.cpp
 // FUNCTION: LEGOBATMAN 0x0050a340
 void DeathStarBattleDReset(WORLDINFO_s *) {
@@ -1260,6 +1283,24 @@ void FUN_0050ab50(void) {
   }
 }
 
+extern u8 *g_unk009cec64;
+
+// FUNCTION: LEGOBATMAN 0x0050aef0
+void FUN_0050aef0(void) {
+  if (g_unk009cec64 != NULL) {
+    NuDynamicLight::destroy((NuDynamicLight *)g_unk009cec64);
+  }
+  g_unk009cec64 = NULL;
+  if (g_unk009cec68 != NULL) {
+    NuDynamicLight::destroy((NuDynamicLight *)g_unk009cec68);
+  }
+  g_unk009cec68 = NULL;
+  if (g_unk009cec6c != NULL) {
+    NuDynamicLight::destroy((NuDynamicLight *)g_unk009cec6c);
+  }
+  g_unk009cec6c = NULL;
+}
+
 // FUNCTION: LEGOBATMAN 0x005104d0
 void Unk_005104d0(void) {}
 
@@ -1451,8 +1492,6 @@ GIZMO_s *g_unk009ca180;
 // GLOBAL: LEGOBATMAN 0x0095fb5c
 extern i32 g_unk0095fb5c;
 
-void Unk005f8b20(void *p);
-void Unk005f8b10(void *p);
 extern u8 g_unk009623b4;
 extern u8 g_unk00aca1f8;
 
@@ -1889,6 +1928,30 @@ void EvilArctic_C_Update(WORLDINFO_s *world) {
   g_unk009cec64[4] = 0;
 }
 
+struct Unk0050bc50Obj {
+  u8 pad00[0x24];
+  GameObject_s *obj; // 0x24
+  u8 pad28[0x30 - 0x28];
+  f32 f30; // 0x30
+};
+// GLOBAL: LEGOBATMAN 0x00936438
+extern i16 g_unk00936438;
+// GLOBAL: LEGOBATMAN 0x00945714
+extern f32 g_unk00945714;
+
+// FUNCTION: LEGOBATMAN 0x0050bc50
+void FUN_0050bc50(Unk0050bc50Obj *p) {
+  WORLDINFO_s *world = WorldInfo_CurrentlyActive();
+  if (p != NULL && g_unk009ca80c != 0 &&
+      *(i32 *)((u8 *)world + 0x12c) == g_unk009ca80c) {
+    GameObject_s *obj = p->obj;
+    if (obj->type15b0 == g_unk00936438 && (obj->flags140c & 0x80000000) &&
+        obj->b24c == -1) {
+      p->f30 = g_unk00945714;
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x005101b0
 void Fairground_C_Reset(WORLDINFO_s *wi) {
   g_unk009ca264 = CheckGizAIMessage(gizaimessagesys, "BossFightPhase", 0);
@@ -1936,16 +1999,16 @@ void FortBloxHero_B_Reset(WORLDINFO_s *wi) {
 
 // FUNCTION: LEGOBATMAN 0x00504100
 void BotanicGardens_B_Reset(WORLDINFO_s *wi) {
-  Unk005f8b20(&g_unk009623b4);
-  Unk005f8b10(&g_unk00aca1f8);
+  FUN_005f8b20((int *)&g_unk009623b4);
+  SurfaceMaskOn((u32 *)&g_unk00aca1f8);
   g_unk009ca180 = GizmoFindByName(wi->gizmoSys2b0c, g_unk0095fb5c, "techno1");
   g_unk009ca23c = GizmoBlowUp_FindByName(wi, "bomb_dropb1");
 }
 
 // FUNCTION: LEGOBATMAN 0x005042e0
 void FUN_005042e0(WORLDINFO_s *wi) {
-  Unk005f8b20(&g_unk009623b4);
-  Unk005f8b10(&g_unk00aca1f8);
+  FUN_005f8b20((int *)&g_unk009623b4);
+  SurfaceMaskOn((u32 *)&g_unk00aca1f8);
 }
 
 struct Unk00504390Info {
@@ -2114,6 +2177,17 @@ void FUN_005051d0(char *self) {
     NuMtxSetTranslation(&mtx, base);
     NuMtxInvLookAtY(&mtx, &g_unk009ce96c);
     NuSpecialSetDrawMtx((nuhspecial_s *)g_unk009ca300, &mtx);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x005056d0
+void FUN_005056d0(void) {
+  for (i32 i = 0; i < HIGHGAMEOBJECT; i++) {
+    if (Obj[i].type15b0 == (i16)g_unk009363fc && Obj[i].b9db == 0x17) {
+      Obj[i].flags1418 |= 8;
+      Obj[i].b9db = -1;
+      return;
+    }
   }
 }
 
@@ -4682,6 +4756,23 @@ LEVELDATA *Level_FindByName(char *name, i32 *idx_out) {
   return 0;
 }
 
+// FUNCTION: LEGOBATMAN 0x0060d730
+LEVELDATA *Level_FindByFlags(u32 mask, u32 value, i32 *idx_out) {
+  for (i32 i = 0; i < LEVELCOUNT; i++) {
+    if ((LDataList[i].flags & mask) == value) {
+      if (idx_out != 0) {
+        *idx_out = i;
+      }
+      return &LDataList[i];
+    }
+  }
+
+  if (idx_out != 0) {
+    *idx_out = -1;
+  }
+  return 0;
+}
+
 typedef struct nufpcomjmp_s {
   char *name;
   void (*fn)(NUFPAR *parser);
@@ -5789,12 +5880,6 @@ static i32 FUN_0060f420(i32 id, f32 t, i32 idx) {
   return 0;
 }
 
-// Keeps FUN_0060f420 alive and static until its callers (0x0060f490,
-// 0x0060f4c0, 0x0060f510) are in this file.
-i32 Unk_InlineUser_0060f420(i32 id, f32 t, i32 idx) {
-  return FUN_0060f420(id, t, idx);
-}
-
 // FUNCTION: LEGOBATMAN 0x0060f490
 void FUN_0060f490(i32 id, i32 idx, f32 t) {
   if (FUN_0060f420(id, t, idx)) {
@@ -5803,6 +5888,16 @@ void FUN_0060f490(i32 id, i32 idx, f32 t) {
 }
 
 void *NewCutScene(void *a, void *cutscene_sys, char *name, i32 b);
+
+// FUNCTION: LEGOBATMAN 0x0060f4c0
+void FUN_0060f4c0(i32 id, i32 idx, f32 t, i32 level) {
+  if (FUN_0060f420(id, t, idx)) {
+    g_unk00aca89c = &LDataList[level];
+    if (g_unk00ab39dc != -1) {
+      g_unk00ab39e0 = 1;
+    }
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x0060f510
 i32 FUN_0060f510(i32 id, i32 idx, f32 t, char *name) {
