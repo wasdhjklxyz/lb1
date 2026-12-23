@@ -1529,6 +1529,23 @@ void Unk_0079bbe0_List::InsertAfter(Unk_0079bbe0_Link *entry,
   }
 }
 
+// Clears a list link's pointers; the original keeps a null check on `this`.
+struct Unk_0079bc50_Link {
+  Unk_0079bc50_Link *next;     // 0x0
+  Unk_0079bc50_Link *previous; // 0x4
+  Unk_0079bc50_Link *Construct();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079bc50
+Unk_0079bc50_Link *Unk_0079bc50_Link::Construct() {
+  Unk_0079bc50_Link *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+  return link;
+}
+
 struct Unk_0079bc70_s {
   i32 value; // 0x0
   i32 Get();
@@ -1583,6 +1600,22 @@ void Unk_0079bc90_List::InsertAfter(Unk_0079bc90_Link *entry,
     }
     count++;
   }
+}
+
+struct Unk_0079bcf0_Link {
+  Unk_0079bcf0_Link *next;     // 0x0
+  Unk_0079bcf0_Link *previous; // 0x4
+  Unk_0079bcf0_Link *Construct();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079bcf0
+Unk_0079bcf0_Link *Unk_0079bcf0_Link::Construct() {
+  Unk_0079bcf0_Link *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+  return link;
 }
 
 struct Unk_0079bd10_s {
@@ -1666,6 +1699,22 @@ void Unk_0079bd90_List::Remove(Unk_0079bd90_Link *entry) {
   count--;
 }
 
+struct Unk_0079bdd0_Link {
+  Unk_0079bdd0_Link *next;     // 0x0
+  Unk_0079bdd0_Link *previous; // 0x4
+  Unk_0079bdd0_Link *Construct();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079bdd0
+Unk_0079bdd0_Link *Unk_0079bdd0_Link::Construct() {
+  Unk_0079bdd0_Link *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+  return link;
+}
+
 struct Unk_0079bdf0_s {
   i32 field_00; // 0x0
   i32 field_04; // 0x4
@@ -1718,6 +1767,22 @@ void Unk_0079be00_List::InsertAfter(Unk_0079be00_Link *entry,
     }
     count++;
   }
+}
+
+struct Unk_0079be60_Link {
+  Unk_0079be60_Link *next;     // 0x0
+  Unk_0079be60_Link *previous; // 0x4
+  Unk_0079be60_Link *Construct();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079be60
+Unk_0079be60_Link *Unk_0079be60_Link::Construct() {
+  Unk_0079be60_Link *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+  return link;
 }
 
 struct Unk_0079be80_s {
@@ -2344,6 +2409,47 @@ struct Unk_0079c520_s {
 
 // FUNCTION: LEGOBATMAN 0x0079c520
 i32 Unk_0079c520_s::Get() { return value; }
+
+// Fixed-size serialisers: each passes one value's size to SerialiseBuffer.
+class EdStreamValueView : public EdStream {
+public:
+  void Unk_0079c530(void *value);
+  void Unk_0079c550(void *value);
+  void Unk_0079c570(void *value);
+  void Unk_0079c590(void *value);
+  void Unk_0079c5b0(void *value);
+  void Unk_0079c5d0(void *value);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c530
+void EdStreamValueView::Unk_0079c530(void *value) {
+  SerialiseBuffer(value, 4, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079c550
+void EdStreamValueView::Unk_0079c550(void *value) {
+  SerialiseBuffer(value, 1, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079c570
+void EdStreamValueView::Unk_0079c570(void *value) {
+  SerialiseBuffer(value, 2, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079c590
+void EdStreamValueView::Unk_0079c590(void *value) {
+  SerialiseBuffer(value, 8, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079c5b0
+void EdStreamValueView::Unk_0079c5b0(void *value) {
+  SerialiseBuffer(value, 4, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079c5d0
+void EdStreamValueView::Unk_0079c5d0(void *value) {
+  SerialiseBuffer(value, 1, 1);
+}
 
 struct Unk_0079c5f0_Mtx {
   f32 m[16]; // 0x0
