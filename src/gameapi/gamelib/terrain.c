@@ -4241,41 +4241,16 @@ static __forceinline void TerrainFinishScanGroup(u8 **group_header,
     ++scaled_shape_count;                                                      \
   }
 
-#define WALL_PAIR(idx)                                                         \
-  {                                                                            \
-    NUVEC *a = &node->points[idx];                                             \
-    NUVEC *b = &node->points[(idx) + 1];                                       \
-    if (((a->x >= min_x && b->x <= max_x) ||                                   \
-         (b->x >= min_x && a->x <= max_x)) &&                                  \
-        ((a->z >= min_z && b->z <= max_z) ||                                   \
-         (b->z >= min_z && a->z <= max_z)) &&                                  \
-        wall_count < 64) {                                                     \
-      entry->position = *a;                                                    \
-      entry->material[0] = material_low;                                       \
-      entry->material[1] = mask;                                               \
-      entry->material[2] = 0;                                                  \
-      entry->material[3] = 0;                                                  \
-      ++entry;                                                                 \
-      ++wall_count;                                                            \
-      entry->position = *b;                                                    \
-      entry->material[0] = material_low;                                       \
-      entry->material[1] = mask;                                               \
-      entry->material[2] = 0;                                                  \
-      entry->material[3] = 0;                                                  \
-      ++entry;                                                                 \
-      ++wall_count;                                                            \
-    }                                                                          \
-  }
-// STUB: LEGOBATMAN 0x0056d1b0
+// FUNCTION: LEGOBATMAN 0x0056d1b0
 void ScanWallSplineTerrain(i32 scan_type, i32 terrain_mask, i32 scan_flags) {
+  i16 *terminator;
   f32 min_x;
   f32 min_y;
   f32 min_z;
   f32 max_x;
   f32 max_y;
   f32 max_z;
-  i16 *terminator;
-  i32 wall_count;
+  f32 scan_radius;
   TERRAIN_SPATIAL_NODE *node;
 
   WallSplinesOnly = 0;
@@ -4283,54 +4258,107 @@ void ScanWallSplineTerrain(i32 scan_type, i32 terrain_mask, i32 scan_flags) {
   terminator = (i16 *)TerI->scan_list_storage;
   platinrange = 0;
   TerI->scan_group_index = -1;
-  TerrainComputeScanBounds(&min_x, &min_y, &min_z, &max_x, &max_y, &max_z);
+  switch (TerI->scan_result) {
+  default:
+    scan_radius = NuFsqrt(TerI->movement.x * TerI->movement.x +
+                          TerI->movement.y * TerI->movement.y +
+                          TerI->movement.z * TerI->movement.z);
+    scan_radius = TerI->collision_radius + 0.1f + scan_radius;
+    max_x = TerI->position.x + 0.05f + scan_radius;
+    max_y = TerI->position.y + 0.05f + TerI->object_scale * scan_radius;
+    max_z = TerI->position.z + 0.05f + scan_radius;
+    min_x = TerI->position.x - 0.05f - scan_radius;
+    min_y = TerI->position.y - 0.05f - TerI->object_scale * scan_radius;
+    min_z = TerI->position.z - 0.05f - scan_radius;
+    break;
+  case 1:
+    if (TerI->movement.x > 0.0f) {
+      min_x = TerI->position.x - 0.02f - TerI->collision_radius;
+      max_x =
+          TerI->position.x + TerI->movement.x + 0.02f + TerI->collision_radius;
+    } else {
+      min_x =
+          TerI->position.x + TerI->movement.x - 0.02f - TerI->collision_radius;
+      max_x = TerI->position.x + 0.02f + TerI->collision_radius;
+    }
+    if (TerI->movement.y > 0.0f) {
+      min_y = TerI->position.y - 0.02f - TerI->collision_radius;
+      max_y =
+          TerI->position.y + TerI->movement.y + 0.02f + TerI->collision_radius;
+    } else {
+      min_y =
+          TerI->position.y + TerI->movement.y - 0.02f - TerI->collision_radius;
+      max_y = TerI->position.y + 0.02f + TerI->collision_radius;
+    }
+    if (TerI->movement.z > 0.0f) {
+      min_z = TerI->position.z - 0.02f - TerI->collision_radius;
+      max_z =
+          TerI->position.z + TerI->movement.z + 0.02f + TerI->collision_radius;
+    } else {
+      min_z =
+          TerI->position.z + TerI->movement.z - 0.02f - TerI->collision_radius;
+      max_z = TerI->position.z + 0.02f + TerI->collision_radius;
+    }
+    NuFsqrt((min_x - max_x) * (min_x - max_x) +
+            (min_y - max_y) * (min_y - max_y) +
+            (min_z - max_z) * (min_z - max_z));
+    break;
+  }
   terminator[0] = 0;
   terminator[1] = 0;
   min_x -= 0.02f;
   min_z -= 0.02f;
+  WallSplCount = 0;
+  node = CurTerr->spatial_nodes;
   max_x += 0.02f;
   max_z += 0.02f;
-  wall_count = 0;
-  WallSplCount = wall_count;
-  for (node = CurTerr->spatial_nodes; node != NULL;
-       node = ((TERRAIN_SPATIAL_NODE **)node)[-1]) {
-    u8 *material_bytes = (u8 *)&node->material_mask;
-    u32 material_low;
-    u32 mask;
+  for (; node != NULL; node = ((TERRAIN_SPATIAL_NODE **)node)[-1]) {
+    const u8 *material_bytes = (const u8 *)&node->material_mask;
+    i32 material[2];
     i32 first;
-    if (material_bytes[1] != 0 && (material_bytes[1] & terrain_mask) == 0)
+    if (material_bytes[1] != 0 && (material_bytes[1] & terrain_mask) == 0) {
       continue;
-    material_low = material_bytes[0];
-    mask = material_bytes[1];
+    }
+    material[0] = material_bytes[0];
+    material[1] = material_bytes[1];
     for (first = 0; first < node->point_count; first += 16) {
-      NUVEC *points = node->points + first;
       i32 end;
-      TERRAIN_WALL_POINT *entry;
       i32 i;
-      if (points[0].y != 2147483648.0f) {
-        if (points[1].y >= min_x && max_x >= points[0].y &&
-            points[3].y >= min_z && max_z >= points[2].y) {
+      if (node->points[first].y != 2147483648.0f) {
+        if (node->points[first + 1].y >= min_x &&
+            node->points[first].y <= max_x &&
+            node->points[first + 3].y >= min_z &&
+            node->points[first + 2].y <= max_z) {
           end = first + 16;
-          if (end > node->point_count)
+          if (end > node->point_count) {
             end = node->point_count;
+          }
         } else {
           end = 0;
         }
       } else {
         end = node->point_count;
       }
-      entry = WallSplList + wall_count;
-      i = first;
-      for (; i <= end - 4; i += 4) {
-        WALL_PAIR(i)
-        WALL_PAIR(i + 1)
-        WALL_PAIR(i + 2)
-        WALL_PAIR(i + 3)
+      for (i = first; i < end; ++i) {
+        if (((node->points[i].x >= min_x && node->points[i + 1].x <= max_x) ||
+             (node->points[i + 1].x >= min_x && node->points[i].x <= max_x)) &&
+            ((node->points[i].z >= min_z && node->points[i + 1].z <= max_z) ||
+             (node->points[i + 1].z >= min_z && node->points[i].z <= max_z)) &&
+            WallSplCount < 64) {
+          WallSplList[WallSplCount].position = node->points[i];
+          WallSplList[WallSplCount].material[0] = material[0];
+          WallSplList[WallSplCount].material[1] = material[1];
+          WallSplList[WallSplCount].material[2] = 0;
+          WallSplList[WallSplCount].material[3] = 0;
+          ++WallSplCount;
+          WallSplList[WallSplCount].position = node->points[i + 1];
+          WallSplList[WallSplCount].material[0] = material[0];
+          WallSplList[WallSplCount].material[1] = material[1];
+          WallSplList[WallSplCount].material[2] = 0;
+          WallSplList[WallSplCount].material[3] = 0;
+          ++WallSplCount;
+        }
       }
-      for (; i < end; ++i) {
-        WALL_PAIR(i)
-      }
-      WallSplCount = wall_count;
     }
   }
   TerrOverRideScan = NULL;
