@@ -431,6 +431,9 @@ void *Unk_00795f50(i32 size) {
   return g_unk02a125cc->Alloc(size, 1, (i32) "EdViewItem", 0);
 }
 
+// FUNCTION: LEGOBATMAN 0x00795f70
+void Unk_00795f70(void *p) { g_unk02a125cc->Free(p, 0x20); }
+
 // FUNCTION: LEGOBATMAN 0x00795fb0
 void *Unk_00795fb0(i32 size) {
   return g_unk02a125cc->Alloc(size, 1, (i32) "EdView", 0);
@@ -735,10 +738,16 @@ void *Unk_00796320(i32 size) {
   return g_unk02a125cc->Alloc(size, 1, (i32) "SplineKnot", 0);
 }
 
+// FUNCTION: LEGOBATMAN 0x00796340
+void Unk_00796340(void *p) { g_unk02a125cc->Free(p, 0x60); }
+
 // FUNCTION: LEGOBATMAN 0x00796380
 void *Unk_00796380(i32 size) {
   return g_unk02a125cc->Alloc(size, 1, (i32) "SplineObject", 0);
 }
+
+// FUNCTION: LEGOBATMAN 0x007963a0
+void Unk_007963a0(void *p) { g_unk02a125cc->Free(p, 0x60); }
 
 // FUNCTION: LEGOBATMAN 0x007963e0
 Unk_InterfaceDtorB::~Unk_InterfaceDtorB() {}
@@ -806,6 +815,9 @@ void *Unk_007964a0(i32 size) {
   return g_unk02a125cc->Alloc(size, 1, (i32) "SceneObject", 0);
 }
 
+// FUNCTION: LEGOBATMAN 0x007964c0
+void Unk_007964c0(void *p) { g_unk02a125cc->Free(p, 0x40); }
+
 struct Unk_00796500_s {
   u8 unk_00[0x24];
   i32 value; // 0x24
@@ -819,6 +831,9 @@ i32 Unk_00796500_s::Get() { return value; }
 void *Unk_00796510(i32 size) {
   return g_unk02a125cc->Alloc(size, 1, (i32) "SceneInstance", 0);
 }
+
+// FUNCTION: LEGOBATMAN 0x00796530
+void Unk_00796530(void *p) { g_unk02a125cc->Free(p, 0xe0); }
 
 // FUNCTION: LEGOBATMAN 0x007965a0
 i32 Unk_007965a0(void) { return 0; }
@@ -1766,10 +1781,26 @@ i32 PlaceableHelper::IsEditorObject(ClassObject &object) {
 extern i32 g_unk02a125d8; // "Char"
 // GLOBAL: LEGOBATMAN 0x02a125dc
 extern i32 g_unk02a125dc; // "Short"
+extern i32 g_unk02a125e0;
 // GLOBAL: LEGOBATMAN 0x02a125e4
 extern i32 g_unk02a125e4; // "Int64"
 // GLOBAL: LEGOBATMAN 0x02a125e8
 extern i32 g_unk02a125e8; // "Float"
+
+// Stores a 16-bit source value as the given member type.
+// FUNCTION: LEGOBATMAN 0x00799230
+void FUN_00799230(i32 type, void *dst, i32 unused, void *src) {
+  i16 *value = (i16 *)src;
+  if (type == g_unk02a125d8) {
+    *(char *)dst = *(char *)value;
+  } else if (type == g_unk02a125e0) {
+    *(i32 *)dst = *value;
+  } else if (type == g_unk02a125e4) {
+    *(__int64 *)dst = *value;
+  } else if (type == g_unk02a125e8) {
+    *(f32 *)dst = *value;
+  }
+}
 
 // Stores an integer source value as the given member type.
 // FUNCTION: LEGOBATMAN 0x007992a0
