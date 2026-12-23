@@ -288,6 +288,135 @@ struct GAMECAMERA_s;
 void GameCam_Judder(GAMECAMERA_s *camera, f32 amount, i32 axis, NUVEC *source);
 void NewRumbleAllPlayers(float strength, float duration, i32 frames, i32);
 
+struct Unk48bf70Msg {
+  char pad0[0xdc];
+  u32 score;
+  char pade0[0xe6 - 0xe0];
+  u16 icon;
+  char pade8[0x101 - 0xe8];
+  i8 player_index;
+};
+struct Unk48bf70Packet {
+  u32 coins;
+  f32 scale;
+  i16 last_coin;
+};
+struct Unk48bf70Obj {
+  char pad0[0xb88];
+  Unk48bf70Packet *packet;
+};
+struct MENU;
+MENU *NewMenu(i32 menu_id, i32 menu_y, i32 unused);
+void IncreaseScore(u32 *total, unsigned __int64 amount, i32 apply_multiplier);
+void SetBonusWinner(i32 player);
+void ClearUnk5d31f0Slots(void);
+void FUN_00648850(i32 player_index, u32 *score, u32 previous_score);
+void PlayRepeatSfx(char *name, i32 sfx_id, f32 initial_delay, char play_count,
+                   f32 interval, nuvec_s *position);
+void PlaySfx(char *name, nuvec_s *position);
+i32 CoinsGoToMainTotal(void);
+// GLOBAL: LEGOBATMAN 0x00aca430
+extern i32 g_unk00aca430;
+// GLOBAL: LEGOBATMAN 0x00965318
+extern i32 g_unk00965318[];
+// GLOBAL: LEGOBATMAN 0x009cca78
+extern f32 CoinTotalScale;
+// GLOBAL: LEGOBATMAN 0x00ab0898
+extern i32 SuperStory;
+// GLOBAL: LEGOBATMAN 0x00ab0858
+extern i32 SuperStoryScore;
+// GLOBAL: LEGOBATMAN 0x00ab0870
+extern i32 g_unk00ab0870;
+// GLOBAL: LEGOBATMAN 0x00ab0880
+extern u32 g_unkab0880;
+// GLOBAL: LEGOBATMAN 0x00ab088c
+extern i32 BonusWinFlag;
+// GLOBAL: LEGOBATMAN 0x00960314
+extern i32 BonusWinner;
+// GLOBAL: LEGOBATMAN 0x00ab3960
+extern char *Player[2];
+// GLOBAL: LEGOBATMAN 0x00ab0854
+extern i32 g_unk00ab0854;
+// GLOBAL: LEGOBATMAN 0x00ab0874
+extern f32 BuildUpScale;
+// GLOBAL: LEGOBATMAN 0x00ad1178
+extern i32 Arcade;
+// GLOBAL: LEGOBATMAN 0x00a96008
+extern f32 DoubleScoreTime;
+
+// from saga-pc legogame/gizmopickup.cpp
+// FUNCTION: LEGOBATMAN 0x0048bf70
+void EndScoreMessage(Unk48bf70Msg *message) {
+  g_unk00aca430++;
+  if (CoinsGoToMainTotal()) {
+    if (message->icon != 0xffff) {
+      i32 icon = (i16)message->icon;
+      if ((u32)(icon - 0x96) <= 3) {
+        icon -= 4;
+      } else if ((u32)(icon - 0x9e) <= 3) {
+        icon -= 4;
+      } else if ((u32)(icon - 0xa6) <= 3) {
+        icon -= 4;
+      } else if ((u32)(icon - 0xb8) <= 3) {
+        icon += 4;
+      }
+      g_unk00965318[message->player_index] = icon;
+    }
+    CoinTotalScale = 1.5f;
+    if (SuperStory != 0) {
+      IncreaseScore((u32 *)&SuperStoryScore, message->score, 0);
+    } else {
+      WORLDINFO_s *world = WorldInfo_CurrentlyActive();
+      if (world->area != NULL && (world->area->flags & 0x100)) {
+        if ((u32)g_unk00ab0870 < g_unkab0880) {
+          IncreaseScore((u32 *)&g_unk00ab0870, message->score, 0);
+          if ((u32)g_unk00ab0870 >= g_unkab0880) {
+            g_unk00ab0870 = g_unkab0880;
+            SetBonusWinner(message->player_index);
+            BonusWinFlag = 0;
+            NewMenu(0x16, -1, -1);
+            GameAudio_PlaySfx(0x39, 0, 0, 0);
+            ClearUnk5d31f0Slots();
+          }
+        }
+      } else {
+        IncreaseScore((u32 *)(g_unk009c59cc + 0x7bd0), message->score, 1);
+      }
+    }
+  } else if (message->player_index == 0 || message->player_index == 1) {
+    Unk48bf70Obj *player = (Unk48bf70Obj *)Player[message->player_index];
+    if (player != NULL && player->packet != NULL) {
+      u32 old_coins = player->packet->coins;
+      if ((i16)message->icon != -1) {
+        player->packet->last_coin = (i16)message->icon;
+      }
+      if (BonusWinner == -1) {
+        IncreaseScore(&player->packet->coins, message->score, 1);
+        player->packet->scale = 1.5f;
+      }
+      if (g_unk00ab0854 == 0) {
+        BuildUpScale = 1.5f;
+      }
+      if (Arcade != 0) {
+        FUN_00648850(message->player_index, &player->packet->coins, old_coins);
+      } else if (BonusArea != 0 && BonusWinner == -1 &&
+                 player->packet->coins >= 1000000u) {
+        player->packet->coins = 1000000;
+        SetBonusWinner(message->player_index);
+        BonusWinFlag = 0;
+        NewMenu(0x15, -1, -1);
+        GameAudio_PlaySfx(0x39, 0, 0, 0);
+        ClearUnk5d31f0Slots();
+      }
+    }
+  }
+  if (DoubleScoreTime > 0.0f) {
+    PlayRepeatSfx("Counter", -1, 0.0f, 2, 0.1f, NULL);
+  } else {
+    PlaySfx("Counter", NULL);
+  }
+}
+
 // from saga-pc legogame/gizmopickup.cpp (EndRedBrickMessage)
 // FUNCTION: LEGOBATMAN 0x0048c8e0
 static void FUN_0048c8e0(void *message) {
@@ -358,7 +487,6 @@ i32 CoinsGoToMainTotal(void);
 void ScoreMultiplier_IncrementMultiplier(GameObject_s *object, i32 amount,
                                          i32 max, f32 time);
 void GameMsg_DrawAdjustNewPos_CoinToTotal(void *);
-void EndScoreMessage(void *);
 
 // STUB: LEGOBATMAN 0x0048c2e0
 void GizmoPickup_CollectCoin(WORLDINFO_s *world, nuvec_s *position,
@@ -603,6 +731,43 @@ void FUN_0048cae0(nuvec_s *position, char *name, u16 rotation) {
   GameAudio_PlaySfx(0x38, position, 3, 0);
 }
 
+GameObject_s *FindNearestGameObject(nuvec_s *position, GameObject_s *exclude,
+                                    u32 required_flags, f32 radius,
+                                    f32 extra_radius, i32 animation,
+                                    i32 character_id, i32 player_index,
+                                    f32 *distance_squared, i32 horizontal_only,
+                                    i32 (*filter)(GameObject_s *));
+f32 SeekValF(f32 current, f32 target, f32 rate);
+
+// from saga-pc legogame/gizmopickup.cpp (PartMove_VehiclePickup)
+// FUNCTION: LEGOBATMAN 0x0048cf80
+static void FUN_0048cf80(PART_s *part, f32 timestep) {
+  f32 gain;
+  if (*(f32 *)((char *)part + 0x104) == 0.0f) {
+    gain = 0.0f;
+  } else {
+    gain = 1.0f - NuFdiv(*(f32 *)((char *)part + 0xfc),
+                         *(f32 *)((char *)part + 0x104));
+  }
+  if (gain <= 0.0f) {
+    part->flags148 |= 2;
+    if (part->stop_callback != NULL) {
+      part->stop_callback(part);
+    }
+    return;
+  }
+  GameObject_s *object = FindNearestGameObject(&part->pos, NULL, 0, 0.0f, 0.0f,
+                                               -1, -1, 99, NULL, 0, NULL);
+  if (object != NULL) {
+    f32 target =
+        (f32)((f64)(*(f32 *)((char *)object + 0x84) - part->pos.y) * 3.0);
+    part->v80.y = SeekValF(part->v80.y, target, 3.0f);
+  }
+  part->pos.x += part->v80.x * gain * FRAMETIME;
+  part->pos.y += part->v80.y * gain * FRAMETIME;
+  part->pos.z += part->v80.z * gain * FRAMETIME;
+}
+
 // FUNCTION: LEGOBATMAN 0x0048d120
 void FUN_0048d120(char *o) {
   char *t = *(char **)(o + 0xd8);
@@ -720,7 +885,6 @@ void FUN_00401a0a(void);
 void FUN_00636080(struct Unk00636080Obj *o);
 void FUN_005f8a00(void);
 void FUN_005f8a10(void);
-void FUN_0048cf80(void);
 i32 FUN_006338d0(void *o);
 extern f32 g_unk0093e488;
 extern f32 g_unk0093e4a8;
