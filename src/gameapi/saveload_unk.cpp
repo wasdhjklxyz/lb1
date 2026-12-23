@@ -186,6 +186,38 @@ extern "C" void SaveSystemInitialiseEx(i32 slots, SAVE_HASH_FN make_save_hash,
   g_saveUnk00ad741c = arg6;
 }
 
+// GLOBAL: LEGOBATMAN 0x00ad7420
+extern void *memcard_headerdata;
+// GLOBAL: LEGOBATMAN 0x00ad7428
+extern i32 memcard_headerdatasize;
+// GLOBAL: LEGOBATMAN 0x00ad7424
+extern void *memcard_headerdatabuffer;
+
+// The version with header data (the Mac build's SaveSystemInitialiseEx; the C
+// name is taken by the one above, which src/batman calls).
+// from saga-pc gameapi/gamemenuall.cpp
+// FUNCTION: LEGOBATMAN 0x006c15f0
+extern "C" void SaveSystemInitialiseExHeader(i32 slots,
+                                             SAVE_HASH_FN make_save_hash,
+                                             void *save, i32 save_size,
+                                             void *header, i32 header_size,
+                                             i32 autosave, i32 draw_save_icon) {
+  memcard_hashfn = make_save_hash;
+  memcard_savedata = save;
+  memcard_savedatasize = save_size;
+  memcard_savedatabuffer = NuMemAllocFn(save_size + 4, __FILE__, 0x7f);
+  g_saveUnk00ad7414 = autosave;
+  g_saveUnk00ad741c = draw_save_icon;
+  memcard_headerdata = header;
+  memcard_headerdatasize = header_size;
+  memcard_headerdatabuffer = NuMemAllocFn(header_size + 4, __FILE__, 0x84);
+  if (header != NULL) {
+    SAVESLOTS = slots < 5 ? slots : 5;
+  } else {
+    SAVESLOTS = slots < 6 ? slots : 6;
+  }
+}
+
 void Text3DEx(char *text, f32 x, f32 y, f32 z, f32 x_scale, f32 y_scale,
               f32 z_scale, u32 alignment, u8 red, u8 green, u8 blue, u8 alpha,
               i32 limit, u8 a14);
@@ -2985,6 +3017,26 @@ void DrawMenuEntryCancel(MENU *menu) {
   _DrawMenuEntryEx(menu, apitxt_CANCEL, (u8)MenuA);
 }
 
+// GLOBAL: LEGOBATMAN 0x0099e3ac
+extern void (*drawslotsfn)(MENU *, f32);
+extern i32 Menu_DisableCancel;
+
+// FUNCTION: LEGOBATMAN 0x006c78c0
+void MenuDrawSave(MENU *menu) {
+  NuStrCpy(MenuHeader, apitxt_SAVEGAME);
+  header_r = MENUHEADERR;
+  header_g = MENUHEADERG;
+  header_b = MENUHEADERB;
+  if (drawslotsfn != NULL && MenuAlpha > (f64)0.2f && MenuStopDraw == 0) {
+    drawslotsfn(menu, -0.3f);
+  }
+  ++menu->draw_item;
+  menu->draw_y = MENUBOTY;
+  if (Menu_DisableCancel == 0) {
+    _DrawMenuEntryEx(menu, apitxt_CANCEL, (u8)MenuA);
+  }
+}
+
 // from saga-pc gameapi/gamemenuall.cpp
 // FUNCTION: LEGOBATMAN 0x006c7970
 void MenuDrawNoMemoryCard(MENU *menu) {
@@ -3047,6 +3099,21 @@ extern char *apitxt_CONFIRMLOAD;
 extern char *apitxt_LOADGAME;
 
 // from saga-pc gameapi/gamemenuall.cpp
+// FUNCTION: LEGOBATMAN 0x006c7c90
+void MenuDrawLoad(MENU *menu) {
+  NuStrCpy(MenuHeader, apitxt_LOADGAME);
+  header_r = MENUHEADERR;
+  header_g = MENUHEADERG;
+  header_b = MENUHEADERB;
+  if (drawslotsfn != NULL && MenuAlpha > (f64)0.2f && MenuStopDraw == 0) {
+    drawslotsfn(menu, -0.2f);
+  }
+  ++menu->draw_item;
+  menu->draw_y = MENUBOTY;
+  _DrawMenuEntryEx(menu, apitxt_CANCEL, (u8)MenuA);
+}
+
+// from saga-pc gameapi/gamemenuall.cpp
 // FUNCTION: LEGOBATMAN 0x006c7d40
 void MenuDrawLoadConfirm(MENU *menu) {
   NuStrCpy(MenuHeader, apitxt_LOADGAME);
@@ -3085,6 +3152,20 @@ static inline const char *MenuSettingsString(i32 index) {
     PCInitStrings();
   }
   return g_pcStringTable[index];
+}
+
+extern "C" int NuSPrintf(char *buf, char *fmt, ...);
+// GLOBAL: LEGOBATMAN 0x00ad72bc
+extern f32 MenuVideoConfirmDuration;
+
+// from saga-pc gameapi/gamemenuall.cpp
+// FUNCTION: LEGOBATMAN 0x006c8bb0
+extern "C" void MenuPCConfirmSettingsDraw(MENU *menu) {
+  char text[256];
+  _DrawMenuEntryEx(menu, (char *)MenuSettingsString(25), (u8)MenuA);
+  NuSPrintf(text, "%s (%ds)", MenuSettingsString(27),
+            (i32)(MenuVideoConfirmDuration - menu->menu_time) + 1);
+  _DrawMenuEntryEx(menu, text, (u8)MenuA);
 }
 
 // FUNCTION: LEGOBATMAN 0x006c8c60
