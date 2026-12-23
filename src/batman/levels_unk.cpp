@@ -692,6 +692,7 @@ i32 ObjHitObj_Flags(GameObject_s *obj);
 i32 GameAudio_GetPlrSfxBits(void *object_ptr);
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
 void NewBuzzFrames(nupad_s *pad, i32 frames, i32 arg);
+void FUN_005f8a00(PART_s *part);
 void FUN_005f8a10(PART_s *part);
 void FUN_005f7bb0(PART_s *part);
 
@@ -759,7 +760,7 @@ void FUN_005096b0(i32 a, GameObject_s *obj, nuvec_s *pos) {
       }
       part.fade_time = a == 0 ? g_unk0085e660 : g_unk00851400;
       part.time_step = FRAMETIME;
-      part.collide = FUN_005f8a10;
+      part.collide = FUN_005f8a00;
       Unk50a3e0Part *p = (Unk50a3e0Part *)AddPart(&part);
       if (p != 0) {
         i32 hit = ObjHitObj_Flags(obj);
