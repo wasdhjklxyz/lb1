@@ -2826,7 +2826,7 @@ extern "C" void ObjHitObj(void *a, void *target, i32 damage, i32 b, i32 c,
 // GLOBAL: LEGOBATMAN 0x009455e4
 extern i32 g_unk009455e4;
 
-// STUB: LEGOBATMAN 0x0050bcc0
+// FUNCTION: LEGOBATMAN 0x0050bcc0
 void FUN_0050bcc0(void) {
   FUN_00507100();
   if (g_unk009455e4 < *(i8 *)(g_unk507d70_boss + 0x15c7)) {

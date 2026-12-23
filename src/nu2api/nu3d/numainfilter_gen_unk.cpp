@@ -305,35 +305,29 @@ void Unk_InlineUser_006fd5e0(f32 *out, f32 *src_) {
 // STUB: LEGOBATMAN 0x006fd630
 // from saga-pc nu2api/nu3d_includes.cpp (NuQuatMulAligned)
 static void NuQuatMulAligned(f32 *out, const f32 *parent, const f32 *rotation) {
-  __m128 q = _mm_load_ps(rotation);
   __m128 p = _mm_load_ps(parent);
-  __m128 a = q;
-  __m128 b;
-  __m128 c;
-  __m128 d;
-  __m128 lo0;
-  __m128 lo1;
-  __m128 hi1;
-  __m128 sum;
+  __m128 q = _mm_load_ps(rotation);
+  __m128 r0, r1, r2, r3;
+  r0 = _mm_mul_ps(q, p);
   q = _mm_shuffle_ps(q, q, 0x1b);
-  b = q;
+  r1 = _mm_mul_ps(q, p);
   q = _mm_shuffle_ps(q, q, 0xb1);
-  c = q;
-  a = _mm_sub_ps(_mm_setzero_ps(), _mm_mul_ps(a, p));
-  b = _mm_mul_ps(b, p);
-  c = _mm_mul_ps(c, p);
+  r2 = _mm_mul_ps(q, p);
   q = _mm_shuffle_ps(q, q, 0x1b);
-  d = _mm_mul_ps(q, p);
-  c = _mm_shuffle_ps(c, c, 0x36);
-  d = _mm_shuffle_ps(d, d, 0x6c);
-  b = _mm_shuffle_ps(b, b, 0xb4);
-  lo0 = _mm_unpacklo_ps(d, a);
-  d = _mm_unpackhi_ps(d, a);
-  lo1 = _mm_unpacklo_ps(b, c);
-  hi1 = _mm_unpackhi_ps(b, c);
-  sum = _mm_add_ps(_mm_add_ps(_mm_movelh_ps(lo1, lo0), _mm_movehl_ps(lo0, lo1)),
-                   _mm_movelh_ps(hi1, d));
-  _mm_store_ps(out, _mm_sub_ps(sum, _mm_movehl_ps(d, hi1)));
+  r0 = _mm_sub_ps(_mm_setzero_ps(), r0);
+  r3 = _mm_mul_ps(q, p);
+  r2 = _mm_shuffle_ps(r2, r2, 0x36);
+  r3 = _mm_shuffle_ps(r3, r3, 0x6c);
+  r1 = _mm_shuffle_ps(r1, r1, 0xb4);
+  __m128 t0 = _mm_unpacklo_ps(r1, r2);
+  __m128 t1 = _mm_unpackhi_ps(r1, r2);
+  __m128 t2 = _mm_unpacklo_ps(r3, r0);
+  __m128 t3 = _mm_unpackhi_ps(r3, r0);
+  __m128 sum = _mm_movelh_ps(t0, t2);
+  sum = _mm_add_ps(sum, _mm_movehl_ps(t2, t0));
+  sum = _mm_add_ps(sum, _mm_movelh_ps(t1, t3));
+  sum = _mm_sub_ps(sum, _mm_movehl_ps(t3, t1));
+  _mm_store_ps(out, sum);
 }
 
 // Keeps NuQuatMulAligned alive, emitted out-of-line with the original's

@@ -437,6 +437,8 @@ void *NewCutScene(void *info, void *system, char *name, i32 extra);
 void BackupMenu(void);
 struct HubFadeType {
   i32 type;
+  HubFadeType() {}
+  HubFadeType(i32 value) : type(value) {}
 };
 struct HubFadeSystem {
   i32 SetFade(HubFadeType const &type, u32 frames);
@@ -6518,8 +6520,7 @@ void FUN_004a2190(void) {
   }
 }
 
-// STUB: LEGOBATMAN 0x004a21b0
-// Exact length; only the `down = 0` store lands one instruction early.
+// FUNCTION: LEGOBATMAN 0x004a21b0
 void HubUpdateSelectMode(void) {
   i16 ids[328];
   i32 first;
@@ -6641,9 +6642,7 @@ void HubUpdateSelectMode(void) {
     g_unk00ab0894 = 1;
     g_unk00aca89c = (char *)Area_FindNextPlayLevel(hub_new_level);
     g_unk009ca990 = 1;
-    HubFadeType t;
-    t.type = 3;
-    g_unk00a97d6c.SetFade(t, 0);
+    g_unk00a97d6c.SetFade(3, 0);
     g_unk0095f834 = 0;
     return;
   }
