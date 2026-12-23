@@ -452,6 +452,21 @@ struct ShaderBuilderFwdView {
 // FUNCTION: LEGOBATMAN 0x006949b0
 void ShaderBuilderFwdView::FUN_006949b0() { sub.FUN_00697eb0(); }
 
+struct UnkNameList {
+  void FUN_00697f00(const char *name, i32 value);
+};
+
+struct ShaderBuilderNameView {
+  char pad0[0x20c];
+  UnkNameList names;
+  void FUN_006949c0(const char *name, i32 value);
+};
+
+// FUNCTION: LEGOBATMAN 0x006949c0
+void ShaderBuilderNameView::FUN_006949c0(const char *name, i32 value) {
+  names.FUN_00697f00(name, value);
+}
+
 // FUNCTION: LEGOBATMAN 0x006949d0
 void ShaderBuilderFlagView::SetFlag(char v) { flag = v; }
 

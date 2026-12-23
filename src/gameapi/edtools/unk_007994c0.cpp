@@ -265,6 +265,23 @@ void EdRegistry::Initialise(VARIPTR &buffer, VARIPTR &, i32 table_1c_capacity,
   initialised = 1;
 }
 
+struct Unk_00799780_s {
+  u8 unk_00[0x38];
+  i32 unk_38; // 0x38
+  i32 unk_3c; // 0x3c
+  i32 unk_40; // 0x40
+  i32 unk_44; // 0x44
+  i32 unk_48; // 0x48
+  void Unk_00799780();
+};
+
+// FUNCTION: LEGOBATMAN 0x00799780
+void Unk_00799780_s::Unk_00799780() {
+  unk_38 = 0;
+  unk_40 = 0;
+  unk_48 = 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x007997c0
 i32 EdRegistry::AddTable14Name(char *name) {
   if (name == 0)
@@ -1100,12 +1117,14 @@ struct EdFileBlockUnk { // size 0xc
 struct EdFileBlockStackUnk {
   EdFileBlockUnk items[8]; // 0x0
   i32 count;               // 0x60
-  EdFileBlockStackUnk() {
-    EdFileBlockStackUnk *stack = this;
-    if (stack != NULL) {
-      stack->count = 0;
-    }
-  }
+  EdFileBlockStackUnk();
+};
+
+struct Unk_0079bbc0_Stack {
+  i32 items[8]; // 0x0
+  i32 count;    // 0x20
+  Unk_0079bbc0_Stack();
+  i32 Pop();
 };
 
 class EdFileInputStream : public EdInputStreamUnk {
@@ -1410,6 +1429,14 @@ Unk0079c9b0Obj *Unk0079c9b0Make() { return new Unk0079c9b0Obj; }
 Unk0079cde0Obj *Unk0079cde0Make() { return new Unk0079cde0Obj; }
 Unk0079ce60Obj *Unk0079ce60Make() { return new Unk0079ce60Obj; }
 
+// FUNCTION: LEGOBATMAN 0x0079bb00
+EdFileBlockStackUnk::EdFileBlockStackUnk() {
+  EdFileBlockStackUnk *stack = this;
+  if (stack != NULL) {
+    stack->count = 0;
+  }
+}
+
 struct Unk_0079bb10_s {
   u8 unk_00[0x60];
   i32 value; // 0x60
@@ -1442,11 +1469,13 @@ void Unk_0079bb20_s::Push(Unk_0079bb20_Block item) {
 // FUNCTION: LEGOBATMAN 0x0079bb80
 Unk_0079bb20_Block *Unk_0079bb20_s::Top() { return &items[count - 1]; }
 
-struct Unk_0079bbc0_Stack {
-  i32 items[8]; // 0x0
-  i32 count;    // 0x20
-  i32 Pop();
-};
+// FUNCTION: LEGOBATMAN 0x0079bb90
+Unk_0079bbc0_Stack::Unk_0079bbc0_Stack() {
+  Unk_0079bbc0_Stack *stack = this;
+  if (stack != NULL) {
+    stack->count = 0;
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x0079bbc0
 i32 Unk_0079bbc0_Stack::Pop() { return items[--count]; }
@@ -1702,9 +1731,18 @@ i32 Unk_0079be80_s::Get() { return value; }
 struct Unk_0079bec0_Stack {
   i32 items[16]; // 0x0
   i32 count;     // 0x40
+  Unk_0079bec0_Stack();
   i32 Pop();
   i32 *Top();
 };
+
+// FUNCTION: LEGOBATMAN 0x0079be90
+Unk_0079bec0_Stack::Unk_0079bec0_Stack() {
+  Unk_0079bec0_Stack *stack = this;
+  if (stack != NULL) {
+    stack->count = 0;
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x0079bec0
 i32 Unk_0079bec0_Stack::Pop() { return items[--count]; }
@@ -2343,21 +2381,10 @@ public:
   virtual ~EdOutputStreamUnk() {}
 };
 
-struct EdBlockStackUnk {
-  i32 items[8]; // 0x0
-  i32 count;    // 0x20
-  EdBlockStackUnk() {
-    EdBlockStackUnk *stack = this;
-    if (stack != NULL) {
-      stack->count = 0;
-    }
-  }
-};
-
 class EdFileOutputStreamUnk : public EdOutputStreamUnk {
 public:
-  EdBlockStackUnk block_positions; // 0x24
-  i32 file;                        // 0x48
+  Unk_0079bbc0_Stack block_positions; // 0x24
+  i32 file;                           // 0x48
   EdFileOutputStreamUnk();
   virtual ~EdFileOutputStreamUnk() {}
 };

@@ -1589,6 +1589,17 @@ struct VuVec00707bc0 {
   }
 };
 
+// FUNCTION: LEGOBATMAN 0x00707b20
+static __declspec(noinline) NUMTX *Unk_00707b20(NUMTX *dst, const NUMTX *a,
+                                                const NUMTX *b) {
+  NuMtxMulH(dst, a, b);
+  return dst;
+}
+
+NUMTX *Unk_InlineUser_00707b20(NUMTX *dst, const NUMTX *a, const NUMTX *b) {
+  return Unk_00707b20(dst, a, b);
+}
+
 // FUNCTION: LEGOBATMAN 0x00707b40
 static __declspec(noinline) Unk707da0Mtx *Unk_00707b40(Unk707da0Mtx *mi,
                                                        Unk707da0Mtx *m0) {
@@ -1624,6 +1635,17 @@ NUVEC *Unk_InlineUser_00707b70(NUVEC *out, NUVEC *v) {
   return Unk_00707b70(out, v);
 }
 
+// FUNCTION: LEGOBATMAN 0x00707b90
+static __declspec(noinline) NUVEC *Unk_00707b90(NUVEC *out, const NUVEC *l,
+                                                const NUVEC *r) {
+  NuVecCross(out, l, r);
+  return out;
+}
+
+NUVEC *Unk_InlineUser_00707b90(NUVEC *out, const NUVEC *l, const NUVEC *r) {
+  return Unk_00707b90(out, l, r);
+}
+
 float NuVecDot(nuvec_s *a, nuvec_s *b);
 
 // FUNCTION: LEGOBATMAN 0x00707ba0
@@ -1633,6 +1655,17 @@ static __declspec(noinline) float Unk_00707ba0(nuvec_s *a, nuvec_s *b) {
 
 float Unk_InlineUser_00707ba0(nuvec_s *a, nuvec_s *b) {
   return Unk_00707ba0(a, b);
+}
+
+// FUNCTION: LEGOBATMAN 0x00707bb0
+static __declspec(noinline) NUVEC *Unk_00707bb0(NUVEC *out, NUVEC *a,
+                                                NUVEC *b) {
+  NuVecAdd(out, a, b);
+  return out;
+}
+
+NUVEC *Unk_InlineUser_00707bb0(NUVEC *out, NUVEC *a, NUVEC *b) {
+  return Unk_00707bb0(out, a, b);
 }
 
 // FUNCTION: LEGOBATMAN 0x00707bc0

@@ -1259,7 +1259,8 @@ void Unk0051e910::Set(float a, int b) {
 }
 
 struct MouseSmoothView {
-  char pad[0x6314];
+  char pad[0x6308];
+  f32 accumulated[3];
   f32 delta[3];
   f32 smoothed[3];
 };
@@ -1369,6 +1370,21 @@ u8 *Unk009d0888Obj::Fn51eb90() {
   memset(g_nuKeyboardPages + g_nuKeyboardPageIndex * 0x100, 0,
          g_unk009d0888.key_count);
   return g_nuKeyboardPages + g_nuKeyboardPageIndex * 0x100;
+}
+
+// FUNCTION: LEGOBATMAN 0x0051ed00
+extern "C" f32 PcMouseGetAccumulatedX(void) {
+  return ((MouseSmoothView *)g_inputRemap)->accumulated[0];
+}
+
+// FUNCTION: LEGOBATMAN 0x0051ed10
+extern "C" f32 PcMouseGetAccumulatedY(void) {
+  return ((MouseSmoothView *)g_inputRemap)->accumulated[1];
+}
+
+// FUNCTION: LEGOBATMAN 0x0051ed20
+extern "C" f32 PcMouseGetAccumulatedZ(void) {
+  return ((MouseSmoothView *)g_inputRemap)->accumulated[2];
 }
 
 // FUNCTION: LEGOBATMAN 0x0051ed30
@@ -1672,6 +1688,11 @@ i32 Unk_0051f250(void) { return 0; }
 
 // FUNCTION: LEGOBATMAN 0x0051f2e0
 void Unk_0051f2e0(void) {}
+
+// FUNCTION: LEGOBATMAN 0x0051f2f0
+extern "C" i32 PcInputKeyboardDeadzone(void) {
+  return ((PC_INPUT_RUNTIME *)g_inputRemap)->devices[10].alternate_deadzone;
+}
 
 // FUNCTION: LEGOBATMAN 0x0051f3a0
 extern "C" void SetPadDescriptor(i32 product_id, const u16 *descriptor) {
@@ -3487,6 +3508,9 @@ extern "C" void NuKeyboardEnableAllDevices(void) {
 extern "C" void NuKeyboardEnableKeyboardMouse(void) {
   *(i32 *)&nu_keyboard_device_flags = 3;
 }
+
+// FUNCTION: LEGOBATMAN 0x0051f360
+void Unk_0051f360(void) { *(i32 *)&nu_keyboard_device_flags = 0; }
 
 // GLOBAL: LEGOBATMAN 0x009cff60
 extern i32 g_unk009cff60;
