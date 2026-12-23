@@ -151,7 +151,8 @@ struct PC_INPUT_BINDING {
 };
 
 struct PC_INPUT_DEVICE { // size 0x17c
-  u8 pad[0x18];
+  i32 kind;              // 0: no device
+  u8 pad[0x14];
   i16 button_count;
   i8 axis_count;
   i8 pov_count;
@@ -1586,6 +1587,14 @@ extern "C" void PcInputClearBindings(i32 device, i32 auxiliary,
 // FUNCTION: LEGOBATMAN 0x0051ef40
 i32 Unk_0051ef40(i32 port, i32 kind, i32 value) {
   return ((PC_INPUT_RUNTIME *)g_inputRemap)->HasBinding(port, kind, value);
+}
+
+// FUNCTION: LEGOBATMAN 0x0051ef60
+extern "C" i32 PcInputDevicePresent(i32 device) {
+  if (device >= 0) {
+    return ((PC_INPUT_RUNTIME *)g_inputRemap)->devices[device].kind != 0;
+  }
+  return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x0051ef90
