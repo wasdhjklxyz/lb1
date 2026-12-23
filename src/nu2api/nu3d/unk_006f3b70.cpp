@@ -6975,6 +6975,260 @@ void Unk6f8a70Obj::FUN_006f8a70() {
   PCDeviceSetRenderState(0x34, 0);
 }
 
+struct Unk6f9060Entry { // size 0x78
+  char pad00[0x14];
+  u8 translucent; // 0x14
+  char pad15[3];
+  i32 segments; // 0x18
+  f32 f1c, f20, f24, f28, f2c, f30, f34, f38;
+  NUVEC v3c, v48, v54, v60, v6c;
+};
+struct Unk6f9060List {
+  i32 pad0;
+  i32 count; // 0x04
+  i32 pad8;
+  Unk6f9060Entry *entries; // 0x0c
+};
+struct Unk6f9060Obj {
+  Unk6f9060List *list; // 0x00
+  i32 instance_count;  // 0x04
+  char pad08[0x10];
+  void *instance_buffer; // 0x18
+  void *vertex_buffer;   // 0x1c
+  void *index_buffer;    // 0x20
+};
+struct Unk6f9060Peel { // size 0x18
+  f32 step;            // 0x00
+  f32 ratio;           // 0x04
+  f32 end;             // 0x08
+  i32 pad0c;
+  i32 only_layer; // 0x10
+  i32 max_layers; // 0x14
+};
+
+// GLOBAL: LEGOBATMAN 0x009a1928
+extern Unk6f9060Peel g_unk009a1928;
+// GLOBAL: LEGOBATMAN 0x009a1940
+extern Unk6f9060Peel g_unk009a1940;
+// GLOBAL: LEGOBATMAN 0x009a18b8
+extern f32 g_unk009a18b8;
+// GLOBAL: LEGOBATMAN 0x029dcbcc
+extern f32 g_unk029dcbcc;
+// GLOBAL: LEGOBATMAN 0x029dcbd0
+extern f32 g_unk029dcbd0;
+// GLOBAL: LEGOBATMAN 0x00b109d0
+extern char g_unkb109d0[];
+
+i32 NuInstSurfGeom_GetUnk009a2464(void);
+void NuRndrGetFogParams(f32 *a, f32 *b, f32 *c);
+extern "C" void PCDeviceSetStreamSourceFreq(u32 stream, u32 setting);
+
+// Draws the last instanced surface of a list, depth-peeled in slabs when
+// NuInstSurfGeom asks for it.
+// STUB: LEGOBATMAN 0x006f9060
+void FUN_006f9060(Unk6f9060Obj *obj) {
+  i32 instances = obj->instance_count;
+  i32 layer = 0;
+  i32 max_layers = 50;
+  if (obj->vertex_buffer == 0 || obj->instance_buffer == 0 || obj->list == 0) {
+    return;
+  }
+  Unk6f9060Entry *e = &obj->list->entries[obj->list->count - 1];
+  Unk6f9060Peel *peel;
+  if (e->translucent > 0) {
+    peel = &g_unk009a1940;
+  } else {
+    peel = &g_unk009a1928;
+  }
+  f32 step;
+  f32 ratio;
+  f32 end;
+  f32 depth;
+  bool layered;
+  if (!NuInstSurfGeom_GetUnk009a2464()) {
+    layered = false;
+    ratio = 10.0f;
+    end = 100.0f;
+    depth = 0.0f;
+    step = 100.0f;
+  } else {
+    ratio = peel->ratio;
+    max_layers = peel->max_layers;
+    layered = true;
+    end = peel->end;
+    depth = 0.0f;
+    step = peel->step;
+  }
+  i32 segments = e->segments;
+  bool translucent = e->translucent > 0;
+  f32 c[4];
+  c[0] = (f32)segments;
+  c[1] = translucent ? 1.0f : 0.0f;
+  c[2] = e->f20;
+  c[3] = e->f24;
+  PCDeviceSetVertexShaderConstantsF(0xc8, c, 1);
+  c[0] = e->f28;
+  c[1] = 0.0f;
+  c[2] = 0.0f;
+  c[3] = 0.0f;
+  PCDeviceSetVertexShaderConstantsF(0xc9, c, 1);
+  NUVEC v0 = e->v3c;
+  NUVEC v1 = e->v48;
+  NUVEC v2 = e->v54;
+  NUVEC v3 = e->v60;
+  NUVEC v4 = e->v6c;
+  c[0] = v0.x;
+  c[1] = v0.y;
+  c[2] = v0.z;
+  c[3] = 1.0f;
+  PCDeviceSetPixelShaderConstantsF(0xca, c, 1);
+  c[0] = v1.x;
+  c[1] = v1.y;
+  c[2] = v1.z;
+  c[3] = 1.0f;
+  PCDeviceSetPixelShaderConstantsF(0xcb, c, 1);
+  c[0] = v2.x;
+  c[1] = v2.y;
+  c[2] = v2.z;
+  c[3] = 1.0f;
+  PCDeviceSetPixelShaderConstantsF(0xcc, c, 1);
+  c[0] = v3.x;
+  c[1] = v3.y;
+  c[2] = v3.z;
+  c[3] = 1.0f;
+  PCDeviceSetPixelShaderConstantsF(0xcd, c, 1);
+  c[0] = v4.x;
+  c[1] = v4.y;
+  c[2] = v4.z;
+  c[3] = 1.0f;
+  PCDeviceSetPixelShaderConstantsF(0xce, c, 1);
+  c[0] = e->f1c;
+  if (translucent) {
+    c[1] = 100000.0f;
+    c[2] = 0.0f;
+    c[3] = 0.0f;
+  } else {
+    c[1] = e->f2c;
+    c[2] = e->f30;
+    c[3] = e->f34;
+  }
+  PCDeviceSetPixelShaderConstantsF(0xd3, c, 1);
+  c[0] = e->f38;
+  c[1] = g_unk029dcbcc;
+  c[2] = g_unk029dcbd0;
+  c[3] = g_unk009a18b8;
+  PCDeviceSetPixelShaderConstantsF(0xd4, c, 1);
+  c[0] = translucent ? 1.0f : 0.0f;
+  c[1] = c[2] = c[3] = 0.0f;
+  PCDeviceSetVertexShaderConstantsF(0xdb, c, 1);
+  c[0] = -10000.0f;
+  c[1] = 10000.0f;
+  c[2] = 1000000.0f;
+  c[3] = 1000000.0f;
+  PCDeviceSetPixelShaderConstantsF(0xd5, c, 1);
+  NUMTX m;
+  NuMtxTranspose((DLMtx *)&m, (DLMtx *)g_unkb109d0);
+  PCDeviceSetPixelShaderConstantsF(0xd6, (f32 *)&m, 4);
+  NuRndrGetFogParams(&c[0], &c[1], &c[2]);
+  PCDeviceSetPixelShaderConstantsF(0xda, c, 1);
+  PCDeviceSetStreamSource(0, obj->vertex_buffer, 0, 0x10);
+  PCDeviceSetStreamSourceFreq(0, instances | 0x40000000);
+  PCDeviceSetStreamSource(1, obj->instance_buffer, 0, 0x50);
+  PCDeviceSetStreamSourceFreq(1, 0x80000001);
+  PCDeviceSetIndices(obj->index_buffer);
+  i32 vertices = segments * 2 + 2;
+  i32 primitives = vertices - 2;
+  if (layered) {
+    if (translucent) {
+      PCDeviceSetPixelShader(g_unk029f1b30);
+    } else {
+      PCDeviceSetPixelShader(g_unk029f1b2c);
+    }
+    i32 mode = g_unk029dcc24;
+    FUN_006f4a80((Unk006f4a80Tex *)g_nuInstSurfGeomUnk029f1b38,
+                 (Unk006f4a80Tex *)g_nuInstSurfGeomUnk029f1b3c, 0);
+    NuMovieGrabClear(0x300, 0, 1.0f);
+    g_unk009a1a7c = 0;
+    PCDeviceSetRenderState(7, 1);
+    PCDeviceSetRenderState(0xe, 1);
+    PCDeviceSetRenderState(0x17, 4);
+    PCDeviceSetRenderState(0x1b, 0);
+    PCDeviceSetRenderState(0xce, 0);
+    PCDeviceDrawIndexedPrimitive(5, 0, 0, vertices, 0, primitives);
+    PCDeviceSetRenderState(0x1b, 1);
+    PCDeviceSetRenderState(0xab, 1);
+    PCDeviceSetRenderState(0x13, 5);
+    PCDeviceSetRenderState(0x14, 6);
+    PCDeviceSetRenderState(0xce, 1);
+    PCDeviceSetRenderState(0xd1, 1);
+    PCDeviceSetRenderState(0xcf, 2);
+    PCDeviceSetRenderState(0xd0, 6);
+    FUN_006f49e0(mode);
+    PCGraphicsBindStageTexture(5, (StageTexView *)g_nuInstSurfGeomUnk029f1b38);
+    if (translucent) {
+      PCDeviceSetPixelShader(g_unk029f1b28);
+    } else {
+      PCDeviceSetPixelShader(g_unk029f1b24);
+    }
+    g_unk009a1a7c = 1;
+    PCDeviceSetRenderState(7, 1);
+    PCDeviceSetRenderState(0xe, 0);
+    PCDeviceSetRenderState(0x17, 4);
+    while (depth < end && layer < max_layers) {
+      layer++;
+      depth += step;
+      step *= ratio;
+    }
+    while (layer > 0) {
+      step /= ratio;
+      layer--;
+      depth -= step;
+      if (peel->only_layer < 0 || peel->only_layer == layer) {
+        f32 inner = step / ratio;
+        c[0] = depth - inner;
+        c[1] = depth + step;
+        c[2] = 1.0f / (inner * 0.5);
+        c[3] = 1.0f / (step * 0.5);
+        if (layer == 0 && translucent) {
+          c[0] = -1.0f;
+          c[1] = 0.01f;
+          c[2] = 1000000.0f;
+          c[3] = 1000000.0f;
+        }
+        PCDeviceSetPixelShaderConstantsF(0xd5, c, 1);
+        PCDeviceDrawIndexedPrimitive(5, 0, 0, vertices, 0, primitives);
+      }
+    }
+  } else {
+    if (translucent) {
+      PCDeviceSetPixelShader(g_unk029f1b28);
+    } else {
+      PCDeviceSetPixelShader(g_unk029f1b24);
+    }
+    c[0] = -10000000.0f;
+    c[1] = 10000000.0f;
+    c[2] = 1000000.0f;
+    c[3] = 1000000.0f;
+    PCDeviceSetPixelShaderConstantsF(0xd5, c, 1);
+    PCGraphicsBindStageTexture(5, (StageTexView *)g_nuInstSurfGeomUnk029f1b38);
+    if (translucent) {
+      g_unk009a1a7c = 1;
+      PCDeviceSetRenderState(7, 1);
+      PCDeviceSetRenderState(0xe, 0);
+      PCDeviceSetRenderState(0x17, 4);
+    } else {
+      g_unk009a1a7c = 0;
+      PCDeviceSetRenderState(7, 1);
+      PCDeviceSetRenderState(0xe, 1);
+      PCDeviceSetRenderState(0x17, 4);
+    }
+    PCDeviceDrawIndexedPrimitive(5, 0, 0, vertices, 0, primitives);
+  }
+  PCDeviceSetStreamSource(0, 0, 0, 0);
+  PCDeviceSetStreamSourceFreq(0, 1);
+  PCDeviceSetStreamSourceFreq(1, 1);
+}
+
 // GLOBAL: LEGOBATMAN 0x009a2344
 extern f32 g_unk009a2344;
 // GLOBAL: LEGOBATMAN 0x0085caec
@@ -6991,8 +7245,6 @@ extern void *g_unk029dcd84;
 extern void *g_unk029f3e54;
 // GLOBAL: LEGOBATMAN 0x009d10c4
 extern i32 g_unk009d10c4;
-// GLOBAL: LEGOBATMAN 0x00b109d0
-extern char g_unkb109d0[];
 // GLOBAL: LEGOBATMAN 0x029965b0
 extern char g_unk029965b0_raw[];
 
