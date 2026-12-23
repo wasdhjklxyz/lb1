@@ -99,8 +99,8 @@ top of the script).
 - `make playtest [SECS=] [REPLAY=]` does it unattended in a headless gamescope
   and says `crashed`, `hung`, `alive` or `exited early`. With no recording a
   crude autopilot starts a new game and walks around.
-- `make playtest REPLAY=... BISECT=1` finds the stub behind a failure and prints
-  its line for `tools/hybrid-skip.txt`.
+- `make playtest REPLAY=... BISECT=1` finds the stub or moved function behind a
+  failure and prints its line for `tools/hybrid-skip.txt`.
 - `make next PLAYED=1` lists the unmatched functions that sessions reached.
 
 A stub that plays fine is a hint that it behaves, not a state a function can be

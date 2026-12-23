@@ -96,7 +96,7 @@ hybrid: verify
 	GAME_EXE=LB1.exe tools/play.sh run
 
 # the same, unattended and without a window: crashed, hung or alive (SECS=,
-# REPLAY=, STUBS=0, SKIP=; BISECT=1 finds the stub behind a failure)
+# REPLAY=, STUBS=0, SKIP=; BISECT=1 finds the function behind a failure)
 playtest: verify
 	tools/playtest.py $(if $(SECS),--secs $(SECS)) $(if $(REPLAY),--replay $(REPLAY)) $(if $(BISECT),--bisect) $(if $(filter 0,$(STUBS)),--no-stubs) $(if $(SKIP),--skip $(SKIP))
 

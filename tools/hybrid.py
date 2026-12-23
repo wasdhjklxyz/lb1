@@ -9,7 +9,8 @@ the original as a section .lb1, then:
 
   matched  // FUNCTION: code, relocated with the original's own operands. The
            original body becomes a jmp to it and int3. One under 5 bytes (no
-           room) or holding a catch block is left as it was
+           room) or holding a catch block is left as it was, as is any that
+           --skip or tools/hybrid-skip.txt names
   stub     // STUB: code whose symbols all resolve: a jmp to it. Not a static
            one: VC8 picks a static function's registers itself, so only matched
            bytes agree with the original's callers. Nor one under half the
@@ -279,9 +280,9 @@ def load():
 
 
 def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quiet=False):
-    """Write play/game/LB1.exe with the stubs at `skip` left to the original.
+    """Write play/game/LB1.exe with the functions at `skip` left to the original.
     limit: seconds an unattended run lasts, 0 if someone is playing. Returns
-    (the session's log, the stubs linked in)."""
+    (the session's log, the stubs linked in, the matched functions moved)."""
     exe, sizes, zero, nowhere = b.exe, b.sizes, b.zero, b.nowhere
     matched, stubs, names, scores = b.matched, b.stubs, b.names, b.scores
     skip = set(skip) | {int(f[0], 16) for f in listed(SKIP)}
@@ -313,7 +314,8 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
         if match.mask(code, offs) != match.mask(exe.read(addr, n), offs):
             match.die(f"{addr:08x} {name} no longer matches, run make match [{tu.src.relative_to(match.ROOT)}]")
         k = bisect.bisect_right(zero, addr)
-        if n < 5 or (k < len(zero) and zero[k] < addr + n):  # no room for a jmp; a catch block
+        # no room for a jmp, a catch block, or asked for. FRAME moves regardless: see below
+        if n < 5 or (k < len(zero) and zero[k] < addr + n) or (addr in skip and addr != FRAME):
             in_place += 1
             ranges.append((addr, addr + n, label(addr)))
             rows.append((addr, addr, n, "in-place", name))
@@ -333,7 +335,7 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
         jumps[addr] = at, n
         ranges.append((at, at + n, label(addr)))
         rows.append((at, addr, n, "matched", name))
-    moved = len(jumps)
+    moved = set(jumps)
 
     linked = set()
     for addr, (tu, name) in sorted(stubs.items()):
@@ -425,21 +427,21 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
     write_exe(exe, data, blob, entry)
     MAP.write_text("".join(f"{new:08x} {old:08x} {n:6d} {kind:8s} {name}\n" for new, old, n, kind, name in sorted(rows)))
     if not quiet:
-        print(f"hybrid: {moved} matched functions moved, {in_place} matched in place, {len(linked)} stubs linked, "
+        print(f"hybrid: {len(moved)} matched functions moved, {in_place} matched in place, {len(linked)} stubs linked, "
               f"{len(stubs.keys() - matched.keys() - linked)} fall back, {len(missing)} not decompiled -> "
               f"{os.path.relpath(OUT)}")
-    return log, linked
+    return log, linked, moved
 
 
 def main(argv):
     ap = argparse.ArgumentParser(description="Link src/ into play/game/LB1.exe (see the top of this file).")
     ap.add_argument("--crash", action="store_true", help="stop at the first undecompiled function no log names")
     ap.add_argument("--no-stubs", action="store_true", help="run the original instead of every STUB")
-    ap.add_argument("--skip", default="", help="STUB addresses to leave to the original, comma separated")
+    ap.add_argument("--skip", default="", help="addresses to leave to the original, comma separated")
     ap.add_argument("--replay", help="a play/logs/*.rec to play back before the pad is yours")
     opts = ap.parse_args(argv)
     skip = {int(a, 16) for a in opts.skip.split(",") if a}
-    log, _ = link_exe(load(), skip, opts.no_stubs, opts.crash, opts.replay)
+    log = link_exe(load(), skip, opts.no_stubs, opts.crash, opts.replay)[0]
     print(f"hybrid: this session logs to {os.path.relpath(log)}")
 
 
