@@ -1635,7 +1635,13 @@ struct RiaMtx {
 struct RiaAnim {
   RiaMtx matrix;
   char pad40[0x1e];
-  i16 instance_index;
+  u16 instance_index;
+};
+struct RiaInstance {
+  RiaMtx matrix;
+  char pad40[0x48 - 0x40];
+  RiaAnim *anim;
+  char pad4c[0x50 - 0x4c];
 };
 struct RiaSpecial {
   RiaMtx matrix;
@@ -1694,6 +1700,42 @@ extern "C" void ReadInstanceIDs(NUFILE file, NUGSCN *scene) {
   scene->num_instance_ids = NuFileReadInt(file);
   NuFileReadInt(file);
   scene->instance_ids = NuMemFileAddr(file);
+}
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x00719b70
+extern "C" void ReadInstAnimBlock(NUFILE file, NUGSCN *scene) {
+  i32 indexed;
+  i32 i;
+  scene->num_instance_animations = NuFileReadInt(file);
+  indexed = NuFileReadInt(file);
+  scene->instance_animations = (nuinstanim_s *)NuMemFileAddr(file);
+  if (indexed == 0) {
+    RiaAnim *animation = (RiaAnim *)scene->instance_animations;
+    if (animation != NULL) {
+      for (i = 0; i < scene->num_instances; i++) {
+        if (((RiaInstance *)scene->instances)[i].anim != NULL) {
+          ((RiaInstance *)scene->instances)[i].anim = animation;
+          ((RiaInstance *)scene->instances)[i].anim->matrix =
+              ((RiaInstance *)scene->instances)[i].matrix;
+          animation++;
+          ((RiaInstance *)scene->instances)[i].anim->instance_index = i;
+        }
+      }
+    }
+  } else if (scene->instance_animations != NULL) {
+    for (i = 0; i < scene->num_instance_animations; i++) {
+      RiaAnim *animation = &((RiaAnim *)scene->instance_animations)[i];
+      ((RiaInstance *)scene->instances)[animation->instance_index].anim =
+          animation;
+      animation->matrix =
+          ((RiaInstance *)scene->instances)[animation->instance_index].matrix;
+    }
+  }
+  if (scene->num_instance_animations != 0) {
+    scene->instance_animation_matrices =
+        (numtx_s *)Unk_006f04e0(scene->num_instance_animations * 64, 0x10);
+  }
 }
 
 extern i32 g_unk029f4004;

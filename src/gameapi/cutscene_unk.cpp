@@ -715,6 +715,142 @@ void CS_fadescreen(NUFPAR *parser) { CS_fade(parser, 0); }
 // FUNCTION: LEGOBATMAN 0x00619740
 void CS_fadefog(NUFPAR *parser) { CS_fade(parser, 1); }
 
+struct CUT_LOAD_SUBTITLE {
+  i16 text_id;     // 0x00
+  u8 red;          // 0x02
+  u8 green;        // 0x03
+  u8 blue;         // 0x04
+  u8 alpha;        // 0x05
+  u8 alignment;    // 0x06: 1 top, 2 left, 4 bottom, 8 right
+  u8 pad7;         // 0x07
+  f32 start_frame; // 0x08
+  f32 end_frame;   // 0x0c
+  f32 x;           // 0x10
+  f32 y;           // 0x14
+  f32 x_scale;     // 0x18
+  f32 y_scale;     // 0x1c
+  f32 max_width;   // 0x20
+  f32 fade_time;   // 0x24
+};
+
+// GLOBAL: LEGOBATMAN 0x00963968
+extern u8 CUTSUBTITLEDEFAULT_R;
+// GLOBAL: LEGOBATMAN 0x00963969
+extern u8 CUTSUBTITLEDEFAULT_G;
+// GLOBAL: LEGOBATMAN 0x0096396a
+extern u8 CUTSUBTITLEDEFAULT_B;
+// GLOBAL: LEGOBATMAN 0x0096396b
+extern u8 CUTSUBTITLEDEFAULT_A;
+// GLOBAL: LEGOBATMAN 0x00acb7bc
+extern u8 CUTSUBTITLEDEFAULT_ALIGN;
+// GLOBAL: LEGOBATMAN 0x00acb7c0
+extern f32 CUTSUBTITLEDEFAULT_X;
+// GLOBAL: LEGOBATMAN 0x0096396c
+extern f32 CUTSUBTITLEDEFAULT_Y;
+// GLOBAL: LEGOBATMAN 0x00963970
+extern f32 CUTSUBTITLEDEFAULT_SCALEX;
+// GLOBAL: LEGOBATMAN 0x00963974
+extern f32 CUTSUBTITLEDEFAULT_SCALEY;
+// GLOBAL: LEGOBATMAN 0x00963978
+extern f32 CUTSUBTITLEDEFAULT_FITWIDTH;
+// GLOBAL: LEGOBATMAN 0x00a957f8
+extern char **TTab;
+
+i32 Text_GetMaxOverallStrings(void);
+
+// FUNCTION: LEGOBATMAN 0x00619760
+void CS_subtitle(NUFPAR *fp) {
+  if (CS_CutInfo->subtitle_data == NULL)
+    CS_CutInfo->subtitle_data = (void *)CS_buffptr->addr;
+  CUT_LOAD_SUBTITLE *subtitle =
+      &((CUT_LOAD_SUBTITLE *)
+            CS_CutInfo->subtitle_data)[CS_CutInfo->subtitle_count];
+  subtitle->text_id = -1;
+  subtitle->red = CUTSUBTITLEDEFAULT_R;
+  subtitle->green = CUTSUBTITLEDEFAULT_G;
+  subtitle->blue = CUTSUBTITLEDEFAULT_B;
+  subtitle->alpha = CUTSUBTITLEDEFAULT_A;
+  subtitle->alignment = CUTSUBTITLEDEFAULT_ALIGN;
+  subtitle->start_frame = 0.0f;
+  subtitle->end_frame = 0.0f;
+  subtitle->x = CUTSUBTITLEDEFAULT_X;
+  subtitle->y = CUTSUBTITLEDEFAULT_Y;
+  subtitle->x_scale = CUTSUBTITLEDEFAULT_SCALEX;
+  subtitle->y_scale = CUTSUBTITLEDEFAULT_SCALEY;
+  subtitle->max_width = CUTSUBTITLEDEFAULT_FITWIDTH;
+  subtitle->fade_time = 0.0f;
+  while (NuFParGetWord(fp) != 0) {
+    if (NuStrICmp(fp->word_buf, "text_id") == 0) {
+      subtitle->text_id = (i16)NuFParGetInt(fp);
+    } else if (NuStrICmp(fp->word_buf, "colour") == 0) {
+      subtitle->red = (u8)(NuFParGetFloat(fp) * 255.0f);
+      subtitle->green = (u8)(NuFParGetFloat(fp) * 255.0f);
+      subtitle->blue = (u8)(NuFParGetFloat(fp) * 255.0f);
+      subtitle->alpha = (u8)(NuFParGetFloat(fp) * 128.0f);
+    } else if (NuStrICmp(fp->word_buf, "r") == 0) {
+      subtitle->red = (u8)(NuFParGetFloat(fp) * 255.0f);
+    } else if (NuStrICmp(fp->word_buf, "g") == 0) {
+      subtitle->green = (u8)(NuFParGetFloat(fp) * 255.0f);
+    } else if (NuStrICmp(fp->word_buf, "b") == 0) {
+      subtitle->blue = (u8)(NuFParGetFloat(fp) * 255.0f);
+    } else if (NuStrICmp(fp->word_buf, "a") == 0) {
+      subtitle->alpha = (u8)(NuFParGetFloat(fp) * 128.0f);
+    } else if (NuStrICmp(fp->word_buf, "align") == 0) {
+      if (NuStrICmp(fp->word_buf, "centre") == 0) {
+        subtitle->alignment = 0;
+      } else if (NuStrICmp(fp->word_buf, "top") == 0) {
+        subtitle->alignment = 1;
+      } else if (NuStrICmp(fp->word_buf, "top_right") == 0) {
+        subtitle->alignment = 1 | 8;
+      } else if (NuStrICmp(fp->word_buf, "right") == 0) {
+        subtitle->alignment = 8;
+      } else if (NuStrICmp(fp->word_buf, "bottom_right") == 0) {
+        subtitle->alignment = 4 | 8;
+      } else if (NuStrICmp(fp->word_buf, "bottom") == 0) {
+        subtitle->alignment = 4;
+      } else if (NuStrICmp(fp->word_buf, "bottom_left") == 0) {
+        subtitle->alignment = 4 | 2;
+      } else if (NuStrICmp(fp->word_buf, "left") == 0) {
+        subtitle->alignment = 2;
+      } else if (NuStrICmp(fp->word_buf, "top_left") == 0) {
+        subtitle->alignment = 1 | 2;
+      }
+    } else if (NuStrICmp(fp->word_buf, "start_time") == 0) {
+      subtitle->start_frame = NuFabs(NuFParGetFloat(fp));
+    } else if (NuStrICmp(fp->word_buf, "end_time") == 0) {
+      subtitle->end_frame = NuFabs(NuFParGetFloat(fp));
+    } else if (NuStrICmp(fp->word_buf, "pos") == 0) {
+      subtitle->x = NuFParGetFloat(fp);
+      subtitle->y = NuFParGetFloat(fp);
+    } else if (NuStrICmp(fp->word_buf, "x") == 0) {
+      subtitle->x = NuFParGetFloat(fp);
+    } else if (NuStrICmp(fp->word_buf, "y") == 0) {
+      subtitle->y = NuFParGetFloat(fp);
+    } else if (NuStrICmp(fp->word_buf, "scale") == 0) {
+      subtitle->y_scale = subtitle->x_scale = NuFParGetFloat(fp);
+    } else if (NuStrICmp(fp->word_buf, "x_scale") == 0) {
+      subtitle->x_scale = NuFParGetFloat(fp);
+    } else if (NuStrICmp(fp->word_buf, "y_scale") == 0) {
+      subtitle->y_scale = NuFParGetFloat(fp);
+    } else if (NuStrICmp(fp->word_buf, "fit_width") == 0) {
+      subtitle->max_width = NuFabs(NuFParGetFloat(fp));
+    } else if (NuStrICmp(fp->word_buf, "fade_time") == 0) {
+      subtitle->fade_time = NuFabs(NuFParGetFloat(fp));
+    }
+  }
+  if (subtitle->text_id >= 0 &&
+      subtitle->text_id < Text_GetMaxOverallStrings() &&
+      TTab[subtitle->text_id] != NULL &&
+      subtitle->end_frame > subtitle->start_frame) {
+    if (subtitle->fade_time > 0.0f &&
+        subtitle->fade_time * 2.0f >
+            subtitle->end_frame - subtitle->start_frame)
+      subtitle->fade_time = 0.0f;
+    CS_buffptr->addr += sizeof(CUT_LOAD_SUBTITLE);
+    CS_CutInfo->subtitle_count++;
+  }
+}
+
 // Keeps the header-static copies above alive until their real callers are
 // matched.
 void Unk_InlineUser_cutscene_unk(f32 *v, f32 a, i32 i) {
