@@ -2709,9 +2709,9 @@ extern void FUN_0072d640(i32 a, i32 b, f32 c, i32 d);
 extern "C" i64 NuFileOpenSize(i32 id);
 extern "C" i32 NuFileRead(i32 file, void *buf, i32 size);
 extern void FUN_006fcea0(...);
-extern void FUN_006fcec0(...);
+extern void *FUN_006fcec0(...);
 
-// STUB: LEGOBATMAN 0x00737780
+// FUNCTION: LEGOBATMAN 0x00737780
 void *FUN_00737780(i32 a, i32 b, i32 c, i32 *out) {
   u32 *cursor = (u32 *)b;
   u32 limit = (u32)c;
@@ -2723,14 +2723,11 @@ void *FUN_00737780(i32 a, i32 b, i32 c, i32 *out) {
   if (start < limit && start != 0 && limit != 0) {
     f = NuFileOpen((char *)a, 0);
     if (f == 0) {
-      FUN_006fcec0(a);
-      return 0;
+      return FUN_006fcec0(a);
     }
     size = (i32)NuFileOpenSize(f);
-    u32 al = *cursor + 0xf;
-    u32 end = (al & 0xfffffff0) + size;
-    buf = (u8 *)(al & 0xfffffff0);
-    *cursor = end;
+    buf = (u8 *)((*cursor + 0xf) & 0xfffffff0);
+    *cursor = ((*cursor + 0xf) & 0xfffffff0) + size;
     if (*cursor > limit) {
       FUN_006fcea0(a);
       *cursor = start;
@@ -2739,13 +2736,15 @@ void *FUN_00737780(i32 a, i32 b, i32 c, i32 *out) {
     }
     NuFileRead(f, buf, size);
     NuFileClose(f);
+    void *r;
     if ((*(u32 *)(buf + 4) & 0xffffff00) == 0x414e4900) {
-      void *r = NuPtrBlockFix(buf);
+      r = NuPtrBlockFix(buf);
       *out = (i32)r;
-      return r;
+    } else {
+      *out = (i32)buf;
+      r = FUN_00737650(size, (Hdr00737650 **)out);
     }
-    *out = (i32)buf;
-    return FUN_00737650(size, (Hdr00737650 **)out);
+    return r;
   }
   FUN_006fcea0(a, start, limit);
   return 0;
@@ -3389,76 +3388,251 @@ i32 NuFileRead(i32 file, void *dest, i32 size);
 struct Unk007325c0Obj;
 void NuGScnRemove(Unk007325c0Obj *obj);
 
-// Stand-in for 0x00731b70 (lives in nuqfnt_unk.cpp): gives FUN_00738510 its
-// register convention.
-static __declspec(noinline) Gscn738510 *FUN_00731b70(char *path, VARIPTR *buf,
-                                                     VARIPTR end, u32 *data) {
+// Stand-in for 0x00731b70 (lives in nuqfnt_unk.cpp): its loading half, which
+// gives FUN_00738510 its register convention. About 170 lines are a copy of
+// the body there (a shorter stand-in gave other registers); it goes when the
+// two files merge or the border between them moves.
+static void NuErrorUnk006fcea0(...) {}
+i32 NuFileReadInt(int file);
+u32 NuFileReadUnsignedInt(int file);
+i32 FUN_006f0520(u32 *buf, u32 end, i32 file, char *path, void *scene);
+i32 NuTexCreateNative(void *tex);
+
+struct Unk00731b70Tex {
+  char pad0[0x18];
+  i32 refcnt;
+};
+struct Unk00731b70Dl {
+  char pad0[0x80];
+  u32 local_state; // 0x80
+};
+struct Unk00731b70Scene {
+  u32 *tids;             // 0x00
+  i32 ntex;              // 0x04
+  Unk00731b70Tex **texs; // 0x08
+  char padc[0x110 - 0xc];
+  Unk00731b70Dl *dl; // 0x110
+  char pad114[0x168 - 0x114];
+  i32 charver; // 0x168
+  char pad16c[0x1d4 - 0x16c];
+  u32 f1d4, f1d8;
+  char pad1dc[0x1f4 - 0x1dc];
+  i32 legacy; // 0x1f4
+};
+i32 NuInitItemLinks(Unk00731b70Scene *scene, u32 *buf, u32 end, char *path);
+
+extern volatile i32 g_unk029f4004;
+
+static __declspec(noinline) Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf,
+                                                           u32 end, u32 *data) {
   char pathbuf[0x400];
+  Unk00731b70Scene *scene;
+  u32 magic, w8, wc;
+  u32 start;
+  u32 dataStart;
+  i32 file;
+  i32 size = 0;
+  i32 rem;
+  i32 version;
+  i32 i, j;
+  g_unk029f4004 = 0;
+  start = 0;
   if (data == 0) {
     NuFileExtConvert(pathbuf, path, 0x400);
-    if (buf->addr >= end.addr || buf->addr == 0 || end.addr == 0)
+    if (*buf >= end || *buf == 0 || end == 0) {
       return 0;
-    i32 file = NuFileOpen(pathbuf, 0);
+    }
+    start = *buf;
+    file = NuFileOpen(pathbuf, 0);
     if (file == 0) {
       Unk_006fcea0(pathbuf);
-      return 0;
+      goto fail;
     }
-    i32 size = (i32)NuFileOpenSize(file);
-    data = (u32 *)((buf->addr + 0x1f) & 0xffffffe0);
-    buf->addr = (u32)data + size;
-    if (buf->addr > end.addr) {
-      Unk_006fcea0(pathbuf);
-      return 0;
-    }
-    char *p = (char *)data;
-    i32 done = 0;
-    for (i32 k = 0; k < size; k += 0x100000) {
-      i32 chunk = 0x100000;
-      if (done + 0x100000 > size)
-        chunk = size - done;
-      NuFileRead(file, p, chunk);
-      p += chunk;
-      done += chunk;
+    magic = NuFileReadUnsignedInt(file);
+    size = -NuFileReadInt(file);
+    w8 = NuFileReadUnsignedInt(file);
+    wc = NuFileReadUnsignedInt(file);
+    if (magic != 0x3032554e) {
+      i32 up;
+      i32 done, chunk, k;
+      char *p;
+      char *head;
+      NuFileClose(file);
+      file = NuFileOpen(pathbuf, 0);
+      rem = (i32)NuFileOpenSize(file);
+      *buf = (*buf + 0x1f) & 0xffffffe0;
+      dataStart = *buf;
+      up = FUN_006f0520(buf, end, file, pathbuf, 0);
+      if (up < 0) {
+        goto fail;
+      }
+      rem -= up;
+      *buf = (*buf + 0x1f) & 0xffffffe0;
+      head = (char *)*buf;
+      *buf += rem;
+      if (*buf > end) {
+        NuErrorUnk006fcea0(pathbuf);
+        goto fail;
+      }
+      done = 0;
+      p = head;
+      for (k = 0; k < rem; k += 0x100000) {
+        chunk = 0x100000;
+        if (done + 0x100000 > rem) {
+          chunk = rem - done;
+        }
+        NuFileRead(file, p, chunk);
+        p += chunk;
+        done += chunk;
+        if (g_unk029f4004 != 0) {
+          goto fail;
+        }
+      }
+      head += 8;
+      version = *(i32 *)head;
+      head += 0x10;
+      size = rem;
+      scene = *(Unk00731b70Scene **)NuPtrBlockFix(head);
+    } else {
+      i32 done, chunk, k, n;
+      char *p;
+      if (wc == 0) {
+        size = (i32)NuFileOpenSize(file);
+      }
+      *buf = (*buf + 0x1f) & 0xffffffe0;
+      dataStart = *buf;
+      *buf += size;
+      if (*buf > end) {
+        NuErrorUnk006fcea0(pathbuf);
+        goto fail;
+      }
+      ((u32 *)dataStart)[0] = 0x3032554e;
+      ((u32 *)dataStart)[1] = size;
+      ((u32 *)dataStart)[2] = w8;
+      ((u32 *)dataStart)[3] = wc;
+      p = (char *)(dataStart + 0x10);
+      done = 0;
+      n = size - 0x10;
+      for (k = 0; k < n; k += 0x100000) {
+        chunk = 0x100000;
+        if (done + 0x100000 > n) {
+          chunk = size - done - 0x10;
+        }
+        NuFileRead(file, p, chunk);
+        p += chunk;
+        done += chunk;
+        if (g_unk029f4004 != 0) {
+          goto fail;
+        }
+      }
+      version = ((i32 *)dataStart)[2];
+      scene = *(Unk00731b70Scene **)NuPtrBlockFix((char *)dataStart + 0x18);
+      if (wc != 0) {
+        *buf = (*buf + 0x1f) & 0xffffffe0;
+        if (FUN_006f0520(buf, end, file, pathbuf, scene) < 0) {
+          goto fail;
+        }
+      }
     }
     NuFileClose(file);
+    file = -1;
+  } else {
+    dataStart = (u32)data;
+    version = data[2];
+    scene = *(Unk00731b70Scene **)NuPtrBlockFix(data + 6);
   }
-  return (Gscn738510 *)data[6];
+  if (scene == 0) {
+    return 0;
+  }
+  j = 3;
+  if (scene->charver > 0) {
+    j = 4;
+  }
+  if (version < 0 || version > j) {
+    NuErrorUnk006fcea0(pathbuf, version, 0, j);
+    goto fail;
+  }
+  if (version < 2) {
+    scene->legacy = 1;
+  }
+  scene->dl->local_state = (*buf + 0xf) & 0xfffffff0;
+  *buf = ((*buf + 0xf) & 0xfffffff0) + 0x29c;
+  if (*buf > end) {
+    NuErrorUnk006fcea0(pathbuf);
+    goto fail;
+  }
+  memset((void *)scene->dl->local_state, 0, 0x29c);
+  scene->f1d4 = start;
+  if (data == 0) {
+    scene->f1d8 = size;
+  } else {
+    scene->f1d8 = 0;
+  }
+  if (NuInitItemLinks(scene, buf, end, pathbuf) == 0) {
+    goto fail;
+  }
+  for (i = 0; i < scene->ntex; i++) {
+    if (scene->texs[i]->refcnt < 0) {
+      scene->tids[i] = 0xabcdabcd;
+    } else {
+      scene->tids[i] = NuTexCreateNative(scene->texs[i]);
+      if (scene->tids[i] == 0) {
+        NuErrorUnk006fcea0(pathbuf);
+        goto fail;
+      }
+    }
+  }
+  scene->f1d8 = *buf - dataStart;
+  return scene;
+fail:
+  if (file > 0) {
+    NuFileClose(file);
+  }
+  if (start != 0) {
+    i32 n = *buf - start;
+    if (n > 0) {
+      memset((void *)start, 0, n);
+    }
+    *buf = start;
+  }
+  g_unk029f4004 = 0;
+  return 0;
 }
 
-// STUB: LEGOBATMAN 0x00738510
+// FUNCTION: LEGOBATMAN 0x00738510
 Gscn738510 *FUN_00738510(VARIPTR *buf, VARIPTR end, char *name, i32 count) {
   u32 original = buf->addr;
-  Gscn738510 *scene = FUN_00731b70(name, buf, end, 0);
-  if (scene != 0 && count != 1) {
-    Gscn738510 **copies = (Gscn738510 **)((buf->addr + 0x1f) & 0xffffffe0);
-    buf->addr = ((buf->addr + 0x1f) & 0xffffffe0) + count * 4;
-    i32 i;
-    for (i = 0; i < count - 1; i++) {
-      copies[i] = (Gscn738510 *)((buf->addr + 0x1f) & 0xffffffe0);
-      buf->addr = ((buf->addr + 0x1f) & 0xffffffe0) + sizeof(Gscn738510);
-    }
-    if (buf->addr > end.addr) {
+  Gscn738510 *scene = (Gscn738510 *)FUN_00731b70(name, &buf->addr, end.addr, 0);
+  if (scene == 0 || count == 1)
+    return scene;
+  Gscn738510 **copies = (Gscn738510 **)((buf->addr + 0x1f) & 0xffffffe0);
+  buf->addr = ((buf->addr + 0x1f) & 0xffffffe0) + count * 4;
+  i32 i;
+  for (i = 0; i < count - 1; i++) {
+    copies[i] = (Gscn738510 *)((buf->addr + 0x1f) & 0xffffffe0);
+    buf->addr = ((buf->addr + 0x1f) & 0xffffffe0) + sizeof(Gscn738510);
+  }
+  if (buf->addr > end.addr) {
+    NuGScnRemove((Unk007325c0Obj *)scene);
+    buf->addr = original;
+    Unk_006fcea0(name);
+    return 0;
+  }
+  for (i = 0; i < count - 1; i++) {
+    *copies[i] = *scene;
+    copies[i]->display = NuDisplaySceneClone(scene->display, buf, end);
+    if (copies[i]->display == 0) {
+      for (i32 j = 0; j < i; j++)
+        FUN_00720900((NUDISPLAY_LIST_VIEW *)copies[j]->display);
       NuGScnRemove((Unk007325c0Obj *)scene);
       buf->addr = original;
       Unk_006fcea0(name);
       return 0;
     }
-    for (i = 0; i < count - 1; i++) {
-      *copies[i] = *scene;
-      copies[i]->display = NuDisplaySceneClone(scene->display, buf, end);
-      if (copies[i]->display == 0) {
-        for (i32 j = 0; j < i; j++)
-          FUN_00720900((NUDISPLAY_LIST_VIEW *)copies[j]->display);
-        NuGScnRemove((Unk007325c0Obj *)scene);
-        buf->addr = original;
-        Unk_006fcea0(name);
-        return 0;
-      }
-      copies[i]->display->p78 = (Unk78_733170 *)copies[i];
-    }
-    copies[count - 1] = 0;
-    scene->copies = copies;
+    copies[i]->display->p78 = (Unk78_733170 *)copies[i];
   }
+  copies[count - 1] = 0;
+  scene->copies = copies;
   return scene;
 }
 
