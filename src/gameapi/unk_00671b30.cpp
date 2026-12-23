@@ -1067,6 +1067,21 @@ struct Cls00673ef0 {
   void RandomizeCharacter(i32 i);
 };
 
+struct Slot00673130 {
+  i32 f190;
+  char pad4[0x10 - 4];
+  nuvec_s v1a0;
+  char pad1c[4];
+  u16 f1b0;
+  char pad22[0x2c - 0x22];
+  f32 timer;
+  f32 pos[4];
+  f32 tgt[4];
+  i32 yaw;
+  i32 val;
+  char pad58[0x60 - 0x58];
+};
+
 struct Cls00673370 {
   char pad0[4];
   struct {
@@ -1082,6 +1097,8 @@ struct Cls00673370 {
   i32 fc4;
   i32 fc8;
   i32 fcc;
+  char padd0[0x190 - 0xd0];
+  Slot00673130 slots[2];
   void FUN_00673130(i32 a, i32 b);
   void Fn();
 };
@@ -1095,59 +1112,45 @@ struct Pl00673130 {
   i16 f15b0;
 };
 
-struct Slot00673130 {
-  char pad0[0x190];
-  i32 f190;
-  char pad194[0x1a0 - 0x194];
-  nuvec_s v1a0;
-  char pad1ac[4];
-  u16 f1b0;
-  char pad1b2[0x1bc - 0x1b2];
-  f32 timer;
-  f32 pos[4];
-  f32 tgt[4];
-  i32 pad1e0;
-  i32 val;
-};
-
 i32 FUN_00427de0(void *obj, i32 a, i32 b, i32 c);
 
 void FUN_0060ff20(i32 i, i32 v);
-// STUB: LEGOBATMAN 0x00673130
+// FUNCTION: LEGOBATMAN 0x00673130
 void Cls00673370::FUN_00673130(i32 a, i32 b) {
   i32 idx = ((Unk6723e0View *)this)->Select(a);
   if (idx < 0) {
     return;
   }
-  Slot00673130 *s = (Slot00673130 *)((char *)this + a * 0x60);
   if (b != 0) {
-    s->timer = 0.0f;
+    slots[a].timer = 0.0f;
     nuvec_s *v = &((Pl00673130 *)Player[idx])->pos;
-    NuVec4Set(s->pos, v->x, v->y, v->z, 1.0f);
-    NuVec4Copy(s->tgt, s->pos);
+    NuVec4Set(slots[a].pos, v->x, v->y, v->z, 1.0f);
+    NuVec4Copy(slots[a].tgt, slots[a].pos);
     i32 g = g_unk00acaea4[a * 3];
-    i32 cur = ((Pl00673130 *)Player[idx])->a58 - 0x8000;
-    i32 step = g > cur ? 0x10000 : -0x10000;
+    i32 nc = ((Pl00673130 *)Player[idx])->a58 - 0x8000;
+    i32 step = g > nc ? 0x10000 : -0x10000;
     i32 n = 0;
+    i32 cur = nc;
     do {
-      i32 nc = cur + step;
       n++;
+      nc += step;
       f32 dn = NuFabs((f32)(g - nc));
       f32 dc = NuFabs((f32)(g - cur));
-      if (dn >= dc) {
+      if (!(dn < dc)) {
         break;
       }
       cur = nc;
     } while (n < 100);
-    i32 r = NuRandFloat() > 0.5f ? 0x10000 : -0x10000;
-    *(i32 *)((char *)this + (a * 3 + 0xf) * 0x20) = cur + r;
-    s->val = cur + r;
+    cur += NuRandFloat() > 0.5f ? 0x10000 : -0x10000;
+    slots[a].yaw = cur;
+    slots[a].val = cur;
   } else {
-    s->timer = g_unk0086ed4c;
+    slots[a].timer = g_unk0086ed4c;
   }
-  FUN_00427de0(Player[idx], s->f190, ((Pl00673130 *)Player[idx])->f15b0, 0);
-  ((Pl00673130 *)Player[idx])->pos = s->v1a0;
-  ((Pl00673130 *)Player[idx])->a58 = s->f1b0;
+  FUN_00427de0(Player[idx], slots[a].f190, ((Pl00673130 *)Player[idx])->f15b0,
+               0);
+  ((Pl00673130 *)Player[idx])->pos = slots[a].v1a0;
+  ((Pl00673130 *)Player[idx])->a58 = slots[a].f1b0;
   ((Pl00673130 *)Player[idx])->a5a = ((Pl00673130 *)Player[idx])->a58;
   *(i32 *)((char *)this + 0xc8 + a * 4) = 0;
   FUN_0060ff20(a, 0);

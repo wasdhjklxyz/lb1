@@ -819,24 +819,28 @@ f32 FUN_0070bf70(char *data, i32 quarter, i32 stride, f32 fraction,
   }
 }
 
-// STUB: LEGOBATMAN 0x0070c110
+// FUNCTION: LEGOBATMAN 0x0070c110
 void FUN_0070c110(unsigned char *data, int quarter, int stride, float *scale,
                   float *out0, float *out1) {
-  unsigned int bits = *(unsigned int *)data;
-  unsigned int ulo = bits & 0xff;
-  bits >>= 8;
-  unsigned int w2 = *(unsigned int *)(data + stride);
-  unsigned int uhi = w2 & 0xff;
+  unsigned int word, bits, w2, ulo, uhi;
+  word = *(unsigned int *)data;
+  bits = word >> 8;
+  ulo = word & 0xff;
+  uhi = w2 = *(unsigned int *)(data + stride);
+  uhi &= 0xff;
+  w2 >>= 8;
   int sh = quarter * 6;
-  float hi = (float)uhi;
-  float lo = (float)ulo;
+  word = uhi;
+  float hi = (float)word;
+  word = ulo;
+  float lo = (float)word;
   float t = (float)((bits >> sh) & 0x3f) * (double)0.01587302f;
   *out0 = (t * (hi - lo) + lo) * scale[0] + scale[1];
   if (quarter < 3) {
     float t2 = (float)((bits >> (sh + 6)) & 0x3f) * (double)0.01587302f;
     *out1 = (t2 * (hi - lo) + lo) * scale[0] + scale[1];
   } else {
-    float t3 = (float)((w2 >> 8) & 0x3f) * (double)0.01587302f;
+    float t3 = (float)(w2 & 0x3f) * (double)0.01587302f;
     *out1 = (t3 * ((float)data[stride * 2] - hi) + hi) * scale[0] + scale[1];
   }
 }
