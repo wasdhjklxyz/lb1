@@ -150,7 +150,6 @@ extern NULISTHDR *load_conditionshdr;
 
 typedef i32 nurdpgetvarfn(char *expr, f32 *float_out, i32 *int_out);
 f32 NuRDPFVar(char *input, nurdpgetvarfn *get_var_fn);
-i32 AiParseExpressionVarLookup(char *expr, f32 *float_out, i32 *int_out);
 
 // GLOBAL: LEGOBATMAN 0x00ad4528
 extern i32 g_unk00ad4528;
@@ -158,6 +157,28 @@ extern i32 g_unk00ad4528;
 extern i32 g_unk00ad452c;
 // GLOBAL: LEGOBATMAN 0x00ad4530
 extern i32 g_unk00ad4530;
+// GLOBAL: LEGOBATMAN 0x00ad6928
+extern i32 g_unk00ad6928; // game param lookup callback (set by Unk_006a6210)
+typedef i32 AiGameParamToFloatFn(void *, void *, char *name, f32 *value);
+
+// FUNCTION: LEGOBATMAN 0x006a1bd0
+static i32 AiParseExpressionNameLoopup(char *name, f32 *float_out,
+                                       i32 *int_out) {
+  f32 value;
+
+  g_unk00ad4528 = 1;
+  value = 0.0f;
+  g_unk00ad452c = 1;
+  if (g_unk00ad6928 != 0) {
+    if (((AiGameParamToFloatFn *)g_unk00ad6928)(NULL, NULL, name, &value) != 0)
+      g_unk00ad452c = 0;
+  }
+  if (float_out != NULL)
+    *float_out = value;
+  if (int_out != NULL)
+    *int_out = (i32)value;
+  return 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x006a1c40
 f32 AiParseExpression(char *expr) {
@@ -165,7 +186,7 @@ f32 AiParseExpression(char *expr) {
   g_unk00ad4528 = 0;
   g_unk00ad452c = 0;
   g_unk00ad4530 = 0;
-  result = NuRDPFVar(expr, AiParseExpressionVarLookup);
+  result = NuRDPFVar(expr, AiParseExpressionNameLoopup);
   if (g_unk00ad452c != 0) {
     g_unk00ad4530 = 1;
   }
@@ -1729,6 +1750,27 @@ f32 Condition_GotTriggerArea(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 0.0f;
 }
 
+// FUNCTION: LEGOBATMAN 0x006a3bc0
+f32 Condition_Player1InTriggerArea(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                                   AIPACKET_s *packet, char *str,
+                                   void *argument) {
+  // 0x1698: player 1; 0x244: the trigger areas.
+  if (sys != NULL && ((AiMaskCtx *)sys)->h1 != NULL &&
+      *(void **)((u8 *)sys + 0x244) != NULL) {
+    AiMaskHolder *object = ((AiMaskCtx *)sys)->h1;
+    AIAREA_s *area = (AIAREA_s *)argument;
+    if (area == NULL)
+      area = process->unknown_a0;
+    if (area != NULL && area->owner != NULL) {
+      i32 index = area - (AIAREA_s *)((AiSlotOwner *)area->owner)->base;
+      __int64 mask = (i32)(1u << index);
+      if (object->mask & mask)
+        return 1.0f;
+    }
+  }
+  return 0.0f;
+}
+
 // FUNCTION: LEGOBATMAN 0x006a3c30
 f32 Condition_Player2InTriggerArea(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                                    AIPACKET_s *packet, char *str,
@@ -1776,6 +1818,25 @@ f32 Condition_GoodyInTriggerArea(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 0.0f;
 }
 
+// FUNCTION: LEGOBATMAN 0x006a3d90
+f32 Condition_OpponentInTriggerArea(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                                    AIPACKET_s *packet, char *str,
+                                    void *argument) {
+  if (packet != NULL && packet->pe4 != NULL && packet->pd0 != NULL) {
+    AiMaskHolder *object = (AiMaskHolder *)packet->pe4;
+    AIAREA_s *area = (AIAREA_s *)argument;
+    if (area == NULL)
+      area = process->unknown_a0;
+    if (area != NULL && area->owner != NULL) {
+      i32 index = area - (AIAREA_s *)((AiSlotOwner *)area->owner)->base;
+      __int64 mask = (i32)(1u << index);
+      if (object->mask & mask)
+        return 1.0f;
+    }
+  }
+  return 0.0f;
+}
+
 // FUNCTION: LEGOBATMAN 0x006a3e00
 f32 Condition_GotOpponent(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                           AIPACKET_s *packet, char *str, void *argument) {
@@ -1803,6 +1864,40 @@ f32 Condition_OpponentBelow(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   if (packet != NULL && packet->pe4 != NULL &&
       (f64)packet->pe4->pos5c.y < (f64)packet->pd0->pos5c.y - (f64)0.1f)
     return 1.0f;
+  return 0.0f;
+}
+
+// FUNCTION: LEGOBATMAN 0x006a3fa0
+f32 Condition_OriginRange(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                          AIPACKET_s *packet, char *str, void *argument) {
+  if (packet != NULL) {
+    nuvec_s *origin = GetAICreatureOriginFn != NULL
+                          ? GetAICreatureOriginFn(sys, packet)
+                          : NULL;
+    if (origin != NULL)
+      return NuVecDist(&packet->pos14c, origin, NULL);
+    if (sys != NULL && packet->origin_index != 0xff) {
+      AICREATURE_s *creature = &sys->creatures[packet->origin_index];
+      return NuVecDist(&packet->pos14c, &creature->pos, NULL);
+    }
+  }
+  return 0.0f;
+}
+
+// FUNCTION: LEGOBATMAN 0x006a4000
+f32 Condition_OriginRangeXZ(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                            AIPACKET_s *packet, char *str, void *argument) {
+  if (packet != NULL) {
+    nuvec_s *origin = GetAICreatureOriginFn != NULL
+                          ? GetAICreatureOriginFn(sys, packet)
+                          : NULL;
+    if (origin != NULL)
+      return NuVecXZDist(&packet->pos14c, origin, NULL);
+    if (sys != NULL && packet->origin_index != 0xff) {
+      AICREATURE_s *creature = &sys->creatures[packet->origin_index];
+      return NuVecXZDist(&packet->pos14c, &creature->pos, NULL);
+    }
+  }
   return 0.0f;
 }
 

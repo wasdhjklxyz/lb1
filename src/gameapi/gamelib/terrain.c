@@ -1214,6 +1214,7 @@ void *TerrainInitEx(i32 level_num, void *buf, void *buf_end, i32 options,
 void *NuScratchAlloc32(i32 size);
 void NuScratchRelease(void);
 i32 NuFileLoadBuffer(char *name, void *buffer, i32 size);
+void NuVecRotateY(NUVEC *v, NUVEC *v0, i32 a);
 
 // FUNCTION: LEGOBATMAN 0x00564070
 i32 ReadTerrainPickup(char *base_path, i16 **buffer, TERRPICKUPSET *terrain) {
@@ -1915,6 +1916,31 @@ void SphereDrawEx(NUVEC *centre, f32 radius, f32 vertical_scale, i32 colour) {
 // FUNCTION: LEGOBATMAN 0x00566690
 void SphereDraw(NUVEC *centre, f32 radius, f32 vertical_scale) {
   SphereDrawEx(centre, radius, vertical_scale, 0x00400000);
+}
+
+// FUNCTION: LEGOBATMAN 0x005666c0
+void DrawWallSpline(f32 height) {
+  i32 i;
+  NUVEC start;
+  NUVEC end;
+  if (WallSplCount == 0) {
+    return;
+  }
+  for (i = 0; i < WallSplCount; i += 2) {
+    start.x = WallSplList[i].position.x;
+    start.y = height;
+    start.z = WallSplList[i].position.z;
+    if (i == WallSplCount) {
+      end.x = WallSplList[i].position.x;
+      end.z = WallSplList[i].position.z;
+    } else {
+      end.x = WallSplList[i + 1].position.x;
+      end.z = WallSplList[i + 1].position.z;
+    }
+    end.y = height;
+    NuRndrLine3dDbg(start.x, start.y, start.z, end.x, end.y, end.z,
+                    (i32)0x80808080);
+  }
 }
 
 // STUB: LEGOBATMAN 0x00566770
@@ -6448,6 +6474,30 @@ void CubeImpact(NUMTX *current, NUMTX *previous, NUVEC *normal, f32 scale,
   impact->z = scale * transformed[selected].z + current->m32;
 }
 
+// FUNCTION: LEGOBATMAN 0x00572a00
+void TerrainWallSideSlide(NUVEC *movement, void *id, f32 speed,
+                          f32 upward_scale, i32 angle) {
+  if (CurTerr == NULL) {
+    return;
+  }
+  CurTrackInfo = ScanTerrId(id);
+  if (CurTrackInfo == NULL || CurTrackInfo->wall_contact_state == 0) {
+    return;
+  }
+  if (speed != 0.0f) {
+    NUVEC slide = {0.0f, 0.0f, speed};
+    NuVecRotateY(&slide, &slide, angle);
+    FullDeflect(&CurTrackInfo->impact_normal, &slide, &slide);
+    slide.x += speed * CurTrackInfo->impact_normal.x * (f64)0.4f;
+    slide.z += speed * CurTrackInfo->impact_normal.z * (f64)0.4f;
+    movement->x += slide.x;
+    movement->z = slide.z + movement->z;
+  }
+  if (movement->y > 0.0f) {
+    movement->y = movement->y * upward_scale;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00572b10
 i32 NewTerrainOnAPlatform(void *id) {
   if (CurTerr == NULL)
@@ -8336,6 +8386,40 @@ void ScanTerrainPlatform(i32 group_index, i32 terrain_mask) {
   group_header->header.terrain_group = 0;
 }
 
+// FUNCTION: LEGOBATMAN 0x00578620
+void TerrShowCamTerr(void) {
+  TerrainQuery_s *query;
+  plathitid = -1;
+  TerrPolyObj = -1;
+  TerrPoly = NULL;
+  TerrWallInfo = 0;
+  PlatCrush = 0;
+  terrhitflags = 0;
+  query = (TerrainQuery_s *)NuScratchAlloc32(sizeof(TerrainQuery_s));
+  query->object_scale = 1.0f;
+  query->object_scale_sq = 1.0f;
+  query->inverse_object_scale = 1.0f;
+  query->inverse_object_scale_sq = 1.0f;
+  TerI = query;
+  query->collision_radius = 0.1f;
+  query->inverse_collision_radius = 10.0f;
+  query->collision_radius_sq = 0.1f * 0.1f;
+  query->start_position.x = query->position.x = CameraMtx.m30 - 2.0;
+  query->start_position.y = query->position.y = CameraMtx.m31 - 2.0;
+  query->start_position.z = query->position.z = CameraMtx.m32 - 2.0;
+  query->start_movement.x = query->movement.x = 4.0f;
+  query->start_movement.y = query->movement.y = 4.0f;
+  query->start_movement.z = query->movement.z = 4.0f;
+  query->object_index = 0;
+  query->hit_flags = NULL;
+  query->scan_result = 0;
+  query->radius = 0.0f;
+  query->separation_epsilon = 0.01f;
+  query->compare_epsilon = 0.00001f;
+  ScanTerrain(1, 1, 0);
+  NuScratchRelease();
+}
+
 // FUNCTION: LEGOBATMAN 0x00578720
 void DrawHitTerrain(void) {
   i16 *scan;
@@ -8672,4 +8756,26 @@ void TerrainForEachSoundId(i32 *list, void (*cb)(i32)) {
     }
     id = *list;
   } while (id != -1);
+}
+
+// FUNCTION: LEGOBATMAN 0x00579780
+void TerrainForSoundId(i32 id, void (*cb)(i32)) {
+  i32 g;
+  i32 i;
+  i32 n;
+  if (g_soundInfo == NULL) {
+    return;
+  }
+  if (id < 0) {
+    return;
+  }
+  cb(id);
+  g = g_soundInfo[id].group;
+  if (g == -1) {
+    return;
+  }
+  n = g_groups[g].count;
+  for (i = 0; i < n; i++) {
+    cb(g_groupBuffer[g_groups[g].start + i]);
+  }
 }

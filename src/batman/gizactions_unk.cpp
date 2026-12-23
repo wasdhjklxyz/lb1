@@ -381,6 +381,63 @@ void GizActions_GetNextSignalSuit(void *flow, void *box, char **params,
   }
 }
 
+struct HUBEPISODEINFO_s;
+struct Hub4988f0Obj;
+HUBEPISODEINFO_s *HubEpisodeInfo_FindFromEpisodeIndex(i32 index);
+void Unk_004988f0(Hub4988f0Obj *obj);
+
+// FUNCTION: LEGOBATMAN 0x00484090
+void GizActions_ActivateEpisodeLevelSelect(GIZFLOW_s *flow, FLOWBOX_s *box,
+                                           char **params, i32 count) {
+  i32 episode = -1;
+  for (i32 i = 0; i < count; i++) {
+    char *value = NuStrIStr(params[i], "episodeId=");
+    if (value != 0) {
+      value += NuStrLen("episodeId=");
+      episode = NuAToI(value);
+    }
+  }
+  Unk_004988f0((Hub4988f0Obj *)HubEpisodeInfo_FindFromEpisodeIndex(episode));
+}
+
+// FUNCTION: LEGOBATMAN 0x004841a0
+void GizActions_PlayCutscene(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
+                             i32 count) {
+  char *name = 0;
+  for (i32 i = 0; i < count; i++) {
+    char *value = NuStrIStr(params[i], "name=");
+    if (value != 0) {
+      name = value + NuStrLen("name=");
+    }
+  }
+  NewCutScene(0, WorldInfo_CurrentlyActive()->cutscene_sys, name, 0);
+}
+
+struct CUTSYS;
+struct CUTINFO_s;
+struct CutsceneHolder_unk;
+CUTINFO_s *CutScene_Find(CUTSYS *system, char *name);
+void FUN_0061b540(CutsceneHolder_unk *h);
+
+// FUNCTION: LEGOBATMAN 0x00484220
+void GizActions_StopCutscene(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
+                             i32 count) {
+  char *name = 0;
+  for (i32 i = 0; i < count; i++) {
+    char *value = NuStrIStr(params[i], "name=");
+    if (value != 0) {
+      name = value + NuStrLen("name=");
+    }
+  }
+  if (name != 0) {
+    CUTINFO_s *cutscene =
+        CutScene_Find((CUTSYS *)g_unk00960894->cutscene_sys, name);
+    if (cutscene != 0) {
+      FUN_0061b540((CutsceneHolder_unk *)cutscene);
+    }
+  }
+}
+
 // GLOBAL: LEGOBATMAN 0x009c9f68
 extern i32 g_unk009c9f68;
 
@@ -883,6 +940,20 @@ void GizmoFileReadGameAnimSet(GAMEANIMSET_s *set, void *world,
 i32 GizmoBlowupGetNameTableId(char *name);
 i32 GizmoFileReadName(char *name);
 int NuSpecialFind(void *scene, nuhspecial_s *out, char *name, i32 a);
+
+// FUNCTION: LEGOBATMAN 0x00484760
+void GizActions_ActivateBelt(GIZFLOW_s *flow, FLOWBOX_s *box, char **params,
+                             int count) {
+  i8 active = 1;
+  for (i32 index = 0; index < count; ++index) {
+    if (NuStrICmp(params[index], "FALSE") == 0) {
+      active = 0;
+    } else if (NuStrICmp(params[index], "TRUE") == 0) {
+      active = 1;
+    }
+  }
+  *(i32 *)((u8 *)WorldInfo_CurrentlyActive() + 0x5304) = active;
+}
 
 // FUNCTION: LEGOBATMAN 0x004864a0
 // No Mac symbol; strncpy order (dst, src, size) is the one whose caller
