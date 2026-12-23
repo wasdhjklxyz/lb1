@@ -919,6 +919,44 @@ i32 FUN_00413910(void *system, Packet00411d90 *packet, Object00412f80 *object) {
   return 0;
 }
 
+static __forceinline i32 BelowLimit00413a30(char *owner) {
+  u8 b = UAT(owner, 0x24d, u8);
+  return b != 0 &&
+         UAT(owner, 0x60, f32) < UAT(UAT(owner, 0x15d8, char *), 0x18, f32);
+}
+
+// FUNCTION: LEGOBATMAN 0x00413a30
+i32 FUN_00413a30(void *system, Packet00411d90 *packet, Object00412f80 *object) {
+  char *owner = (char *)object->owner;
+  char *zip = UAT(owner, 0x15f8, char *);
+  if (zip != 0 && UAT(zip, 0x14, Connection00411d90 *) == packet->connection) {
+    if (UAT(owner, 0x9db, u8) == 0x43) {
+      packet->movement_destination.x = UAT(zip, 0xc, f32) + UAT(zip, 0, f32);
+      packet->movement_destination.y = UAT(owner, 0x60, f32);
+      char *zip2 = UAT(owner, 0x15f8, char *);
+      packet->movement_destination.z = UAT(zip2, 0x10, f32) + UAT(zip2, 8, f32);
+      packet->movement_stopping_distance = 0.0f;
+      return 1;
+    }
+    if (BelowLimit00413a30(owner))
+      goto reset;
+    if (UAT(owner, 0x24d, u8) != 0) {
+      UAT(owner, 0x394, nuvec_s) = *(nuvec_s *)(UAT(owner, 0x418, char *) + 4);
+      UAT(owner, 0x3a0, f32) = 0.0f;
+      return 1;
+    }
+    char *node = UAT(owner, 0x418, char *);
+    UAT(owner, 0x394, f32) = UAT(zip, 0xc, f32);
+    UAT(owner, 0x398, f32) = UAT(node, 8, f32);
+    UAT(owner, 0x39c, f32) = UAT(zip, 0x10, f32);
+    UAT(owner, 0x3a0, f32) = 0.0f;
+    return 1;
+  }
+reset:
+  UnkAIReset((UnkAIResetView *)owner);
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x00413b70
 i32 Unk_00413b70(void) { return 0; }
 
