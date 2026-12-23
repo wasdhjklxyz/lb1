@@ -410,22 +410,27 @@ struct Unk6723e0View {
   i32 Select(i32 arg);
 };
 
-// STUB: LEGOBATMAN 0x006723e0
+// FUNCTION: LEGOBATMAN 0x006723e0
 i32 Unk6723e0View::Select(i32 arg) {
   u32 p1 = Player[0]->Bit7();
   Unk6723e0Player *q = Player[1];
-  i32 v;
 
   if (p1 && (q->flags1fc & 0x80)) {
     return arg;
   }
-  if (p1 > 0) {
-    if ((f7c && arg == 1) || (!f7c && arg == 0)) {
+  if (Player[0]->Bit7()) {
+    if (f7c && arg == 1) {
+      return 0;
+    }
+    if (!f7c && arg == 0) {
       return 0;
     }
   }
   if (Player[1]->Bit7()) {
-    if ((f7c && arg == 0) || (!f7c && arg == 1)) {
+    if (f7c && arg == 0) {
+      return 1;
+    }
+    if (!f7c && arg == 1) {
       return 1;
     }
   }
@@ -1504,11 +1509,17 @@ struct Cls00674010 {
   i32 fc8[2];
   void FUN_00672490(i32 a, i32 b);
   void Fn(i32 i);
+  i32 State(i32 i) const {
+    if (f6c[i] == 0.0f) {
+      return f4c[i];
+    }
+    return 0x10;
+  }
 };
 void FUN_0060ff20(i32 i, i32 v);
 void GameCam_Blend(void *camera, f32 duration, f32 curve, i32 mode);
 
-// STUB: LEGOBATMAN 0x00674010
+// FUNCTION: LEGOBATMAN 0x00674010
 void Cls00674010::Fn(i32 i) {
   if (Customiser_GetSlotState_00610300(i) != 0) {
     return;
@@ -1516,26 +1527,24 @@ void Cls00674010::Fn(i32 i) {
   if (f6c[i] != 0.0f) {
     return;
   }
-  i32 v = (f6c[i] == 0.0f) ? f4c[i] : 0x10;
-  u32 k = (u32)v - 11u;
-  switch (k) {
-  case 0:
+  switch (State(i)) {
+  case 11:
     ((Cls00673ef0 *)this)->RandomizeCharacter(i);
     break;
-  case 1:
+  case 12:
     FUN_0060ff20(i, 1);
     break;
-  case 2:
+  case 13:
     f7c = (f7c + 1) % 2;
     FUN_00672490(0, 0xd);
     FUN_00672490(1, 0xd);
     GameCam_Blend(GameCam, 1.0f, 0.0f, 1);
     NewBuzzFrames(**(void ***)((char *)Player[i] + 0x112c), 1, 0);
     break;
-  case 3:
+  case 14:
     fc8[i] = 1;
     break;
-  case 4:
+  case 15:
     fc0[i] = 1;
     break;
   default:
@@ -1696,7 +1705,7 @@ void Cls00674420::Fn() {
   g_unk00ad29f4[2] = 0.0f;
   g_unk00ad29f4[1] = 0.0f;
   g_unk00ad29f4[0] = 0.0f;
-  for (i32 k = 0; k != 2; k++) {
+  for (i32 k = 0; k < 2; k++) {
     u32 *p = (u32 *)&g_unk00a96388[2] + k * 0x18;
     u32 b = p[-1] | p[1];
     u32 a = p[2] | p[0];
