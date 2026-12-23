@@ -1647,23 +1647,22 @@ extern f32 g_unk0093f584;
 static f32 g_unk0093ea68 = 0.16f;
 
 // STUB: LEGOBATMAN 0x004959d0
-void HubDrawIconCursors(HubCursorCollection *collection, i32 active_cursors,
-                        f32 alpha, f32 scale) {
+static void HubDrawIconCursors(HubCursorCollection *collection,
+                               i32 active_cursors, f32 alpha, f32 scale) {
   if (alpha <= 0.0f || scale < -0.0f) {
     return;
   }
   f32 z = 0.0f;
   for (i32 player = 1; player >= 0; --player) {
     i32 model = HubFreePlayModel[player];
-    const i32 index =
-        InCollectList_Index(model, collection->list, collection->count);
+    i32 index = InCollectList_Index(model, collection->list, collection->count);
     if (index == -1) {
       continue;
     }
-    if (Collection_Got(model) == 0) {
+    if (!Collection_Got(model)) {
       model = -1;
     }
-    const i32 frame = player != 0 ? 0x84 : 0x85;
+    u16 frame = player != 0 ? 0x84 : 0x85;
     if (active_cursors != 0 && g_unk00aca818[player] != 0) {
       z = (f32)(z - 0.0024999999441206455);
       f32 size = g_unk0093ea68;
