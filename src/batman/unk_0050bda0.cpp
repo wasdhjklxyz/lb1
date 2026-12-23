@@ -851,5 +851,95 @@ void RooftopFlight_A_Reset(WORLDINFO_s *world_) {
 // FUNCTION: LEGOBATMAN 0x0050f170
 void Unk_0050f170(void) {}
 
+// FUNCTION: LEGOBATMAN 0x0050f180
+void RooftopFlight_B_Reset(WORLDINFO_s *world_) {
+  FUN_005f8b20((int *)&g_unk009623b4);
+  SurfaceMaskOn(&g_unk00aca1f4);
+  Unk50c100World *world = (Unk50c100World *)world_;
+  g_unk009c9fd0 = GetNamedGameObject(world->ai_sys, "JokerCopter");
+  g_unk009ced78 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet1_1");
+  g_unk009ced7c =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet1_2");
+  g_unk009ced80 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet1_3");
+  g_unk009cedd4 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet2_1");
+  g_unk009cedd8 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet2_2");
+  g_unk009ceddc =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet2_3");
+  g_unk009cefa4 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet3_1");
+  g_unk009cefa8 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet3_2");
+  g_unk009cefac =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet3_3");
+  g_unk009cef7c =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet4_1");
+  g_unk009cef80 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet4_2");
+  g_unk009cef84 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet4_3");
+  g_unk009cef90 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet5_1");
+  g_unk009cef94 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet5_2");
+  g_unk009cef98 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet5_3");
+  g_unk009ced84 = CheckGizAIMessage(gizaimessagesys, "BombPhase2_1", 0);
+  g_unk009cede0 = CheckGizAIMessage(gizaimessagesys, "BombPhase2_2", 0);
+  g_unk009cefb0 = CheckGizAIMessage(gizaimessagesys, "BombPhase2_3", 0);
+  g_unk009cef88 = CheckGizAIMessage(gizaimessagesys, "BombPhase2_4", 0);
+  g_unk009cef9c = CheckGizAIMessage(gizaimessagesys, "BombPhase2_5", 0);
+}
+
 // FUNCTION: LEGOBATMAN 0x0050f970
 void Unk_0050f970(void) {}
+
+// GLOBAL: LEGOBATMAN 0x009c9fd4
+extern Unk0050db90Obj *g_unk009c9fd4;
+
+// FUNCTION: LEGOBATMAN 0x0050f980
+void RooftopFlight_C_Reset(WORLDINFO_s *world_) {
+  FUN_005f8b20((int *)&g_unk009623b4);
+  SurfaceMaskOn(&g_unk00aca1f4);
+  Unk50c100World *world = (Unk50c100World *)world_;
+  g_unk009c9fd0 = GetNamedGameObject(world->ai_sys, "JokerCopter");
+  g_unk009c9fd4 = GetNamedGameObject(world->ai_sys, "Scareoplane");
+  g_unk009ced78 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet1_1");
+  g_unk009ced7c =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet1_2");
+  g_unk009ced80 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet1_3");
+  g_unk009cedd4 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet2_1");
+  g_unk009cedd8 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet2_2");
+  g_unk009ceddc =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet2_3");
+  g_unk009cefa4 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet3_1");
+  g_unk009cefa8 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet3_2");
+  g_unk009cefac =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet3_3");
+  g_unk009cef7c =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet4_1");
+  g_unk009cef80 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet4_2");
+  g_unk009cef84 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet4_3");
+  g_unk009cef90 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet5_1");
+  g_unk009cef94 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet5_2");
+  g_unk009cef98 =
+      AIPathFindLocator((AISYS_s *)world->ai_sys, "JokerBombSet5_3");
+  g_unk009ced84 = CheckGizAIMessage(gizaimessagesys, "BombPhase3_1", 0);
+  g_unk009cede0 = CheckGizAIMessage(gizaimessagesys, "BombPhase3_2", 0);
+  g_unk009cefb0 = CheckGizAIMessage(gizaimessagesys, "BombPhase3_3", 0);
+  g_unk009cef88 = CheckGizAIMessage(gizaimessagesys, "BombPhase3_4", 0);
+  g_unk009cef9c = CheckGizAIMessage(gizaimessagesys, "BombPhase3_5", 0);
+}
