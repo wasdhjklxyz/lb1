@@ -6219,6 +6219,79 @@ i32 Action_TriggerBlowUp(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 1;
 }
 
+static inline GameObject_s *NamedGameObject(AISYS_s *sys, char *name) {
+  if (GetNamedAPIObjectFn != NULL) {
+    Unk_AIPacketObj *named = GetNamedAPIObjectFn(sys, name);
+    if (named != NULL)
+      return named->obj;
+  }
+  return NULL;
+}
+
+void SlowWeaponIn(GameObject_s *object);
+extern u32 g_unk0095f73c;
+
+// FUNCTION: LEGOBATMAN 0x004653d0
+i32 Action_ZapOpponent(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                       AIPACKET_s *packet, char **args, int argc, int flags,
+                       f32 time) {
+  if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL)
+    return 1;
+  GameObject_s *obj = packet->pd0->obj;
+  if (flags != 0) {
+    process->action_data_3 = packet->pe4;
+    process->action_data_4 = 1.5f;
+    for (i32 i = 0; i < argc; i++) {
+      char *s;
+      if ((s = NuStrIStr(args[i], "target=")) != NULL) {
+        process->action_data_3 = NamedGameObject(sys, s + 7);
+        if (process->action_data_3 == NULL)
+          return 1;
+      } else if ((s = NuStrIStr(args[i], "duration=")) != NULL) {
+        process->action_data_4 = (f32)(i32)AIParamToFloat(process, s + 9);
+      }
+    }
+  }
+  if (*(i32 *)((u8 *)obj->p50->p0c + 0x45c) == 0) {
+    if (FreePlay != 0) {
+      process->action_timer -= time;
+      if (process->action_timer < 0.0f) {
+        process->action_timer = 0.5f;
+        obj->p112c->buttons8 |= g_unk0095f73c;
+      }
+      return 0;
+    }
+  } else {
+    GameObject_s *target = (GameObject_s *)process->action_data_3;
+    if (target != NULL && (target->flags1fc & 0x1000) != 0 &&
+        target->b257 == 0 && target->f1544 <= 0.0f) {
+      obj->b9db = 0x7b;
+      obj->s9d0 = 0x117;
+      obj->force_target = target;
+      f32 duration = process->action_data_4;
+      obj->f98c = duration;
+      if (duration == 0.0f)
+        obj->f98c = 2.0f;
+      obj->flags9e4 &= ~0x41;
+      obj->f988 = 0.0f;
+      target->b9db = 0x71;
+      target->force_target = obj;
+      target->s9d0 = *(i32 *)((u8 *)target->p50->p0c + 0x45c) != 0 ? 0x117 : 5;
+      target->flags9e4 &= ~1;
+      if ((obj->flags130c & 0x80000) != 0 && obj->weapon_scale_state == 0 &&
+          obj->b9db != 6 && obj->b9db != 7) {
+        if (obj->b24d != 0 && obj->p112c->f28 == 0.0f &&
+            ((void **)obj->p50->p0c)[*(i16 *)((u8 *)obj + 0x1634)] != NULL &&
+            (obj->b9db == -1 || (CInfo[obj->b9db].flags & 4) != 0))
+          SlowWeaponIn(obj);
+        else
+          FastWeaponIn(obj, 1);
+      }
+    }
+  }
+  return 1;
+}
+
 // FUNCTION: LEGOBATMAN 0x00465730
 i32 Action_DeflectPlayersPart(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                               AIPACKET_s *packet, char **args, int argc,
@@ -7772,6 +7845,64 @@ i32 Action_DontSetStoppedFlag(AISYS_s *sys, AISCRIPTPROCESS_s *process,
     }
     if (obj != 0)
       obj->dont_set_stopped = on;
+  }
+  return 1;
+}
+
+struct GRAPPLE_s {
+  u8 pad0[0x10];
+  nuvec_s pos; // 0x10
+  u8 pad1c[0x1d - 0x1c];
+  u8 b1d; // 0x1d
+  u8 pad1e[0x54 - 0x1e];
+  void *p54; // 0x54
+};
+
+struct GRAPPLE_s *DynamicGrapple_FindNearest(i32 unused, nuvec_s *pos);
+struct GRAPPLE_s *DynamicGrapple_FindByName(char *name);
+
+// FUNCTION: LEGOBATMAN 0x00470c20
+i32 Action_AttachToDynamicGrapple(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                                  AIPACKET_s *packet, char **args, int argc,
+                                  int flags, f32 time) {
+  WORLDINFO_s *world = WorldInfo_CurrentlyActive();
+  if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL ||
+      sys == NULL || *(i32 *)((u8 *)sys + 0x1698) == 0)
+    return 1;
+  GameObject_s *obj = packet->pd0->obj;
+  if (flags != 0) {
+    for (i32 i = 0; i < argc; i++) {
+      if (AIActionParseSpeedFn != NULL &&
+          AIActionParseSpeedFn(args[i], &packet->goal_speed_mode) != 0)
+        continue;
+      if (NuStrICmp(args[i], "ignore_radius") == 0) {
+        process->action_data_1 |= 2;
+      } else if (NuStrICmp(args[i], "nearest") != 0) {
+        char *s = NuStrIStr(args[i], "grapple");
+        if (s != NULL)
+          process->action_data_3 = DynamicGrapple_FindByName(s + 8);
+        else if (NuStrICmp(args[i], "up") == 0)
+          process->action_data_6 = 1;
+        else if (NuStrICmp(args[i], "down") == 0)
+          process->action_data_6 = 2;
+      }
+    }
+  }
+  GRAPPLE_s *grapple = DynamicGrapple_FindNearest((i32)world, &obj->v80);
+  process->action_data_3 = grapple;
+  if (grapple != NULL && grapple->p54 != NULL && grapple->b1d == 0 &&
+      ((obj->b9db != 0x46 && obj->b9db != 0x6b && obj->b9db != 0x6c) ||
+       process->action_data_6 != 0)) {
+    FollowAPIObject(packet->pd0, grapple->p54, process->action_data_1, 0.1f);
+    if (NuVecXZDistSqr((nuvec_s *)((u8 *)packet->pd0 + 0x80), &grapple->pos,
+                       NULL) < 1.0f) {
+      GameObjectSetCanUse(obj, grapple, 1, 0, 1.0f);
+      obj->p112c->buttons8 |= g_unk0095f730;
+      *(u32 *)((u8 *)obj->p112c + 4) |= g_unk0095f730;
+    }
+    if (process->action_data_6 != 0)
+      *((u8 *)obj + 0x15be) = (u8)process->action_data_6;
+    return 0;
   }
   return 1;
 }
