@@ -1810,6 +1810,7 @@ struct Unk_0079bec0_Stack {
   i32 items[16]; // 0x0
   i32 count;     // 0x40
   Unk_0079bec0_Stack();
+  void Push(i32 value);
   i32 Pop();
   i32 *Top();
 };
@@ -1819,6 +1820,14 @@ Unk_0079bec0_Stack::Unk_0079bec0_Stack() {
   Unk_0079bec0_Stack *stack = this;
   if (stack != NULL) {
     stack->count = 0;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0079bea0
+void Unk_0079bec0_Stack::Push(i32 value) {
+  if (count < 16) {
+    items[count] = value;
+    count++;
   }
 }
 
