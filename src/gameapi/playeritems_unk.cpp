@@ -4787,7 +4787,7 @@ i32 FUN_005f5350(GameObject_s *obj, Unk5f5350TgtA *a, Unk5f5350TgtB *b) {
     t = (Unk5f5350Type *)PlayerItemType_FindFromIx(ix);
     if (t == 0)
       return 0;
-    pos = &a->pos;
+    nuvec_s *p = &a->pos;
     if (ix == -1 || (a->fa8 & 4) == 0)
       return 0;
     if ((fl & 0x200) != 0 && (o->f1418 & 0x400000) == 0 &&
@@ -4802,7 +4802,7 @@ i32 FUN_005f5350(GameObject_s *obj, Unk5f5350TgtA *a, Unk5f5350TgtB *b) {
       if (g_unk00963238 != -1 && t->fc8 == g_unk00963238)
         o->f9e1 = 1;
       o->f9d0 = t->fd0;
-      o->ang = NuAtan2D(pos->x - o->f5c, a->pos.z - o->f64);
+      o->ang = NuAtan2D(p->x - o->f5c, a->pos.z - o->f64);
       o->f9e4 &= 0xffffffbf;
       dur = Unk5f5350Dur(o);
       o->f98c = dur;
@@ -4812,15 +4812,13 @@ i32 FUN_005f5350(GameObject_s *obj, Unk5f5350TgtA *a, Unk5f5350TgtB *b) {
     }
     if (PlayerItems_CanAddItem_005f3e70(obj, (Unk5f3e70Type *)t, 0) == 0)
       return 0;
+    pos = p;
     o->f9db = g_unk00960550;
     o->f9d9 = 0;
     o->f9bc = a;
     o->ang = NuAtan2D(pos->x - o->f5c, a->pos.z - o->f64);
   } else {
-    if (b == 0)
-      return 0;
-    t = b->f244;
-    if (t == 0)
+    if (b == 0 || (t = b->f244) == 0)
       return 0;
     pos = &b->pos;
     if (PlayerItems_CanAddItem_005f3e70(obj, (Unk5f3e70Type *)t, 0) == 0)
