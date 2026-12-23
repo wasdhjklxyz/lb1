@@ -117,14 +117,6 @@ def shown(insns, addr):
     return out
 
 
-def aside(theirs, ours):
-    """(how alike two instructions() lists are with registers and stack slots set aside, in percent;
-    the matching blocks). What still ranks two bodies of the same structure."""
-    left, right = (normalize([i[1:3] for i in side], True, True) for side in (theirs, ours))
-    blocks = difflib.SequenceMatcher(None, left, right, autojunk=False).get_matching_blocks()
-    return round(200 * sum(b.size for b in blocks) / (len(left) + len(right)), 1), blocks
-
-
 def targets(argv):
     """[(source, addr, name, is stub)] the selectors name; none given: every STUB."""
     only, names = match.parse_selectors(argv)

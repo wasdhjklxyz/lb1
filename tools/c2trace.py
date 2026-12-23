@@ -1419,7 +1419,7 @@ def compare_variants(src, addr, name, arguments, given):
     """One traced compile per spelling: the report as it is, then what each spelling changes in it."""
     import spell
 
-    _, texts, said = spell.variants(given, src.read_text(encoding="latin-1"), addr, name)
+    _, texts, said = spell.variants(given, src.read_text(encoding="latin-1"), addr)
     work = OUT / f"variants.{os.getpid()}"  # wave workers share one worktree
     arguments = [a for a in arguments if a != "--variants"]
     first = None

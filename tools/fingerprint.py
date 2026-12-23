@@ -273,11 +273,6 @@ def compare(retail, ours, show):
     lines, distance = [], 0
     calls = unpaired(retail["calls"], ours["calls"], _call_target,
                      lambda k: isinstance(k, tuple) and k[0] == "through", show)
-    cookie = [{k for k in f["calls"] if "__security_check_cookie" in show(k)} for f in (retail, ours)]
-    if all(cookie):  # one call per epilogue: how many there are is the `returns` line
-        for counter in calls:
-            for key in cookie[0] | cookie[1]:
-                counter.pop(key, None)
     for side, counter in zip(("original", "ours"), calls):
         for key, count in sorted(counter.items(), key=lambda item: (-item[1], show(item[0]))):
             lines.append(f"only {side} calls {show(key)}" + (f" x{count}" if count > 1 else ""))
@@ -376,17 +371,6 @@ class Project:
 
         return features(original, addr, theirs), features(code, addr, ours), exact, size
 
-    def aside(self, src, addr, name):
-        """diffclass.aside()'s percentage for one function `function` has read."""
-        tu = self.tus[src]
-        symbol = tu.symbol(addr, name)
-        section = tu.secs[symbol.section_idx - 1]
-        code = section.content[symbol.value:]
-        relocs = {r.address - symbol.value: r.symbol.name for r in section.relocations
-                  if r.address >= symbol.value and r.type in (coff.DIR32, coff.REL32)}
-        theirs = self.original.target(addr, self.original.size(addr, len(code)))[1]
-        return diffclass.aside(theirs, diffclass.instructions(code.rstrip(diffclass.PAD), addr, relocs=relocs))[0]
-
 
 def main(argv):
     found = diffclass.targets(argv)
@@ -411,7 +395,7 @@ def main(argv):
         sizes[group] += size
         print(f"{addr:08x}  group {group}  distance {distance:3}  {name}  (instructions "
               f"{retail['instructions']}/{ours['instructions']}, x87 {retail['x87']}/{ours['x87']} "
-              f"original/ours{f', slots aside {project.aside(src, addr, name)}' if argv and not distance else ''})   [{rel}]")
+              f"original/ours)   [{rel}]")
         if argv:
             for line in lines:
                 print(f"  {line}")

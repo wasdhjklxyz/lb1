@@ -50,7 +50,6 @@ def env():
 
 
 ENV = env()
-os.environ.update(ENV)  # the tools that run in this process read the same
 
 
 def run(*cmd, keep=8000):
@@ -114,8 +113,7 @@ class Rounds:
         self.path = ROOT / f"build/rounds/{addr:08x}.json"
         row = tsv_row(addr)
         self.src = ROOT / row.get("file", "-")
-        self.STALL = 6 if int(row.get("size", 0)) >= 1500 else 3
-        self.JUMP = 5
+        self.STALL, self.MOST = (6, 30) if int(row.get("size", 0)) >= 1500 else (3, 10)
         self.known = json.loads(self.path.read_text()) if self.path.exists() else {"file": "", "scores": []}
 
     def digest(self):
@@ -138,44 +136,27 @@ class Rounds:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps(self.known))
 
-    def verdict(self, pct, distance, spots_left=2, aside=None):
+    def verdict(self, pct, distance):
         """The rounds so far, this one against the best of them, and whether to go on.
-        A round is better when its structural distance is lower, or the same and its score higher;
-        at distance 0 `slots aside` stands for the score, which falls there as the body gets nearer.
-        A score JUMP points apart or more decides alone. A row at distance 1 or 0 gets twice the
-        rounds without a gain: what is left there is mostly one block placement or register."""
+        A round is better when its structural distance is lower, or the same and its score higher."""
         s, d = self.known["scores"], self.known.setdefault("distances", [])
-        a = self.known.setdefault("asides", [])
-        a[:0] = [None] * (len(d) - len(a))  # rounds from before it was kept
         if pct < 100:
             s.append(pct)
             d.append(distance)
-            a.append(aside)
-        keys = [(-x, p if x or q is None else q) for x, p, q in zip(d, s[-len(d):], a[-len(d):])]
-
-        def beats(a, b):
-            return a[1] > b[1] if abs(a[1] - b[1]) >= self.JUMP else a > b
-
-        def top(some):
-            return functools.reduce(lambda best, key: key if beats(key, best) else best, some)
-
+        keys = [(-x, p) for x, p in zip(d, s[-len(d):])]
         line = (f"round {len(s)}, scores {' '.join(f'{x:g}' for x in s[-8:])}, "
                 f"distances {' '.join(map(str, d[-8:]))}")
-        if len(keys) > 1 and keys[-1] != (best := top(keys[:-1])):
-            line += ("\nbetter than your best: keep it" if beats(keys[-1], best) else
-                     f"\nworse than your best (distance {-best[0]}, {'score' if best[0] else 'slots aside'} {best[1]:g}): "
-                     "put that one back")
-        stall = self.STALL * (2 if keys and top(keys)[0] >= -1 else 1)
-        stalled = len(keys) > stall and not any(beats(key, top(keys[:-stall])) for key in keys[-stall:])
-        if pct >= 98 and spots_left <= 1:  # the next spelling is often the exact one
-            stalled = False
-        if pct < 100 and self.known.get("capped", True) and stalled:
+        if len(keys) > 1 and keys[-1] != (best := max(keys[:-1])):
+            line += ("\nbetter than your best: keep it" if keys[-1] > best else
+                     f"\nworse than your best (distance {-best[0]}, score {best[1]:g}): put that one back")
+        stalled = len(keys) > self.STALL and max(keys[-self.STALL:]) <= max(keys[:-self.STALL])
+        if pct < 100 and self.known.get("capped", True) and (stalled or len(s) >= self.MOST):
             return line + "\nSTOP: this one is over. Restore the best version, leave it `// STUB:` with its note, take the next."
         return line
 
 
-def twin_body(r, least):
-    """(head, path, lines, first, last, short name) of the twin, else why there is no body to show."""
+def twin(r):
+    """The twin's body, by the name before its parameter list."""
     decl, _, src = r.get("saga_pc_twin", "").rpartition(":")
     if not decl:
         return "none" if (ROOT / "build/sagapc-map.tsv").exists() else "not known: run tools/twinmap.py once"
@@ -189,7 +170,7 @@ def twin_body(r, least):
         return f"{decl} in ref/saga-pc/{src}, ratio {r['ratio']}: an operator"
     name = m[1]
     head = f"{name} in ref/saga-pc/{src}, ratio {r['ratio']}"
-    if float(r["ratio"]) < least:
+    if float(r["ratio"]) < 0.7:
         return head + " (too far off to print)"
     path, (owner, _, last) = SAGA_PC / src, name.rpartition("::")
     lines = path.read_text(errors="replace").splitlines()
@@ -209,15 +190,6 @@ def twin_body(r, least):
             return head + ": body not found, grep the file"
     want = decl[decl.index("("):].count(",") if "(" in decl else None  # an overload: by its number of parameters
     i, end = next(((i, k) for i, k in found if want is not None and "\n".join(lines[i:k + 1]).split("{")[0].count(",") == want), found[0])
-    return head, path, lines, i, end, short
-
-
-def twin(r):
-    """The twin's body, by the name before its parameter list."""
-    got = twin_body(r, 0.7)
-    if isinstance(got, str):
-        return got
-    head, path, lines, i, end, short = got
     body = "\n".join(lines[i:end + 1])
     ours = ROOT / r.get("file", "")
     ours = ours.read_text(errors="replace") if ours.is_file() else ""
@@ -386,51 +358,6 @@ def declared(facts, own, addr):
     return "\n".join(out)
 
 
-TYPEDEFS = {"i32": "int", "u32": "unsigned int", "i16": "short", "u16": "unsigned short", "i8": "signed char",
-            "u8": "unsigned char", "f32": "float", "f64": "double", "i64": "__int64", "u64": "unsigned __int64"}
-
-
-def parameters(text):
-    """A parameter list as types alone: names and `struct` dropped, our typedefs spelled one way."""
-    out = []
-    for p in re.split(r",(?![^()]*\))", " ".join(re.sub(r"/\*.*?\*/|//[^\n]*", "", text).split())):
-        words = re.findall(r"\w+|[^\w\s]", p)
-        words = [w for w in words if w not in ("struct", "union", "enum", "const", "volatile")]
-        if len(words) > 1 and re.match(r"[A-Za-z_]", words[-1]) and words[-1] not in ("int", "char", "short", "long"):
-            del words[-1]  # the name
-        out.append(" ".join(TYPEDEFS.get(w, w) for w in words))
-    return [] if out in ([""], ["void"]) else out
-
-
-def otherwise(defined, got):
-    """Does a declaration pass other values than the definition takes? One pointer type for another
-    (`void *`, a local struct name) is normal here; a named one at another position is not."""
-    kind = lambda p: "*" if "*" in p or "&" in p or "[" in p else p.split()[-1].replace("long", "int").replace("unsigned", "int")
-    return (list(map(kind, defined)) != list(map(kind, got))
-            or any(a != b and b in defined and not b.startswith("void") for a, b in zip(defined, got) if "*" in b))
-
-
-def disagreeing(addr, own):
-    """Declarations in src/ whose parameters differ from the row's definition, one line each."""
-    path = ROOT / own
-    if not own or not path.is_file():
-        return ""
-    m = re.search(rf"^// (?:FUNCTION|STUB): LEGOBATMAN 0x{addr:08x}\n(?://.*\n)*([^{{;]*)\{{", path.read_text(errors="replace"), re.M)
-    if not m or not (head := re.search(r"(?<![\w:])(\w+)\s*\((.*)\)\s*$", m[1].strip(), re.S)) or head[1] == "operator":
-        return ""
-    name, defined = head[1], parameters(head[2])
-    decl = re.compile(rf"^[ \t]*(?!(?:return|else)\b)(?:extern[ \t]+(?:\"C\"[ \t]+)?)?[A-Za-z_][\w \t*&]*?[ \t*&]{name}\s*"
-                      r"\(((?:[^;{}()]|\([^()]*\))*)\)\s*;", re.M)
-    out = []
-    for f in sorted(p for e in ("*.cpp", "*.c", "*.h") for p in (ROOT / "src").rglob(e)):
-        text = f.read_text(errors="replace")
-        if name in text:
-            out += [f"{f.relative_to(ROOT)}:{text.count(chr(10), 0, d.start()) + 1}: ({', '.join(got)})"
-                    for d in decl.finditer(text)
-                    if not d[0].lstrip().startswith("static") and otherwise(defined, got := parameters(d[1]))]
-    return out and "\n".join([f"the definition has ({', '.join(defined)}); these declare otherwise, and one of them is wrong:", *out[:8]]) or ""
-
-
 def define(names):
     """Whole definitions out of src/, from FILE if it has one, then headers; a bare declaration if there is no more."""
     first = [ROOT / n for n in names if "/" in n]
@@ -539,8 +466,6 @@ def row(addr):
         print("\n## types in the file\n" + ("as listed above for this file" if shown else types))
     if known := declared("\n".join(brief), r.get("file", ""), addr):
         print("\n## declared in src\n" + known)
-    if odd := disagreeing(addr, r.get("file", "")):
-        print("\n## declarations that disagree\n" + odd)
     body = (theirs(r) if r.get("ratio", "-") not in ("-", "") and float(r["ratio"]) >= 0.7 else "") + twin(r)
     print("\n## twin\n" + body)
     line, named = goes(r.get("file", ""), addr), set(re.findall(r"\w+", "\n".join(brief) + known + body))
@@ -553,8 +478,7 @@ def row(addr):
     print("\n## original\n" + CODE.get(addr, "no code found"))
     rounds = Rounds(addr)
     rounds.known["fine"] = fine(r.get("file", ""))
-    rounds.known["scores"], rounds.known["distances"], rounds.known["asides"] = [], [], []  # earlier rounds were on another body
-    rounds.known.pop("spelled", None)
+    rounds.known["scores"], rounds.known["distances"] = [], []  # earlier rounds were on another body
     rounds.known["capped"] = True
     rounds.save()
 
@@ -575,49 +499,6 @@ def permuted(addr):
               "original does there and write that.\n" + "\n".join(patch.read_text(errors="replace").splitlines()[2:])[:2500])
 
 
-def paired_globals(addr, facts=None):
-    """Globals the original loads again where ours keeps a register, beside one it writes or indexes:
-    likely members of one struct. One line each, from fingerprint.py's `facts`; "" when there is none."""
-    import diffclass
-    import match
-    facts = tool("fingerprint", f"{addr:#x}", keep=40000) if facts is None else facts
-    loaded = re.findall(r"only original reads global (\S+) dword\b", facts)
-    if not loaded:
-        return ""
-    original = diffclass.Original()
-    named = {n: a for a, n in original.names.items()}
-    code = [x[3] for x in original.target(addr, original.size(addr))[1]]
-    wrote = r"(?:mov|fstp?|fistp|or|and|xor|add|sub|inc|dec) \w+ ptr \[(?:[^\]]*\+ )?0x([0-9a-f]+)\]"
-    used = {int(m[1], 16) for c in code for m in [re.match(wrote, c), re.search(r"\[[^\]]*e[a-z]{2}(?:\*\d)? \+ 0x([0-9a-f]+)\]", c)] if m}
-    out = []
-    for name in loaded:
-        g = named.get(name) or ((m := re.fullmatch(r"(?:g_(?:unk)?|0x)([0-9a-fA-F]{6,8})", name)) and int(m[1], 16))
-        if not g or not (beside := sorted(h for h in used if 0 < abs(h - g) <= 0x40)):
-            continue
-        reached = through_struct(min(g, *beside) - 0x40, max(g, *beside))
-        out.append(f"{name} ({g:#x}) is loaded again, and {', '.join(f'{h:#x}' for h in beside[:4])} beside it written or indexed"
-                   + (f"; a struct over them is used by {', '.join(reached[:4])}" if reached else ""))
-    return out and "\n".join([*out, "one struct for both? brain/vc8/near-miss.md, \"a global pointer loaded again\""]) or ""
-
-
-def through_struct(lo, hi):
-    """Matched functions that reach a global between lo and hi through a struct cast of its address."""
-    out = []
-    for path in sorted((ROOT / "src").rglob("*.c*")):
-        text = path.read_text(errors="replace")
-        casts = [m for m in re.finditer(r"\*\)\s*&\s*g_(?:unk)?([0-9a-fA-F]{6,8})\b", text) if lo <= int(m[1], 16) <= hi]
-        if not casts:
-            continue
-        words = {re.escape(m[0]) for m in casts}
-        words |= {rf"\b{d}\b" for d in re.findall(r"#define (\w+) [^\n]*(?:" + "|".join(words) + ")", text)}
-        parts = re.split(r"^// (FUNCTION|STUB|SYNTHETIC): LEGOBATMAN (0x[0-9a-fA-F]+).*$", text, flags=re.M)
-        for kind, a, body in zip(parts[1::3], parts[2::3], parts[3::3]):
-            body = re.split(r"(?m)^}", body)[0]
-            if kind == "FUNCTION" and re.search("|".join(words), body):
-                out.append(f"{a} ({path.relative_to(ROOT)})")
-    return out
-
-
 def puzzle(addr):
     """A stub that is almost there: our body, its spots, and matched functions that have the original's code there."""
     r = tsv_row(addr)
@@ -625,39 +506,15 @@ def puzzle(addr):
     note = ROOT / f"brain/fn/{addr:08x}.md"
     if note.exists():
         print("\n## note\n" + note.read_text()[:2500])
-    differing = spots(addr)
-    print("\n## where ours differs from the original\n" + differing[:SHOWN])
-    if said := built_differently(addr, r, differing):
-        print("\n## built differently in the twin (a lead, not a proof: its names and types are not ours)\n" + said)
+    print("\n## where ours differs from the original\n" + spots(addr)[:SHOWN])
     targets(addr)
-    if odd := disagreeing(addr, r.get("file", "")):
-        print("\n## declarations that disagree\n" + odd)
-    if pair := paired_globals(addr):
-        print("\n## globals that may be one struct\n" + pair)
     permuted(addr)
     print("\n## matched functions with the original's instructions at those spots\n" + tool("like", f"{addr:#x}", keep=5000))
     rounds = Rounds(addr)
     rounds.known["fine"] = fine(r.get("file", ""))
-    rounds.known["scores"], rounds.known["distances"], rounds.known["asides"] = [], [], []
-    rounds.known.pop("spelled", None)
+    rounds.known["scores"], rounds.known["distances"] = [], []
     rounds.known["capped"] = False  # here the calls of spell.py count, not the rounds
     rounds.save()
-
-
-def built_differently(addr, r, differing):
-    """Where the twin's statements are put together otherwise than ours, nearest the spots first."""
-    got = twin_body(r, 0.5)  # a twin too far off to copy still says how its game wrote a step
-    if isinstance(got, str):
-        return ""
-    import twinshape
-    _, _, lines, i, end, _ = got
-    ours = ROOT / r["file"]
-    mine = ours.read_text(errors="replace").splitlines()
-    mark = next(k for k, line in enumerate(mine) if re.match(rf"// (?:FUNCTION|STUB): LEGOBATMAN 0x{addr:08x}\b", line))
-    first = next(k for k in range(mark + 1, len(mine)) if not mine[k].startswith("//"))
-    last = next(k for k in range(first, len(mine)) if mine[k].startswith("}"))
-    near = [int(n) for n in re.findall(rf"-> {re.escape(ours.name)}:(\d+):", differing)]
-    return twinshape.compare(mine[first:last + 1], first + 1, lines[i:end + 1], near)
 
 
 PAGE = 10500  # agent harnesses drop the middle of a long output, omp past 12 KB
@@ -718,7 +575,7 @@ SHOWN = 9000
 
 
 def structure(addr):
-    """(fingerprint.py's distance, None if it gave none; what it says to print of it; `slots aside` at distance 0).
+    """(fingerprint.py's distance, None if it gave none; what it says to print of it).
     Its lines come in the order to fix them; the mnemonic counts are left to the spots."""
     out = tool("fingerprint", f"{addr:#x}", keep=40000).splitlines()
     for i, line in enumerate(out):
@@ -726,10 +583,8 @@ def structure(addr):
             differ = [l[:200] for l in out[i + 1:] if l.startswith("  ") and not l.startswith("  mnemonics:")]
             if len(differ) > 14:
                 differ[14:] = [f"  ... {len(differ) - 14} more: `tools/fingerprint.py {addr:#x}`"]
-            near = re.search(r"slots aside ([\d.]+)", line)
-            said = f"structure: group {m[1]}, distance {m[2]}" + (f", slots aside {near[1]}" if near else "")
-            return int(m[2]), "\n".join([said, *differ]), near and float(near[1])
-    return None, "structure: fingerprint.py gave none: " + " ".join(out[-3:])[:300], None
+            return int(m[2]), "\n".join([f"structure: group {m[1]}, distance {m[2]}", *differ])
+    return None, "structure: fingerprint.py gave none: " + " ".join(out[-3:])[:300]
 
 
 def why(addr):
@@ -741,16 +596,12 @@ def why(addr):
         return
     line, pct = score(addr)
     print(line)
-    out = ""
     if pct and pct < 100:
-        distance, shape, aside = structure(addr)
+        distance, shape = structure(addr)
         if distance is None:
             distance = (rounds.known.get("distances") or [0])[-1]
         print(shape)
-        out = spots(addr)
-        print(rounds.verdict(pct, distance, 2 if "== only registers" in out else len(re.findall(r"^== spot ", out, re.M)), aside))
-        if "\n  frame:" in shape or "== locals by stack slot" in out:
-            print(f"stack slots differ: `python3 tools/c2trace.py slots {addr:#x} --retail` puts our frame next to the original's")
+        print(rounds.verdict(pct, distance))
     if "fine" in rounds.known:
         now = [a for a in broken(str(rounds.src.relative_to(ROOT))) if a in rounds.known["fine"]]
         if now:
@@ -766,7 +617,7 @@ def why(addr):
                 print("NOT DONE: the instructions agree and the bytes do not; look at the order of the `case`s"
                       " (the jump table) and at constant data")
         return
-    out = out or spots(addr)
+    out = spots(addr)
     print(out[:SHOWN] + (f"\n[cut: fix these first; `lb.py more {addr:#x}` has the rest]" if len(out) > SHOWN else ""))
     if pct and pct >= 70:
         targets(addr)

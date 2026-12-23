@@ -28,11 +28,9 @@ are theirs; locating, compiling and reading the original go through
 tools/match.py and tools/diffclass.py here.
 """
 import argparse
-import atexit
 import bisect
 import collections
 import difflib
-import os
 import re
 import struct
 import sys
@@ -88,13 +86,10 @@ def lines_at(entries, offset):
 
 
 def compile_listing(src):
-    """Compile `src` with /FAsc; return (object path, listing path), both this
-    process's own and gone when it ends: two calls on one file must not share them."""
+    """Compile `src` with /FAsc; return (object path, listing path)."""
     OUT.mkdir(parents=True, exist_ok=True)
-    stem = OUT / f"{src.relative_to(match.ROOT).as_posix().replace('/', '__')}.{os.getpid()}"
+    stem = OUT / src.relative_to(match.ROOT).as_posix().replace("/", "__")
     obj, listing = Path(f"{stem}.obj"), Path(f"{stem}.cod")
-    atexit.register(obj.unlink, missing_ok=True)
-    atexit.register(listing.unlink, missing_ok=True)
     obj.unlink(missing_ok=True)
     result = match.cl(src, "/FAsc", f"/FaZ:{listing}", f"/FoZ:{obj}")
     if result.returncode or not obj.is_file():
@@ -137,8 +132,7 @@ def without_tables(target, base, addr, relocs):
     tables = [int(m[1], 16) - addr for _, mnemonic, operands, _ in target
               if mnemonic == "jmp" and (m := re.search(r"\*4 ?\+ ?(0x[0-9a-f]+)\]", operands))]
     theirs = min((t for t in tables if t > 0), default=1 << 30)
-    # `mov [g], offset s` has two addresses in a row, no instruction has three; a jump table has more
-    ours = min((at for at in relocs if at + 4 in relocs and at + 8 in relocs), default=1 << 30)
+    ours = min((at for at in relocs if at + 4 in relocs), default=1 << 30)  # no code has two addresses in a row
     return [i for i in target if i[0] < theirs], [i for i in base if i[0] < ours]
 
 
