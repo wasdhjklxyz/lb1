@@ -380,6 +380,14 @@ struct Chars00610300 {
   i16 ids[2];
 };
 extern i32 g_unk00acad38[];
+// The globals from 0xacad30 on are one object: a store to a slot's state makes
+// the compiler read `chars` again.
+struct CustomiserSlots {
+  u8 *saved;
+  Chars00610300 *chars;
+  i32 state[2];
+};
+#define CUSTOMISER_SLOTS ((CustomiserSlots *)&g_unk00acad30)
 
 struct Customiser006101c0 {
   i32 f0;
@@ -487,16 +495,16 @@ char *Unk_006102d0(i32 i) {
 
 // FUNCTION: LEGOBATMAN 0x00610300
 i32 Customiser_GetSlotState_00610300(i32 i) {
-  if (g_unk00acad38[i] == 2) {
+  if (CUSTOMISER_SLOTS->state[i] == 2) {
     PlayerView00610300 *p = Player[0];
-    Chars00610300 *c = (Chars00610300 *)g_unk00acad34;
+    Chars00610300 *c = CUSTOMISER_SLOTS->chars;
     if (p == NULL || p->id != c->ids[i]) {
       if (Player[1] == NULL || Player[1]->id != c->ids[i]) {
-        g_unk00acad38[i] = 0;
+        CUSTOMISER_SLOTS->state[i] = 0;
       }
     }
   }
-  return g_unk00acad38[i];
+  return CUSTOMISER_SLOTS->state[i];
 }
 
 struct Item00610c80 {
@@ -995,10 +1003,10 @@ i32 MatrixReflection(f32 *matrix, i32 axis, f32 plane, f32 override_plane,
 extern "C" void NuRndrStartReflectionRender(i32 value);
 extern "C" void NuRndrEndReflectionRender(void);
 
-// STUB: LEGOBATMAN 0x00610df0
+// FUNCTION: LEGOBATMAN 0x00610df0
 void FUN_00610df0(Obj00610df0 *obj, f32 *matrices) {
   CharData00610df0 *cd = obj->cd->data;
-  Cust00610df0 *c = (Cust00610df0 *)g_unk00acad34;
+  Cust00610df0 *c = (Cust00610df0 *)CUSTOMISER_SLOTS->chars;
   i32 side;
   i32 cat;
   if (c != 0) {
@@ -1013,19 +1021,28 @@ void FUN_00610df0(Obj00610df0 *obj, f32 *matrices) {
       } else {
         continue;
       }
-      if ((joint == -1 || obj->model->poi[joint] != 0) && c->counts[cat] > 0 &&
+      if ((joint == -1 || obj->model->poi[joint] != 0) &&
+          ((Cust00610df0 *)CUSTOMISER_SLOTS->chars)->counts[cat] > 0 &&
           cat != 3 && cat != 4) {
         if (cat == 0) {
           u8 *p = Unk_0060ff90(side, 0);
-          if (p[0x3a] == 0 || (c->sets[0][*(u16 *)p].f12 & 0x20) != 0 ||
-              (c->sets[2][((u16 *)p)[2]].f12 & 1) != 0 || obj->helmet != 0) {
+          if (p[0x3a] == 0)
             continue;
-          }
+          if ((((Cust00610df0 *)CUSTOMISER_SLOTS->chars)
+                   ->sets[0][((u16 *)p)[0]]
+                   .f12 &
+               0x20) != 0)
+            continue;
+          if ((((Cust00610df0 *)CUSTOMISER_SLOTS->chars)
+                   ->sets[2][((u16 *)p)[2]]
+                   .f12 &
+               1) != 0)
+            continue;
+          if (obj->helmet != 0)
+            continue;
         } else if (cat == 1) {
-          u8 *p = Unk_0060ff90(side, 0);
-          if (p[0x3a] != 0) {
+          if (Unk_0060ff90(side, 0)[0x3a] != 0)
             continue;
-          }
         }
         if (NuSpecialExistsFn(res->special) != 0) {
           __declspec(align(16)) f32 draw[16];
@@ -1033,7 +1050,6 @@ void FUN_00610df0(Obj00610df0 *obj, f32 *matrices) {
           __declspec(align(16)) f32 tmp[16];
           __declspec(align(16)) f32 refl[16];
           __declspec(align(16)) f32 v[4];
-          f32 *src;
           if (matrices != 0) {
             memcpy(draw, matrices + joint * 16, 0x40);
           } else {
@@ -1059,7 +1075,6 @@ void FUN_00610df0(Obj00610df0 *obj, f32 *matrices) {
             NuRndrEndReflectionRender();
           }
         }
-        c = (Cust00610df0 *)g_unk00acad34;
       }
     }
   }
@@ -1821,7 +1836,7 @@ void FUN_0061f8f0(i32 id, struct IconDrawName *name, f32 x, f32 y, f32 z,
 void DrawPlayerIconPrompts(i32, i32, f32, i32, i32, i32, i32, i32, i32, f32,
                            i32, i32, i32, i32);
 
-// STUB: LEGOBATMAN 0x00612340
+// FUNCTION: LEGOBATMAN 0x00612340
 void FUN_00612340() {
   i32 select[2] = {1, 1};
   i32 cancel[2] = {1, 1};
@@ -1948,9 +1963,6 @@ struct Cv00612960 {
   u16 f84;
 };
 extern AddPart00612960 Default_ADDPART;
-extern f32 DAT_008514cc;
-extern f32 DAT_00854284;
-extern f64 DAT_00851088;
 extern f32 FRAMETIME;
 extern char DAT_00ad05d8[];
 void SetKillPartMom(f32 *v);
@@ -2099,13 +2111,13 @@ static __inline i32 Network00612960() {
          Customiser_GetSlotState_00610300(1) == 2;
 }
 
-// STUB: LEGOBATMAN 0x00612960
+// FUNCTION: LEGOBATMAN 0x00612960
 void FUN_00612960(Obj00612960 *o, i32 a, i32 b, f32 off) {
   i32 cat = *(i8 *)(*(i32 *)(o->pad54 + 0x24) + 0x217);
   Cv00612960 *cv = (Cv00612960 *)g_unk00acad34;
   if (cv != NULL && cat != -1 && o->slots->tbl[cat] != 0) {
     i32 k;
-    i32 side = cv->f84 != o->f15b0;
+    i32 side = o->f15b0 != cv->f84;
     for (k = 0; k < 11; k++) {
       World00612960 *w;
       Res00612960 *r;
@@ -2123,12 +2135,13 @@ void FUN_00612960(Obj00612960 *o, i32 a, i32 b, f32 off) {
             u8 *p = Unk_0060ff90(side, 0);
             if (p[0x3a] == 0)
               continue;
-            if ((((Cv00612960 *)g_unk00acad34)
-                     ->sets[2][*(u16 *)(p + 4) * 0x2c + 0x12] &
-                 1) ||
-                (((Cv00612960 *)g_unk00acad34)
-                     ->sets[0][*(u16 *)p * 0x2c + 0x12] &
-                 0x20))
+            if (((Cv00612960 *)CUSTOMISER_SLOTS->chars)
+                    ->sets[2][*(u16 *)(p + 4) * 0x2c + 0x12] &
+                1)
+              continue;
+            if (((Cv00612960 *)CUSTOMISER_SLOTS->chars)
+                    ->sets[0][*(u16 *)p * 0x2c + 0x12] &
+                0x20)
               continue;
           } else {
             if (k == 1 && Unk_0060ff90(side, 0)[0x3a] != 0)
@@ -2144,13 +2157,13 @@ void FUN_00612960(Obj00612960 *o, i32 a, i32 b, f32 off) {
             SetKillPartMom(mom);
             mom[1] = mom[1] + off;
             if (a != -1)
-              mom[1] = (f32)((f64)mom[1] + DAT_00851088);
+              mom[1] += 1.0;
             p = Default_ADDPART;
-            p.f14 = DAT_008514cc;
-            p.f18 = DAT_008514cc;
-            p.f1c = DAT_00854284;
             p.matrix = (char *)o + cat * 0x40 + 0xb98;
             p.vel = mom;
+            p.f14 = 0.1f;
+            p.f18 = 0.1f;
+            p.f1c = -5.0f;
             p.special = r->special;
             if (Cheats_CheckFlags(1) != 0)
               p.owner = DAT_00ad05d8;
@@ -2270,10 +2283,6 @@ struct Near00612dd0 {
   f32 f4;
   i32 pad8[22];
 };
-struct Ids00612dd0 {
-  char pad0[0x84];
-  i16 ids[2];
-};
 struct WorldHdr00612dd0 {
   char pad0[0x12c];
   char *level;
@@ -2299,13 +2308,6 @@ struct __declspec(align(16)) VuVec00612dd0 {
   f32 Length() const { return NuFsqrt(LengthSq()); }
 };
 #define PL00612DD0(n) ((Pl00612dd0 *)Player[n])
-struct Sel00612dd0 {
-  i32 pad0;
-  Ids00612dd0 *chars;
-  i32 state[2];
-};
-#define SEL00612DD0 ((Sel00612dd0 *)&g_unk00acad30)
-#define IDS00612DD0 (SEL00612DD0->chars)
 // GLOBAL: LEGOBATMAN 0x00acae30
 extern Hold00612dd0 g_unk00acae30[2];
 // GLOBAL: LEGOBATMAN 0x00acaee4
@@ -2324,12 +2326,14 @@ i32 FUN_00612dd0(void) {
   if (lvl != NULL && (*(u32 *)(lvl + 0x64) & 0x4000000) == 0)
     return 0;
   for (i32 i = 0; i < 2; i++) {
-    if (SEL00612DD0->state[i] == 2) {
-      if ((Player[0] == NULL || PL00612DD0(0)->id != IDS00612DD0->ids[i]) &&
-          (Player[1] == NULL || PL00612DD0(1)->id != IDS00612DD0->ids[i]))
-        SEL00612DD0->state[i] = 0;
+    if (CUSTOMISER_SLOTS->state[i] == 2) {
+      if ((Player[0] == NULL ||
+           PL00612DD0(0)->id != CUSTOMISER_SLOTS->chars->ids[i]) &&
+          (Player[1] == NULL ||
+           PL00612DD0(1)->id != CUSTOMISER_SLOTS->chars->ids[i]))
+        CUSTOMISER_SLOTS->state[i] = 0;
     }
-    if (SEL00612DD0->state[i] != 2) {
+    if (CUSTOMISER_SLOTS->state[i] != 2) {
       res[i] = 0;
       continue;
     }
@@ -2339,7 +2343,8 @@ i32 FUN_00612dd0(void) {
       continue;
     }
     Pl00612dd0 *pl = PL00612DD0(who);
-    if (pl->id != IDS00612DD0->ids[0] && pl->id != IDS00612DD0->ids[1]) {
+    if (pl->id != CUSTOMISER_SLOTS->chars->ids[0] &&
+        pl->id != CUSTOMISER_SLOTS->chars->ids[1]) {
       res[i] = 0;
       continue;
     }
@@ -2354,19 +2359,23 @@ i32 FUN_00612dd0(void) {
       res[i] = d <= 0.15f;
     }
   }
-  if (SEL00612DD0->state[0] == 2) {
-    if ((Player[0] == NULL || PL00612DD0(0)->id != IDS00612DD0->ids[0]) &&
-        (Player[1] == NULL || PL00612DD0(1)->id != IDS00612DD0->ids[0]))
-      SEL00612DD0->state[0] = 0;
+  if (CUSTOMISER_SLOTS->state[0] == 2) {
+    if ((Player[0] == NULL ||
+         PL00612DD0(0)->id != CUSTOMISER_SLOTS->chars->ids[0]) &&
+        (Player[1] == NULL ||
+         PL00612DD0(1)->id != CUSTOMISER_SLOTS->chars->ids[0]))
+      CUSTOMISER_SLOTS->state[0] = 0;
   }
-  if (SEL00612DD0->state[0] == 2)
+  if (CUSTOMISER_SLOTS->state[0] == 2)
     g_unk00acadf8[0] = res[0];
-  if (SEL00612DD0->state[1] == 2) {
-    if ((Player[0] == NULL || PL00612DD0(0)->id != IDS00612DD0->ids[1]) &&
-        (Player[1] == NULL || PL00612DD0(1)->id != IDS00612DD0->ids[1]))
-      SEL00612DD0->state[1] = 0;
+  if (CUSTOMISER_SLOTS->state[1] == 2) {
+    if ((Player[0] == NULL ||
+         PL00612DD0(0)->id != CUSTOMISER_SLOTS->chars->ids[1]) &&
+        (Player[1] == NULL ||
+         PL00612DD0(1)->id != CUSTOMISER_SLOTS->chars->ids[1]))
+      CUSTOMISER_SLOTS->state[1] = 0;
   }
-  if (SEL00612DD0->state[1] == 2)
+  if (CUSTOMISER_SLOTS->state[1] == 2)
     g_unk00acadf8[1] = res[1];
   if (Player[0] != NULL && (PL00612DD0(0)->f1fc & 0x80) != 0 &&
       Player[1] != NULL && (PL00612DD0(1)->f1fc & 0x80) != 0) {
