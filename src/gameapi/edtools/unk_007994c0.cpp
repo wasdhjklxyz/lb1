@@ -126,6 +126,8 @@ struct EdRegistry {
   EdClass *Unk_00799b70(i32 id);
   void ClassIFaceRender(i32 class_id, void *object, i32 flags);
   void Unk_00799c00(i32 class_id, void *object, i32 flags);
+  void Unk_00799bd0(EdClass *object_class, void *object, i32 flags);
+  void Unk_00799c40(EdClass *object_class, void *object, i32 flags);
   i32 AddTable18Entry(u32 a, u32 b, u32 c, u32 d);
   u8 *GetTable14Entry(i32 index);
   u8 *GetTable18Entry(i32 index);
@@ -489,9 +491,25 @@ void EdRegistry::ClassIFaceRender(i32 class_id, void *object, i32 flags) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x00799bd0
+void EdRegistry::Unk_00799bd0(EdClass *object_class, void *object, i32 flags) {
+  if (object_class != NULL && object_class->object_interface != NULL) {
+    ((EdClassRenderSlots *)object_class->object_interface)
+        ->Render(object, flags);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00799c00
 void EdRegistry::Unk_00799c00(i32 class_id, void *object, i32 flags) {
   EdClass *object_class = GetClass(class_id);
+  if (object_class != NULL && object_class->object_interface != NULL) {
+    ((EdClassRenderSlots *)object_class->object_interface)
+        ->Unk_Slot14(object, flags);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00799c40
+void EdRegistry::Unk_00799c40(EdClass *object_class, void *object, i32 flags) {
   if (object_class != NULL && object_class->object_interface != NULL) {
     ((EdClassRenderSlots *)object_class->object_interface)
         ->Unk_Slot14(object, flags);
@@ -1180,12 +1198,24 @@ struct Unk_0079b140_s {
   i32 field_1c;
   i32 field_20;
   Unk_0079b140_s();
+  Unk_0079b140_s(i32 buffer);
 };
 
 // FUNCTION: LEGOBATMAN 0x0079b140
 Unk_0079b140_s::Unk_0079b140_s() {
   vtable = g_unk0090ac70;
   field_18 = 0;
+  field_1c = 0;
+  version = 6;
+  field_08 = 0;
+  field_0c = 0;
+  field_20 = 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x0079b170
+Unk_0079b140_s::Unk_0079b140_s(i32 buffer) {
+  vtable = g_unk0090ac70;
+  field_18 = buffer;
   field_1c = 0;
   version = 6;
   field_08 = 0;
@@ -1622,6 +1652,7 @@ struct Unk_0079bb20_s {
   Unk_0079bb20_Block items[8]; // 0x0
   i32 count;                   // 0x60
   void Push(Unk_0079bb20_Block item);
+  Unk_0079bb20_Block Pop();
   Unk_0079bb20_Block *Top();
 };
 
@@ -1631,6 +1662,9 @@ void Unk_0079bb20_s::Push(Unk_0079bb20_Block item) {
     items[count++] = item;
   }
 }
+
+// FUNCTION: LEGOBATMAN 0x0079bb50
+Unk_0079bb20_Block Unk_0079bb20_s::Pop() { return items[--count]; }
 
 // FUNCTION: LEGOBATMAN 0x0079bb80
 Unk_0079bb20_Block *Unk_0079bb20_s::Top() { return &items[count - 1]; }
@@ -2746,6 +2780,32 @@ EdInputStreamUnk::EdInputStreamUnk(MemoryBuffer *buffer,
 
 // SYNTHETIC: LEGOBATMAN 0x0079c630 Unk0079c630Obj::`scalar deleting destructor'
 
+// GLOBAL: LEGOBATMAN 0x0090aec8
+extern char g_unk0090aec8[];
+
+struct Unk_0079c650_s {
+  const void *vtable; // 0x0
+  i32 version;        // 0x4
+  i32 mode;           // 0x8
+  i32 field_0c;
+  u32 unk_10[2];
+  i32 field_18;
+  i32 field_1c;
+  i32 field_20;
+  Unk_0079c650_s();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c650
+Unk_0079c650_s::Unk_0079c650_s() {
+  field_18 = 0;
+  field_1c = 0;
+  version = 6;
+  field_0c = 0;
+  field_20 = 0;
+  vtable = g_unk0090aec8;
+  mode = 2;
+}
+
 // SYNTHETIC: LEGOBATMAN 0x0079c680 Unk0079c680Obj::`scalar deleting destructor'
 
 // FUNCTION: LEGOBATMAN 0x0079c6a0
@@ -2836,6 +2896,31 @@ struct Unk_0079c7d0_s {
 
 // FUNCTION: LEGOBATMAN 0x0079c7d0
 Unk_0079c7d0_s::Unk_0079c7d0_s() { vtable = g_unk0090aca8; }
+
+// GLOBAL: LEGOBATMAN 0x02a125bf
+extern u8 g_Placeable_CurrentLedFile;
+
+// GLOBAL: LEGOBATMAN 0x0090af44
+extern char g_unk0090af44[];
+
+struct Unk_0079c7f0_s {
+  const void *vtable; // 0x0
+  u16 unk_04;         // 0x4
+  u8 led_file;        // 0x6
+  i32 unk_08[4];      // 0x8
+  Unk_0079c7f0_s();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c7f0
+Unk_0079c7f0_s::Unk_0079c7f0_s() {
+  vtable = g_unk0090af44;
+  unk_04 = 0;
+  led_file = g_Placeable_CurrentLedFile;
+  unk_08[0] = 0;
+  unk_08[1] = 0;
+  unk_08[2] = 0;
+  unk_08[3] = 0;
+}
 
 // TCS layout, from saga-pc editor/edlevelall.h
 
@@ -3024,9 +3109,6 @@ struct SplineKnotList {
   ~SplineKnotList();
 };
 
-// GLOBAL: LEGOBATMAN 0x02a125bf
-extern u8 g_Placeable_CurrentLedFile;
-
 struct Unk_0079ca40_s {
   EdPlaceableLink link; // 0x0
   u32 unk_08[15];
@@ -3120,6 +3202,24 @@ static void EdTranslationMatrix(f32 *m, nuvec_s *position) {
 
 void EdTranslationMatrixUse(f32 *m, nuvec_s *position) {
   EdTranslationMatrix(m, position);
+}
+
+struct Unk_0079cba0_Mtx {
+  f32 m[16]; // 0x0
+  void SetTranslation(nuvec_s *position);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079cba0
+void Unk_0079cba0_Mtx::SetTranslation(nuvec_s *position) {
+  EdRow(m, 1.0f, 0.0f, 0.0f, 0.0f);
+  EdRow(m + 4, 0.0f, 1.0f, 0.0f, 0.0f);
+  EdRow(m + 8, 0.0f, 0.0f, 1.0f, 0.0f);
+  f32 y = position->y;
+  f32 z = position->z;
+  m[12] = position->x;
+  m[13] = y;
+  m[14] = z;
+  m[15] = 1.0f;
 }
 
 // Two virtual transform getters of an editor placeable-like class: the
