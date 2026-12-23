@@ -6271,8 +6271,6 @@ void NuFrameLimitUnk006db310(void) {
         NuTimeGetChecked(&cur);
         NuTimeSubInl(&delta, &cur, &nuapi.time);
       }
-      nuapi.unk50 = g_unk009d5844;
-      return;
     }
   }
   nuapi.unk50 = g_unk009d5844;

@@ -2124,9 +2124,9 @@ extern "C" void PCDeviceCreateTextureFromMemoryEx(
 // STUB: LEGOBATMAN 0x006e6920
 void FUN_006e6920(Unk6e6920Info *info, Unk6e6920Tex *tex, u32 size,
                   IDirect3DTexture9 **out) {
+  *out = 0;
   i32 format = 0;
   u32 skip = 0;
-  *out = 0;
   i32 type = info->fmt;
   if ((type == 1 || type == 2 || type == 6) && info->w > 16 && info->h > 16) {
     if (g_unk0094c074 == 0) {
