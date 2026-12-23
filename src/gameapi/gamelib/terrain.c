@@ -3215,8 +3215,8 @@ f32 NewShadow(NUVEC *position, f32 a, f32 height, i32 terrain_mask) {
 }
 
 // STUB: LEGOBATMAN 0x0056b1c0
-i32 CheckCylinder(i32 second_vertex, i32 first_vertex,
-                  i32 remaining_vertex_mask, i32 *vertex_mask) {
+i32 CheckCylinder(i32 first_vertex, i32 second_vertex, i32 *vertex_mask,
+                  i32 remaining_vertex_mask) {
   NUVEC edge_direction;
   f64 horizontal_length_sq_wide;
   f32 line_distance_sq;
@@ -3558,7 +3558,7 @@ i32 CheckSphereTer(NUVEC *position, f32 radius) {
 
 i32 HitWallSpline(void);
 
-// STUB: LEGOBATMAN 0x0056be00
+// FUNCTION: LEGOBATMAN 0x0056be00
 i32 HitPoly(f32 primary_start, f32 primary_end, f32 secondary_start,
             f32 secondary_end, TERRAIN_SHAPE *surface) {
   i32 collision_found = 0;
@@ -3566,15 +3566,12 @@ i32 HitPoly(f32 primary_start, f32 primary_end, f32 secondary_start,
   f32 candidate_time;
   NUVEC contact_point;
 
-  contact_point.x = TerI->local_start.x -
-                    surface->normals[0].x * TerI->collision_radius -
-                    surface->vectors[0].x;
-  contact_point.y = TerI->local_start.y -
-                    surface->normals[0].y * TerI->collision_radius -
-                    surface->vectors[0].y;
-  contact_point.z = TerI->local_start.z -
-                    surface->normals[0].z * TerI->collision_radius -
-                    surface->vectors[0].z;
+  contact_point.x = -(surface->normals[0].x * TerI->collision_radius) +
+                    TerI->local_start.x - surface->vectors[0].x;
+  contact_point.y = -(surface->normals[0].y * TerI->collision_radius) +
+                    TerI->local_start.y - surface->vectors[0].y;
+  contact_point.z = -(surface->normals[0].z * TerI->collision_radius) +
+                    TerI->local_start.z - surface->vectors[0].z;
   test_face = 1;
   if (primary_start > 0.0f && primary_end < 0.0f) {
     candidate_time = primary_start / (primary_start - primary_end);
@@ -3614,15 +3611,12 @@ i32 HitPoly(f32 primary_start, f32 primary_end, f32 secondary_start,
     TerI->shape_adjusted = surface->normal_flags & 1;
   }
   if (surface->normals[1].y < 65536.0f) {
-    contact_point.x = TerI->local_start.x -
-                      surface->normals[1].x * TerI->collision_radius -
-                      surface->vectors[3].x;
-    contact_point.y = TerI->local_start.y -
-                      surface->normals[1].y * TerI->collision_radius -
-                      surface->vectors[3].y;
-    contact_point.z = TerI->local_start.z -
-                      surface->normals[1].z * TerI->collision_radius -
-                      surface->vectors[3].z;
+    contact_point.x = -(surface->normals[1].x * TerI->collision_radius) +
+                      TerI->local_start.x - surface->vectors[3].x;
+    contact_point.y = -(surface->normals[1].y * TerI->collision_radius) +
+                      TerI->local_start.y - surface->vectors[3].y;
+    contact_point.z = -(surface->normals[1].z * TerI->collision_radius) +
+                      TerI->local_start.z - surface->vectors[3].z;
     test_face = 1;
     if (secondary_start > 0.0f && secondary_end < 0.0f) {
       candidate_time = secondary_start / (secondary_start - secondary_end);
@@ -3649,16 +3643,20 @@ i32 HitPoly(f32 primary_start, f32 primary_end, f32 secondary_start,
                        surface->vectors[1].z - surface->vectors[3].z,
                        &surface->normals[1]) != 0 &&
         candidate_time < TerI->hit_time) {
-      TerI->hit_time = candidate_time;
       if (secondary_start > 0.0f) {
         TerI->hit_type = TERRAIN_HIT_TYPE_FACE;
+        TerI->hit_time = candidate_time;
+        TerI->movement_normal.x = surface->normals[1].x;
+        TerI->movement_normal.y = surface->normals[1].y;
+        TerI->movement_normal.z = surface->normals[1].z;
       } else {
         TerI->hit_type = TERRAIN_HIT_TYPE_FACE | TERRAIN_HIT_TYPE_SECOND_NORMAL;
+        TerI->hit_time = candidate_time;
+        TerI->movement_normal.x = surface->normals[1].x;
+        TerI->movement_normal.y = surface->normals[1].y;
+        TerI->movement_normal.z = surface->normals[1].z;
       }
       collision_found = 1;
-      TerI->movement_normal.x = surface->normals[1].x;
-      TerI->movement_normal.y = surface->normals[1].y;
-      TerI->movement_normal.z = surface->normals[1].z;
       TerI->shape_adjusted = (surface->normal_flags >> 1) & 1;
     }
   }
@@ -3671,18 +3669,18 @@ i32 HitPoly(f32 primary_start, f32 primary_end, f32 secondary_start,
     DeRotateTerrain(surface);
 
     if (primary_start >= -TerI->collision_radius) {
-      if (CheckCylinder(1, 0, 0xc, &vertex_mask) != 0) {
+      if (CheckCylinder(0, 1, &vertex_mask, 0xc) != 0) {
         TerI->hit_edge = TERRAIN_HIT_EDGE_0_1;
         collision_found |= 1;
         TerI->shape_adjusted = surface->normal_flags & 1;
       }
-      if (CheckCylinder(0, 2, 0xa, &vertex_mask) != 0) {
+      if (CheckCylinder(2, 0, &vertex_mask, 0xa) != 0) {
         TerI->hit_edge = TERRAIN_HIT_EDGE_2_0;
         collision_found |= 1;
         TerI->shape_adjusted = surface->normal_flags & 1;
       }
     }
-    hit = CheckCylinder(2, 1, 0x9, &vertex_mask);
+    hit = CheckCylinder(1, 2, &vertex_mask, 0x9);
     if (hit != 0) {
       TerI->hit_edge = TERRAIN_HIT_EDGE_1_2;
       collision_found |= 1;
@@ -3692,12 +3690,12 @@ i32 HitPoly(f32 primary_start, f32 primary_end, f32 secondary_start,
 
     if (surface->normals[1].y < 65536.0f &&
         secondary_start >= -TerI->collision_radius) {
-      if (CheckCylinder(3, 1, 0x5, &vertex_mask) != 0) {
+      if (CheckCylinder(1, 3, &vertex_mask, 0x5) != 0) {
         TerI->hit_edge = TERRAIN_HIT_EDGE_1_3;
         collision_found |= 1;
         TerI->shape_adjusted = (surface->normal_flags >> 1) & 1;
       }
-      hit = CheckCylinder(2, 3, 0x3, &vertex_mask);
+      hit = CheckCylinder(3, 2, &vertex_mask, 0x3);
       if (hit != 0) {
         TerI->hit_edge = TERRAIN_HIT_EDGE_3_2;
         collision_found |= 1;
