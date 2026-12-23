@@ -1897,9 +1897,8 @@ extern f32 g_unk009a2344;
 // FUNCTION: LEGOBATMAN 0x006ede10
 f32 Unk_006ede10(void) { return g_unk009a2344; }
 
-// STUB: LEGOBATMAN 0x006ede20
+// FUNCTION: LEGOBATMAN 0x006ede20
 void Unk_006ede20(void) {
-  i32 count;
   i32 idx;
   i32 i;
   i32 n;
@@ -1908,7 +1907,6 @@ void Unk_006ede20(void) {
 
   *g_unk029f3d18 = (*g_unk029f3d18 + 0xf) & 0xfffffff0;
   mem = g_unk029f3d18;
-  n = 0;
   extra = g_unk029ee87c;
   idx = -1;
   for (i = 0; i != g_unk029df988; i++) {
@@ -1917,35 +1915,32 @@ void Unk_006ede20(void) {
       break;
     }
   }
-  if (idx != -1 || g_unk0094c0a8 < 2) {
-    if (idx < 0) {
-      idx = 0;
-    }
-    if (nuspecial_shadow_manager || g_unk029e6404) {
+  if (idx == -1 && g_unk0094c0a8 < 2) {
+    idx = 0;
+  }
+  if (idx != -1) {
+    i32 any = nuspecial_shadow_manager != 0 || g_unk029e6404 != 0;
+    if (any) {
+      n = 0;
       for (i = 0; i != g_unk029e6404; i++) {
-        count = 0;
+        i32 count = 0;
         Unk_0073a5e0(g_unk029e6384[i], mem, extra, &g_unk029dcb28[n], &count);
         n += count;
       }
-      i32 *out;
       if (nuspecial_shadow_manager && g_shadowsEnabled && g_shadowMethod == 2) {
-        out = &g_unk029e3dfc[idx].flag10;
-        count = 0;
-        Unk_0073a5e0(nuspecial_shadow_manager, mem, extra, out, &count);
+        i32 count = 0;
+        Unk_0073a5e0(nuspecial_shadow_manager, mem, extra,
+                     &g_unk029e3dfc[idx].flag10, &count);
         if (count == 0) {
-          *out = 0;
+          g_unk029e3dfc[idx].flag10 = 0;
         }
       } else {
-        out = &g_unk029e3dfc[idx].flag10;
-        *out = 0;
+        g_unk029e3dfc[idx].flag10 = 0;
       }
       g_unk029e3dfc[idx].items = g_unk029dcb28;
       g_unk029e3dfc[idx].count = n;
-      if (n <= 0 && *out == 0) {
-        g_unk029e3dfc[idx].active = 0;
-      } else {
-        g_unk029e3dfc[idx].active = 1;
-      }
+      g_unk029e3dfc[idx].active =
+          (n > 0 || g_unk029e3dfc[idx].flag10 != 0) ? 1 : 0;
     } else {
       g_unk029e3dfc[idx].active = 0;
     }

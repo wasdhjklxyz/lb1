@@ -1983,13 +1983,14 @@ i32 _NuTexReadBitmapMM2(char *path, i32 mips, NuTexBmp *bitmap) {
       row_size = (NuTexFormatBpp(bitmap->type) * info_header.width + 7) / 8;
       width = info_header.width;
       height = info_header.height;
-      mips++;
+      levels = mips + 1;
       size = 0;
       do {
+        levels--;
         size += NuTexFormatBpp(bitmap->type) * height * width / 8;
         width >>= 1;
         height >>= 1;
-      } while (--mips);
+      } while (levels != 0);
       bitmap->data = (u8 *)NuMemAllocFn(
           size,
           "c:\\tt\\legobatman1_clean\\batman_resub2\\nu2api\\nu3d\\pc\\"

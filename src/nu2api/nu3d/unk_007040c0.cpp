@@ -3154,6 +3154,9 @@ void FUN_00729d50(Unk_00704140_buf *buf, NUMTX *out, f32 dt) {
       *mtx = *bind;
       continue;
     }
+    Unk_00704140_src *src = buf->src;
+    Unk_00704140_bone *bones = src->p16c;
+    NUMTX *parent = &out[bones[i].parent];
     nuvec_s arm = {1.0f, 0.0f, 0.0f};
     nuvec_s torque = {0.0f, 0.0f, 0.0f};
     f32 damping = 0.0f;
@@ -3161,7 +3164,6 @@ void FUN_00729d50(Unk_00704140_buf *buf, NUMTX *out, f32 dt) {
     f32 stiffness = 0.0f;
     f32 weight = 0.0f;
     f32 strength = 0.0f;
-    NUMTX *parent = &out[buf->src->p16c[i].parent];
     NuMtxMulVU0(mtx, bind, parent);
 
     nuvec_s offset;
