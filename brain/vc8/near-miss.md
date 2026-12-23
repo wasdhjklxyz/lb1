@@ -358,6 +358,14 @@ the diff shows. Right: what the source was. All seen on the address given.
   `v = (f32)((f32)(x * 0.5) * kScale);` with `static const f32 kScale = 1.0f;` (0x00713f50).
 - [confirmed] **Frame 12 short, scratch registers one turn off**: a local pointer array filled by
   index and never read (`T *a[3]; a[i] = p;`), a leftover in the source (0x005081e0).
+- [confirmed] **A constant scratch-register shift with no instruction missing**: two causes that emit
+  nothing themselves. A state global updated and then tested again in a second `if` chain (VC8 threads
+  the two chains, 0x00641450); a byte-fill `do { p[n] = 0; } while (++n < 512);` that becomes `memset`
+  with the address in eax (0x00523750; the `for` form inlines differently).
+- [confirmed] **A sort loop's registers and a list offset off by 4**: the same store in both arms,
+  `if (c == 8) out[k++] = v; else if (..) { ..; out[k++] = v; }`, not one shared store (0x004a6580).
+- [confirmed] **Base and index swapped in an address far below a flag test**: test named bitfields
+  (`!e->visible || e->collected`), not `state & 4` (0x00633ef0, still a STUB for another reason).
 - [confirmed] **`edi`/`ebx` swapped between two locals far above an `if`/`else`**: one `return r;`
   after it, not a `return` in each arm (0x00737780).
 - [confirmed] **Frame 4 short, temporaries in the parameter's home slot, and a `void *vp` cast into a
