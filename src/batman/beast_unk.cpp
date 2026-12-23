@@ -638,8 +638,168 @@ static void FUN_004ce0c0(GameObject_s *obj) {
     obj->requested_anim = obj->s162c;
 }
 
-// Keeps FUN_004ce0c0 alive and static until its caller is in this file.
-void Unk_InlineUser_004ce0c0(GameObject_s *obj) { FUN_004ce0c0(obj); }
+struct CHARACTER_MODEL_LAYERS;
+struct MINIANIMPACKET_s;
+struct DETONATOR_s;
+struct SMObj0062f070;
+struct MvAnim004cab90;
+struct Unk004caa70;
+struct Unk4ce100Model {
+  u8 pad0[0xc];
+  i32 *action_animations; // 0x0c
+  u8 pad10[0x6c - 0x10];
+};
+struct Unk4ce100CharSys {
+  u8 pad0[0x18];
+  Unk4ce100Model *models; // 0x18
+  i16 *model_index;       // 0x1c
+};
+// GLOBAL: LEGOBATMAN 0x00a94740
+extern Unk4ce100CharSys *apicharsys;
+// GLOBAL: LEGOBATMAN 0x00960528
+extern i32 g_unk00960528;
+// GLOBAL: LEGOBATMAN 0x0096052c
+extern i32 g_unk0096052c;
+// GLOBAL: LEGOBATMAN 0x00936438
+extern u16 g_unk00936438;
+// GLOBAL: LEGOBATMAN 0x00936534
+extern u16 g_unk00936534;
+// GLOBAL: LEGOBATMAN 0x009363d4
+extern i16 g_unk009363d4;
+// GLOBAL: LEGOBATMAN 0x0093643c
+extern i16 g_unk0093643c;
+// GLOBAL: LEGOBATMAN 0x0095f728
+extern u32 g_unk0095f728;
+// GLOBAL: LEGOBATMAN 0x00960f94
+extern f32 g_unk00960f94;
+// GLOBAL: LEGOBATMAN 0x00967804
+extern i32 (*g_unk00967804)(GameObject_s *);
+i32 Techno_FindOperator(void *target, Unk_GameObject112c **pad,
+                        GameObject_s **operator_object);
+void SpecialMove_PickAnim_0062f070(SMObj0062f070 *obj);
+u32 ActionInfoFlags(i32 action);
+DETONATOR_s *Detonator_FindOldest(GameObject_s *owner, f32 range);
+void UpdateMiniAnimPacket(CHARACTER_MODEL_LAYERS *model,
+                          MINIANIMPACKET_s *mini_packet, f32 frame_step,
+                          f32 movement_speed, f32 blend_step);
+void AddVariableShotDebrisEffectTimed1(i32 effect, nuvec_s *position, i32 count,
+                                       f32 time, i16 z_rotation, i16 y_rotation,
+                                       struct numtx_s *particle_orientation);
+void FUN_0040207c(GameObject_s *obj);
+i32 Unk005cfd70(char *obj);
+i32 Unk_0065c4c0(char *obj);
+static void FUN_004cab90(MvAnim004cab90 *o);
+static void Unk004caa70Pick(Unk004caa70 *self, f32 x, i32 flag);
+static __declspec(noinline) void SetDefaultCharacterAnim(GameObject_s *object);
+struct MoveUnk4cc880Obj {
+  void Update();
+};
+
+// FUNCTION: LEGOBATMAN 0x004ce100
+void FUN_004ce100(GameObject_s *obj) {
+  Unk_GameObject112c *pad = obj->p112c;
+  i32 operated = Techno_FindOperator(obj, &pad, 0);
+  if ((CInfo[obj->b9db].flags & 0x10) != 0) {
+    obj->requested_anim = obj->s9d0;
+  } else if (*(i32 *)((char *)obj + 0x13c4) != 0) {
+    FUN_004ce0c0(obj);
+  } else if (obj->b9db == 8) {
+    obj->requested_anim = 0xb;
+  } else if (obj->b9db == 0x64) {
+    obj->requested_anim = 0xe1;
+  } else if ((g_unk00960528 != -1 && obj->b9db == g_unk00960528) ||
+             (g_unk0096052c != -1 && obj->b9db == g_unk0096052c)) {
+    SpecialMove_PickAnim_0062f070((SMObj0062f070 *)obj);
+  } else {
+    SetDefaultCharacterAnim(obj);
+    if (obj->b9db == 0) {
+      ((MoveUnk4cc880Obj *)obj)->Update();
+    } else if (Unk005cfd70((char *)obj) != 0) {
+      obj->requested_anim = 5;
+    } else if (obj->b9db == -1 && obj->b131c == 1) {
+      if (pad->f28 > 0.0f)
+        obj->requested_anim = 0x25;
+      else
+        obj->requested_anim = 0xf;
+    } else if (obj->requested_anim != 5) {
+      if ((pad->flags5a & 2) == 0 && pad->f28 > 0.0f) {
+        if (g_unk00967804(obj) != 0 && ((i32 *)obj->p50->p0c)[224] != 0) {
+          obj->requested_anim = 0xe0;
+        } else if ((obj->b1fc & 0x80) == 0 &&
+                   *((u8 *)obj->p54->p24 + 0x22b) == 1) {
+          Unk004caa70Pick((Unk004caa70 *)obj, pad->f28, 0);
+        } else {
+          Unk004caa70Pick((Unk004caa70 *)obj, pad->f28,
+                          (*(u32 *)((u8 *)obj->p54->p24 + 0x13c) & 8) == 0);
+        }
+      }
+    }
+    if (obj->requested_anim == 5) {
+      if (*(f32 *)((char *)obj + 0x127c) > 0.0f &&
+          Unk_0065c4c0((char *)obj) != 0) {
+        if ((*(u32 *)((char *)pad + 4) & g_unk0095f728) != 0 &&
+            ((i32 *)obj->p50->p0c)[369] != 0)
+          obj->requested_anim = 0x171;
+        else if (((i32 *)obj->p50->p0c)[370] != 0)
+          obj->requested_anim = 0x172;
+      }
+    } else if (obj->requested_anim == 0x17b ||
+               (*(u16 *)((char *)obj + 0x15b0) == g_unk00936438 &&
+                (ActionInfoFlags(obj->requested_anim) & 0x200) != 0)) {
+      if (((i32 *)obj->p50->p0c)[386] != 0 &&
+          *(f32 *)((char *)obj + 0x126c) >= g_unk00960f94 &&
+          Detonator_FindOldest(obj, 0.0f) != 0)
+        obj->requested_anim = 0x182;
+    }
+    FUN_004cab90((MvAnim004cab90 *)obj);
+  }
+  FUN_0040207c(obj);
+  i16 anim = obj->requested_anim;
+  if (anim == 5 || ((obj->p54->model_flags & 0x20) != 0 &&
+                    (anim == 0x28 || anim == 0x4b || anim == 0x4c))) {
+    obj->f123c += FRAMETIME;
+  } else {
+    obj->f123c = 0.0f;
+  }
+  if (*(u16 *)((char *)obj + 0x15b0) == g_unk00936438) {
+    i32 index = apicharsys->model_index[g_unk0093643c];
+    if (index != -1) {
+      if (anim == -1 || apicharsys->models[index].action_animations[anim] == 0)
+        *(i16 *)((char *)obj + 0xa1a) = obj->s162c;
+      else
+        *(i16 *)((char *)obj + 0xa1a) = anim;
+      UpdateMiniAnimPacket((CHARACTER_MODEL_LAYERS *)&apicharsys->models[index],
+                           (MINIANIMPACKET_s *)((char *)obj + 0x9f8),
+                           FRAMETIME * 30.0, 0.0f, FRAMETIME);
+    }
+  } else if (obj->p1144 != 0 && (*((u8 *)obj->p1144 + 0x14) & 2) != 0) {
+    i32 index = apicharsys->model_index[g_unk009363d4];
+    if (index != -1) {
+      if (obj->b9db == 0x4f) {
+        *(i16 *)((char *)obj + 0xa1a) = 0x2d;
+      } else if (obj->b9db == 0 && obj->b9df == 4) {
+        *(i16 *)((char *)obj + 0xa1a) = 0x21;
+      } else if (obj->b9db == 0xe) {
+        *(i16 *)((char *)obj + 0xa1a) = 0x22;
+        AddVariableShotDebrisEffectTimed1(WORLD->sys->ent->f12c, &obj->v80, 10,
+                                          FRAMETIME, 0, 0, 0);
+      } else {
+        *(i16 *)((char *)obj + 0xa1a) = 0x2c;
+      }
+      UpdateMiniAnimPacket((CHARACTER_MODEL_LAYERS *)&apicharsys->models[index],
+                           (MINIANIMPACKET_s *)((char *)obj + 0x9f8),
+                           FRAMETIME * 30.0, 0.0f, FRAMETIME);
+    }
+  }
+  if (((obj->b1fc & 0x80) != 0 || operated != 0) &&
+      (*(u32 *)((char *)pad + 4) & g_unk0095f730) != 0) {
+    i16 special = *(i16 *)((u8 *)obj->p54->p24 + 0x238);
+    if (special != -1 && *(u16 *)((char *)obj + 0x15b0) == g_unk00936534 &&
+        (obj->requested_anim == 1 || obj->requested_anim == 0xf ||
+         obj->requested_anim == 0x14))
+      obj->requested_anim = special;
+  }
+}
 
 extern char g_unk00937100[];
 // GLOBAL: LEGOBATMAN 0x00ab3980
@@ -727,8 +887,6 @@ struct Unk4cfe00Info {
   char pad2c[0x5a - 0x2c];
   u8 b5a;
 };
-void FUN_0040207c(GameObject_s *obj);
-i32 Unk005cfd70(char *obj);
 struct MvActInfo004cab90 {
   u32 f0;
   u32 flags;
@@ -920,10 +1078,6 @@ static void Unk004caa70Pick(Unk004caa70 *self, f32 x, i32 flag) {
   }
 }
 
-struct MoveUnk4cc880Obj {
-  void Update();
-};
-
 // Stand-in for 0x004cc9f0 (lives in move_unk.cpp): gives Animate_JEDI its
 // register convention (ecx stays live across the call).
 static __declspec(noinline) void SetDefaultCharacterAnim(GameObject_s *object) {
@@ -941,8 +1095,6 @@ static __declspec(noinline) void SetDefaultCharacterAnim(GameObject_s *object) {
   }
 }
 
-// GLOBAL: LEGOBATMAN 0x00967804
-extern i32 (*g_unk00967804)(GameObject_s *);
 // GLOBAL: LEGOBATMAN 0x00ac757c
 extern i32 (*g_unk00ac757c)(char *, i32);
 
@@ -1106,8 +1258,6 @@ extern i32 g_unk009ca860;
 extern i32 g_unk009ca864;
 // GLOBAL: LEGOBATMAN 0x00aca574
 extern i32 g_unk00aca574;
-// GLOBAL: LEGOBATMAN 0x00936438
-extern u16 g_unk00936438;
 // GLOBAL: LEGOBATMAN 0x009364d4
 extern u16 g_unk009364d4;
 // GLOBAL: LEGOBATMAN 0x009364d8
@@ -1122,8 +1272,6 @@ extern u16 g_unk00936514;
 extern u16 g_unk00961a88;
 // GLOBAL: LEGOBATMAN 0x00960578
 extern i32 g_unk00960578;
-// GLOBAL: LEGOBATMAN 0x0095f728
-extern u32 g_unk0095f728;
 // GLOBAL: LEGOBATMAN 0x009623cc
 extern u32 g_unk009623cc[][7];
 // GLOBAL: LEGOBATMAN 0x00942e14
