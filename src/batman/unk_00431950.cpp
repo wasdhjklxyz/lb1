@@ -1125,7 +1125,6 @@ i32 Unk_00433130(void) { return 0; }
 // FUNCTION: LEGOBATMAN 0x00433140
 int ReturnZero_00433140() { return 0; }
 
-extern const f32 g_unk00851344;
 extern i32 g_unk00ad1178;
 extern i32 g_unk009cca68;
 extern i32 g_unk_00ab39c4;
@@ -1138,7 +1137,7 @@ i32 Cheat_PowerUpActive(i32 index);
 GameObject_s *FindNearestBoss(nuvec_s *position, f32 range,
                               GameObject_s *exclude);
 
-// STUB: LEGOBATMAN 0x00433150
+// FUNCTION: LEGOBATMAN 0x00433150
 i32 FUN_00433150(void) {
   Unk432eb0World *w = WorldInfo_CurrentlyActive();
   if (g_unk009c5a14 > 0.0f) {
@@ -1151,7 +1150,7 @@ i32 FUN_00433150(void) {
     return 1;
   }
   if (w->level != g_unk009ca7f0 && w->level != g_unk009ca7f4) {
-    if (FindNearestBoss((nuvec_s *)((char *)GameCam + 0x11c), g_unk00851344,
+    if (FindNearestBoss((nuvec_s *)((char *)GameCam + 0x11c), 1000000000.0f,
                         0) != 0) {
       return 1;
     }
@@ -1168,7 +1167,7 @@ i32 FUN_00433150(void) {
       p = *(i32 **)(obj + 0x374);
       if ((p != 0 && *p != 0) ||
           ((p = *(i32 **)(obj + 0x364)) != 0 && *((u8 *)p + 0x257) == 0 &&
-           g_unk00851400 > *(f32 *)(obj + 0x368) && *p != 0)) {
+           *(f32 *)(obj + 0x368) < 3.0f && *p != 0)) {
         g_unk009c5a14 = 1.0f;
         return 1;
       }

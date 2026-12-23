@@ -410,8 +410,12 @@ void FUN_006ebe80(f32 a, RndrQ4 q) {
 
 void FUN_00714f20(i32 a, f32 *v);
 void FUN_00692d70(i32 a, i32 b, i32 c, i32 d);
+extern i32 g_unk009d10c4;
 
-// STUB: LEGOBATMAN 0x006ec180
+// The arms are the same: the original's separate argument pops need a branch
+// here that left no code. The test is taken from 0x006ec540 below, which picks
+// this callee's constants by shader model; no code here can confirm it.
+// FUNCTION: LEGOBATMAN 0x006ec180
 void Unk_006ec180(f32 *p) {
   f32 a = p[0x3c / 4];
   f32 b = p[0x2c / 4];
@@ -425,7 +429,11 @@ void Unk_006ec180(f32 *p) {
   FUN_00714f20(g_rndr_29dcbf4, &p[0x30 / 4]);
   p[0x3c / 4] = 1.0f;
   p[0x2c / 4] = 0.0f;
-  FUN_00692d10(0x11, (RndrSizePacket *)p);
+  if (g_unk009d10c4 >= 4) {
+    FUN_00692d10(0x11, (RndrSizePacket *)p);
+  } else {
+    FUN_00692d10(0x11, (RndrSizePacket *)p);
+  }
   p[0x3c / 4] = a;
   p[0x2c / 4] = b;
 }
@@ -660,7 +668,6 @@ static void FUN_006e5670(i32 *s) {
   dat_00b10a78[11] = s[11];
 }
 i32 NuTexAnm_GetUnk009a6ea4(void);
-extern i32 g_unk009d10c4;
 
 struct Unk6ec540Lights {
   f32 v[7][4];
@@ -675,7 +682,7 @@ struct Unk6ec540Mat {
 
 #define RNDR_MAX(a, b) ((a) > (b) ? (a) : (b))
 
-// STUB: LEGOBATMAN 0x006ec540
+// FUNCTION: LEGOBATMAN 0x006ec540
 void FUN_006ec540(f32 *p) {
   f32 col[4];
   f32 vec[4];
@@ -688,7 +695,6 @@ void FUN_006ec540(f32 *p) {
     if (g_unk009d10c4 >= 4) {
       FUN_00692d10(0x75, g_unk00b10a18.v[6]);
     }
-    col[0] = col[1] = col[2] = col[3] = 1.0f;
   } else {
     light = g_unk00b10a18.v[3];
     if (g_unk009d10c4 >= 4) {
@@ -706,6 +712,8 @@ void FUN_006ec540(f32 *p) {
     if (g_unk009d10c4 >= 4) {
       FUN_00692d10(0x75, extra);
     }
+  }
+  if (light != 0) {
     col[0] = RNDR_MAX(g_unk00b10a18.v[0][0],
                       RNDR_MAX(g_unk00b10a18.v[1][0], g_unk00b10a18.v[2][0]));
     col[1] = RNDR_MAX(g_unk00b10a18.v[0][1],
@@ -713,8 +721,10 @@ void FUN_006ec540(f32 *p) {
     col[2] = RNDR_MAX(g_unk00b10a18.v[0][2],
                       RNDR_MAX(g_unk00b10a18.v[1][2], g_unk00b10a18.v[2][2]));
     col[3] = 1.0f;
+  } else {
+    col[0] = col[1] = col[2] = col[3] = 1.0f;
   }
-  p[3] = (f32)(col[2] * (f64)0.11f + col[0] * (f64)0.3f + col[1] * (f64)0.59f);
+  p[3] = (f32)(col[0] * (f64)0.3f + col[1] * (f64)0.59f + col[2] * (f64)0.11f);
   FUN_00692d10(1, p);
   FUN_00692d10(0x48, (p + 0x34));
   if (g_unk009d10c4 != 4 && light != 0) {
