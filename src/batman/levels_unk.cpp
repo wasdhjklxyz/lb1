@@ -25,7 +25,10 @@ TRENCHRUN_s trenchrun;
 // GLOBAL: LEGOBATMAN 0x009cecf4
 extern NuDynamicLight *g_unk_009cecf4;
 
-struct GIZAIMESSAGE_s;
+struct GIZAIMESSAGE_s {
+  u8 pad0[0x28];
+  f32 value;
+};
 extern GIZAIMESSAGE_s *g_unk009ca264;
 struct Unk00503f10View {
   char pad0[0x28];
@@ -108,6 +111,133 @@ extern i32 g_unk009ce7d4;
 extern i32 g_unk009ce7d8;
 // GLOBAL: LEGOBATMAN 0x009ce7dc
 extern i32 g_unk009ce7dc;
+
+struct BoltSlotFind;
+BoltSlotFind *Bolt_Find(i32 type, nuvec_s *pos, void *owner);
+void FindAnglesXY(nuvec_s *direction, u16 *x_rotation, u16 *y_rotation);
+float SeekLinearF(float current, float target, float step);
+extern "C" void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+extern "C" void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
+extern "C" void FUN_004015eb(WORLDINFO_s *w, char *op, nuvec_s *a, nuvec_s *b,
+                             f32 f);
+void NuSpecialGetRadius(nuhspecial_s *sp, nuvec_s *center, f32 *radius);
+nuvec_s *NuSpecialGetDrawPos(nuhspecial_s *sp);
+f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
+struct Unk4b5ed0Obj;
+struct Unk4b5ed0Vec;
+void GetUnk4b5ed0Pos(Unk4b5ed0Obj *obj, Unk4b5ed0Vec *out);
+void FUN_006921e0(numtx_s *m, i32 *a);
+extern f32 FRAMETIME;
+
+struct Unk004fdce0Bolt {
+  u8 pad0[0x100];
+  i16 platform; // 0x100
+};
+struct Unk502e80Slot {
+  nuvec_s pos;
+  u8 pad[0x40 - 12];
+};
+struct Unk502e80Data {
+  u8 pad0[0x1f0];
+  i8 slot; // 0x1f0
+};
+struct Unk502e80Mid {
+  u8 pad0[0x24];
+  Unk502e80Data *data;
+};
+
+extern Unk004fdce0Bolt *g_unk009ce7b0;
+extern nuvec_s *g_unk009ce7ec;
+// GLOBAL: LEGOBATMAN 0x009ce7f0
+extern nuvec_s g_unk009ce7f0;
+// GLOBAL: LEGOBATMAN 0x009ce808
+extern nuvec_s g_unk009ce808;
+extern f32 g_unk009ce814[];
+// GLOBAL: LEGOBATMAN 0x009ce854
+extern f32 g_unk009ce854;
+// GLOBAL: LEGOBATMAN 0x00aa0560
+extern u16 temp_xrot;
+// GLOBAL: LEGOBATMAN 0x00ab0568
+extern u16 temp_yrot;
+
+// Stand-in for 0x00502690 (lives in unk_005026c0.cpp): gives
+// FortBloxHero_C_Update its register convention.
+static __declspec(noinline) void FUN_00502690(numtx_s *m, i32 x, i32 y) {
+  i32 a[3];
+  a[0] = x;
+  a[1] = y;
+  FUN_006921e0(m, a);
+}
+
+// FUNCTION: LEGOBATMAN 0x00502e80
+void FortBloxHero_C_Update(WORLDINFO_s *world) {
+  if (g_unk009ca264 != 0 && g_unk009ca264->value == 1.0f) {
+    g_unk009ce7b0 = (Unk004fdce0Bolt *)Bolt_Find(-1, 0, g_unk507d70_boss);
+    if (g_unk009ce7b0 != 0 && g_unk009ce7b0->platform != 0 &&
+        (g_unk009ce7d0 != 0 || g_unk009ce7d8 != 0) &&
+        (g_unk009ce7b0->platform == g_unk009ce7d0 ||
+         g_unk009ce7b0->platform == g_unk009ce7d8)) {
+      g_unk009ca264->value = 2.0f;
+      g_unk009ce7ec = NuSpecialGetDrawPos(&g_unk009ce7b8);
+      NuSpecialGetRadius(&g_unk009ce7b8, &g_unk009ce808, &g_unk009ce854);
+      NuVecSub(&g_unk009ce7f0, (nuvec_s *)((u8 *)g_unk009ca23c + 0x58),
+               g_unk009ce7ec);
+      NuVecNorm(&g_unk009ce7f0, &g_unk009ce7f0);
+      NuVecScale(&g_unk009ce7f0, &g_unk009ce7f0, g_unk009ce854);
+      FindAnglesXY(&g_unk009ce7f0, 0, 0);
+      FUN_00502690((numtx_s *)g_unk009ce814, temp_xrot, temp_yrot);
+    }
+  }
+  if (g_unk009ca268 != 0 && g_unk009ca268->value == 1.0f) {
+    g_unk009ce7b0 = (Unk004fdce0Bolt *)Bolt_Find(-1, 0, g_unk507d70_boss);
+    if (g_unk009ce7b0 != 0 && g_unk009ce7b0->platform != 0 &&
+        g_unk009ce7d4 != 0 && g_unk009ce7b0->platform == g_unk009ce7d4) {
+      g_unk009ca268->value = 2.0f;
+      g_unk009ce7ec = NuSpecialGetDrawPos(&g_unk009ce7c4);
+      NuSpecialGetRadius(&g_unk009ce7b8, &g_unk009ce808, &g_unk009ce854);
+      NuVecSub(&g_unk009ce7f0, (nuvec_s *)((u8 *)(&g_unk009ca23c)[1] + 0x58),
+               g_unk009ce7ec);
+      NuVecNorm(&g_unk009ce7f0, &g_unk009ce7f0);
+      NuVecScale(&g_unk009ce7f0, &g_unk009ce7f0, g_unk009ce854);
+      FindAnglesXY(&g_unk009ce7f0, 0, 0);
+      FUN_00502690((numtx_s *)g_unk009ce814, temp_xrot, temp_yrot);
+    }
+  }
+  if (g_unk009c9fd4 == 0) {
+    g_unk009c9fd4 =
+        (char *)GetNamedGameObject(world->aiSys2bf8, (char *)"TheRiddler");
+  }
+  if (g_unk009ca270 != 0 && g_unk009ca270->value == 0.0f &&
+      g_unk009ca274 != 0 && g_unk009ca274->value == 0.0f) {
+    g_unk009ce7dc = 0;
+  } else {
+    g_unk009ce7dc = 1;
+  }
+  if (g_unk009c9fd4 != 0 && g_unk009ca270 != 0 && g_unk009ca274 != 0) {
+    if (g_unk009ca270->value == 1.0f || g_unk009ca274->value == 1.0f) {
+      *(f32 *)(g_unk009c9fd4 + 0x11d4) = SeekLinearF(
+          *(f32 *)(g_unk009c9fd4 + 0x11d4), 1.0f, (f32)(FRAMETIME * 5.0));
+      if (g_unk009ce7dc != 0) {
+        *(u16 *)(g_unk009c9fd4 + 0x1644) += FRAMETIME * 196608.0;
+        f32 dist = NuVecDist(&((GameObject_s *)g_unk009c9fd4)->v80,
+                             &g_unk009c9fd8->v80, 0);
+        nuvec_s from;
+        nuvec_s to;
+        i8 s = (*(Unk502e80Mid **)(g_unk009c9fd4 + 0x54))->data->slot;
+        if (s != -1) {
+          from = ((Unk502e80Slot *)(g_unk009c9fd4 + 0xbc8))[s].pos;
+        }
+        GetUnk4b5ed0Pos((Unk4b5ed0Obj *)g_unk009c9fd8, (Unk4b5ed0Vec *)&to);
+        FUN_004015eb(world, g_unk009c9fd4, &from, &to, dist);
+      } else {
+        *(u16 *)(g_unk009c9fd4 + 0x1644) += FRAMETIME * 65536.0;
+      }
+    } else {
+      *(f32 *)(g_unk009c9fd4 + 0x11d4) = SeekLinearF(
+          *(f32 *)(g_unk507d70_boss + 0x11d4), 0.0f, (f32)(FRAMETIME * 5.0));
+    }
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x00503420
 void FortBloxHero_C_Reset(WORLDINFO_s *world) {
@@ -1039,10 +1169,6 @@ struct AILOCATORSET_s {
 struct GIZMOBLOWUP_s {
   u8 pad0[0xa0];
   u32 flags;
-};
-struct GIZAIMESSAGE_s {
-  u8 pad0[0x28];
-  f32 value;
 };
 i32 qrand(void);
 f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
