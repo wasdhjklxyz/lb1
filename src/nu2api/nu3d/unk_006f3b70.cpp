@@ -1279,6 +1279,20 @@ void FUN_006f2030(void) {
   }
 }
 
+extern NUMTX vmtx;
+
+// FUNCTION: LEGOBATMAN 0x006f2080
+NUMTX *FUN_006f2080(NUMTX *m) {
+  *m = vmtx;
+  return m;
+}
+
+// FUNCTION: LEGOBATMAN 0x006f20a0
+NUMTX *FUN_006f20a0(NUMTX *m) {
+  *m = g_unk009a6f10;
+  return m;
+}
+
 NUMTX *NuCameraGetClippingMtx(void);
 
 i32 NuCameraClipTestExtents(NUVEC *, NUVEC *, NUMTX *, f32, i32);
@@ -1778,12 +1792,18 @@ struct Unk006f2f00 {
   u32 f0;
   u32 f4;
   Unk006f2f00(u32 a, u32 b);
+  bool SameF4(const Unk006f2f00 &other) const;
 };
 
 // FUNCTION: LEGOBATMAN 0x006f2f00
 Unk006f2f00::Unk006f2f00(u32 a, u32 b) {
   f0 = b;
   f4 = a;
+}
+
+// FUNCTION: LEGOBATMAN 0x006f2f20
+bool Unk006f2f00::SameF4(const Unk006f2f00 &other) const {
+  return f4 == other.f4;
 }
 
 struct Unk006f2f40 {
@@ -1802,12 +1822,18 @@ struct Unk006f2f60 {
   u32 f0;
   u32 f4;
   Unk006f2f60(u32 a, u32 b);
+  bool SameF4(const Unk006f2f60 &other) const;
 };
 
 // FUNCTION: LEGOBATMAN 0x006f2f60
 Unk006f2f60::Unk006f2f60(u32 a, u32 b) {
   f0 = b;
   f4 = a;
+}
+
+// FUNCTION: LEGOBATMAN 0x006f2f80
+bool Unk006f2f60::SameF4(const Unk006f2f60 &other) const {
+  return f4 == other.f4;
 }
 
 struct Unk006f2fa0 {
@@ -1881,6 +1907,31 @@ struct Unk_006f3000_s {
 
 // FUNCTION: LEGOBATMAN 0x006f3000
 Unk_006f3000_s *Unk_006f3000_s::Get() { return this; }
+
+struct Unk006f3010Vec {
+  u32 pad0;
+  Unk006f2fc0Elem *first;
+  Unk006f2fc0Elem *last;
+  Unk006f2fc0Elem *end;
+  i32 Capacity() const;
+  i32 Size() const;
+};
+
+// FUNCTION: LEGOBATMAN 0x006f3010
+i32 Unk006f3010Vec::Capacity() const {
+  if (first == 0) {
+    return 0;
+  }
+  return end - first;
+}
+
+// FUNCTION: LEGOBATMAN 0x006f3030
+i32 Unk006f3010Vec::Size() const {
+  if (first == 0) {
+    return 0;
+  }
+  return last - first;
+}
 
 struct Unk_006f3050_s {
   Unk_006f3050_s *Get();
@@ -2126,6 +2177,26 @@ Unk006f32e0::Unk006f32e0() {
   f904 = 0;
 }
 
+struct POST_SHADER_PROGRAM {
+  char pad[16];
+};
+struct POST_SHADER_PROGRAM_POOL {
+  POST_SHADER_PROGRAM programs[64];
+  u8 occupied[8];
+  i32 cursor;
+  POST_SHADER_PROGRAM *Allocate(void);
+  POST_SHADER_PROGRAM_POOL *ResetPrograms();
+  void SetProgramOccupied(i32 index, bool set);
+};
+
+// from saga-pc nu2api/nu3d_pc_includes.cpp
+// FUNCTION: LEGOBATMAN 0x006f3330
+POST_SHADER_PROGRAM_POOL *POST_SHADER_PROGRAM_POOL::ResetPrograms() {
+  memset(occupied, 0, sizeof(occupied));
+  cursor = 0;
+  return this;
+}
+
 struct POST_VERTEX_SHADER_CACHE_ENTRY {
   u32 f0;
   u32 f4;
@@ -2197,17 +2268,6 @@ Unk006f3440Cat Unk_006f34f0(void) {
   return cat;
 }
 
-struct POST_SHADER_PROGRAM {
-  char pad[16];
-};
-struct POST_SHADER_PROGRAM_POOL {
-  POST_SHADER_PROGRAM programs[64];
-  u8 occupied[8];
-  i32 cursor;
-  POST_SHADER_PROGRAM *Allocate(void);
-  void SetProgramOccupied(i32 index, bool set);
-};
-
 // FUNCTION: LEGOBATMAN 0x006f3540
 void POST_SHADER_PROGRAM_POOL::SetProgramOccupied(i32 index, bool set) {
   i32 bit = index & 7;
@@ -2233,8 +2293,28 @@ typedef struct Unk_006f3580_s {
 // FUNCTION: LEGOBATMAN 0x006f3580
 i32 Unk_006f3580(Unk_006f3580_t *p) { return p->value; }
 
+struct Unk006f3590Pair {
+  u32 a;
+  u32 b;
+};
+
+// FUNCTION: LEGOBATMAN 0x006f3590
+template void
+std::_Construct<Unk006f3590Pair, Unk006f3590Pair>(Unk006f3590Pair *,
+                                                  const Unk006f3590Pair &);
+
 // FUNCTION: LEGOBATMAN 0x006f35b0
 void Unk_006f35b0(void) {}
+
+struct Unk006f35c0Pair {
+  u32 a;
+  u32 b;
+};
+
+// FUNCTION: LEGOBATMAN 0x006f35c0
+template void
+std::_Construct<Unk006f35c0Pair, Unk006f35c0Pair>(Unk006f35c0Pair *,
+                                                  const Unk006f35c0Pair &);
 
 // FUNCTION: LEGOBATMAN 0x006f35e0
 void Unk_006f35e0(void) {}
@@ -2321,6 +2401,18 @@ i32 Unk006f36c0::Get4() const { return m4; }
 
 // FUNCTION: LEGOBATMAN 0x006f36d0
 i32 Unk006f36c0::Get6() const { return m6; }
+
+struct UnkRenderTexWrap;
+void PCGraphicsEffectTextureSetWrapFields(UnkRenderTexWrap *texture, i32 first,
+                                          i32 second);
+struct Unk006f3700 {
+  void SetWrap(i32 first, i32 second);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f3700
+void Unk006f3700::SetWrap(i32 first, i32 second) {
+  PCGraphicsEffectTextureSetWrapFields((UnkRenderTexWrap *)this, first, second);
+}
 
 // FUNCTION: LEGOBATMAN 0x006f3720
 void FUN_006f3720(void) {
