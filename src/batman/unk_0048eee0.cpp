@@ -1182,7 +1182,7 @@ void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 void NuMtxSetRotationY(void *m, i32 a);
 void NuMtxTranslate(void *m, nuvec_s *v);
 
-// STUB: LEGOBATMAN 0x004910e0
+// FUNCTION: LEGOBATMAN 0x004910e0
 i32 FUN_004910e0(i16 *arg) {
   if (g_unk00960894->area && (g_unk00960894->area->flags & 0x40)) {
     return 0;
@@ -1195,7 +1195,9 @@ i32 FUN_004910e0(i16 *arg) {
                                          &p->position, p, &dist, 0);
       if (panel && (panel->flags & 8) && !(panel->flags & 3)) {
         f32 range = (Player[i]->f1dc + 1.0) * panel->f8c;
-        if (dist < range * range && panel->f61 == 0) {
+        f32 temp3;
+        temp3 = range * range;
+        if (dist < temp3 && panel->f61 == 0) {
           return *arg == 0x1b3;
         }
       }
