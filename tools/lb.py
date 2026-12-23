@@ -114,6 +114,7 @@ class Rounds:
         row = tsv_row(addr)
         self.src = ROOT / row.get("file", "-")
         self.STALL, self.MOST = (6, 30) if int(row.get("size", 0)) >= 1500 else (3, 10)
+        self.JUMP = 5
         self.known = json.loads(self.path.read_text()) if self.path.exists() else {"file": "", "scores": []}
 
     def digest(self):
@@ -138,18 +139,28 @@ class Rounds:
 
     def verdict(self, pct, distance):
         """The rounds so far, this one against the best of them, and whether to go on.
-        A round is better when its structural distance is lower, or the same and its score higher."""
+        A round is better when its structural distance is lower, or the same and its score higher;
+        a score JUMP points apart or more decides alone. A row at distance 1 or 0 gets twice the
+        rounds without a gain: what is left there is mostly one block placement or register."""
         s, d = self.known["scores"], self.known.setdefault("distances", [])
         if pct < 100:
             s.append(pct)
             d.append(distance)
         keys = [(-x, p) for x, p in zip(d, s[-len(d):])]
+
+        def beats(a, b):
+            return a[1] > b[1] if abs(a[1] - b[1]) >= self.JUMP else a > b
+
+        def top(some):
+            return functools.reduce(lambda best, key: key if beats(key, best) else best, some)
+
         line = (f"round {len(s)}, scores {' '.join(f'{x:g}' for x in s[-8:])}, "
                 f"distances {' '.join(map(str, d[-8:]))}")
-        if len(keys) > 1 and keys[-1] != (best := max(keys[:-1])):
-            line += ("\nbetter than your best: keep it" if keys[-1] > best else
+        if len(keys) > 1 and keys[-1] != (best := top(keys[:-1])):
+            line += ("\nbetter than your best: keep it" if beats(keys[-1], best) else
                      f"\nworse than your best (distance {-best[0]}, score {best[1]:g}): put that one back")
-        stalled = len(keys) > self.STALL and max(keys[-self.STALL:]) <= max(keys[:-self.STALL])
+        stall = self.STALL * (2 if keys and top(keys)[0] >= -1 else 1)
+        stalled = len(keys) > stall and not any(beats(key, top(keys[:-stall])) for key in keys[-stall:])
         if pct < 100 and self.known.get("capped", True) and (stalled or len(s) >= self.MOST):
             return line + "\nSTOP: this one is over. Restore the best version, leave it `// STUB:` with its note, take the next."
         return line

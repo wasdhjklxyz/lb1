@@ -273,6 +273,11 @@ def compare(retail, ours, show):
     lines, distance = [], 0
     calls = unpaired(retail["calls"], ours["calls"], _call_target,
                      lambda k: isinstance(k, tuple) and k[0] == "through", show)
+    cookie = [{k for k in f["calls"] if "__security_check_cookie" in show(k)} for f in (retail, ours)]
+    if all(cookie):  # one call per epilogue: how many there are is the `returns` line
+        for counter in calls:
+            for key in cookie[0] | cookie[1]:
+                counter.pop(key, None)
     for side, counter in zip(("original", "ours"), calls):
         for key, count in sorted(counter.items(), key=lambda item: (-item[1], show(item[0]))):
             lines.append(f"only {side} calls {show(key)}" + (f" x{count}" if count > 1 else ""))
