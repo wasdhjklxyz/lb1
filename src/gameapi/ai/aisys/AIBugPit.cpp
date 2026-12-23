@@ -2657,9 +2657,21 @@ static inline void BugPitScaleTo3(BugPitPoly4 &d, const BugPitPoly4 &a, f32 s) {
   d.z = a.z * s;
 }
 
+static inline f32 BugPitSq(f32 t) { return t * t; }
+
+static inline f32 BugPitCube(f32 t) { return t * t * t; }
+// Scales d by an inline call s: x by the f32 result, y and z by a f64 copy.
+#define BugPitMul3(d, s)                                                       \
+  {                                                                            \
+    d.x *= s;                                                                  \
+    f64 k = s;                                                                 \
+    d.y *= k;                                                                  \
+    d.z *= k;                                                                  \
+  }
+
 // Catmull-Rom point between p[1] and p[2] (vectors are 0x10 apart); with c set
 // it is a plain lerp.
-// STUB: LEGOBATMAN 0x006b02a0
+// FUNCTION: LEGOBATMAN 0x006b02a0
 void FUN_006b02a0(BugPitLerpVec *out, BugPitPoly4 *p, f32 t, int c) {
   __declspec(align(16)) BugPitPoly4 vv[4];
   BugPitPoly4 &v40 = vv[3];
@@ -2680,14 +2692,12 @@ void FUN_006b02a0(BugPitLerpVec *out, BugPitPoly4 *p, f32 t, int c) {
   BugPitScaleTo3(v10, p[2], 4.0);
   BugPitAdd3(v20, v20, v10);
   BugPitSub3(v20, v20, p[3]);
-  BugPitScale3(v20, t * t);
+  BugPitMul3(v20, BugPitSq(t));
   BugPitSub3(v10, p[1], p[2]);
   BugPitScale3(v10, 3.0);
   BugPitSub3(v10, v10, p[0]);
   BugPitAdd3(v10, v10, p[3]);
-  v10.x = (f32)(t * t * t) * v10.x;
-  v10.y *= (f32)(t * t * t);
-  v10.z *= (f32)(t * t * t);
+  BugPitMul3(v10, BugPitCube(t));
   f = v30.x + v40.x;
   f += v20.x;
   f += v10.x;
@@ -11287,10 +11297,8 @@ struct BugPitFreePool {
     if (!p) {
       return;
     }
-    i32 m = n - 1;
-    i32 rounded = ((m <= 0 ? 0 : m) / 32 + 1) * 32;
-    i32 m2 = rounded - 1;
-    i32 bucket = (m2 <= 0 ? 0 : m2) / 32;
+    i32 rounded = ((((n - 1) > 0 ? n - 1 : 0) / 32) + 1) * 32;
+    i32 bucket = (rounded - 1 > 0 ? rounded - 1 : 0) / 32;
     ((ChainOwner *)this)->Unlink((char *)p, rounded);
     if (bucket < 0x8b) {
       *(void **)p = lists[bucket];
@@ -11359,13 +11367,13 @@ struct BugPitRawBlock {
   i32 size;
 };
 
-// STUB: LEGOBATMAN 0x006be8e0
+// FUNCTION: LEGOBATMAN 0x006be8e0
 void BugPitDataList::DestroyNode(BugPitRawBlock *&blk, BugPitData *&node) {
   GMemPool *saved = g_memPool;
   BugPitFreePool *pool = (BugPitFreePool *)((char *)this + 0x1c);
   g_memPool = (GMemPool *)pool;
   BugPitData *n = node;
-  if (n) {
+  if (node) {
     if (n->next) {
       n->next->prev = n->prev;
     } else {
