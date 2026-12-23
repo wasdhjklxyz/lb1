@@ -2135,6 +2135,28 @@ void ThingManager::DisplayThings(ThingRenderData *data) {
   }
 }
 
+struct Unk00591990Image {
+  i32 offset; // 0x0
+  u32 width;  // 0x4
+  i32 height; // 0x8
+};
+
+// Mirrors each 8-bit image left to right, in place.
+// FUNCTION: LEGOBATMAN 0x00591990
+void Unk_00591990(u8 *base, Unk00591990Image *images, i32 count) {
+  for (i32 i = 0; i < count; i++) {
+    u32 width = images[i].width;
+    for (i32 y = 0; y < images[i].height; y++) {
+      u8 *row = base + images[i].offset + y * width;
+      for (u32 x = 0; x < width / 2; x++) {
+        u8 t = row[x];
+        row[x] = row[width - 1 - x];
+        row[width - 1 - x] = t;
+      }
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00591910
 void ThingManager::EffectsThings(ThingRenderData *data) {
   for (i32 i = 0; i < count; i++) {
