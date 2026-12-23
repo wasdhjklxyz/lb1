@@ -1248,7 +1248,8 @@ int g_nuSoundUnk009e6dd0;
 // GLOBAL: LEGOBATMAN 0x009e6dd8
 int g_nuSoundUnk009e6dd8;
 // GLOBAL: LEGOBATMAN 0x009e6ddc
-void *g_nuSoundUnk009e6ddc;
+// Wanted-channel bit mask, shared with the loader thread, 0x00534e00.
+volatile unsigned short *g_nuSoundUnk009e6ddc;
 
 // FUNCTION: LEGOBATMAN 0x00535940
 void Unk_00535940(void) {}
@@ -1264,8 +1265,9 @@ void NuSoundUnk00535970(int value, int count) {
   if (g_nuSoundUnk009e6dd8 != count) {
     if (g_nuSoundUnk009e6ddc)
       Unk00533c40();
-    g_nuSoundUnk009e6ddc = Unk006e1d50(count * 2, ".\\pc\\nusound.cpp", 0x8c4);
-    memset(g_nuSoundUnk009e6ddc, 0, count * 2);
+    g_nuSoundUnk009e6ddc = (volatile unsigned short *)Unk006e1d50(
+        count * 2, ".\\pc\\nusound.cpp", 0x8c4);
+    memset((void *)g_nuSoundUnk009e6ddc, 0, count * 2);
   }
   g_nuSoundUnk009e6dd8 = count;
   g_nuSoundUnk009e6dd0 = value;
@@ -1360,7 +1362,7 @@ void NuSoundShutdown() {
       g_nuSoundThreadRunning = 0;
     }
     if (g_nuSoundUnk009e6ddc)
-      Unk006e2090(g_nuSoundUnk009e6ddc, ".\\pc\\nusound.cpp", 0x72f);
+      Unk006e2090((void *)g_nuSoundUnk009e6ddc, ".\\pc\\nusound.cpp", 0x72f);
     g_nuSoundUnk009e6ddc = 0;
     g_nuSoundInitialised = 0;
   }
@@ -1698,9 +1700,10 @@ done:
   }
 }
 
-static inline unsigned char Unk_00534e00Active(int i) {
-  return g_nuSoundChannels ? g_nuSoundChannels[i].active : 0;
-}
+// Stand-in for the empty 0x00533c60, which the original calls here: a known
+// body that clobbers nothing keeps the record table in eax across the call.
+// Variadic, so that VC8 does not inline it.
+static void FUN_00533c60v(...) {}
 
 // Sound loader thread: brings the channels in line with the wanted bit mask.
 // STUB: LEGOBATMAN 0x00534e00
@@ -1712,24 +1715,22 @@ DWORD WINAPI FUN_00534e00(LPVOID p) {
     if (g_nuSoundUnk009e6ddc) {
       EnterCriticalSection((CRITICAL_SECTION *)g_unk009e6d98);
       for (int i = 0; i < g_nuSoundUnk009e6dcc && !g_nuSoundThreadQuit; i++) {
-        unsigned char want = (((unsigned short *)g_nuSoundUnk009e6ddc)[i / 16] &
+        unsigned char want = (g_nuSoundUnk009e6ddc[i / 16] &
                               (unsigned short)(1 << (i & 15))) != 0;
-        unsigned char have = Unk_00534e00Active(i);
+        unsigned char have = ((Unk534560Obj *)&g_nuSoundMgr)->FUN_005345a0(i);
         if (want != have) {
           if (want) {
-            if (!(g_nuSoundChannels && g_nuSoundChannels[i].busy)) {
+            if (!((Unk534560Obj *)&g_nuSoundMgr)->FUN_005345d0(i)) {
               char directory[0x104];
               char path[0x104];
               NuFileGetAppDirectory(directory);
               sprintf(path, "%s%s", directory,
                       ((Unk534c90Rec *)g_nuSoundUnk009e6db0)[i].name);
-              if (((Unk534c90Rec *)g_nuSoundUnk009e6db0)[i].f0c >= 0x1000) {
-                ((void (*)(char *))Unk_00533c60)(
-                    ((Unk534c90Rec *)g_nuSoundUnk009e6db0)[i].name);
-                ((Unk534510Obj *)&g_nuSoundMgr)
-                    ->FUN_00534510(
-                        ((Unk534c90Rec *)g_nuSoundUnk009e6db0)[i].name, i);
-                if (g_nuSoundChannels && g_nuSoundChannels[i].busy)
+              Unk534c90Rec *recs = (Unk534c90Rec *)g_nuSoundUnk009e6db0;
+              if (recs[i].f0c >= 0x1000) {
+                FUN_00533c60v(recs[i].name);
+                ((Unk534510Obj *)&g_nuSoundMgr)->FUN_00534510(recs[i].name, i);
+                if (((Unk534560Obj *)&g_nuSoundMgr)->FUN_005345d0(i))
                   ((void (*)(int))Unk_00533c60)(i);
               }
             }
@@ -1946,7 +1947,7 @@ void Unk535f30Mgr::Unk00535f30() {
 void FUN_00536080(int signal) {
   if (g_nuSoundUnk009e6ddc) {
     if (g_nuSoundUnk009e6dd0 && g_nuSoundUnk009e6dd8)
-      memcpy(g_nuSoundUnk009e6ddc, (void *)g_nuSoundUnk009e6dd0,
+      memcpy((void *)g_nuSoundUnk009e6ddc, (void *)g_nuSoundUnk009e6dd0,
              g_nuSoundUnk009e6dd8 * 2);
     if (g_nuSoundThreadEvent && signal)
       SetEvent(g_nuSoundThreadEvent);
@@ -1961,7 +1962,7 @@ void FUN_00536080(int signal) {
 void FUN_005360e0() {
   if (g_nuSoundUnk009e6ddc) {
     if (g_nuSoundUnk009e6dd0 && g_nuSoundUnk009e6dd8)
-      memcpy(g_nuSoundUnk009e6ddc, (void *)g_nuSoundUnk009e6dd0,
+      memcpy((void *)g_nuSoundUnk009e6ddc, (void *)g_nuSoundUnk009e6dd0,
              g_nuSoundUnk009e6dd8 * 2);
     if (g_nuSoundThreadEvent)
       SetEvent(g_nuSoundThreadEvent);
