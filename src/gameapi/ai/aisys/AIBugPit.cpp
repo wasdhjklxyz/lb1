@@ -9859,6 +9859,57 @@ static void AiSysSetStateDebugee(AISCRIPTPROCESS_s *process) {
   g_unk00ad68e0 = process;
 }
 
+// FUNCTION: LEGOBATMAN 0x006b3f70
+i32 Action_SetLocator(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
+                      AIPACKET_s *packet, char **params, i32 param_count,
+                      i32 first_time, f32 elapsed) {
+  char *value;
+  char buffer[64];
+  i32 personal = 0;
+  i32 indexed = 0;
+  i32 random_count = 0;
+  char *name = NULL;
+  i32 index;
+
+  if (packet == NULL || GTL_OWNER(packet) == NULL ||
+      GTL_OWNER(packet)->objptr == NULL || packet->path_set == NULL ||
+      packet->path_node == NULL || first_time == 0) {
+    return 1;
+  }
+
+  processor->locator = NULL;
+  for (index = 0; index < param_count; index++) {
+    value = NuStrIStr(params[index], "name");
+    if (value != NULL) {
+      name = value + 5;
+    } else if (NuStrIStr(params[index], "personal") != NULL) {
+      personal = 1;
+    } else if (NuStrIStr(params[index], "indexed") != NULL) {
+      indexed = 1;
+    } else {
+      value = NuStrIStr(params[index], "random");
+      if (value != NULL) {
+        random_count = (i32)AIParamToFloatEx(
+            packet, (AISCRIPTPROCESS_s *)packet, value + 7);
+      }
+    }
+  }
+
+  if (name != NULL) {
+    if (indexed != 0 && GTL_OWNER(packet)->locator_name_index != -1) {
+      sprintf(buffer, "%s_%d", name, GTL_OWNER(packet)->locator_name_index);
+    } else if (personal != 0 && GTL_OWNER(packet)->character_data != NULL) {
+      sprintf(buffer, "%s_%s", name, GTL_OWNER(packet)->character_data->name);
+    } else if (random_count != 0) {
+      sprintf(buffer, "%s_%d", name, NuRand(NULL) % random_count);
+    } else {
+      sprintf(buffer, name);
+    }
+    processor->locator = AIPathFindLocator(sys, buffer);
+  }
+  return 1;
+}
+
 // FUNCTION: LEGOBATMAN 0x006b48a0
 i32 Action_NotifyStateChange(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                              AIPACKET_s *packet, char **args, int argc,

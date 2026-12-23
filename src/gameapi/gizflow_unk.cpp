@@ -751,6 +751,64 @@ static void remapChildren(i32 id) {
   }
 }
 
+void *GizmoBufferAlloc(VARIPTR *buf, VARIPTR *end, i32 size);
+
+// GLOBAL: LEGOBATMAN 0x00ad1bd0
+static VARIPTR *load_buff;
+// GLOBAL: LEGOBATMAN 0x00ad1bd4
+static VARIPTR *load_endbuff;
+// GLOBAL: LEGOBATMAN 0x00ad1bdc
+static i32 load_nflowboxes = 0;
+// GLOBAL: LEGOBATMAN 0x00966ec8
+extern u8 cfgtab_flowbox[];
+
+// from saga-pc legoapi/gizflow.cpp
+// FUNCTION: LEGOBATMAN 0x006541e0
+void GizFlowConfigFlowBox(NUFPAR *parser) {
+  i32 i;
+
+  load_nparents = 0;
+  load_nchildren = 0;
+  load_numgizmos = 1;
+  NuFParPushCom(parser, cfgtab_flowbox);
+  while (NuFParGetLine(parser)) {
+    NuFParGetWord(parser);
+    if (NuStrICmp(parser->word_buf, "}") == 0) {
+      break;
+    }
+    NuFParInterpretWord(parser);
+  }
+  NuFParPopCom(parser);
+  if (load_gizflow != NULL && load_flowbox != NULL) {
+    if (load_nparents != 0) {
+      ((FLOWBOX *)load_flowbox)->parent_count = load_nparents;
+      ((FLOWBOX *)load_flowbox)->parents = (FLOWBOX **)GizmoBufferAlloc(
+          load_buff, load_endbuff, load_nparents * sizeof(FLOWBOX *));
+      ((FLOWBOX *)load_flowbox)->output_indices =
+          (u8 *)GizmoBufferAlloc(load_buff, load_endbuff, load_nparents);
+      for (i = 0; i < ((FLOWBOX *)load_flowbox)->parent_count; ++i) {
+        ((FLOWBOX *)load_flowbox)->parents[i] =
+            &((GIZFLOW *)load_gizflow)->flowboxes[load_parents[i]];
+        ((FLOWBOX *)load_flowbox)->output_indices[i] = load_parent_output_ix[i];
+      }
+    }
+    if (load_nchildren != 0) {
+      ((FLOWBOX *)load_flowbox)->child_count = load_nchildren;
+      ((FLOWBOX *)load_flowbox)->children = (FLOWBOX **)GizmoBufferAlloc(
+          load_buff, load_endbuff, load_nchildren * sizeof(FLOWBOX *));
+      for (i = 0; i < ((FLOWBOX *)load_flowbox)->child_count; ++i) {
+        ((FLOWBOX *)load_flowbox)->children[i] =
+            &((GIZFLOW *)load_gizflow)->flowboxes[load_children[i]];
+      }
+    }
+    ((FLOWBOX *)load_flowbox)->name = (char *)GizmoBufferAlloc(
+        load_buff, load_endbuff, strlen(load_name) + 1);
+    NuStrCpy(((FLOWBOX *)load_flowbox)->name, load_name);
+  }
+  --load_nflowboxes;
+  load_flowbox = (FLOWBOX_s *)((FLOWBOX *)load_flowbox + 1);
+}
+
 // FUNCTION: LEGOBATMAN 0x006543d0
 void xParent(NUFPAR *parser) {
   if (load_nparents < 16) {
@@ -776,13 +834,6 @@ void xChild(NUFPAR *parser) {
       load_children[load_nchildren++] = child;
   }
 }
-
-void *GizmoBufferAlloc(VARIPTR *buf, VARIPTR *end, i32 size);
-
-// GLOBAL: LEGOBATMAN 0x00ad1bd0
-static VARIPTR *load_buff;
-// GLOBAL: LEGOBATMAN 0x00ad1bd4
-static VARIPTR *load_endbuff;
 
 typedef struct GIZMO_s GIZMO;
 GIZMO *createGizTimer(void *unused, f32 time, i32 random_time, char *name);
@@ -1152,8 +1203,6 @@ NUFPAR *NuFParOpen(i32 file_handle);
 void NuFParClose(NUFPAR *parser);
 void Unk_00653440(char *path);
 
-// GLOBAL: LEGOBATMAN 0x00ad1bdc
-static i32 load_nflowboxes = 0;
 // GLOBAL: LEGOBATMAN 0x00966e9c
 extern u8 cfgtab_gitcount[];
 // GLOBAL: LEGOBATMAN 0x00966eac

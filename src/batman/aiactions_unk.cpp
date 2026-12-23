@@ -1655,6 +1655,90 @@ i32 Action_ShootAtOpponent(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
   return 0;
 }
 
+int NuSpecialFindSubstr(nugscn_s *scene, nuhspecial_s *dest, char *pattern,
+                        int capacity, int flags);
+
+// FUNCTION: LEGOBATMAN 0x0045a490
+i32 Action_EngageObject(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
+                        AIPACKET_s *packet, char **params, i32 param_4,
+                        i32 param_5, f32 param_6) {
+  GameObject_s *object;
+  i32 nearest = 0;
+  char *name = NULL;
+  if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL) {
+    return 1;
+  }
+
+  object = packet->pd0->obj;
+  if (param_5 != 0) {
+    i32 index;
+    nuhspecial_s special;
+    packet->movement_param = idealgoalrange;
+    processor->action_data_5 = engagefiretime;
+
+    for (index = 0; index < param_4; ++index) {
+      char *value = NuStrIStr(params[index], "name");
+      if (value != NULL) {
+        name = value + 5;
+      } else if ((value = NuStrIStr(params[index], "fireinterval")) != NULL) {
+        processor->action_data_5 = AIParamToFloat(processor, value + 13);
+      } else if (NuStrIStr(params[index], "nearest") != NULL) {
+        nearest = 1;
+      } else if (NuStrIStr(params[index], "predictive") != NULL) {
+        processor->action_data_1 = 1;
+      }
+    }
+
+    processor->action_timer = NuRandFloat() * processor->action_data_5;
+    if (name != NULL) {
+      if (nearest != 0) {
+        nuhspecial_s specials[50];
+        i32 special_count =
+            NuSpecialFindSubstr(g_unk00960894->scn140, specials, name, 50, 0);
+        if (special_count != 0) {
+          f32 nearest_distance = 1.0e9f;
+          nuvec_s difference;
+          for (index = 0; index < special_count; ++index) {
+            nuvec_s *position = NuSpecialGetDrawPos(&specials[index]);
+            f32 distance =
+                NuVecDistSqr(&packet->pd0->pos5c, position, &difference);
+            if (distance < nearest_distance) {
+              nearest_distance = distance;
+              processor->action_data_3 = position;
+            }
+          }
+        }
+      } else {
+        if (NuSpecialFind(g_unk00960894->scn140, &special, name, 1) != 0) {
+          processor->action_data_3 = NuSpecialGetDrawPos(&special);
+        }
+      }
+    }
+
+    if (processor->action_data_3 != NULL) {
+      object->flags140c |= 0x100000;
+      object->f1204 = NuRandFloat() * processor->action_data_5;
+    }
+  }
+
+  if (processor->action_data_3 == NULL) {
+    return 0;
+  }
+
+  packet->look_target = (nuvec_s *)processor->action_data_3;
+  processor->action_timer -= param_6;
+  object->aim_target = *(nuvec_s *)processor->action_data_3;
+  object->flags140c |= 0x80000;
+  object->flags140c |= 0x200;
+  if (processor->action_timer <= 0.0f) {
+    object->predictive_aim = processor->action_data_1;
+    processor->action_timer = NuRandFloat() * processor->action_data_5 +
+                              processor->action_data_5 * 0.5;
+    object->p112c->buttons8 |= g_unk0095f72c;
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x0045a990
 i32 Action_FollowDirection(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                            AIPACKET_s *packet, char **params, i32 param_count,
@@ -11057,6 +11141,88 @@ i32 Action_UseTriggerSet(AISYS_s *sys, AISCRIPTPROCESS_s *process,
     Action_HelpWithTriggers(sys, process, packet, args, argc, flags, time);
   }
   return 0;
+}
+
+// GIZLEVER view for Action_PullLever.
+struct Unk0046a0b0Lever {
+  u8 pad0[0x40];
+  nuvec_s floor_position; // 0x40
+  u8 pad4c[0x68 - 0x4c];
+  nuvec_s position; // 0x68
+  u8 pad74[0x78 - 0x74];
+  f32 pull_progress; // 0x78
+  u8 pad7c[0x8e - 0x7c];
+  u16 animation_frame; // 0x8e
+  u8 pad90[0x94 - 0x90];
+  u16 flags94; // 0x94
+};
+
+// FUNCTION: LEGOBATMAN 0x0046a0b0
+i32 Action_PullLever(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                     AIPACKET_s *packet, char **args, int argc, int flags,
+                     f32 time) {
+  Unk0046a0b0Lever *lever;
+  GameObject_s *object;
+  i32 instant = 0;
+  if (flags != 0) {
+    for (i32 i = 0; i < argc; i++) {
+      char *name = NuStrIStr(args[i], "lever=");
+      if (name != NULL) {
+        GIZMO_s *gizmo = GizmoFindByName(g_unk00960894->gizmoSys2b0c,
+                                         g_unk00960048, name + 6);
+        if (gizmo == NULL || gizmo->object == NULL) {
+          continue;
+        }
+        Unk0046a0b0Lever *found = (Unk0046a0b0Lever *)gizmo->object;
+        process->action_data_3 = found;
+        if (found->flags94 & 2) {
+          continue;
+        }
+        process->action_pos = found->floor_position;
+        f32 h = GameShadow(0, &process->action_pos, g_unk009ca98c, -1);
+        if (h != 2000000.0) {
+          process->action_pos.y = h;
+        }
+        AISysGetPathPos2(sys, &process->action_pos, &process->path_info,
+                         &process->action_pos, packet->path_set, 0xff);
+      } else if (NuStrICmp(args[i], "instant") == 0) {
+        instant = 1;
+      }
+    }
+  }
+  lever = (Unk0046a0b0Lever *)process->action_data_3;
+  if (lever == NULL) {
+    return 1;
+  }
+  if (instant != 0) {
+    lever->flags94 |= 2;
+    lever->animation_frame = 0x8000;
+    lever->pull_progress = 0.6f;
+    return 1;
+  }
+  if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL) {
+    return 1;
+  }
+  object = packet->pd0->obj;
+  AIMoveInstruction(packet, &process->action_pos, 0.0f, &process->path_info, 1,
+                    0.0f);
+  if ((object->flags1410 & 0x8000000) == 0) {
+    if (FreePlay != 0) {
+      process->action_timer -= time;
+      if (process->action_timer < 0.0f) {
+        process->action_timer = 0.5f;
+        object->p112c->buttons8 |= g_unk0095f73c;
+      }
+    }
+  } else {
+    f32 distance = NuVecDistSqr(&packet->pos14c, &process->action_pos, NULL);
+    if (distance < ai_moveradius * ai_moveradius && !(lever->flags94 & 1)) {
+      packet->look_target = &lever->position;
+      object->p112c->buttons8 |= g_unk0095f730;
+      GameObjectSetCanUse(object, NULL, 10, 2, 0.0f);
+    }
+  }
+  return object->b9db == 0x4a && (void *)object->techno == lever;
 }
 
 // GIZPANEL view for Action_UsePanel.
