@@ -9,6 +9,7 @@
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "area_unk.h"
 #include "gizmo_unk.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
@@ -52,7 +53,9 @@ struct GAMEANIMOBJ_s {
 };
 
 struct GAMEANIMSET_s {
-  u8 pad0[0x18];
+  u8 pad0[8];
+  u8 count8; // 0x08
+  u8 pad9[0x18 - 9];
   i32 state; // 0x18
   u8 pad1c[0x24 - 0x1c];
   GAMEANIMOBJ_s *objects; // 0x24
@@ -548,7 +551,9 @@ struct Unk0063b970Sys {
   u16 count;
 };
 struct Unk0063b970Player {
-  char pad0[0x9bc];
+  char pad0[0x1fc];
+  u8 b1fc;
+  char pad1fd[0x9bc - 0x1fd];
   void *p9bc;
   char pad9c0[0x9db - 0x9c0];
   i8 b9db;
@@ -618,6 +623,45 @@ void GizDigs_EarlyUpdate(void *world_ptr, void *unused, f32 dt) {
 
 void EnableShadowMapRendering(i32 enable);
 void ResetShadowMapRendering();
+
+// GLOBAL: LEGOBATMAN 0x00960df0
+extern i32 g_unk00960df0;
+// GLOBAL: LEGOBATMAN 0x00960df4
+extern i32 g_unk00960df4;
+
+struct HINT_s {
+  i16 id; // 0x00
+  u8 pad2[0x16 - 2];
+  u8 b16; // 0x16
+};
+
+// FUNCTION: LEGOBATMAN 0x0063c180
+i32 GizDig_UpdateHint(HINT_s *hint) {
+  if (hint->b16 != 0)
+    return 0;
+  WORLDINFO_s *world = WorldInfo_CurrentlyActive();
+  if (world == NULL || ((Unk0063b970Ctx *)world)->sys == NULL ||
+      (world->area != NULL && (world->area->flags & 0x40)))
+    return 0;
+  for (i32 i = 0; i < 8; i++) {
+    Unk0063b970Player *p = Player[i];
+    if (p != NULL && (p->b1fc & 0x80) &&
+        (g_unk009604cc == -1 || p->b9db != g_unk009604cc)) {
+      GIZDIG_s *dig = (GIZDIG_s *)GizDig_FindNearest(
+          (Unk0063b970Obj *)p, (Unk0063b970Ctx *)world, 3, 2);
+      if (dig != NULL && dig->anim_set != NULL && dig->anim_set->count8 > 0) {
+        if (g_unk00960df0 != -1 && hint->id == g_unk00960df0) {
+          if (dig->u72 == 0)
+            return 1;
+        } else if (g_unk00960df4 != -1 && hint->id == g_unk00960df4) {
+          if (dig->u72 == 1)
+            return 1;
+        }
+      }
+    }
+  }
+  return 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x0063c260
 void GizDigs_Draw(void *world_ptr, void *data, f32 time) {
@@ -1086,11 +1130,6 @@ extern i32 g_unk00966638;
 extern i32 g_unk009622f4;
 // GLOBAL: LEGOBATMAN 0x00961948
 extern i16 g_unk00961948;
-// GLOBAL: LEGOBATMAN 0x00960df0
-extern i32 g_unk00960df0;
-// GLOBAL: LEGOBATMAN 0x00960df4
-extern i32 g_unk00960df4;
-
 struct CHARACTERMODEL_s;
 struct ANIMPACKET_s;
 void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);

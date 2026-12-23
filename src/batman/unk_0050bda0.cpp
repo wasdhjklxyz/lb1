@@ -761,6 +761,58 @@ void ChemicalWorks_A_Reset(WORLDINFO_s *world_) {
   g_unk009ca2dc = AIPathFindLocator((AISYS_s *)world->ai_sys, "Gunker_snap");
 }
 
+struct Unk0050d800PathPos {
+  i32 v[7];
+};
+struct Unk0050d800Locator {
+  char name[0x10];
+  nuvec_s position; // 0x10
+  u16 angle;        // 0x1c
+  u8 pad1e[2];
+  Unk0050d800PathPos path_pos; // 0x20
+};
+void InitSurfaceInfo(GameObject_s *game_object);
+struct Unk5f8e80View;
+i32 SetObjOnSurface(Unk5f8e80View *o, i32 mode);
+extern nuvec_s v000;
+
+// FUNCTION: LEGOBATMAN 0x0050d800
+void ChemicalWorks_A_Update(WORLDINFO_s *world_) {
+  Unk50c100World *world = (Unk50c100World *)world_;
+  GameObject_s *&hover = *(GameObject_s **)&g_unk009c9fd0;
+  Unk0050d800Locator *&snap = *(Unk0050d800Locator **)&g_unk009ca2dc;
+  if (hover == 0) {
+    hover = (GameObject_s *)GetNamedGameObject(world->ai_sys, "char_hove");
+  }
+  if (hover != 0 && g_unk009ca160[0] != 0 && g_unk009ca160[1] != 0 &&
+      snap != 0 &&
+      (hover->area_mask &
+       (1 << (i32)((Unk0050d450Slot *)g_unk009ca160[0] -
+                   (Unk0050d450Slot *)g_unk009ca160[0]->f38->f244)))) {
+    if ((Player[0] != 0 &&
+         (Player[0]->area_mask &
+          (1 << (i32)((Unk0050d450Slot *)g_unk009ca160[1] -
+                      (Unk0050d450Slot *)g_unk009ca160[1]->f38->f244)))) ||
+        (Player[1] != 0 &&
+         (Player[1]->area_mask &
+          (1 << (i32)((Unk0050d450Slot *)g_unk009ca160[1] -
+                      (Unk0050d450Slot *)g_unk009ca160[1]->f38->f244))))) {
+      hover->position = snap->position;
+      *(nuvec_s *)((char *)hover + 0x3dc) = hover->position;
+      hover->u246 = snap->angle;
+      hover->yaw58 = snap->angle;
+      hover->facing_angle = snap->angle;
+      *(Unk0050d800PathPos *)((char *)hover + 0x3e8) = snap->path_pos;
+      hover->v8c = hover->v80 = hover->v98 = hover->position;
+      hover->saved_position = hover->last_safe_position =
+          hover->respawn_position = hover->position;
+      hover->velocity = v000;
+      InitSurfaceInfo(hover);
+      SetObjOnSurface((Unk5f8e80View *)hover, 0);
+    }
+  }
+}
+
 struct Unk0050db90Inner {
   char pad0[0xc];
   char *p0c;
@@ -954,6 +1006,65 @@ static void FUN_0050de30(void *obj) {
 
 // Keeps the static above alive until its caller (0x0050e0d0) is matched.
 void Unk_InlineUser_0050de30(void *obj) { FUN_0050de30(obj); }
+
+struct Unk0050df70Obstacle {
+  u8 pad0[0x34];
+  struct Unk0050df70Flags {
+    u8 pad0[0xa];
+    u16 flags; // 0x0a
+  } *p34;
+};
+struct Unk0050df70Gizmo {
+  Unk0050df70Obstacle *object;
+};
+struct nuinstanim_s;
+nuinstanim_s *NuSpecialGetInstAnim(nuhspecial_s *sp);
+extern i32 obstacle_gizmotype_id;
+// GLOBAL: LEGOBATMAN 0x00aca840
+extern f32 g_unk00aca840;
+// GLOBAL: LEGOBATMAN 0x009ca300
+extern nuhspecial_s g_unk009ca300;
+// GLOBAL: LEGOBATMAN 0x009ca30c
+extern nuhspecial_s g_unk009ca30c;
+// GLOBAL: LEGOBATMAN 0x009ca1b0
+extern u32 g_unk009ca1b0;
+// GLOBAL: LEGOBATMAN 0x009c9ff0
+extern nuinstanim_s *g_unk009c9ff0;
+// GLOBAL: LEGOBATMAN 0x009c9ff4
+extern nuinstanim_s *g_unk009c9ff4;
+// GLOBAL: LEGOBATMAN 0x009ceff0
+extern f32 g_unk009ceff0;
+// GLOBAL: LEGOBATMAN 0x009cefe4
+extern nuvec_s g_unk009cefe4;
+// GLOBAL: LEGOBATMAN 0x0085eb1c
+extern const nuvec_s g_unk0085eb1c;
+
+// FUNCTION: LEGOBATMAN 0x0050df70
+void ChemicalWorks_C_Reset(WORLDINFO_s *world) {
+  g_unk009ca264 = CheckGizAIMessage(gizaimessagesys, "BossPhase", 0);
+  Unk0050df70Gizmo *gizmo = (Unk0050df70Gizmo *)GizmoFindByName(
+      world->gizmoSys2b0c, obstacle_gizmotype_id, "Obst_Sliders");
+  if (gizmo != 0) {
+    Unk0050df70Obstacle *obstacle = gizmo->object;
+    g_unk009ca128 = (GIZOBSTACLE *)obstacle;
+    if (obstacle->p34->flags & 1) {
+      obstacle->p34->flags &= ~1;
+    }
+  }
+  g_unk00aca840 = 0.0f;
+  NuSpecialFind((void *)world->scn140, (void *)&g_unk009ca300, "sliders1", 0);
+  NuSpecialFind((void *)world->scn140, (void *)&g_unk009ca30c, "PaintPipe1", 0);
+  NuSpecialFind((void *)g_unk00960894->scn140, (void *)&g_unk009ca318, "Bomb",
+                0);
+  if (g_unk009ca1b0 & 1) {
+    g_unk009c9ff0 = NuSpecialGetInstAnim(&g_unk009ca300);
+  }
+  if (g_unk009ca1b0 & 2) {
+    g_unk009c9ff4 = NuSpecialGetInstAnim(&g_unk009ca30c);
+  }
+  g_unk009ceff0 = 0.0f;
+  g_unk009cefe4 = g_unk0085eb1c;
+}
 
 // FUNCTION: LEGOBATMAN 0x0050e990
 void Unk_0050e990(void) {}
