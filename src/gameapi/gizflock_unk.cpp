@@ -183,6 +183,34 @@ f32 Unk_InlineUser_00665c00(const f32 *src, f32 *dst) {
   return NuVec3NormaliseUnk(src, dst);
 }
 
+// FUNCTION: LEGOBATMAN 0x00665c90
+static __declspec(noinline) void FUN_00665c90(f32 *out, f32 *in, f32 angle) {
+  f32 c = NuSinApproxRad_006657d0((f32)(angle + (f64)1.5707964f));
+  f32 s = NuSinApproxRad_006657d0(angle);
+  f32 x = in[0] * c + in[2] * s;
+  out[2] = in[2] * c - in[0] * s;
+  out[0] = x;
+  out[1] = in[1];
+}
+
+// Keeps FUN_00665c90 alive and static; no caller is known.
+void Unk_InlineUser_00665c90(f32 *out, f32 *in, f32 angle) {
+  FUN_00665c90(out, in, angle);
+}
+
+// FUNCTION: LEGOBATMAN 0x00665d00
+static __declspec(noinline) void FUN_00665d00(f32 *out, f32 *in, f32 s, f32 c) {
+  f32 x = in[0] * c + in[2] * s;
+  out[2] = in[2] * c - in[0] * s;
+  out[0] = x;
+  out[1] = in[1];
+}
+
+// Keeps FUN_00665d00 alive and static; no caller is known.
+void Unk_InlineUser_00665d00(f32 *out, f32 *in, f32 s, f32 c) {
+  FUN_00665d00(out, in, s, c);
+}
+
 // FUNCTION: LEGOBATMAN 0x00665dc0
 static __declspec(noinline) void FUN_00665dc0(f32 *out, f32 *in) {
   out[0] = -in[0];
@@ -262,6 +290,18 @@ static __declspec(noinline) f32 FUN_00665e10(f32 *v) {
 
 // Keeps FUN_00665e10 alive and static; no caller is known.
 f32 Unk_InlineUser_00665e10(f32 *v) { return FUN_00665e10(v); }
+
+// FUNCTION: LEGOBATMAN 0x00665eb0
+static __declspec(noinline) void FUN_00665eb0(f32 *out, f32 *in, f32 s, f32 c) {
+  f32 x = in[0] * c + in[2] * s;
+  out[2] = in[2] * c - in[0] * s;
+  out[0] = x;
+}
+
+// Keeps FUN_00665eb0 alive and static; no caller is known.
+void Unk_InlineUser_00665eb0(f32 *out, f32 *in, f32 s, f32 c) {
+  FUN_00665eb0(out, in, s, c);
+}
 
 // FUNCTION: LEGOBATMAN 0x00665ee0
 void SetUnk00ad2590(u8 v) { g_unk00ad2590 = v; }
@@ -546,6 +586,27 @@ struct List006662d0 {
   u16 b_count;
 };
 WORLDINFO_s *WorldInfo_CurrentlyActive(void);
+
+// FUNCTION: LEGOBATMAN 0x00666220
+GIZFLOCK *GizFlock_FindByName(const char *name) {
+  WORLDINFO_s *wi = WorldInfo_CurrentlyActive();
+  sGizFlockSys *sys;
+  if (wi == NULL || (sys = *(sGizFlockSys **)((char *)wi + 0x4818)) == NULL) {
+    return NULL;
+  }
+  i32 i;
+  for (i = 0; i < sys->count; i++) {
+    if (NuStrCmp(sys->flocks[i].name, name) == 0) {
+      return &sys->flocks[i];
+    }
+  }
+  for (i = 0; i < sys->dyn_count; i++) {
+    if (NuStrCmp(sys->dyn_flocks[i].name, name) == 0) {
+      return &sys->dyn_flocks[i];
+    }
+  }
+  return NULL;
+}
 
 // FUNCTION: LEGOBATMAN 0x006662d0
 Ent006662d0 *GizFlock_FindAntinodeByName(char *name) {
@@ -1074,6 +1135,20 @@ void FUN_00666a30(FlockInitView *f) {
       ResetMiniAnimPacket((MINIANIMPACKET_s *)f->packets[i], g_unk00961a54);
   }
   f->hit_count = 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x006672c0
+void GizFlock_Activate(GIZMO *gizmo, i32 active) {
+  if (gizmo && gizmo->object) {
+    GIZFLOCK *f = (GIZFLOCK *)gizmo->object;
+    if (active) {
+      if (!f->active) {
+        FUN_00666a30((FlockInitView *)f);
+      }
+    } else {
+      f->active = 0;
+    }
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x00667300
@@ -1844,6 +1919,40 @@ struct FlockDrawView {
   u8 pad1d1[3];
   u32 pad1d4;
 };
+
+void FUN_00667c60(void *world, GIZFLOCK *f);
+void FUN_006696e0(void *world, GIZFLOCK *f);
+
+// FUNCTION: LEGOBATMAN 0x0066acd0
+static __declspec(noinline) void FUN_0066acd0(void *world, GIZFLOCK *f) {
+  if (f->w1bc != 0) {
+    GameAudio_PlaySfxById(GetSfxId("Bat_Swarm"), &f->v1c4, 0, 0);
+  }
+  if (f->flags_lo & 2) {
+    FUN_00667c60(world, f);
+  } else {
+    FUN_006696e0(world, f);
+  }
+}
+
+// Keeps FUN_0066acd0 alive and static; no caller is known.
+void Unk_InlineUser_0066acd0(void *world, GIZFLOCK *f) {
+  FUN_0066acd0(world, f);
+}
+
+// FUNCTION: LEGOBATMAN 0x0066ad20
+static __declspec(noinline) void FUN_0066ad20(numtx_s *m, nuvec_s *pos,
+                                              f32 angle) {
+  NuMtxSetRotationY(m, 0x8000 - (i32)(angle * (f64)-10430.378f));
+  m->m30 = pos->x;
+  m->m31 = pos->y;
+  m->m32 = pos->z;
+}
+
+// Keeps FUN_0066ad20 alive and static; no caller is known.
+void Unk_InlineUser_0066ad20(numtx_s *m, nuvec_s *pos, f32 angle) {
+  FUN_0066ad20(m, pos, angle);
+}
 
 // Animates one flock's creature models (char special) or draws its creature
 // specials (extra special); the flock arrives in esi.
