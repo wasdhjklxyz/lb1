@@ -1856,6 +1856,20 @@ bool Unk006f30f0Iter::Equal(const Unk006f30f0Iter &other) const {
   return ptr == other.ptr;
 }
 
+struct Unk006f3120 {
+  Unk006f3120(i32 a);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f3120
+Unk006f3120::Unk006f3120(i32 a) {}
+
+struct Unk006f3140 {
+  Unk006f3140(i32 a);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f3140
+Unk006f3140::Unk006f3140(i32 a) {}
+
 // FUNCTION: LEGOBATMAN 0x006f3160
 Unk006f3160Iter *Unk006f3160Iter::Next() {
   if (cont == 0) {
@@ -2014,11 +2028,38 @@ void Unk006f3410Pool::SetProgramOccupied(i32 index, bool set) {
 struct Unk6e4dd0Tex;
 extern void FUN_006e4dd0(Unk6e4dd0Tex *t);
 
+// Empty tag types (as the STL's iterator categories), returned uninitialised.
+struct Unk006f3440Cat {};
+
+// FUNCTION: LEGOBATMAN 0x006f3440
+Unk006f3440Cat Unk_006f3440(void) {
+  Unk006f3440Cat cat;
+  return cat;
+}
+
+// FUNCTION: LEGOBATMAN 0x006f3450
+Unk006f3440Cat Unk_006f3450(void) {
+  Unk006f3440Cat cat;
+  return cat;
+}
+
 // FUNCTION: LEGOBATMAN 0x006f3490
 i32 Unk_006f3490(i32 a) { return a; }
 
+// FUNCTION: LEGOBATMAN 0x006f34a0
+Unk006f3440Cat Unk_006f34a0(void) {
+  Unk006f3440Cat cat;
+  return cat;
+}
+
 // FUNCTION: LEGOBATMAN 0x006f34e0
 i32 Unk_006f34e0(i32 a) { return a; }
+
+// FUNCTION: LEGOBATMAN 0x006f34f0
+Unk006f3440Cat Unk_006f34f0(void) {
+  Unk006f3440Cat cat;
+  return cat;
+}
 
 struct POST_SHADER_PROGRAM {
   char pad[16];
@@ -2120,6 +2161,20 @@ static void PcSetAmbientLight(const NUVEC *colour) {
 
 // Keeps PcSetAmbientLight alive and static until its caller is in this file.
 void Unk_InlineUser_006f3650(const NUVEC *colour) { PcSetAmbientLight(colour); }
+
+struct Unk006f36c0 {
+  char pad0[4];
+  u16 m4;
+  u16 m6;
+  i32 Get4() const;
+  i32 Get6() const;
+};
+
+// FUNCTION: LEGOBATMAN 0x006f36c0
+i32 Unk006f36c0::Get4() const { return m4; }
+
+// FUNCTION: LEGOBATMAN 0x006f36d0
+i32 Unk006f36c0::Get6() const { return m6; }
 
 // FUNCTION: LEGOBATMAN 0x006f3720
 void FUN_006f3720(void) {
@@ -4386,6 +4441,20 @@ bool Unk006f67c0Iter::NotEqual(const Unk006f67c0Iter &other) const {
   }
   return ptr != other.ptr;
 }
+
+struct Unk006f67f0 {
+  Unk006f67f0(i32 a);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f67f0
+Unk006f67f0::Unk006f67f0(i32 a) {}
+
+struct Unk006f6800 {
+  Unk006f6800(i32 a);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f6800
+Unk006f6800::Unk006f6800(i32 a) {}
 
 // FUNCTION: LEGOBATMAN 0x006f6810
 Unk006f3160Iter *Unk006f3160Iter::Next3() {

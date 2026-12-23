@@ -427,6 +427,17 @@ Unk006fd9d0Vec4 Unk006fd9d0Vec4::operator-() const {
   return result;
 }
 
+struct Unk006fda40Mtx {
+  f32 m[16];
+  Unk006fda40Mtx *Unk_006fda40(f32 *src);
+};
+
+// FUNCTION: LEGOBATMAN 0x006fda40
+Unk006fda40Mtx *Unk006fda40Mtx::Unk_006fda40(f32 *src) {
+  NuMtxCopyRaw(m, src);
+  return this;
+}
+
 // FUNCTION: LEGOBATMAN 0x006fda80
 void Unk_006fda80(void) {}
 
@@ -483,7 +494,7 @@ u32 NuEffectTexGetLevels(nueffecttex_s *tex); // NuEffectTexGetLevels
 void NuEffectTexDestroy(nueffecttex_s *tex);  // releases the effect texture
 
 struct NuPostFilterGen {
-  NuPostFilterGen() : enabled(false) {}
+  NuPostFilterGen();
   virtual ~NuPostFilterGen() {}
   virtual void initResources();
   virtual void destroyResources();
@@ -630,8 +641,22 @@ struct Unk_006fdc10_s {
 // FUNCTION: LEGOBATMAN 0x006fdc10
 i32 Unk_006fdc10_s::Get() { return value; }
 
+struct Unk_006fdc60_s {
+  struct Entry {
+    i32 value;
+    i32 unk_04[2];
+  };
+  i32 Unk_006fdc60(i32 i);
+};
+
+// FUNCTION: LEGOBATMAN 0x006fdc60
+i32 Unk_006fdc60_s::Unk_006fdc60(i32 i) { return ((Entry *)this)[i].value; }
+
 // FUNCTION: LEGOBATMAN 0x006fdc70
 u8 Unk_006fdc70(void) { return 0; }
+
+// FUNCTION: LEGOBATMAN 0x006fdc80
+NuPostFilterGen::NuPostFilterGen() : enabled(false) {}
 
 // FUNCTION: LEGOBATMAN 0x006fdc90
 void NuPostFilterGen::releaseAllResources() {
@@ -684,6 +709,11 @@ void NuMainFilterGen::Unk_006fdda0(i32 a, f32 b, f32 c, i32 d) {
 
 // FUNCTION: LEGOBATMAN 0x006fddf0
 void __fastcall Unk_006fddf0(nueffecttex_s *tex) { NuEffectTexDestroy(tex); }
+
+// FUNCTION: LEGOBATMAN 0x006fde00
+u32 __fastcall Unk_006fde00(nueffecttex_s *tex) {
+  return NuEffectTexGetLevels(tex);
+}
 
 // FUNCTION: LEGOBATMAN 0x006fde50
 i32 Unk_006fde50(void) { return g_unk009d10c4; }
@@ -850,6 +880,12 @@ static void Nu3dSetShaders(Unk006fe540Shaders *shaders) {
     g_nutex_029dcbec = 0;
     g_nutex_029dcbf0 = 0;
   }
+}
+
+// FUNCTION: LEGOBATMAN 0x006fe5b0
+void Unk_006fe5b0(void) {
+  g_nutex_029dcbec = 0;
+  g_nutex_029dcbf0 = 0;
 }
 
 // GLOBAL: LEGOBATMAN 0x029dcc0c
@@ -1571,6 +1607,13 @@ struct Unk_006ff0a0_s {
 
 // FUNCTION: LEGOBATMAN 0x006ff0a0
 void Unk_006ff0a0_s::Set(i32 v) { value = v; }
+
+struct Unk897c70Filter : NuPostFilterGen {
+  Unk897c70Filter();
+};
+
+// FUNCTION: LEGOBATMAN 0x006ff0b0
+Unk897c70Filter::Unk897c70Filter() {}
 
 // FUNCTION: LEGOBATMAN 0x006ff0c0
 void __fastcall Unk_006ff0c0(void **self) { *self = NuPostFilterGen_vtable; }
