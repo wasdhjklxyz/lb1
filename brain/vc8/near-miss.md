@@ -285,6 +285,11 @@ the diff shows. Right: what the source was. All seen on the address given.
   0x00649410).
 
 ## stack slots and x87
+- [confirmed] **Frame too big with address-taken temporaries**: give each section its own block
+  with its own locals, so they share stack slots (0x0052c230).
+- [confirmed] **One product by the float result, the next by a double copy of it** (`fld st0;
+  fmul [x]`, then `fld [y]; fmul st1`): `d.x *= Sq(t); f64 k = Sq(t); d.y *= k; d.z *= k;`
+  (0x006b02a0).
 
 - [confirmed] **`add esp,0xc` after a join where ours has `add esp,0x14; sub esp,8`**: the call after the
   `if`/`else` is written at the end of both arms (0x005f0720).
@@ -363,6 +368,11 @@ the diff shows. Right: what the source was. All seen on the address given.
   (0x00602830). The same for a load moved above a vector store (0x00439850).
 
 ## inlined code
+- [confirmed] **Two registers swapped around one `memset`**: the source wrote it in two nested
+  else arms; they merge after register allocation, so both uses count for the pointer's
+  priority (0x0052e2d0).
+- [confirmed] **Two spilled locals reloaded in the other order after a loop**: test the
+  reference parameter itself, not its local copy (0x006be8e0).
 
 - [confirmed] **A vector assignment copied with `fld`/`fstp` while construction uses `mov`**: the class
   has its own member-wise `operator=` (0x0051b900).
