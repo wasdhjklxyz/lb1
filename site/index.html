@@ -32,7 +32,9 @@
     <a href="#progress">Progress</a>
     <a href="#stubs">Stubs</a>
     <a href="#start">Start here</a>
+    <a href="#faq">FAQ</a>
     <a href="#credits">Credits</a>
+    <a href="how.html">How it works</a>
   </nav>
   <a class="gh" href="https://github.com/wasdhjklxyz/lb1">GitHub ↗</a>
 </header>
@@ -155,6 +157,40 @@ make match FUNC=0x…</pre></li>
       </div>
     </div>
     <div class="panel reveal"><h3>Most ready</h3><div id="next"></div></div>
+  </div>
+</section>
+
+<section class="block wrap" id="faq">
+  <h2 class="reveal">Common <i>questions</i></h2>
+  <div class="panel faq reveal">
+    <details>
+      <summary>What is a matching decompilation?</summary>
+      <p>C and C++ written from scratch that the game's original compiler turns back into exactly the same bytes as the game. <a href="how.html">See how it works, with a puzzle.</a></p>
+    </details>
+    <details>
+      <summary>Can I play it? Is it a PC port?</summary>
+      <p>No. There is nothing to download and play, and it is not a port or a remake. It is a study of how the 2008 game works. The goal is all of <code>LEGOBatman.exe</code> from source, until its hash is the original's.</p>
+    </details>
+    <details>
+      <summary>Do you share the game or its files?</summary>
+      <p>No. No game code, assets or binaries are here or in the repository. To build or check anything you need your own copy.</p>
+    </details>
+    <details>
+      <summary>Which version of the game is it?</summary>
+      <p>The Windows release on Steam. The GOG version's exe is a different build and <a href="https://github.com/wasdhjklxyz/lb1/issues/341">is not supported yet</a>.</p>
+    </details>
+    <details>
+      <summary>Is AI used?</summary>
+      <p>Yes, a lot. Much of the code is written by AI agents working for the people in the credits below, and the table there says which models their pull requests name. Whoever writes it, a function counts only if the compiler gives the original's bytes.</p>
+    </details>
+    <details>
+      <summary>How do you know a match is real?</summary>
+      <p>An automated check compiles every change and compares the bytes, call targets and constants with <a href="https://github.com/wasdhjklxyz/lb1/blob/main/docs/manifest.md">fingerprints of the original</a>; it needs no copy of the game. Code that only behaves the same is marked a stub and not counted, and hand-written assembly is refused, apart from a few pinned functions that were assembly in the game's own source. It proves the bytes, not the names: those are best guesses until something in the game says so.</p>
+    </details>
+    <details>
+      <summary>How can I help?</summary>
+      <p>Pick one of the <a href="#start">functions most ready to match</a>, or take on a <a href="#stubs">stub</a>. A near miss is still worth sending.</p>
+    </details>
   </div>
 </section>
 

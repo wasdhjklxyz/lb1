@@ -52,6 +52,7 @@
     area: unitArea[r[4] != null ? r[4] : r[10]] ?? AREA.length - 1,
   }));
   const byAddr = new Map(F.map(f => [f.a, f]));
+  const fnHash = /^#0x[0-9a-f]{4,8}$/i; // a link to one function
   const short = f => f.name ? f.name.split("(")[0].trim().split(/\s+/).pop().replace(/^[*&]+/, "") : "FUN_" + f.a.toString(16).padStart(8, "0");
   const STATE = { m: "matched", s: "stub", n: "to do, named", u: "to do", l: "library code" };
   const BLK = new Map((D.blockers || []).map(b => [b[0], { label: b[1], card: b[2] }]));
@@ -852,8 +853,12 @@
     const el = $("#detail");
     el.classList.toggle("on", !!f);
     draw();
-    if (!f) return;
+    if (!f) {
+      if (fnHash.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
+      return;
+    }
     const p = pctOf(f), b = f.blk && BLK.get(f.blk), note = D.notes && D.notes[f.a], addr = hex(f.a);
+    history.replaceState(null, "", "#" + addr); // the address bar is the link to what is pinned
     const link = (href, text) => `<a href="${esc(href)}">${text}</a>`;
     const bits = [
       `<span class="tag ${f.st}">${STATE[f.st]}</span>`,
@@ -869,9 +874,38 @@
       (f.st === "s" ? `<div class="note">${b ? "<b>In the way: " + esc(b.label) + ".</b> " : ""}${note ? esc(note) : "Nobody has written down what is in the way yet."} ` +
         (b ? link(`${GH}/blob/${REF}/brain/vc8/${b.card}`, "the habit card") + " · " : "") + (note ? link(`${GH}/blob/${REF}/brain/fn/${addr.slice(2)}.md`, "its note") : "") + "</div>" : "") +
       `<div class="meta"><button class="copy" type="button" data-c="make brief FUNC=${addr}">make brief FUNC=${addr}</button>` +
-      (f.st !== "m" ? `<button class="copy" type="button" data-c="make ${f.st === "s" ? "match" : "new"} FUNC=${addr}">make ${f.st === "s" ? "match" : "new"} FUNC=${addr}</button>` : "") + "</div>";
+      (f.st !== "m" ? `<button class="copy" type="button" data-c="make ${f.st === "s" ? "match" : "new"} FUNC=${addr}">make ${f.st === "s" ? "match" : "new"} FUNC=${addr}</button>` : "") +
+      `<button class="copy" type="button" data-c="${esc(location.origin + location.pathname)}#${addr}">copy link</button></div>`;
     $(".x", el).onclick = () => pin(null);
     move(el, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, { duration: 300, easing: "ease-out" });
+    if (f.file) source(f, el);
+  }
+  // a pinned function's code, fetched from the repository at the commit this page was built from
+  const texts = new Map(); // file -> the promise of its text
+  const raw = (ref, file) => fetch(`https://raw.githubusercontent.com/${D.repo || "wasdhjklxyz/lb1"}/${ref}/${file}`)
+    .then(r => r.ok ? r.text() : Promise.reject(new Error(r.status)));
+  async function source(f, el) {
+    let text = texts.get(f.file);
+    if (!text) texts.set(f.file, text = raw(REF, f.file).catch(() => raw("main", f.file)));
+    let lines;
+    try { lines = (await text).split("\n"); } catch (e) { texts.delete(f.file); return; } // the link to the file is above
+    // a SYNTHETIC mark has no body of its own: the compiler wrote that function
+    const mark = new RegExp(`^// (FUNCTION|STUB): LEGOBATMAN 0x0*${f.a.toString(16)}\\b`, "i");
+    const from = lines.findIndex(l => mark.test(l));
+    if (from < 0 || S.pin !== f) return;
+    // past the comments and marks under it, then to the brace that closes it (or the ; of a bare
+    // declaration), at most up to the next annotated thing
+    let to = from + 1, depth = 0, opened = false;
+    while (lines[to]?.startsWith("//")) to++;
+    while (to < lines.length && !/^\/\/ (FUNCTION|STUB|SYNTHETIC):/.test(lines[to])) {
+      const code = lines[to++].replace(/"(\\.|[^"\\])*"|'(\\.|[^'\\])*'|\/\/.*/g, "");
+      for (const c of code) if (c === "{") { depth++; opened = true; } else if (c === "}") depth--;
+      if (opened ? depth <= 0 : /\)\s*(const)?\s*;\s*$/.test(code)) break;
+    }
+    while (to > from + 1 && !lines[to - 1].trim()) to--;
+    $(".src", el)?.remove();
+    el.insertAdjacentHTML("beforeend", `<div class="src"><pre><code>${esc(lines.slice(from, to).join("\n"))}</code></pre>` +
+      `<a href="${esc(`${GH}/blob/${REF}/${f.file}#L${from + 1}-L${to}`)}">these lines on GitHub ↗</a></div>`);
   }
   document.addEventListener("click", ev => {
     const b = ev.target.closest(".copy");
@@ -1094,7 +1128,7 @@
     return d < 1 ? "today" : d === 1 ? "yesterday" : d < 60 ? d + " days ago" : new Date(t * 1000).toLocaleDateString("en", { month: "short", year: "numeric" });
   };
   $("#recent").innerHTML = (D.recent || []).map(([t, sha, pr, who, models, n, b, addrs]) => {
-    const fns = addrs.map(a => byAddr.get(a)).filter(Boolean).map(f => esc(short(f))).join(", ");
+    const fns = addrs.map(a => byAddr.get(a)).filter(Boolean).map(f => `<a class="fn" href="#${hex(f.a)}">${esc(short(f))}</a>`).join(", ");
     const link = pr ? `<a href="${GH}/pull/${pr}">#${pr}</a>` : `<a href="${GH}/commit/${esc(sha)}">${esc(sha.slice(0, 7))}</a>`;
     return `<div class="rec"><b>${num(n)} function${n === 1 ? "" : "s"}<small>${kb(b)}</small></b>` +
       `<div><span>${esc(who)}${models.length ? ` <small>with ${models.map(esc).join(", ")}</small>` : ""}</span><small>${link} · ${ago(t)}${fns ? " · " + fns + (n > addrs.length ? ", …" : "") : ""}</small></div></div>`;
@@ -1139,7 +1173,7 @@
   // --- start here ---------------------------------------------------------------------------------
   $("#next").innerHTML = (D.next || []).map(([a, effort, why]) => {
     const f = byAddr.get(a);
-    return f ? `<div class="next"><span class="tag ${esc(effort)}">${esc(effort)}</span><div><b title="${esc(f.name || "")}">${esc(short(f))}</b><small>${hex(a)} · ${num(f.s)} bytes · ${esc(why)}</small></div>` +
+    return f ? `<div class="next"><span class="tag ${esc(effort)}">${esc(effort)}</span><div><b title="${esc(f.name || "")}"><a href="#${hex(a)}">${esc(short(f))}</a></b><small>${hex(a)} · ${num(f.s)} bytes · ${esc(why)}</small></div>` +
       `<button class="copy" type="button" data-c="make ${f.st === "s" ? "match" : "new"} FUNC=${hex(a)}">make ${f.st === "s" ? "match" : "new"} FUNC=${hex(a)}</button></div>` : "";
   }).join("") || '<p class="sub">Nothing is ready right now.</p>';
 
@@ -1182,7 +1216,23 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => places.forEach(p => p(false)));
   let timer;
   new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(() => { if (stage.clientWidth && (Math.round(stage.clientWidth) !== W || Math.round(stage.clientHeight) !== H)) resize(); }, 120); }).observe(stage); // no width: the exe view is up
-  // lb1.dev/#exe, which the README links to, is the map's third view
-  function fromHash() { if (location.hash !== "#exe") return; $('#view [data-v="exe"]').click(); $("#map").scrollIntoView(); }
+  // lb1.dev/#exe, which the README links to, is the map's third view;
+  // lb1.dev/#0x006dc300 is one function, pinned on the map
+  function fromHash() {
+    if (location.hash === "#exe") { $('#view [data-v="exe"]').click(); $("#map").scrollIntoView(); return; }
+    if (!fnHash.test(location.hash)) return;
+    const a = parseInt(location.hash.slice(1), 16), f = F.find(f => a >= f.a && a < f.a + f.s);
+    if (!f || f.st === "l") return;
+    if ($("#map").classList.contains("exe")) $('#view [data-v="addr"]').click();
+    filter(null, null);
+    f.u.on = true; sync();
+    flyTo(f); pin(f);
+    $("#detail").scrollIntoView({ block: "center" }); // the code arrives under it, the map stays above
+  }
   addEventListener("hashchange", fromHash); fromHash();
+  // a link to the function already in the address bar changes no hash
+  document.addEventListener("click", e => {
+    const a = e.target.closest('a[href^="#0x"]');
+    if (a && a.hash === location.hash) { e.preventDefault(); fromHash(); }
+  });
 })();
