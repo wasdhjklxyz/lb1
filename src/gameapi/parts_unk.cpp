@@ -2968,8 +2968,10 @@ __declspec(noinline) static SyTrackSlot *SyAllocTerrId(void) {
   }
   return NULL;
 }
-__declspec(noinline) static void SyFullDeflect(NUVEC *normal, NUVEC *movement,
-                                               NUVEC *result) {
+// SyFullDeflect and SyPlatformConnect are not static: a register convention
+// would change PlatformChecks' pushes.
+__declspec(noinline) void SyFullDeflect(NUVEC *normal, NUVEC *movement,
+                                        NUVEC *result) {
   f32 deflection = (-movement->y * normal->y) + (-movement->x * normal->x) +
                    (-movement->z * normal->z) + 0.0003f;
   result->x = normal->x * deflection + movement->x;
@@ -3003,10 +3005,10 @@ __declspec(noinline) static void SyTerrainMoveImpactData(void) {
     break;
   }
 }
-__declspec(noinline) static void SyPlatformConnect(char *track_id,
-                                                   NUVEC *position_delta,
-                                                   NUVEC *movement_delta,
-                                                   i32 platform_index) {
+__declspec(noinline) void SyPlatformConnect(char *track_id,
+                                            NUVEC *position_delta,
+                                            NUVEC *movement_delta,
+                                            i32 platform_index) {
   if (CurTrackInfo != NULL) {
     CurTrackInfo->flags |= 1;
     CurTrackInfo->platform_index = (i16)platform_index;
@@ -3287,18 +3289,84 @@ extern "C" i32 TerrainPlatformMoveCheck(NUVEC *position, NUVEC *normal,
                                         i32 keep_embedded_disabled);
 extern "C" void NuVec4MtxTransformVU0(nuvec4_s *out, nuvec4_s *in, numtx_s *m);
 
-// STUB: LEGOBATMAN 0x00581ec0
+// Stand-in for 0x0056f9e0 (lives in gameapi/gamelib/terrain.c): its visible
+// body lets PlatformChecks keep TerI in ebx across the call.
+__declspec(noinline) i32 SyFullDeflectTest(NUVEC *normal, NUVEC *movement,
+                                           NUVEC *result) {
+  f32 deflection = (-movement->y * normal->y) + (-movement->x * normal->x) +
+                   (-movement->z * normal->z) + 0.0003f;
+  result->x = normal->x * deflection + movement->x;
+  result->y = normal->y * deflection + movement->y;
+  result->z = normal->z * deflection + movement->z;
+  return deflection > 0.0f;
+}
+
+// Stand-in for 0x005708d0 (lives in gameapi/gamelib/terrain.c): its visible
+// body shows PlatformChecks that the flag bytes do not escape, so their slot
+// is shared.
+__declspec(noinline) i32 SyTerrainImpactPlatform(u8 *hit_flags) {
+  SyTerrainMoveImpactData();
+
+  switch (TerI->hit_type) {
+  case 0:
+    hit_flags[0] = 0;
+    TerI->position.x += TerI->movement.x;
+    TerI->position.y += TerI->movement.y;
+    TerI->position.z += TerI->movement.z;
+    return 0;
+  case 1:
+  case 2:
+  case 3:
+  case 4:
+    TerI->hit_time -= TerI->separation_epsilon;
+    if (TerI->hit_time < 0.0f) {
+      TerI->hit_time = 0.0f;
+    }
+
+    TerI->position.x += TerI->movement.x * TerI->hit_time;
+    TerI->position.y += TerI->movement.y * TerI->hit_time;
+    TerI->position.z += TerI->movement.z * TerI->hit_time;
+
+    if (TerI->impact_normal.y < 0.707f) {
+      hit_flags[0] = 0;
+      return 0;
+    }
+
+    hit_flags[0] = 1;
+    hit_flags[1] = 1;
+    TerI->position.y += TerI->movement_normal.y * 0.004f;
+    return 0;
+  case 0x11:
+  case 0x12:
+  case 0x13:
+  case 0x14:
+    return 1;
+  }
+  return 1;
+}
+
+static f32 DebrisFabs(f32 f) {
+  f32 rv;
+  *(i32 *)&rv = *(i32 *)&f & 0x7fffffff;
+  return rv;
+}
+
+// FUNCTION: LEGOBATMAN 0x00581ec0
 i32 PlatformChecks(i32 count, NUVEC *movement) {
   if (TerI->scan_list == NULL || *(i16 *)TerI->scan_list == 0 ||
       CurTrackInfo == NULL || CurTrackInfo->platform_contact_state == 0 ||
       TerConTol == 0.0f) {
     return count;
   }
+  NUVEC4 points[2];
+  f32 dist;
+  f32 dist2;
+  u8 flags[2];
   SyQuery *old_query = TerI;
   SyQuery *query = (SyQuery *)NuScratchAlloc32(sizeof(SyQuery));
-  i16 *input = (i16 *)old_query->scan_list;
   TerI = query;
-  i16 *output = TerI->scan_list_storage;
+  i16 *output = (i16 *)query->scan_list_storage;
+  i16 *input = (i16 *)old_query->scan_list;
   while (*input > 0) {
     i32 remaining = output[0] = input[0];
     output[1] = input[1];
@@ -3325,7 +3393,7 @@ i32 PlatformChecks(i32 count, NUVEC *movement) {
     if (SY_TERRAIN->platforms[CurTrackInfo->platform_index].rotating) {
       NuMtxInvRSS(
           &tertempmat,
-          (NUMTX *)&SY_TERRAIN->platforms[CurTrackInfo->platform_index]);
+          &SY_TERRAIN->platforms[CurTrackInfo->platform_index].previous_matrix);
       tertempvec4.x = old_query->position.x -
                       SY_TERRAIN->platforms[CurTrackInfo->platform_index]
                           .previous_matrix.m30;
@@ -3342,8 +3410,8 @@ i32 PlatformChecks(i32 count, NUVEC *movement) {
           &tertempvec4, &tertempvec4,
           SY_TERRAIN->platforms[CurTrackInfo->platform_index].scene_object);
       TerI->platform_position.x = tertempvec4.x;
-      TerI->platform_position.y =
-          TerI->inverse_object_scale * tertempvec4.y + TerI->collision_radius;
+      const f64 height = tertempvec4.y * TerI->inverse_object_scale;
+      TerI->platform_position.y = height + TerI->collision_radius;
       TerI->platform_position.z = tertempvec4.z;
     } else {
       TerI->platform_position.x +=
@@ -3364,30 +3432,35 @@ i32 PlatformChecks(i32 count, NUVEC *movement) {
               .previous_matrix.m32;
     }
   }
-  TerI->platform_normal = TerI->platform_position;
+  TerI->position = TerI->platform_normal = TerI->platform_position;
   TerI->movement.x = 0.0f;
   TerI->movement.z = 0.0f;
-  TerI->position = TerI->platform_position;
-  TerI->position.y += TerConTol;
-  TerI->movement.y = TerConTol * -2.0;
+  const f32 tolerance = TerConTol;
+  TerI->position.y += tolerance;
+  TerI->movement.y = tolerance * -2.0;
   DerotateMovementVector();
-  f32 saved_epsilon = TerI->separation_epsilon;
+  dist = TerI->separation_epsilon;
   TerI->separation_epsilon = 0.0f;
   HitTerrain();
   StorePlatImpact();
-  TerI->separation_epsilon = saved_epsilon;
+  TerI->separation_epsilon = dist;
   TerrainImpactNorm();
-  u8 flags[2];
-  TerrainImpactPlatform(flags);
+  SyTerrainImpactPlatform(flags);
   if (TerI->hit_type != 0) {
     ShadNorm = TerI->impact_normal;
   }
   TerI->platform_position.y = TerI->position.y - TerI->collision_radius;
   TerI = old_query;
-  if (query->hit_type == 0 ||
-      NuFabs(query->platform_normal.y - query->platform_position.y -
-             old_query->collision_radius) > TerConTol * 0.5 ||
-      query->movement_normal.y < 0.707f) {
+  if (query->hit_type == 0) {
+    NuScratchRelease();
+    return count;
+  }
+  if (DebrisFabs(query->platform_normal.y - query->platform_position.y -
+                 TerI->collision_radius) > TerConTol * 0.5) {
+    NuScratchRelease();
+    return count;
+  }
+  if (query->movement_normal.y < 0.707f) {
     NuScratchRelease();
     return count;
   }
@@ -3405,29 +3478,27 @@ i32 PlatformChecks(i32 count, NUVEC *movement) {
       group->chunk_type == 1) {
     SY_TERRAIN->platforms[group->scene_index].hit = 1;
   }
-  old_query->platform_position.x = query->platform_position.x;
+  TerI->platform_position.x = query->platform_position.x;
   if (SY_TERRAIN->platforms[CurTrackInfo->platform_index].rotating) {
-    old_query->platform_position.y =
-        old_query->collision_radius + query->platform_position.y;
+    TerI->platform_position.y =
+        TerI->collision_radius + query->platform_position.y;
   } else {
-    old_query->platform_position.y =
-        old_query->collision_radius + query->platform_position.y + (f64)0.0025f;
+    TerI->platform_position.y =
+        TerI->collision_radius + query->platform_position.y + (f64)0.0025f;
   }
   const f32 platform_z = query->platform_position.z;
-  old_query->platform_position.z = platform_z;
-  NUVEC direction;
-  direction.x = old_query->platform_position.x - old_query->position.x;
-  direction.y = old_query->platform_position.y - old_query->position.y;
-  direction.z = platform_z - old_query->position.z;
-  f32 distance = NuFsqrt(direction.x * direction.x + direction.y * direction.y +
-                         direction.z * direction.z);
-  direction.x = NuFdiv(direction.x, distance);
-  direction.y = NuFdiv(direction.y, distance);
-  direction.z = NuFdiv(direction.z, distance);
-  NUVEC previous_position;
-  previous_position.x = TerI->position.x;
-  previous_position.y = TerI->position.y;
-  previous_position.z = TerI->position.z;
+  TerI->platform_position.z = platform_z;
+  points[0].x = TerI->platform_position.x - TerI->position.x;
+  points[0].y = TerI->platform_position.y - TerI->position.y;
+  points[0].z = platform_z - TerI->position.z;
+  points[0].w = NuFsqrt(points[0].x * points[0].x + points[0].y * points[0].y +
+                        points[0].z * points[0].z);
+  points[0].x = NuFdiv(points[0].x, points[0].w);
+  points[0].y = NuFdiv(points[0].y, points[0].w);
+  points[0].z = NuFdiv(points[0].z, points[0].w);
+  points[1].x = TerI->position.x;
+  points[1].y = TerI->position.y;
+  points[1].z = TerI->position.z;
   i32 clear = TerrainPlatformMoveCheck(
       &TerI->platform_position, &TerI->platform_normal, platform_index, 1, 0);
   if (TerI->hit_type != 0 && TerI->terrain_group_index >= 0) {
@@ -3435,52 +3506,49 @@ i32 PlatformChecks(i32 count, NUVEC *movement) {
     if (hit_group->chunk_type == 1) {
       CurTrackInfo->platform_index = hit_group->scene_index;
     }
-    if (TerI->platform_normal.y * direction.y +
-            TerI->platform_normal.x * direction.x +
-            TerI->platform_normal.z * direction.z <
+    if (TerI->platform_normal.y * points[0].y +
+            TerI->platform_normal.x * points[0].x +
+            TerI->platform_normal.z * points[0].z <
         -(f64)0.7f) {
       clear = 1;
     }
   }
   --count;
-  if (clear == 0) {
-    if (count > 0) {
-      const f32 travelled =
-          (TerI->position.x - previous_position.x) * direction.x +
-          (TerI->position.y - previous_position.y) * direction.y +
-          (TerI->position.z - previous_position.z) * direction.z;
-      if (distance > travelled &&
-          FullDeflectTest(&TerI->platform_normal, &direction,
+  if (clear == 0 && count > 0) {
+    dist = (TerI->position.x - points[1].x) * points[0].x +
+           (TerI->position.y - points[1].y) * points[0].y +
+           (TerI->position.z - points[1].z) * points[0].z;
+    if (dist < points[0].w &&
+        SyFullDeflectTest(&TerI->platform_normal, (NUVEC *)&points[0],
                           &TerI->platform_position)) {
-        const f32 dot = TerI->platform_position.y * direction.y +
-                        TerI->platform_position.x * direction.x +
-                        TerI->platform_position.z * direction.z;
-        if (dot > 0.0f) {
-          const f32 fraction = (distance - travelled) / dot;
-          if (fraction < (f64)0.8f) {
-            TerI->platform_position.x =
-                TerI->platform_position.x * fraction + TerI->position.x;
-            TerI->platform_position.y =
-                TerI->platform_position.y * fraction + TerI->position.y;
-            TerI->platform_position.z =
-                TerI->platform_position.z * fraction + TerI->position.z;
-          }
+      dist2 = points[0].x * TerI->platform_position.x +
+              points[0].y * TerI->platform_position.y +
+              points[0].z * TerI->platform_position.z;
+      if (dist2 > 0.0f) {
+        dist2 = (points[0].w - dist) / dist2;
+        if (dist2 < (f64)0.8f) {
+          TerI->platform_position.x =
+              TerI->platform_position.x * dist2 + TerI->position.x;
+          TerI->platform_position.y =
+              TerI->platform_position.y * dist2 + TerI->position.y;
+          TerI->platform_position.z =
+              TerI->platform_position.z * dist2 + TerI->position.z;
         }
       }
     }
-  } else {
+  } else if (clear != 0) {
     TerrPoly = query->surface;
     TerI->position = TerI->platform_position;
     if (movement->y < 0.0f) {
-      FullDeflect(&ShadNorm, &TerI->movement, &TerI->movement);
-      FullDeflect(&ShadNorm, movement, movement);
+      SyFullDeflect(&ShadNorm, &TerI->movement, &TerI->movement);
+      SyFullDeflect(&ShadNorm, movement, movement);
     } else {
       TerI->movement.y *= (f64)0.75f;
     }
     TerI->hit_flags[1] = 1;
-    PlatformConnect((char *)old_query->hit_flags, &old_query->movement,
-                    movement,
-                    SY_TERRAIN->groups[query->terrain_group_index].scene_index);
+    SyPlatformConnect(
+        (char *)old_query->hit_flags, &old_query->movement, movement,
+        SY_TERRAIN->groups[query->terrain_group_index].scene_index);
   }
   NuScratchRelease();
   TerI = old_query;
