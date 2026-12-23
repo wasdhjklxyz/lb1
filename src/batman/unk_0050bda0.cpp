@@ -1304,3 +1304,25 @@ void RooftopFlight_C_Reset(WORLDINFO_s *world_) {
   g_unk009cef88 = CheckGizAIMessage(gizaimessagesys, "BombPhase3_4", 0);
   g_unk009cef9c = CheckGizAIMessage(gizaimessagesys, "BombPhase3_5", 0);
 }
+
+// FUNCTION: LEGOBATMAN 0x0050fc20
+void RooftopFlight_C_Update(WORLDINFO_s *world) {
+  if (g_unk009c9fd0 != 0) {
+    Unk_0050ec00Drop(g_unk009ced84, g_unk009ced78, g_unk009ced7c,
+                     g_unk009ced80);
+    Unk_0050ec00Drop(g_unk009cede0, g_unk009cedd4, g_unk009cedd8,
+                     g_unk009ceddc);
+    Unk_0050ec00Drop(g_unk009cefb0, g_unk009cefa4, g_unk009cefa8,
+                     g_unk009cefac);
+    Unk_0050ec00Drop(g_unk009cef88, g_unk009cef7c, g_unk009cef80,
+                     g_unk009cef84);
+    Unk_0050ec00Drop(g_unk009cef9c, g_unk009cef90, g_unk009cef94,
+                     g_unk009cef98);
+    char *plane = (char *)g_unk009c9fd4;
+    if (*(u32 *)(plane + 0x1414) & 0x1000) {
+      *(u32 *)(plane + 0x1310) |= 0x20000000;
+    } else {
+      *(u32 *)(plane + 0x1310) &= ~0x20000000;
+    }
+  }
+}
