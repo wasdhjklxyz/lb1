@@ -207,7 +207,7 @@ nuvec_s *NuSpecialGetDrawPos(nuhspecial_s *special);
 float NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 extern GameObject_s *Player[8];
 
-// STUB: LEGOBATMAN 0x006183e0
+// FUNCTION: LEGOBATMAN 0x006183e0
 // nearest episode special to the given players (mask)
 HUBEPISODEINFO *HubEpisodeInfo_FindNearestMapToPlayers(u32 players) {
   HUBEPISODEINFO *best = NULL;
@@ -216,20 +216,27 @@ HUBEPISODEINFO *HubEpisodeInfo_FindNearestMapToPlayers(u32 players) {
     f32 best_dist = 25.0f;
     if (g_unk00acb6e8->episode != -1) {
       do {
+
         if (NuSpecialExistsFn((nuhspecial_s *)info->sp2)) {
-          for (i32 i = 0; i < 2; i++) {
-            if (players & (1 << i)) {
-              f32 d =
-                  NuVecDistSqr(NuSpecialGetDrawPos((nuhspecial_s *)info->sp2),
-                               &Player[i]->position, NULL);
-              if (d < best_dist) {
-                best_dist = d;
-                best = info;
+          HUBEPISODEINFO *temp9 = 1 + info;
+
+          {
+            for (i32 i = 0; i < 2; i++) {
+              if (players & (1 << i)) {
+                f32 d =
+                    NuVecDistSqr(NuSpecialGetDrawPos((nuhspecial_s *)info->sp2),
+                                 &Player[i]->position, NULL);
+                if (d < best_dist) {
+                  best_dist = d;
+                  best = info;
+                }
               }
             }
           }
+          info = temp9;
+        } else {
+          info++;
         }
-        info++;
       } while (info->episode != -1);
     }
   }
