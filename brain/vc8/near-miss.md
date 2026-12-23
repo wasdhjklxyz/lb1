@@ -552,6 +552,8 @@ the diff shows. Right: what the source was. All seen on the address given.
 - [confirmed] **The shared tail sits after the first arm of an `if` chain**: `if (!get) continue; goto
   found;` in that arm, the next as its own `if`, `found:` after the last. `else if` moves the tail
   to the second arm (0x005fb430).
+- [confirmed] **Registers differ far from any other difference**: the same statement ends both arms;
+  write it once after the `if` (0x0061e550, 85.4 to 99.7).
 - [confirmed] **Both arms make the same call, registers differ**: arguments inline in each arm, no
   locals before the `if` (0x00645f20).
 - [confirmed] **Flag bits from 24 up**: a bitfield gives a byte `test`; keep the mask where the
