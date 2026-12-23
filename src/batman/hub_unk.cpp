@@ -1809,13 +1809,13 @@ i32 DrawPanel3DObjectNoAlpha(f32 x, f32 y, f32 z, f32 scale_x, f32 scale_y,
 
 int sprintf(char *buf, const char *fmt, ...);
 
-// STUB: LEGOBATMAN 0x00496440
+// FUNCTION: LEGOBATMAN 0x00496440
 static void Hub_DrawMiniKitCount(i32 count, f32 x, f32 y, i32 total,
                                  f32 alpha) {
   char buf[128];
   u16 ang;
   f32 v;
-  i32 idx = (g_unk009c974c != 0) * 4 + 0xad;
+  i32 idx = g_unk009c974c != 0 ? 0xb1 : 0xad;
   g_unk009c974c = 0;
   if (total == 1) {
     NuStrCpy(buf, count == total ? "$" : "X");
@@ -3162,12 +3162,16 @@ struct HubAreaSaveView {
 };
 extern HubAreaSaveView *Game_AreaSave;
 
-// STUB: LEGOBATMAN 0x00499d70
+// FUNCTION: LEGOBATMAN 0x00499d70
 i32 FUN_00499d70() {
   i32 mult;
   u8 n = *(u8 *)(g_unk009c59cc + 0x7be0);
   if (n != 0) {
-    mult = (i32)FUN_0068fd60(5.0f, n >= 4 ? 4.0f : (f32)n);
+    if (n >= 4) {
+      mult = (i32)FUN_0068fd60(5.0f, 4.0f);
+    } else {
+      mult = (i32)FUN_0068fd60(5.0f, (f32)n);
+    }
   } else {
     mult = 1;
   }
