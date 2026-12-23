@@ -1207,7 +1207,9 @@ typedef struct BOLT_s {
   GameObject_s *owner; // 0x04
   u8 pad8[0x88 - 8];
   nuvec_s position; // 0x88
-  u8 pad94[0x100 - 0x94];
+  u8 pad94[0xac - 0x94];
+  nuvec_s direction; // 0xac
+  u8 padb8[0x100 - 0xb8];
   i16 plat_id; // 0x100
   u8 pad102;
   u8 type_id; // 0x103
@@ -1225,7 +1227,8 @@ struct BoltTypeKw_s {
   u8 b3a; // 0x3a
 };
 
-BoltTypeKw_s *BoltType_FindByID(i32 id, void *world);
+struct BTWorld_s;
+BoltTypeKw_s *BoltType_FindByID(i32 id, BTWorld_s *world);
 
 // FUNCTION: LEGOBATMAN 0x005b91a0
 i32 GizObstacles_BoltHitPlat(void *world, void *set_ptr, BOLT_s *bolt,
@@ -1249,16 +1252,109 @@ i32 GizObstacles_BoltHitPlat(void *world, void *set_ptr, BOLT_s *bolt,
   }
   return 0;
 found:
-  BoltTypeKw_s *type = BoltType_FindByID(bolt->type_id, world);
+  BoltTypeKw_s *type = BoltType_FindByID(bolt->type_id, (BTWorld_s *)world);
   GizObstacles_Hit(world, obstacle, &bolt->position,
                    bolt->owner != NULL ? bolt->owner->b24c : -1, type->b3a);
   return 1;
 }
 
+struct bolt_s;
+void Bolt_AddDeflectedBolt(bolt_s *bolt, nuvec_s *incoming, nuvec_s *normal,
+                           u8 *processed);
+void NewRumble(nupad_s *pad, float strength, i32);
+void GameCam_HitJudder(void);
+i32 SphereSphereOverlap(nuvec_s *a, f32 radius_a, nuvec_s *b, f32 radius_b);
+unsigned __int64 Cheats_CheckFlags(unsigned __int64 flags);
+float NuVecNorm(nuvec_s *out, nuvec_s *v);
+
+struct GizForceBoltSys {
+  u8 pad0[0xc];
+  void (*stop_targeting)(GameObject_s *object, nuvec_s *points,
+                         i32 a); // 0x0c
+};
+
+// GLOBAL: LEGOBATMAN 0x00962094
+extern GizForceBoltSys *BoltSys;
+// GLOBAL: LEGOBATMAN 0x009ca8c4
+extern LEVELDATA_s *g_unk009ca8c4;
+// GLOBAL: LEGOBATMAN 0x00851344
+extern const f32 g_unk00851344;
+// GLOBAL: LEGOBATMAN 0x008510bc
+extern f32 g_unk008510bc;
+extern char *WORLD;
+
+// FUNCTION: LEGOBATMAN 0x005b95d0
+i32 GizObstacles_BoltHit(void *world, void *set_ptr, GameObject_s *attacker,
+                         nuvec_s *points, i32 point_count, f32 radius,
+                         nuvec_s *minimum, nuvec_s *maximum, BOLT_s *bolt,
+                         i32 hit_type, u8 *hit_flags) {
+  OBSTACLEGIZMOSET *set = (OBSTACLEGIZMOSET *)set_ptr;
+  GIZOBSTACLE *nearest = NULL;
+  f32 nearest_distance = g_unk00851344;
+  if (set != NULL) {
+    for (i32 i = 0; i < set->count; i++) {
+      GIZOBSTACLE *obstacle = (GIZOBSTACLE *)set->gizmos[i]->object;
+      if (!obstacle->visible || !obstacle->active || obstacle->b18) {
+        continue;
+      }
+      if (((WORLDINFO_s *)world)->current_level == g_unk009ca8c4 &&
+          obstacle->b15) {
+        continue;
+      }
+      if (maximum->x < obstacle->v28.x - obstacle->f6c ||
+          minimum->x > obstacle->v28.x + obstacle->f6c ||
+          maximum->z < obstacle->v28.z - obstacle->f6c ||
+          minimum->z > obstacle->v28.z + obstacle->f6c ||
+          maximum->y < obstacle->v28.y - obstacle->f6c ||
+          minimum->y > obstacle->v28.y + obstacle->f6c) {
+        continue;
+      }
+      for (i32 j = point_count - 1; j >= 0; j--) {
+        if (!SphereSphereOverlap(&obstacle->v28, obstacle->f6c, &points[j],
+                                 radius)) {
+          continue;
+        }
+        f32 distance = NuVecDistSqr(attacker ? &attacker->v80 : &points[j],
+                                    &obstacle->v28, 0);
+        if (distance < nearest_distance) {
+          nearest_distance = distance;
+          nearest = obstacle;
+        }
+        break;
+      }
+    }
+    if (nearest != NULL) {
+      if (hit_type != 2 && hit_type != 7 && bolt != NULL) {
+        BoltType_FindByID(bolt->type_id, (BTWorld_s *)WORLD);
+        Cheats_CheckFlags(2);
+      }
+      BoltTypeKw_s *type = BoltType_FindByID(bolt->type_id, (BTWorld_s *)world);
+      if (GizObstacles_Hit(world, nearest, &bolt->position,
+                           bolt->owner != NULL ? bolt->owner->b24c : -1,
+                           type->b3a)) {
+        if (attacker != NULL) {
+          NewRumble(attacker->p112c->pad0, g_unk008510bc, 0);
+          GameCam_HitJudder();
+        }
+      } else {
+        nuvec_s normal;
+        NuVecSub(&normal, &nearest->v28, &bolt->position);
+        NuVecNorm(&normal, &normal);
+        Bolt_AddDeflectedBolt((bolt_s *)bolt, &bolt->direction, &normal,
+                              hit_flags);
+      }
+      if (BoltSys->stop_targeting != NULL) {
+        BoltSys->stop_targeting(attacker, points, 1);
+      }
+      return 1;
+    }
+  }
+  return 0;
+}
+
 void GizmoObstacle_Activate(GIZMO *gizmo, i32 active);
 i32 GizmoObstacle_ActivateRev(GIZMO *gizmo, i32 value, i32 query);
 void GizObstacles_GetBestBoltTarget(void);
-void GizObstacles_BoltHit(void);
 
 // GLOBAL: LEGOBATMAN 0x0095ff24
 i32 obstacle_gizmotype_id = -1;
@@ -1330,6 +1426,43 @@ i32 FUN_005b9aa0(Unk5b9aaObj *obj) {
     }
   }
   return total;
+}
+
+// FUNCTION: LEGOBATMAN 0x005b9b80
+i32 GizmoObstacle_ActivateRev(GIZMO *gizmo, i32 value, i32 query) {
+  if (gizmo == NULL) {
+    return 0;
+  }
+  GIZOBSTACLE *obstacle = (GIZOBSTACLE *)gizmo->object;
+  if (obstacle == NULL) {
+    return 0;
+  }
+  if ((obstacle->flags & 0x200) &&
+      (obstacle->parts->state == 2 || obstacle->parts->state == 1)) {
+    obstacle->flags = (obstacle->flags & ~0x200) | 1;
+  }
+  if (obstacle->flags & 0x2000) {
+    obstacle->flags = (obstacle->flags & ~0x200) | 1;
+  }
+  if (query & 1) {
+    if (value == ((obstacle->flags >> 9) & 1) &&
+        (!(query & 4) || ((obstacle->flags >> 1) & 1) != value)) {
+      return 0;
+    }
+    if (value == 1 && (obstacle->flags & 0x2000)) {
+      return 0;
+    }
+    return 1;
+  }
+  if (value) {
+    obstacle->flags |= 0x100000;
+    GameAnimSet_SetRepeating(obstacle->parts, 0);
+    GizObstacle_PlayBackwards(obstacle);
+    obstacle->flags = (obstacle->flags & ~0x100001) | 0x200;
+    return 1;
+  }
+  obstacle->flags = (obstacle->flags & ~0x200) | 1;
+  return 1;
 }
 
 // FUNCTION: LEGOBATMAN 0x005b9c80
