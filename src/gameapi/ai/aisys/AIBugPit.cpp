@@ -4898,7 +4898,7 @@ static void FUN_006b3b20(NULISTHDR *conditions, AIPACKET_s *packet,
   }
 }
 
-// STUB: LEGOBATMAN 0x006b3ba0
+// FUNCTION: LEGOBATMAN 0x006b3ba0
 static AICONDITION *FUN_006b3ba0(i32 stack_index, AISYS_s *system,
                                  NULISTHDR *conditions, AIPACKET_s *packet,
                                  AISCRIPTPROCESS_s *processor) {
@@ -4912,7 +4912,9 @@ static AICONDITION *FUN_006b3ba0(i32 stack_index, AISYS_s *system,
           FUN_006b2650(system, processor, packet, condition, stack_index) !=
               0) {
         if ((condition->flags & 1) == 0) {
-          break;
+          FUN_006b3b20(conditions, packet, processor, condition, stack_index);
+          processor->param_stack[stack_index].is_first_time_state = 0;
+          return condition;
         }
       } else {
         while (condition != NULL && (condition->flags & 1) != 0) {
@@ -4938,7 +4940,6 @@ static AICONDITION *FUN_006b3ba0(i32 stack_index, AISYS_s *system,
     }
     FUN_006b3b20(conditions, packet, processor, condition, stack_index);
     processor->param_stack[stack_index].is_first_time_state = 0;
-    return condition;
   }
   return NULL;
 }
