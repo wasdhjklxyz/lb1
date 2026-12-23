@@ -1151,6 +1151,48 @@ void RooftopFlight_A_Reset(WORLDINFO_s *world_) {
   g_unk009cef9c = CheckGizAIMessage(gizaimessagesys, "BombPhase1_5", 0);
 }
 
+struct Unk0050ec00Rot {
+  i32 v[7];
+};
+struct AILOCATOR_s {
+  char name[0x10];       // 0x00
+  nuvec_s pos;           // 0x10
+  u8 pad1c[0x20 - 0x1c]; // 0x1c
+  Unk0050ec00Rot unk20;  // 0x20
+};
+
+static __forceinline void Unk_0050ec00Drop(Unk0050db90Tgt *msg, AILOCATOR_s *a,
+                                           AILOCATOR_s *b, AILOCATOR_s *c) {
+  if (msg != 0 && msg->f28 == 1.0f) {
+    a->pos = *(nuvec_s *)((char *)g_unk009c9fd0 + 0xbc8);
+    a->pos.y -= 0.3f;
+    a->unk20 = *(Unk0050ec00Rot *)((char *)g_unk009c9fd0 + 0x3e8);
+    b->pos = a->pos;
+    b->pos.y -= 3.0f;
+    b->unk20 = *(Unk0050ec00Rot *)((char *)g_unk009c9fd0 + 0x3e8);
+    c->pos = b->pos;
+    c->pos.y -= 3.0f;
+    c->unk20 = *(Unk0050ec00Rot *)((char *)g_unk009c9fd0 + 0x3e8);
+    msg->f28 = 0.0f;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0050ec00
+void RooftopFlight_A_Update(WORLDINFO_s *world) {
+  if (g_unk009c9fd0 != 0) {
+    Unk_0050ec00Drop(g_unk009ced84, g_unk009ced78, g_unk009ced7c,
+                     g_unk009ced80);
+    Unk_0050ec00Drop(g_unk009cede0, g_unk009cedd4, g_unk009cedd8,
+                     g_unk009ceddc);
+    Unk_0050ec00Drop(g_unk009cefb0, g_unk009cefa4, g_unk009cefa8,
+                     g_unk009cefac);
+    Unk_0050ec00Drop(g_unk009cef88, g_unk009cef7c, g_unk009cef80,
+                     g_unk009cef84);
+    Unk_0050ec00Drop(g_unk009cef9c, g_unk009cef90, g_unk009cef94,
+                     g_unk009cef98);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x0050f170
 void Unk_0050f170(void) {}
 
