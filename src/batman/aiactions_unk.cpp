@@ -9763,6 +9763,207 @@ i32 Action_SelectRandomSpline(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 1;
 }
 
+struct SPLINEPOS_s {
+  struct nugspline_s *spline; // 0x00
+  i16 segment;                // 0x04
+  i8 looping;                 // 0x06
+  u8 finished;                // 0x07
+  f32 distance;               // 0x08
+  f32 segment_length;         // 0x0c
+  nuvec_s position;           // 0x10
+  f32 along;                  // 0x1c
+};
+
+// GameObject_s fields that Action_CreateSplineCreatures sets.
+struct SplineCreature_s {
+  u8 pad0[0x58];
+  u16 movement_facing_angle; // 0x58
+  u16 facing_angle;          // 0x5a
+  nuvec_s position;          // 0x5c
+  u8 pad68[0x80 - 0x68];
+  nuvec_s collision_position; // 0x80
+  nuvec_s start_position;     // 0x8c
+  nuvec_s initial_position;   // 0x98
+  u8 pada4[0x1b4 - 0xa4];
+  nuvec_s last_safe_position; // 0x1b4
+  u8 pad1c0[0x244 - 0x1c0];
+  u16 pitch_angle;    // 0x244
+  u16 movement_angle; // 0x246
+  u8 pad248[0x137c - 0x248];
+  SPLINEPOS_s movement_spline_position; // 0x137c
+  nuvec_s movement_spline_offset;       // 0x139c
+  u8 pad13a8[0x1608 - 0x13a8];
+  nuvec_s ai_update_position; // 0x1608
+};
+
+void Unk005b0510(nuvec_s *origin, SPLINEPOS_s *result,
+                 struct nugspline_s *spline, i32 looping, i16 first_point,
+                 i16 last_point);
+void MoveSplinePosition(SPLINEPOS_s *position, f32 distance);
+void PointAlongSpline(struct nugspline_s *spline, f32 along, nuvec_s *position,
+                      u16 *angle, u16 *pitch, i32 looping);
+void GameObjectOrigin(GameObject_s *object);
+
+// STUB: LEGOBATMAN 0x0045c810
+i32 Action_CreateSplineCreatures(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                                 AIPACKET_s *packet, char **args, int argc,
+                                 int flags, f32 time) {
+  u16 angle;
+  u16 pitch;
+  i32 min_group_size = -1;
+  i32 max_group_size = -1;
+  i32 group_size = 1;
+  i32 model_count = 0;
+  i32 use_selected = 0;
+  i32 looping = 0;
+  i32 relative_to_player = 0;
+  char script_name[64] = "default";
+  f32 distance = 0.0f;
+  f32 min_distance = 1000000000.0f;
+  GameObject_s *rider = NULL;
+  f32 max_distance = 1000000000.0f;
+  i32 spline_count = 0;
+  i32 creature_set = 0;
+  AILOCATOR_s *relative_locator = NULL;
+  nuvec_s spline_offset = {0.0f, 0.0f, 0.0f};
+  i32 i;
+  struct nugspline_s *spline;
+  i16 model;
+  i16 models[10];
+  struct nugspline_s *splines[32];
+  SPLINEPOS_s spline_position;
+  nuvec_s position;
+  nuvec_s offset;
+  if (!flags)
+    return 1;
+  for (i = 0; i < argc; i++) {
+    char *value = NuStrIStr(args[i], "mingroupsize");
+    if (value != NULL) {
+      min_group_size = (i32)AIParamToFloat(process, value + 13);
+    } else if ((value = NuStrIStr(args[i], "maxgroupsize")) != NULL) {
+      max_group_size = (i32)AIParamToFloat(process, value + 13);
+    } else if ((value = NuStrIStr(args[i], "groupsize")) != NULL) {
+      group_size = (i32)AIParamToFloat(process, value + 10);
+    } else if ((value = NuStrIStr(args[i], "type")) != NULL) {
+      if (g_unk00ad68ec != NULL && g_unk00ad68fc != NULL) {
+        u16 type = g_unk00ad68ec(value + 5);
+        if (type != 0xff) {
+          i16 id = ((i32 (*)(u8))g_unk00ad68fc)(type);
+          if (id != -1 && model_count < 10)
+            models[model_count++] = id;
+        }
+      }
+    } else if ((value = NuStrIStr(args[i], "script")) != NULL) {
+      NuStrCpy(script_name, value + 7);
+    } else if ((value = NuStrIStr(args[i], "mindistance")) != NULL) {
+      min_distance = AIParamToFloat(process, value + 12);
+    } else if ((value = NuStrIStr(args[i], "maxdistance")) != NULL) {
+      max_distance = AIParamToFloat(process, value + 12);
+    } else if ((value = NuStrIStr(args[i], "distance")) != NULL) {
+      distance = AIParamToFloat(process, value + 9);
+    } else if (script_spline_selected != NULL &&
+               NuStrICmp("use_selected_spline", args[i]) == 0) {
+      use_selected = 1;
+    } else if ((value = NuStrIStr(args[i], "splines=")) != NULL) {
+      spline_count +=
+          NuSplineFindAllBeg(g_unk00960894->scn140, value + 8,
+                             &splines[spline_count], 32 - spline_count);
+    } else if (NuStrIStr(args[i], "spline=myspline") != NULL) {
+      if (process->unknown_ac != NULL)
+        splines[spline_count++] = (struct nugspline_s *)process->unknown_ac;
+    } else if ((value = NuStrIStr(args[i], "spline=")) != NULL) {
+      struct nugspline_s *found =
+          NuSplineFind(g_unk00960894->scn140, value + 7);
+      if (found != NULL && spline_count < 32)
+        splines[spline_count++] = found;
+    } else if ((value = NuStrIStr(args[i], "x_offset=")) != NULL) {
+      spline_offset.x = AIParamToFloat(process, value + 9);
+    } else if ((value = NuStrIStr(args[i], "y_offset=")) != NULL) {
+      spline_offset.y = AIParamToFloat(process, value + 9);
+    } else if ((value = NuStrIStr(args[i], "z_offset=")) != NULL) {
+      spline_offset.z = AIParamToFloat(process, value + 9);
+    } else if (NuStrICmp(args[i], "looping") == 0) {
+      looping = 1;
+    } else if (NuStrIStr(args[i], "addtoset=myset") != NULL) {
+      creature_set = process->creature_set;
+    } else if ((value = NuStrIStr(args[i], "addtoset=")) != NULL) {
+      creature_set = (i32)AIParamToFloat(process, value + 9);
+    } else if (NuStrICmp(args[i], "relative_to_player") == 0) {
+      relative_to_player = 1;
+    } else if ((value = NuStrIStr(args[i], "relative_to_locator=")) != NULL) {
+      relative_locator = AIPathFindLocator(sys, value + 20);
+    } else if (NuStrIStr(args[i], "ridden_by=myself") != NULL) {
+      if (packet != NULL && packet->pd0 != NULL)
+        rider = packet->pd0->obj;
+    } else if ((value = NuStrIStr(args[i], "ridden_by=")) != NULL) {
+      rider = GetNamedGameObject(sys, value + 10);
+    }
+  }
+  if (min_group_size >= 0 && max_group_size > min_group_size)
+    group_size =
+        NuRand(NULL) % (max_group_size + 1 - min_group_size) + min_group_size;
+  if (min_distance != 1000000000.0 && max_distance != 1000000000.0) {
+    f32 fraction = NuRandFloat();
+    distance = (1.0f - fraction) * min_distance + fraction * max_distance;
+  }
+  if ((use_selected == 0 && spline_count == 0) || model_count == 0 ||
+      group_size <= 0)
+    return 1;
+  spline = use_selected ? script_spline_selected
+                        : splines[qrand() / (0xffff / spline_count + 1)];
+  model = models[NuRand(NULL) % model_count];
+  for (i = 0; i < group_size; i++) {
+    SplineCreature_s *object = (SplineCreature_s *)AddDynamicCreature(
+        model, NULL, 0, script_name, NULL, NULL, 0, spline, &spline_offset,
+        looping, creature_set, NULL);
+    if (object == NULL)
+      continue;
+    if (relative_to_player || relative_locator != NULL) {
+      i16 start = -1;
+      i16 end = -1;
+      if (relative_to_player) {
+        Unk005b0510(&player->v80, &spline_position, spline, looping, start,
+                    end);
+        object->movement_spline_position = spline_position;
+      } else if (relative_locator != NULL) {
+        Unk005b0510((nuvec_s *)((u8 *)relative_locator + 0x10),
+                    &spline_position, spline, looping, start, end);
+        object->movement_spline_position = spline_position;
+      }
+    }
+    if (distance != 0.0f) {
+      MoveSplinePosition(&object->movement_spline_position, distance);
+      PointAlongSpline(object->movement_spline_position.spline,
+                       object->movement_spline_position.along, &position,
+                       &angle, &pitch,
+                       object->movement_spline_position.looping);
+      object->facing_angle = angle;
+      object->movement_facing_angle = angle;
+      object->movement_angle = angle;
+      object->pitch_angle = -pitch;
+      if (object->movement_spline_offset.x != 0.0f ||
+          object->movement_spline_offset.y != 0.0f ||
+          object->movement_spline_offset.z != 0.0f) {
+        NuVecRotateX(&offset, &object->movement_spline_offset,
+                     object->pitch_angle);
+        NuVecRotateY(&offset, &offset, object->movement_angle);
+        NuVecAdd(&position, &position, &offset);
+      }
+      object->position = position;
+      object->initial_position = position;
+      object->collision_position = position;
+      plr_lastpos = position;
+      object->start_position = plr_lastpos;
+      GameObjectOrigin((GameObject_s *)object);
+      object->last_safe_position = object->position;
+      object->ai_update_position = object->position;
+    }
+    if (rider != NULL)
+      TakeOverGameObject(rider, (GameObject_s *)object, 0, 1);
+  }
+  return 1;
+}
+
 // FUNCTION: LEGOBATMAN 0x0045d330
 i32 Action_SetCurrentSpeed(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                            AIPACKET_s *packet, char **args, int argc, int flags,
