@@ -1,11 +1,10 @@
 // LB1 progress site. Draws everything from data.json (tools/progress.py
-// --write). D3 lays out and zooms the two maps and the chart; Motion moves the
-// rest. The map idea is saga's (https://opensaga.dev/progress/).
+// --write), except the city, which needs none of it. D3 lays out and zooms the
+// two maps and the chart. The map idea is saga's (https://opensaga.dev/progress/).
 (async function () {
   "use strict";
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  const M = window.Motion || {};
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const num = d3.format(",");
   const hex = a => "0x" + a.toString(16).padStart(8, "0");
@@ -14,12 +13,26 @@
   const kb = b => b >= 1048576 ? (b / 1048576).toFixed(2) + " MB" : b >= 10240 ? Math.round(b / 1024) + " KB" : num(b) + " B";
   // rounded down, so 100 means nothing is left
   const down = (x, d = 0) => (Math.floor(x * 10 ** d) / 10 ** d).toFixed(d);
-  // null when nothing moved (reduced motion, or no Motion): the caller then sets the end state itself
-  const move = (el, keys, opt) => { if (calm) return null; try { return M.animate(el, keys, opt); } catch (e) { return null; } };
+  const move = (el, keys, opt) => { if (!calm) el.animate(keys, opt); };
+  const EASE = "cubic-bezier(.16, 1, .3, 1)";
+  // counts el up from 0 to `to`, slowing down as it gets there
+  const count = (el, to, ms, fmt, delay = 0) => {
+    if (calm) return;
+    let t0;
+    const step = now => {
+      t0 ??= now + delay;
+      const u = Math.min(1, Math.max(0, (now - t0) / ms));
+      el.textContent = fmt(to * (1 - (1 - u) ** 4));
+      if (u < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+
+  scene(); // now, not after data.json: the city is on screen while that downloads
 
   let D;
   try {
-    D = await (await fetch("data.json", { cache: "no-cache" })).json();
+    D = await (await window.dataReq).json(); // index.html asked for it
   } catch (e) {
     $("main").innerHTML = '<p class="err">Could not load data.json. Build the site with <code>make progress</code> and serve <code>build/site</code>.</p>';
     return;
@@ -103,9 +116,8 @@
   (function hero() {
     const pct = $("#pct");
     pct.textContent = $("#pctw").textContent = D.pct.toFixed(2);
-    try { if (!calm) M.animate(0, D.pct, { duration: 1.8, ease: [.16, 1, .3, 1], onUpdate: v => pct.textContent = v.toFixed(2) }); } catch (e) {}
+    count(pct, D.pct, 1800, v => v.toFixed(2));
     $("#bytes").textContent = num(B.matched) + " of " + num(D.total);
-    $("#lit").textContent = "So are " + Math.round(D.pct) + "% of the windows down there.";
     $("#gen").innerHTML = "updated " + esc(D.generated) + (D.sha ? ' · <a href="' + GH + "/commit/" + D.sha + '">' + D.sha.slice(0, 7) + "</a>" : "");
     $("#foot").textContent = "LB1 · " + num(game) + " functions, " + num(D.total) + " bytes of game code";
 
@@ -118,10 +130,11 @@
       ["", D.total - B.matched, "bytes to go", "of " + kb(D.total) + " of game code"],
     ];
     $("#stats").innerHTML = stats.map(s => `<div class="${s[0]}"><dt data-n="${s[1]}">${num(s[1])}</dt><dd><b>${s[2]}</b>${s[3]}</dd></div>`).join("");
-    if (!calm) $$("#stats dt").forEach((el, i) => {
-      try { M.animate(0, +el.dataset.n, { duration: 1.4, delay: .12 * i, ease: "easeOut", onUpdate: v => el.textContent = num(Math.round(v)) }); } catch (e) {}
-    });
+    $$("#stats dt").forEach((el, i) => count(el, +el.dataset.n, 1400, v => num(Math.round(v)), 120 * i));
+  })();
 
+  // the hero's sky, city, rooftop figures and helicopters
+  function scene() {
     let seed = 2008;
     const rnd = () => ((seed = Math.imul(seed ^ (seed >>> 15), seed | 1), seed ^= seed + Math.imul(seed ^ (seed >>> 7), seed | 61), ((seed ^ (seed >>> 14)) >>> 0) / 4294967296));
     const ri = (lo, hi) => Math.round(lo + rnd() * (hi - lo));
@@ -130,12 +143,14 @@
     let sky = "";
     for (let i = 0; i < 420; i++) {
       const y = Math.pow(rnd(), 1.5) * 580, big = rnd() < .07;
-      sky += `<circle${rnd() < .2 ? ' class="tw"' : ""} cx="${(rnd() * 1600).toFixed(1)}" cy="${y.toFixed(1)}" r="${(big ? 1.2 + rnd() * .6 : .35 + rnd() * .65).toFixed(2)}" fill-opacity="${((.35 + rnd() * .65) * (1 - y / 660)).toFixed(2)}" style="animation-delay:${(rnd() * -7).toFixed(1)}s"/>`;
+      sky += `<circle cx="${(rnd() * 1600).toFixed(1)}" cy="${y.toFixed(1)}" r="${(big ? 1.2 + rnd() * .6 : .35 + rnd() * .65).toFixed(2)}" fill-opacity="${((.35 + rnd() * .65) * (1 - y / 660)).toFixed(2)}"/>`;
     }
-    $("#sky").innerHTML = `<g class="stars">${sky}</g>`;
+    $("#sky").innerHTML = sky;
+    // the stars that twinkle are elements of their own: fading one then repaints nothing else
+    $("#twinkles").innerHTML = d3.range(28).map(() =>
+      `<i style="left:${(rnd() * 100).toFixed(1)}%;top:${(Math.pow(rnd(), 1.5) * 62).toFixed(1)}%;animation-delay:${(rnd() * -6).toFixed(1)}s"></i>`).join("");
 
-    // the city, three rows deep, standing on y = 360. The share of lit
-    // windows is the share of matched bytes.
+    // the city, three rows deep, standing on y = 360. A third of its windows are lit.
     const rect = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;
     const path = d => `<path d="${d}"/>`;
     function tower(x, w, h, kind) {
@@ -179,13 +194,25 @@
     const far = row(["step", "spire", "crown", "flat", "step"], 34, 74, 150, 300, .5, null);
     const mid = row(["flat", "step", "spire", "tank", "crown", "flat"], 44, 96, 100, 215, .35, [3, 5, " b"]);
     const near = row(["flat", "tank", "flat", "step", "lot", "tank", "spire"], 64, 132, 46, 150, .3, [5, 7, ""], roofs);
-    const order = d3.shuffler(rnd)(d3.range(wins.length)), lit = new Set(order.slice(0, Math.round(wins.length * D.pct / 100)));
-    const pane = k => wins.map((p, i) => p[4] !== k ? "" :
-      `<rect class="win${k}${lit.has(i) ? " lit" + (rnd() < .1 ? " tw" : "") : ""}" x="${p[0]}" y="${p[1]}" width="${p[2]}" height="${p[3]}"${lit.has(i) ? ` style="animation-delay:${(rnd() * -5).toFixed(1)}s"` : ""}/>`).join("");
+    const order = d3.shuffler(rnd)(d3.range(wins.length)), lit = new Set(order.slice(0, Math.round(wins.length / 3)));
+    // one path for a row's lit windows and one for its dark ones
+    const pane = k => ["", " lit"].map((on, l) => `<path class="win${k}${on}" d="${wins.map((p, i) =>
+      p[4] === k && +lit.has(i) === l ? `M${p[0]} ${p[1]}h${p[2]}v${p[3]}h${-p[2]}z` : "").join("")}"/>`).join("");
     const FIG = '<g class="fig" style="display:none"><line class="rope"/><g><path/><path class="leg"/><path class="arm"/><path class="torso"/><circle/></g></g>';
-    $("#skyline").innerHTML = '<defs><linearGradient id="mist" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-opacity="0"/><stop offset="1" stop-opacity=".6"/></linearGradient></defs>' +
-      `<g class="far">${far}</g><rect x="-30" y="150" width="1660" height="210" fill="url(#mist)"/><g class="mid">${mid}</g><g>${pane(" b")}</g>` +
-      `<rect x="-30" y="230" width="1660" height="130" fill="url(#mist)" opacity=".55"/><g class="near">${near}</g><g>${pane("")}</g>${FIG}${FIG}`;
+    // a layer for each row and one for the figures: moving them does not repaint the city
+    const layer = (cls, body) => `<svg class="${cls}" viewBox="0 0 1600 360" preserveAspectRatio="xMidYMax slice">${body}</svg>`;
+    $("#skyline").innerHTML =
+      layer("far", '<defs><linearGradient id="mist" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-opacity="0"/><stop offset="1" stop-opacity=".6"/></linearGradient></defs>' +
+        `${far}<rect x="-30" y="150" width="1660" height="210" fill="url(#mist)"/>`) +
+      layer("mid", `${mid}${pane(" b")}<rect x="-30" y="230" width="1660" height="130" fill="url(#mist)" opacity=".55"/>`) +
+      layer("near", near + pane("")) +
+      layer("actors", FIG + FIG);
+
+    // each police helicopter flies over the city and back, its searchlight on the roofs (style.css)
+    const HELI = '<svg viewBox="0 0 92 40"><circle class="disc" cx="9" cy="15" r="8"/><path d="M5 9h8l3 9 28 1v6L11 20H8Z"/><path d="M40 21Q42 12 60 12Q84 13 88 24Q86 32 72 32H52Q40 31 40 21Z"/>' +
+      '<path class="rail" d="M54 31l-3 6M72 31l3 6M46 37h34q5 0 6-4M62 12V7"/></svg>';
+    $("#air").innerHTML = ["a", "b", "c"].map(k =>
+      `<div class="heli ${k}"><div class="bob"><div class="craft"><i class="search"></i>${HELI}<i class="rotor"></i><i class="lamp"></i></div></div></div>`).join("");
 
     // Two caped figures cross the front row's roofs, one way and then back. Each plans its own way over, afresh
     // every time: run, jump (the smaller one likes a somersault), climb a wall, glide, or fire a line and reel in.
@@ -319,7 +346,7 @@
         total = Math.max(big.plan.T, small.plan.T / small.rate + small.lag); t0 = at0;
       };
       start(performance.now() + 1500);
-      try { new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe($("#skyline")); } catch (e) {}
+      new IntersectionObserver(es => { seen = es[0].isIntersecting; }).observe($("#skyline"));
       const tick = now => {
         requestAnimationFrame(tick);
         const t = (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000);
@@ -330,14 +357,23 @@
       };
       requestAnimationFrame(tick);
     }
-    try {
-      if (!calm && M.scroll) M.scroll(p => {
-        $("#skyline .far").style.transform = `translateY(${p * 70}px)`;
-        $("#skyline .mid").style.transform = `translateY(${p * 30}px)`;
-        $("#sky").style.transform = `translateY(${p * 120}px)`;
-      }, { target: $(".hero"), offset: ["start start", "end start"] });
-    } catch (e) {}
-  })();
+    const hero = $(".hero");
+    // nothing in the hero animates while it is scrolled off the screen
+    new IntersectionObserver(es => hero.classList.toggle("away", !es[0].isIntersecting)).observe(hero);
+    if (!calm) { // parallax: the further back, the slower it leaves
+      const back = [[$("#skyline .far"), 70], [$("#skyline .mid"), 30], [$("#sky"), 120]];
+      let queued = false;
+      const drift = () => {
+        queued = false;
+        const p = Math.max(0, Math.min(1, (scrollY - hero.offsetTop) / hero.offsetHeight));
+        back.forEach(([el, by]) => el.style.transform = `translateY(${p * by}px)`);
+      };
+      addEventListener("scroll", () => { if (!queued) queued = true, requestAnimationFrame(drift); }, { passive: true });
+    }
+  }
+
+  // the hero's numbers get a frame on screen before the maps and panels are built
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 
   // --- the map ---------------------------------------------------------------------
   const cv = $("#cv"), ctx = cv.getContext("2d"), stage = $("#stage"), tip = $("#tip");
@@ -350,7 +386,7 @@
   const RAMP = d3.range(101).map(i => d3.interpolateRdYlGn(i / 100));
   const S = { view: "addr", mode: "match", labels: true, blk: null, area: null, hits: null, hover: null, pin: null };
   const T = { addr: d3.zoomIdentity, tree: d3.zoomIdentity };
-  let W = 0, H = 0, GUT = 78, rows = 0, BPR = 0, RH = 0, bands = [], leaves = [], groups = [], hatch = null, pal = {};
+  let W = 0, H = 0, GUT = 78, rows = 0, BPR = 0, RH = 0, bands = [], leaves = [], groups = [], mapped = false, hatch = null, pal = {};
   const ink = new Map();
   const inkOn = c => { let v = ink.get(c); if (!v) ink.set(c, v = d3.lab(c).l > 62 ? "#101010" : "#ffffff"); return v; };
   const lit = f => f.st !== "l" && f.u.on && (!S.blk || f.blk === S.blk) && (S.area == null || f.area === S.area) && (!S.hits || S.hits.has(f));
@@ -375,7 +411,7 @@
   function layout() {
     const r = stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     W = Math.round(r.width); H = Math.round(r.height);
-    GUT = W < 560 ? 60 : 78; // the address map's gutter of library names
+    GUT = W < 560 ? 68 : 78; // the address map's gutter of library names
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // address map: rows of BPR bytes, all the game code on screen at 1x
@@ -389,7 +425,14 @@
       const top = d3.greatest(m, d => d[1]), lib = top ? top[0] : null, b = bands[bands.length - 1];
       if (b && (b.lib === lib || !lib)) b.r1 = i; else if (lib) bands.push({ lib, r0: i, r1: i });
     });
-    // function sizes: library > file > function, area = bytes
+    mapped = false;
+    if (S.view === "tree") treemap();
+  }
+
+  // function sizes: library > file > function, area = bytes. Built when that view is first shown.
+  function treemap() {
+    if (mapped) return;
+    mapped = true;
     const root = d3.hierarchy({ kids: libs.map(l => ({ lib: l, kids: l.units.map(u => ({ unit: u, kids: u.fns })) })) }, d => d.kids)
       .sum(d => d.kids ? 0 : d.s).sort((a, b) => b.value - a.value);
     d3.treemap().size([W, H]).tile(d3.treemapSquarify.ratio(1.25)).round(false)
@@ -631,7 +674,7 @@
       `<div class="meta"><button class="copy" type="button" data-c="make brief FUNC=${addr}">make brief FUNC=${addr}</button>` +
       (f.st !== "m" ? `<button class="copy" type="button" data-c="make ${f.st === "s" ? "match" : "new"} FUNC=${addr}">make ${f.st === "s" ? "match" : "new"} FUNC=${addr}</button>` : "") + "</div>";
     $(".x", el).onclick = () => pin(null);
-    move(el, { opacity: [0, 1], y: [10, 0] }, { duration: .3 });
+    move(el, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, { duration: 300, easing: "ease-out" });
   }
   document.addEventListener("click", ev => {
     const b = ev.target.closest(".copy");
@@ -660,8 +703,10 @@
     const el = $(id), pill = $(".pill", el);
     const place = (animate) => {
       const b = $("button.on", el);
+      const from = { left: pill.style.left, width: pill.style.width };
       const to = { left: b.offsetLeft + "px", width: b.offsetWidth + "px" };
-      if (!animate || !move(pill, to, { type: "spring", stiffness: 500, damping: 34 })) Object.assign(pill.style, to);
+      Object.assign(pill.style, to);
+      if (animate) move(pill, [from, to], { duration: 350, easing: "cubic-bezier(.3, 1.35, .5, 1)" });
     };
     el.addEventListener("click", ev => {
       const b = ev.target.closest("button");
@@ -677,7 +722,7 @@
       $("#map").classList.toggle("exe", v === "exe");
       if (v === "exe") return;
       places.forEach(p => p(false)); // #mode had no size while the exe was up
-      S.view = v; S.hover = null; sel.call(zoom.transform, T[v]); legend(); draw(); move(cv, { opacity: [.2, 1] }, { duration: .35 });
+      S.view = v; S.hover = null; if (v === "tree") treemap(); sel.call(zoom.transform, T[v]); legend(); draw(); move(cv, { opacity: [.2, 1] }, { duration: 350 });
     }),
     seg("#mode", v => { S.mode = v; legend(); draw(); }),
   ];
@@ -903,7 +948,8 @@
 
   // --- reveals, resize ----------------------------------------------------------------------------------
   const grow = el => $$("u[data-w]", el).forEach((u, i) => {
-    if (!move(u, { width: ["0%", u.dataset.w + "%"] }, { duration: .9, delay: .04 * i, ease: [.16, 1, .3, 1] })) u.style.width = u.dataset.w + "%";
+    u.style.width = u.dataset.w + "%";
+    move(u, { width: ["0%", u.style.width] }, { duration: 900, delay: 40 * i, easing: EASE, fill: "backwards" });
   });
   let drawn = false;
   const seen = el => {
@@ -912,7 +958,7 @@
     if (el.contains($("#chart")) && !drawn) {
       drawn = true;
       const p = chart();
-      if (p && !calm) { const n = p.getTotalLength(); p.style.strokeDasharray = n; move(p, { strokeDashoffset: [n, 0] }, { duration: 1.8, ease: "easeInOut" }); }
+      if (p && !calm) { const n = p.getTotalLength(); p.style.strokeDasharray = n; move(p, { strokeDashoffset: [n, 0] }, { duration: 1800, easing: "ease-in-out" }); }
     }
   };
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); seen(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
