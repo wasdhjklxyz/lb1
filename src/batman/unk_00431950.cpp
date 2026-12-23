@@ -1628,7 +1628,7 @@ extern f32 g_unk00a97d70;
 extern i32 (*g_unk00ace078)(void *obj);
 void FUN_00638900(char *obj, u8 alpha);
 
-// STUB: LEGOBATMAN 0x00433e00
+// FUNCTION: LEGOBATMAN 0x00433e00
 void FUN_00433e00(char *obj) {
   if (g_unk00aca574 != 0 && g_unk00ab0938 != 0) {
     return;
@@ -1644,7 +1644,7 @@ void FUN_00433e00(char *obj) {
     if (*(f32 *)(obj + 0x1400) > 0.0f &&
         !(*(u32 *)(g_unk00960894->level + 0x64) & 0x800000) &&
         (g_unk00ace078 == 0 || !g_unk00ace078(obj))) {
-      FUN_00638900(obj, (u8)(i32)((g_unk00a96078 * (f64)0.2f + (f64)0.8f) *
+      FUN_00638900(obj, (u8)(i64)((g_unk00a96078 * (f64)0.2f + (f64)0.8f) *
                                   128.0 * *(f32 *)(obj + 0x1400)));
     }
   }
