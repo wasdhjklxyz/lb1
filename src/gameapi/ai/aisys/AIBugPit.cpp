@@ -3684,8 +3684,10 @@ void AIBugPitGrid32::WorldToCell(const AIVec *pos, int *ix, int *iz) {
   *iz = (int)d.z;
 }
 
+// `inline`: FUN_006b8ed0 only matches if VC8 does not rely on the registers
+// this one leaves alone.
 // FUNCTION: LEGOBATMAN 0x006b2250
-int AIBugPitGrid48::IndexOf(int ix, int iz) {
+inline int AIBugPitGrid48::IndexOf(int ix, int iz) {
   if (clamp) {
     int cx;
     int cz;
@@ -6762,10 +6764,6 @@ struct BugPitCallee : AIBugPitGrid48 {
   void FUN_006b8ed0(int a, float b, float c);
 };
 
-static __forceinline f32 BugPitDistSqr(f32 x, f32 y, f32 z) {
-  return x * x + y * y + z * z;
-}
-
 struct Unk_006b8eb0_s {
   i32 field_00; // 0x0
   i32 field_04; // 0x4
@@ -6787,7 +6785,12 @@ struct Unk_006b8ec0_s {
 // FUNCTION: LEGOBATMAN 0x006b8ec0
 Unk_006b8ec0_s *Unk_006b8ec0_s::Get() { return this; }
 
-// STUB: LEGOBATMAN 0x006b8ed0
+static __forceinline float BugPitDistSqr(float x, float y, float z) {
+  return x * x + y * y + z * z;
+}
+
+// Marks the cells of the splatter grid around a point.
+// FUNCTION: LEGOBATMAN 0x006b8ed0
 void BugPitCallee::FUN_006b8ed0(int a, float b, float c) {
   float r2 = b * b;
   AIVec ctr = *(AIVec *)a;
@@ -6844,7 +6847,7 @@ void __stdcall Unk_006b90c0(i32 a) {}
 // Marks every cell as hidden, then clears the flag of the cells each grid row's
 // ray (clipped against the frustum) crosses; with farFlag set, cells further
 // than g_bugPitFarDist from the camera are re-marked with 0x20.
-// STUB: LEGOBATMAN 0x006b90d0
+// FUNCTION: LEGOBATMAN 0x006b90d0
 void BugPitView::MarkVisible(BugPitFrustum *frustum) {
   BugPitViewCell *prev = 0;
   BugPitFrP lo;
@@ -6865,7 +6868,7 @@ void BugPitView::MarkVisible(BugPitFrustum *frustum) {
   f32 tmin;
   f32 tmax;
   pt.v.y = cam->y;
-  for (; row < height + 1; row++) {
+  for (; row < height + 1; row++, prev = cur, cur += width) {
     BugPitVec4 dir;
     pt.v.x = originX;
     pt.v.z = originZ + row * cellSize;
@@ -6876,10 +6879,10 @@ void BugPitView::MarkVisible(BugPitFrustum *frustum) {
     dir.v.z = 0.0f;
     dir.w = 1.0f;
     if (((Unk6b10f0 *)frustum)->Clip(&pt, (nuvec_s *)&dir, &tmin, &tmax)) {
-      tmin = tmin / cellSize;
-      i32 i0 = (i32)tmin;
-      tmax = tmax / cellSize;
-      i32 i1 = (i32)tmax + 1;
+      f32 t0 = tmin / cellSize;
+      i32 i0 = (i32)t0;
+      f32 t1 = tmax / cellSize;
+      i32 i1 = (i32)t1 + 1;
       if (i1 > width) {
         i1 = width;
       }
@@ -6894,8 +6897,6 @@ void BugPitView::MarkVisible(BugPitFrustum *frustum) {
         }
       }
     }
-    prev = cur;
-    cur += width;
   }
   if (farFlag) {
     BugPitFrP mtx[4]; // camera matrix; only the position row is copied
@@ -10730,22 +10731,22 @@ struct Unk6b4d00Sys {
   NULISTHDR scripts;
 };
 
-// STUB: LEGOBATMAN 0x006b4a80
+// FUNCTION: LEGOBATMAN 0x006b4a80
 void Unk_006b4a80(Unk6b4d00Sys *sys, i32 index, char *path) {
   char names[128][24];
   char filepath[0x80];
   struct {
-    char head[0x10];
+    char head[0x10]; // purpose unknown; FUN_006a5e30 has the same 16 bytes
     char text[0x98];
   } message;
   i32 count = 0;
   i32 i;
   i32 file;
   char *dir = path;
-  char **script_name = sys->script_names;
 
-  for (char **name = script_name; *name != 0; count++, name++) {
-    NuStrCpy(names[count], *name);
+  while (sys->script_names[count] != 0) {
+    NuStrCpy(names[count], sys->script_names[count]);
+    count++;
   }
   sys->buffer = sys->start;
 
@@ -10777,7 +10778,6 @@ void Unk_006b4a80(Unk6b4d00Sys *sys, i32 index, char *path) {
     }
     NuFileClose(file);
 
-    char **out = script_name;
     for (i32 j = 0; j < count; j++) {
       NuStrCat(names[j], ".scp");
       void *list = FUN_006a5c40((AISYS_s *)sys, names[j]) == 1
@@ -10787,7 +10787,7 @@ void Unk_006b4a80(Unk6b4d00Sys *sys, i32 index, char *path) {
           AIScriptLoadPakFile(0, dir, names[j], &sys->buffer, &sys->end);
       *(i16 *)(script + 0xc) = 0;
       NuListAppend((NULISTHDR *)list, (NULISTLNK *)script);
-      *out++ = *(char **)(script + 8);
+      sys->script_names[j] = *(char **)(script + 8);
     }
 
     i32 done;
@@ -10804,18 +10804,20 @@ void Unk_006b4a80(Unk6b4d00Sys *sys, i32 index, char *path) {
   }
 }
 
-// STUB: LEGOBATMAN 0x006b4d00
+// FUNCTION: LEGOBATMAN 0x006b4d00
 void Unk_006b4d00(Unk6b4d00Sys *sys, char *path) {
   char names[128][24];
   char filepath[0x80];
-  char message[0x98];
+  struct {
+    char head[0x10]; // purpose unknown, as in Unk_006b4a80
+    char text[0x98];
+  } message;
   i32 count = 0;
   i32 i;
   i32 file;
-  char **script_name = sys->script_names;
 
-  while (script_name[count] != 0) {
-    NuStrCpy(names[count], script_name[count]);
+  while (sys->script_names[count] != 0) {
+    NuStrCpy(names[count], sys->script_names[count]);
     count++;
   }
   sys->buffer = sys->start;
@@ -10829,17 +10831,16 @@ void Unk_006b4d00(Unk6b4d00Sys *sys, char *path) {
       while (NuFParGetLine(parser) != 0) {
         NuFParGetWord(parser);
         if (NuStrLen(parser->word_buf) > 15u) {
-          Unk_006a10a0(message);
+          Unk_006a10a0(message.text);
         }
         for (i = 0; i < base_count; i++) {
           if (NuStrCmp(parser->word_buf, names[i]) == 0) {
-            break;
+            goto next_line;
           }
         }
-        if (i >= base_count) {
-          NuStrCpy(names[count], parser->word_buf);
-          count++;
-        }
+        NuStrCpy(names[count], parser->word_buf);
+        count++;
+      next_line:;
       }
       NuFParClose(parser);
     }
@@ -10851,10 +10852,10 @@ void Unk_006b4d00(Unk6b4d00Sys *sys, char *path) {
                        ? (void *)&sys->scripts
                        : (void *)global_aiscripts;
       char *script =
-          AIScriptLoadPakFile(0, names[j], path, &sys->buffer, &sys->end);
+          AIScriptLoadPakFile(0, path, names[j], &sys->buffer, &sys->end);
       *(i16 *)(script + 0xc) = 0;
       NuListAppend((NULISTHDR *)list, (NULISTLNK *)script);
-      script_name[j] = *(char **)(script + 8);
+      sys->script_names[j] = *(char **)(script + 8);
     }
 
     i32 done;
