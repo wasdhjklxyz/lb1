@@ -1541,6 +1541,20 @@ f32 Condition_AlwaysTrue(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return value;
 }
 
+// FUNCTION: LEGOBATMAN 0x006a3650
+f32 Condition_LocatorRangeY(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                            AIPACKET_s *packet, char *str, void *argument) {
+  if (packet != NULL && packet->pd0 != NULL) {
+    u8 *locator = (u8 *)argument;
+    if (locator == NULL)
+      locator = (u8 *)process->locator;
+    // 0x14: the locator position's y.
+    if (locator != NULL)
+      return packet->pd0->pos5c.y - *(f32 *)(locator + 0x14);
+  }
+  return 0.0f;
+}
+
 // FUNCTION: LEGOBATMAN 0x006a3690
 f32 Condition_GotLocator(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                          AIPACKET_s *packet, char *str, void *argument) {
@@ -1605,6 +1619,45 @@ f32 Condition_CurrentLocatorIs(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 0.0f;
 }
 
+// FUNCTION: LEGOBATMAN 0x006a37e0
+f32 Condition_PlayerRange(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                          AIPACKET_s *packet, char *str, void *argument) {
+  if (packet != NULL && packet->pd0 != NULL && sys != NULL) {
+    // 0x1698: player 1.
+    Unk_AIPacketObj *player = *(Unk_AIPacketObj **)((u8 *)sys + 0x1698);
+    if (player != NULL) {
+      nuvec_s d;
+      return NuVecDist(&player->pos5c, &packet->pd0->pos5c, &d);
+    }
+  }
+  return FLT_MAX;
+}
+
+// FUNCTION: LEGOBATMAN 0x006a3830
+f32 Condition_Player2Range(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                           AIPACKET_s *packet, char *str, void *argument) {
+  if (packet != NULL && packet->pd0 != NULL && sys != NULL) {
+    // 0x169c: player 2.
+    Unk_AIPacketObj *player = *(Unk_AIPacketObj **)((u8 *)sys + 0x169c);
+    if (player != NULL) {
+      nuvec_s d;
+      return NuVecDist(&player->pos5c, &packet->pd0->pos5c, &d);
+    }
+  }
+  return FLT_MAX;
+}
+
+// FUNCTION: LEGOBATMAN 0x006a3b60
+f32 Condition_NodeRange(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                        AIPACKET_s *packet, char *str, void *argument) {
+  if (packet != NULL && packet->pd0 != NULL && argument != NULL) {
+    nuvec_s d;
+    // 0x4: the node's position.
+    return NuVecDist((nuvec_s *)((u8 *)argument + 4), &packet->pd0->pos5c, &d);
+  }
+  return FLT_MAX;
+}
+
 // FUNCTION: LEGOBATMAN 0x006a3ba0
 f32 Condition_GotTriggerArea(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                              AIPACKET_s *packet, char *str, void *argument) {
@@ -1645,6 +1698,42 @@ f32 Condition_GotOpponent(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   if (packet != NULL && packet->pe4 != NULL)
     return 1.0f;
   return 0.0f;
+}
+
+// FUNCTION: LEGOBATMAN 0x006a3e50
+f32 Condition_OpponentOnSamePath(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                                 AIPACKET_s *packet, char *str,
+                                 void *argument) {
+  if (packet == NULL || packet->pe4 == NULL || packet->path_set == NULL)
+    return 0.0f;
+  Unk_AIPacketObj *opponent = packet->pe4;
+  if (opponent->ai != NULL &&
+      packet->path_set == ((AIPACKET_s *)opponent->ai)->path_set)
+    return 1.0f;
+  return 0.0f;
+}
+
+// FUNCTION: LEGOBATMAN 0x006a3f60
+f32 Condition_OpponentBelow(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                            AIPACKET_s *packet, char *str, void *argument) {
+  if (packet != NULL && packet->pe4 != NULL &&
+      (f64)packet->pe4->pos5c.y < (f64)packet->pd0->pos5c.y - (f64)0.1f)
+    return 1.0f;
+  return 0.0f;
+}
+
+// FUNCTION: LEGOBATMAN 0x006a4220
+f32 Condition_OpponentToLocatorY(AISYS_s *sys, AISCRIPTPROCESS_s *process,
+                                 AIPACKET_s *packet, char *str,
+                                 void *argument) {
+  if (packet != NULL && packet->pe4 != NULL) {
+    u8 *locator = (u8 *)argument;
+    if (locator == NULL)
+      locator = (u8 *)process->locator;
+    if (locator != NULL)
+      return packet->pe4->pos5c.y - *(f32 *)(locator + 0x14);
+  }
+  return FLT_MAX;
 }
 
 // FUNCTION: LEGOBATMAN 0x006a4390
