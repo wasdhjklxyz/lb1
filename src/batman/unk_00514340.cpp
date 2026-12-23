@@ -325,12 +325,7 @@ struct Unk00514b20 {
 };
 
 // FUNCTION: LEGOBATMAN 0x00514b20
-i32 Unk00514b20::IsAboveEpsilon() {
-  if (v > 0.001f) {
-    return 1;
-  }
-  return 0;
-}
+i32 Unk00514b20::IsAboveEpsilon() { return v > 0.001f; }
 
 i32 GetUnk009ccce8();
 i32 GetUnk009ccbd4();

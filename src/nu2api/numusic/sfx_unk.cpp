@@ -110,16 +110,21 @@ i32 IsSfxLooping(i32 id) {
 }
 
 struct SfxPlayInfo {
-  char *name;         // 0x00
-  i32 sample : 15;    // 0x04
-  u32 loop : 1;       // 0x8000
-  u32 sequential : 1; // 0x10000
-  u32 bit17 : 1;
-  u32 disabled : 1; // 0x40000
-  u32 comment : 1;  // 0x80000
-  u32 bits20 : 2;
-  u32 nofade : 1; // 0x400000
-  u32 bits23 : 9;
+  char *name; // 0x00
+  union {
+    u32 sample_flags;
+    struct {
+      i32 index : 15;
+      u32 loop : 1;
+      u32 seq : 1;
+      u32 global : 1;
+      u32 disabled : 1;
+      u32 comment : 1;
+      u32 dirty : 1;
+      u32 revertable : 1;
+      u32 nofade : 1;
+    };
+  }; // 0x04
   i32 pitch;   // 0x08
   i8 priority; // 0x0c
   u8 pad0d[5];
@@ -205,12 +210,12 @@ void PlaySfxByIdEx(i32 sfx_id, nuvec_s *position, f32 volume, f32 pitch) {
   }
 
   priority = SFX_INFO(sfx_id).priority;
-  if (SFX_INFO(sfx_id).group != -1) {
-    sfx_id = GroupBuffer_GetSample(SFX_INFO(sfx_id).group,
-                                   SFX_INFO(sfx_id).sequential);
+  if ((i16)SFX_INFO(sfx_id).group != -1) {
+    sfx_id = GroupBuffer_GetSample((i16)SFX_INFO(sfx_id).group,
+                                   SFX_INFO(sfx_id).seq);
   }
 
-  sample_id = SFX_INFO(sfx_id).sample;
+  sample_id = SFX_INFO(sfx_id).index;
   pitch_parameter = (i32)((f64)SFX_INFO(sfx_id).pitch * 3763.0 / 44100.0);
   pan = SFX_INFO(sfx_id).pan;
   loop = SFX_INFO(sfx_id).loop;
@@ -2001,19 +2006,18 @@ CopyMtl *Unk_InlineUser_0055d0c0(char *path, VARIPTR *buffer,
   return FUN_0055d0c0(path, buffer, buffer_end, a, b, c, d);
 }
 
-// STUB: LEGOBATMAN 0x0055d150
-// close: all bytes but esi/edi swapped (orig: chunk priority in esi)
+// FUNCTION: LEGOBATMAN 0x0055d150
 void AddChunkToRenderStack(DEBRIS_RENDER_CHUNK *chunk,
                            DEBRIS_RENDER_CHUNK **stack) {
   DEBRIS_RENDER_CHUNK *current;
   DEBRIS_RENDER_CHUNK *next;
   chunk->next = NULL;
   chunk->previous = NULL;
-  current = *stack;
-  if (current == NULL) {
+  if (*stack == NULL) {
     *stack = chunk;
     return;
   }
+  current = *stack;
   next = current->next;
   if (chunk->render_priority > current->render_priority) {
     chunk->next = current;

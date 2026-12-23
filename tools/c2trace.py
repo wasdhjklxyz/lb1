@@ -25,7 +25,10 @@ registers: the global register allocator. The allocator runs per register class 
   Candidates left in memory before ordering (SpillObvious) are counted, and listed with --all. The
   priority is the sum over basic blocks of `cost x pressure x weight` where the candidate is referenced
   (cost 2 per reference, a definition counts like a use) minus `pressure x weight` for each block it
-  lives through unused.
+  lives through unused. Last, for the instructions that differ from the original only in a register: what
+  holds our register and retail's there, their priorities, and by how much the order would have to change
+  (a split piece is compared by its candidate in the class's first pass, where the order was decided).
+  `preference or cost, not priority` marks the ones no priority change explains.
   --compare A B: the blocks where A or B add or lose points, side by side with the running difference
   (--all-blocks: also blocks where both score 0); A and B are source names or candidate numbers (`#3c`);
   a name with several lifetimes must be given by number, and --pass N picks the pass (default: the first
@@ -54,14 +57,19 @@ operands: the operand sort (OptCmpHashVal) of commutative operations, where the 
   1, globals from 0x20), an entry's the order HshBuildTable walks the source. Relational float compares
   are not sorted this way. --all: every comparison of every phase, the symbol numbers and the table
   entries (brain/vc8/x87.md, "operand order by entry and symbol number").
+--variants (any view): spellings of the function as tools/spell.py reads them from stdin (`<<<<`,
+  `====`, `>>>>`): the report once as it is, then for each spelling its score and the report's lines that
+  changed. Nothing in src/ is written.
 
 Ported from saga-pc's tools/matching/c2trace.py (GPL-3.0, https://github.com/opensagadev/saga-pc):
 the tracing and the reports are theirs. saga-pc runs cl under Wine; we run it under wibo.
 """
 import argparse
 from collections import OrderedDict
+import difflib
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -112,8 +120,8 @@ def scratch_compiler():
     return target
 
 
-def trace(view, src, addr, symbol):
-    """Compile `src` under gdb; return (events, listing text)."""
+def trace(view, src, addr, symbol, copy=None):
+    """Compile `src` (or `copy`, another text of it) under gdb; return (events, listing text)."""
     if shutil.which("gdb") is None:
         raise TraceError("gdb is required (it is in the `nix develop` shell)")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -126,6 +134,8 @@ def trace(view, src, addr, symbol):
     tmp.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, C2TRACE_OUT=str(events), C2TRACE_FUNCTION=symbol, C2TRACE_VIEW=view, TMPDIR=str(tmp))
     wibo, *arguments = match.cl_command(src, "/FAsc", f"/FaZ:{listing}", f"/FoZ:{obj}", compiler=bin_dir)
+    if copy:
+        arguments[-1:] = [f"/IZ:{src.parent}", f"Z:{copy}"]
     command = ["gdb", "-q", "-batch", "-nx", "-x", str(GDB_SCRIPT), "--args", shutil.which(wibo), *arguments]
     result = subprocess.run(command, env=env, capture_output=True, text=True, errors="replace", timeout=900)
     lines = events.read_text().splitlines() if events.is_file() else []
@@ -1095,8 +1105,130 @@ def differing_lines(src, addr, name, listing, symbol):
     return lines, compares
 
 
+# the order the allocator takes the first free register in: values not live across a call, and across one
+FREE_ORDER = ("eax", "ecx", "edx", "esi", "edi", "ebx", "ebp")
+REGISTER = re.compile(r"\b(?:(e?)([abcd])[xlh]|(e?)(si|di|bp)l?)\b")
+
+
+def registers_in(operands):
+    """The full registers an operand text names, in order."""
+    return [f"e{m[2]}x" if m[2] else f"e{m[4]}" for m in REGISTER.finditer(operands)]
+
+
+def register_swaps(src, addr, name, listing, symbol):
+    """{(our register, retail's register): [instruction count, our source lines]} where the two differ only
+    in which register holds a value."""
+    obj = OUT / f"{addr:08x}.obj"
+    (code, relocs), _ = match.find(match.functions_in_obj(obj), name, match.SIG.get((src, addr)))
+    target, base, _ = diffclass.Original().sides(addr, code, relocs)
+    target, base = whyline.without_tables(target, base, addr, relocs)
+    entries = whyline.parse_listing(listing, symbol)
+    swaps = {}
+    for _, i1, i2, j1, j2 in whyline.spots([i[1:3] for i in target], [i[1:3] for i in base], True):
+        if i2 - i1 != j2 - j1:
+            continue
+        for theirs, ours in zip(target[i1:i2], base[j1:j2]):
+            left, right = registers_in(ours[2]), registers_in(theirs[2])
+            if theirs[1] != ours[1] or len(left) != len(right):
+                continue
+            lines = {line for file, at in [whyline.lines_at(entries, ours[0])]
+                     if file is None or file.replace("\\", "/").lower().endswith(src.name.lower()) for line in at}
+            for pair in set(zip(left, right)):
+                if pair[0] != pair[1]:
+                    swap = swaps.setdefault(pair, [0, set()])
+                    swap[0] += 1
+                    swap[1] |= lines
+    return swaps
+
+
+def holders(passes, register, lines, base):
+    """[(pass number, row)] of the candidates that have `register` in a block on one of `lines`."""
+    found = []
+    for entry in passes:
+        for row in entry["candidates"].values():
+            if row.get("reg") == register and any(base + line - 1 in lines
+                                                  for index in row["blocks"]
+                                                  for line in entry["blocks"][index]["lines"]):
+                found.append((entry["number"], row))
+    return found
+
+
+def reference_values(passes, number, row):
+    """What one more reference of `row` adds, per block it is referenced in: 2 x pressure x weight."""
+    blocks = passes[number - 1]["blocks"]
+    return sorted({2 * blocks[i]["pressure"] * blocks[i]["weight"]
+                   for i in row["blocks"] if row["num"] in blocks[i]["refs"]})
+
+
+def whole_value(passes, number, row):
+    """A split piece's candidate in the class's first pass, where its place in the order was decided."""
+    head = passes[number - 1]["first"]
+    if head != number and row["sym"]:
+        for other in passes[head - 1]["candidates"].values():
+            if other["listed"] and other["sym"] and describe(other["sym"]) == describe(row["sym"]):
+                return head, other
+    return number, row
+
+
+def wrong_register(passes, ours, retail, lines, base):
+    """What the priority order says about an instruction on `lines` where retail has `retail` for our `ours`."""
+    said = []
+    values, rivals = ([whole_value(passes, *held) for held in holders(passes, register, lines, base)]
+                      for register in (ours, retail))
+    if not values:
+        return [f"no candidate holds {ours} there: a scratch temporary or a constant's copy (--scratch)"]
+    for number, value in values:
+        have = f"{row_name(value, base)} (#{value['num']:x}, pass {number}, priority {value['priority']})"
+        if value.get("prefs") and any(p.startswith(ours) for p in str(value["prefs"]).split()):
+            have += f", which prefers {ours}"
+        here = [(n, r) for n, r in rivals if passes[n - 1]["first"] == passes[number - 1]["first"]]
+        if not here:
+            if FREE_ORDER.index(retail) < FREE_ORDER.index(ours):
+                said.append(f"{have}: {retail} is free there in our build and comes before {ours}, so the value "
+                            f"passed it over (preference or cost, not priority)")
+            else:
+                said.append(f"{have}: nothing holds {retail} there; retail gives {ours} to a value ordered before "
+                            f"this one (a candidate we do not have, or one now ordered after it)")
+            continue
+        for theirs, rival in here:
+            gap = rival["priority"] - value["priority"]
+            other = f"{row_name(rival, base)} (#{rival['num']:x}, priority {rival['priority']})"
+            if theirs != number:
+                said.append(f"{have} and {other} of pass {theirs}: one exists only as a split piece, so the order "
+                            f"between them follows the split, not the priorities")
+            elif gap >= 0:
+                adds = "/".join(str(v) for v in reference_values(passes, number, value)) or "?"
+                said.append(f"{have} is ordered after {other}, which took {retail}: raise the first by more than "
+                            f"{gap} or lower the second as much (a reference of the first adds {adds})")
+            elif FREE_ORDER.index(retail) < FREE_ORDER.index(ours):
+                said.append(f"{have} chose before {other} and passed {retail} over: preference or cost, "
+                            f"not priority")
+            else:
+                adds = "/".join(str(v) for v in reference_values(passes, theirs, rival)) or "?"
+                said.append(f"{have} chose {ours} before {other}: order the second first, more than {-gap} "
+                            f"points (a reference of it adds {adds}), so that it takes {ours}")
+    return said
+
+
+def print_wrong_registers(passes, swaps, base, out=sys.stdout):
+    """Every (our register, retail register) pair of the instructions that differ only in registers."""
+    if not swaps:
+        return
+    print("\nwrong registers (instructions that differ from the original only in a register), what holds them,\n"
+          "and what the priority order would have to be (--compare A B: where the two score):", file=out)
+    for (ours, retail), (count, lines) in sorted(swaps.items(), key=lambda s: -s[1][0]):
+        lines = {line for line in lines if line}
+        text = ", ".join(map(str, sorted(lines)[:6])) + ("..." if len(lines) > 6 else "")
+        print(f"  retail has {retail} where we have {ours}: {count} instruction(s), lines {text}", file=out)
+        for said in wrong_register(passes, ours, retail, lines, base):
+            print(f"    {said}", file=out)
+
+
 def demangled(tree):
     return re.sub(r"\?(\w+)@@[\w@$]+", r"\1", tree)
+
+
+SHIFTS = 600  # the furthest renumbering print_operand_pairs tries, each way
 
 
 def moved(key, leaves, kinds, start, step):
@@ -1106,9 +1238,8 @@ def moved(key, leaves, kinds, start, step):
     return key & ~0xFFFF | low & 0xFFFF
 
 
-def print_operand_pairs(events, lines, compares, out=sys.stdout, base=0):
-    """The last phase's pairs on the lines that differ from the original, and what would reverse each."""
-    names = {(kind, number): demangled(plain(name or "?")) for kind, number, name in symbol_numbers(events)}
+def operand_pairs(events, base=0):
+    """The last phase's sorted pairs, and the line and the meaning of every entry."""
     where, meaning, pairs = {}, {}, {}
     for event in events:
         if event["e"] == "phase":
@@ -1124,6 +1255,31 @@ def print_operand_pairs(events, lines, compares, out=sys.stdout, base=0):
             pair["sides"] = first, second
             if event.get("line"):
                 pair["at"].add(base + event["line"] - 1)
+    return pairs, where, meaning
+
+
+def pairs_near(pairs, where, meaning, lines):
+    """{key: lines} of the pairs that bear on `lines`: sorted there, or (c2 keeps one entry for a value used
+    twice, filed under its first line) built only of entries an expression there is made from."""
+    todo, fed = [number for number, line in where.items() if line in lines], set()
+    while todo:
+        number = todo.pop()
+        if number not in fed:
+            fed.add(number)
+            todo += [int(used, 16) for used in re.findall(r"tmp#([0-9a-f]+)", meaning.get(number, ""))]
+    found = {}
+    for key, pair in pairs.items():
+        entries = {number for _, _, leaves in pair["sides"] for kind, number, _ in leaves if kind == 3}
+        at = pair["at"] & lines or (pair["at"] if entries and entries <= fed else set())
+        if at:
+            found[key] = at
+    return found
+
+
+def print_operand_pairs(events, lines, compares, out=sys.stdout, base=0):
+    """The last phase's pairs on the lines that differ from the original, and what would reverse each."""
+    names = {(kind, number): demangled(plain(name or "?")) for kind, number, name in symbol_numbers(events)}
+    pairs, where, meaning = operand_pairs(events, base)
 
     def known(leaf):
         kind, number, _ = leaf
@@ -1136,6 +1292,16 @@ def print_operand_pairs(events, lines, compares, out=sys.stdout, base=0):
         (_, ka, la), (_, kb, lb) = pair["sides"]
         return moved(kb, lb, *move) > moved(ka, la, *move)
 
+    def runs(steps):
+        """"+68..+579" for each stretch of consecutive steps."""
+        spans = []
+        for step in steps:
+            if spans and abs(step - spans[-1][1]) == 1:
+                spans[-1][1] = step
+            else:
+                spans.append([step, step])
+        return [f"{a:+}" if a == b else f"{a:+}..{b:+}" for a, b in spans]
+
     def advice(key, pair):
         (a, ka, la), (b, kb, lb) = pair["sides"]
         if ka == kb:
@@ -1147,36 +1313,50 @@ def print_operand_pairs(events, lines, compares, out=sys.stdout, base=0):
         moves = []
         for kind, number, _ in {tuple(leaf) for leaf in la + lb}:
             if kind == 3:
-                moves.append(((3,), number, 3, f"more entries numbered before tmp#{number:x}"))
+                moves.append(((3,), number, 0, f"more entries numbered before tmp#{number:x}"))
             elif kind in (4, 7, 8):
                 kinds = (4,) if kind == 4 else (7, 8)
                 what = "locals" if kind == 4 else "globals"
                 name = names.get((kind, number), "?")
-                moves.append((kinds, number, 7, f"{what} mentioned before the first `{name}`"))
-        found = []
-        for kinds, start, limit, what in sorted(moves, key=lambda m: (m[0], m[1])):
-            groups = {}
-            for step in range(1, limit + 1):
-                move = kinds, start, step
-                if reversed_by(pair, move):
-                    also = tuple(sorted({(line, line in near) for other, p in pairs.items()
-                                         if other != key and reversed_by(p, move) for line in p["at"]}))
-                    groups.setdefault(also, []).append(f"+{step}")
-            for also, steps in groups.items():
-                side = "".join(f"; also reverses {', '.join(map(str, at))}{note}" for at, note in (
-                    ([line for line, differs in also if differs], ""),
-                    ([line for line, differs in also if not differs], ", which match now")) if at)
-                steps = " or ".join([", ".join(steps[:-1]), steps[-1]] if steps[:-1] else steps)
-                found.append(f"{steps} {what}{side}")
-        return found or ["no shift of up to 3 entries or 7 variables reverses it"]
+                moves.append((kinds, number, 1 if kind == 4 else 0x20, f"more {what} mentioned before the first `{name}`"))
+        found, small = [], False
+        for kinds, start, first, what in sorted(moves, key=lambda m: (m[0], m[1])):
+            unit = 0x40 if 3 in kinds else 0x20
+            # the shift wraps with the 16 bits of the key; numbers below `first` do not exist to take away
+            period = 0x10000 // math.gcd(0x10000, *(unit * factor for kind, _, factor in la + lb if kind in kinds))
+            steps = [step for step in range(max(-SHIFTS, first - start), SHIFTS + 1)
+                     if step and reversed_by(pair, (kinds, start, step))]
+            if not steps:
+                continue
+            nearest = min(steps, key=lambda step: (abs(step), step < 0))
+            move = kinds, start, nearest
+            also = sorted({(line, line in near) for other, p in pairs.items()
+                           if other != key and reversed_by(p, move) for line in p["at"]})
+            side = "".join(f"; {nearest:+} also reverses {', '.join(map(str, at))}{note}" for at, note in (
+                ([line for line, differs in also if differs], ""),
+                ([line for line, differs in also if not differs], ", which match now")) if at)
+            small |= abs(nearest) <= (3 if 3 in kinds else 7)
+            if period <= 8:
+                shift = (f"a shift of {' or '.join(str(r) for r in sorted({step % period for step in steps}))} "
+                         f"(mod {period}) in the")
+                what = what.removeprefix("more ")
+            else:
+                shift = " or ".join(", ".join(runs(part)[:3]) for part in (
+                    [s for s in steps if s > 0], [s for s in steps if s < 0][::-1]) if part)
+            found.append(f"{shift} {what}{side}")
+        if not found:
+            return ["no renumbering of its entries or variables reverses it"]
+        if not small:
+            found.append("a large shift comes from anywhere earlier in the function: one `for (i32 i = 0; ...)` "
+                         "counter per loop instead of a shared one (or the reverse), an inline helper or a macro "
+                         "such as MAX against the written-out test, a local against the repeated expression")
+        return found
 
     # the optimiser can file a comparison under the statement after the instructions'
     near = lines | {line + 1 for line in lines}
     shown, sized = 0, 0
-    for key, pair in sorted(pairs.items(), key=lambda item: min(item[1]["at"] or {0})):
-        at = sorted(pair["at"] & near)
-        if not at:
-            continue
+    for key, at in sorted(pairs_near(pairs, where, meaning, near).items(), key=lambda item: min(item[1])):
+        pair, at = pairs[key], sorted(at)
         (a, ka, la), (b, kb, lb) = pair["sides"]
         if ka >> 16 != kb >> 16:
             sized += 1
@@ -1204,6 +1384,39 @@ def print_operand_pairs(events, lines, compares, out=sys.stdout, base=0):
               "the pair.\n   Entries: one per operator, cast or compare, three per load or store through a pointer, "
               "in code on any earlier line)", file=out)
 
+def compare_variants(src, addr, name, arguments, given):
+    """One traced compile per spelling: the report as it is, then what each spelling changes in it."""
+    import spell
+
+    _, texts, said = spell.variants(given, src.read_text(encoding="latin-1"), addr, name)
+    work = OUT / "variants"
+    arguments = [a for a in arguments if a != "--variants"]
+    first = None
+    try:
+        for number, (text, pick) in enumerate(sorted(texts.items(), key=lambda item: any(item[1]))):
+            copy = work / str(number) / src.name
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            copy.write_text(text, encoding="latin-1")
+            run = subprocess.run([sys.executable, __file__, *arguments, "--copy", str(copy)],
+                                 capture_output=True, text=True, errors="replace")
+            if run.returncode:
+                print(f"\n== {said(pick)}: {(run.stderr or run.stdout).strip()[-600:]}")
+                continue
+            scored = spell.score((src, addr, name, text, copy.with_suffix(".obj")))
+            score = "EXACT" if scored.get("exact") else scored.get("score", scored.get("error"))
+            report = run.stdout.splitlines()
+            if first is None:
+                first = report
+                print(f"== {said(pick)}: {score}", *report, sep="\n")
+                continue
+            changed = list(difflib.unified_diff(first, report, lineterm="", n=0))[2:]
+            print(f"\n== {said(pick)}: {score}" + ("" if changed else "  (same report)"), *changed, sep="\n")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(spell.WORK, ignore_errors=True)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("view", choices=("registers", "slots", "operands"))
@@ -1220,6 +1433,10 @@ def main():
     parser.add_argument("--all", action="store_true",
                         help="registers: also candidates left in memory before ordering; operands: every comparison "
                              "of every phase, the symbol numbers and the table entries")
+    parser.add_argument("--variants", action="store_true",
+                        help="read <<<< ==== >>>> spellings (as tools/spell.py takes them) from stdin and show "
+                             "each one's score and the report's lines it changes")
+    parser.add_argument("--copy", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     found = diffclass.targets([args.function])
     if len(found) != 1:
@@ -1228,13 +1445,15 @@ def main():
     src, addr, name, _ = found[0]
     unit = src.relative_to(match.ROOT)
     began = time.time()
+    if args.variants:
+        return compare_variants(src, addr, name, sys.argv[1:], sys.stdin.read())
     try:
         symbol = reloccheck.TU(src, match.compile_tu(src)).symbol(addr, name).name
-        events, listing = trace(args.view, src, addr, symbol)
+        events, listing = trace(args.view, src, addr, symbol, copy=args.copy)
         if not any(event["e"] == "function" for event in events):
             raise TraceError(f"{symbol} was not compiled in {unit} (inlined?)")
         print(f"{symbol} in {unit}")
-        base = function_base(listing, symbol, name.split("::")[-1], src.read_text(errors="replace"))
+        base = function_base(listing, symbol, name.split("::")[-1], (args.copy or src).read_text(errors="replace"))
         if args.view == "registers":
             passes = split_passes(events)
             if args.compare:
@@ -1242,6 +1461,7 @@ def main():
             else:
                 print_registers(passes, base, everything=args.all)
                 print_held_constants(passes, base)
+                print_wrong_registers(passes, register_swaps(src, addr, name, listing, symbol), base)
                 if args.scratch:
                     print_scratch(events, base)
         elif args.view == "slots":

@@ -174,6 +174,51 @@ def spots(given, text, start, end):
     return out
 
 
+def variants(given, text, addr, name):
+    """The spellings a <<<< >>>> input stands for: ([spot], {the file's new text: which text each
+    spot took}, a function naming such a pick)."""
+    start, _, end = attempt.span(text, addr)
+    places = spots(given, text, start, end)
+    typed = [list(new) for *_, new, _ in places]
+    words = {}  # {a word, or a spot's own number: how many texts it has}
+    for n, (*_, new, word) in enumerate(places):
+        words[word or n] = max(len(new), words.get(word or n, 0))
+    for word in [w for w in words if isinstance(w, str)]:
+        group = [new for *_, new, w in places if w == word]
+        if {len(new) for new in group} <= {2, words[word]}:
+            pairs = zip(*(new[1:] * (words[word] - 1) if len(new) == 2 else new[1:] for new in group))
+        else:
+            pairs = itertools.product(*(new[1:] for new in group))
+        for new, column in zip(group, zip(*pairs)):
+            new[1:] = column
+        words[word] = len(group[0])
+    picks = [tuple(i[word or n] for n, (*_, word) in enumerate(places))
+             for i in (dict(zip(words, p)) for p in itertools.product(*map(range, words.values())))]
+    picks.sort(key=lambda p: sum(map(bool, p)))
+    if len(picks) > LIMIT:
+        print(f"{len(picks)} combinations, trying the first {LIMIT}")
+    texts = {}
+    marker = re.search(rf"^// (?:FUNCTION|STUB): LEGOBATMAN 0x{addr:08x}\b", text, re.M).start()
+    head = text.index("{", marker)
+    for pick in picks[:LIMIT]:
+        out = text
+        for (at, size, new, _), i in sorted(zip(places, pick), reverse=True):  # from the end, so offsets hold
+            cut = above_function(new, i, name) if i and marker < at < head else 0
+            if cut:  # a helper in front of the function: it goes above the marker
+                out = out[:marker] + new[i][:cut] + out[marker:at] + new[i][cut:] + out[at + size:]
+            else:
+                out = out[:at] + new[i] + out[at + size:]
+        texts.setdefault(out, pick)
+    block = {}  # {a place: the number of its <<<< in the input}
+    for n, (*_, word) in enumerate(places):
+        block[n] = next((block[k] for k in range(n) if word.startswith("all") and places[k][3] == word), len(set(block.values())) + 1)
+
+    def said(pick):
+        return " + ".join(dict.fromkeys(f"spot {block[n]}: #{typed[n].index(places[n][2][i])}" for n, i in enumerate(pick) if i)) or "as it is"
+
+    return places, texts, said
+
+
 def check(src, addr, name, ties):
     """Puts in every result of `ties` which targets are wrong and which inline stayed a call."""
     if not ties:
@@ -209,38 +254,7 @@ def main():
         raise SystemExit(f"{addr:#010x} has no body in src/")
     name = next(n for stubs in (True, False) for a, n in match.annotations(src, stubs=stubs) if a == addr)
     text = src.read_text(encoding="latin-1")
-    start, _, end = attempt.span(text, addr)
-    places = spots(sys.stdin.read(), text, start, end)
-    typed = [list(new) for *_, new, _ in places]
-    words = {}  # {a word, or a spot's own number: how many texts it has}
-    for n, (*_, new, word) in enumerate(places):
-        words[word or n] = max(len(new), words.get(word or n, 0))
-    for word in [w for w in words if isinstance(w, str)]:
-        group = [new for *_, new, w in places if w == word]
-        if {len(new) for new in group} <= {2, words[word]}:
-            pairs = zip(*(new[1:] * (words[word] - 1) if len(new) == 2 else new[1:] for new in group))
-        else:
-            pairs = itertools.product(*(new[1:] for new in group))
-        for new, column in zip(group, zip(*pairs)):
-            new[1:] = column
-        words[word] = len(group[0])
-    picks = [tuple(i[word or n] for n, (*_, word) in enumerate(places))
-             for i in (dict(zip(words, p)) for p in itertools.product(*map(range, words.values())))]
-    picks.sort(key=lambda p: sum(map(bool, p)))
-    if len(picks) > LIMIT:
-        print(f"{len(picks)} combinations, trying the first {LIMIT}")
-    texts = {}
-    marker = re.search(rf"^// (?:FUNCTION|STUB): LEGOBATMAN 0x{addr:08x}\b", text, re.M).start()
-    head = text.index("{", marker)
-    for pick in picks[:LIMIT]:
-        out = text
-        for (at, size, new, _), i in sorted(zip(places, pick), reverse=True):  # from the end, so offsets hold
-            cut = above_function(new, i, name) if i and marker < at < head else 0
-            if cut:  # a helper in front of the function: it goes above the marker
-                out = out[:marker] + new[i][:cut] + out[marker:at] + new[i][cut:] + out[at + size:]
-            else:
-                out = out[:at] + new[i] + out[at + size:]
-        texts.setdefault(out, pick)
+    places, texts, said = variants(sys.stdin.read(), text, addr, name)
     try:
         with ProcessPoolExecutor(4) as pool:
             got = list(zip(texts.values(), texts, pool.map(score, [(src, addr, name, t, WORK / f"{n}.obj") for n, t in enumerate(texts)])))
@@ -262,13 +276,6 @@ def main():
         good[:len(ties)] = sorted(ties, key=lambda g: len(g[2]["wrong"]))
     finally:
         shutil.rmtree(WORK, ignore_errors=True)
-
-    block = {}  # {a place: the number of its <<<< in the input}
-    for n, (*_, word) in enumerate(places):
-        block[n] = next((block[k] for k in range(n) if word.startswith("all") and places[k][3] == word), len(set(block.values())) + 1)
-
-    def said(pick):
-        return " + ".join(dict.fromkeys(f"spot {block[n]}: #{typed[n].index(places[n][2][i])}" for n, i in enumerate(pick) if i)) or "as it is"
 
     rank = lambda r: (r.get("exact", False), goal(r), near(r), r.get("score", 0), -len(r.get("wrong", ())))
     row_best = max(*rounds.known["scores"], rounds.known.get("spelled", 0), now.get("score", 0), 0)

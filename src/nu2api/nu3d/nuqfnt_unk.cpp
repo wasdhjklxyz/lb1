@@ -1556,113 +1556,121 @@ static __forceinline void QfntTexAnimAddList(Unk00731b70Anim *anims) {
 }
 
 // STUB: LEGOBATMAN 0x00731b70
-static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, u32 end,
+static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, variptr_u end,
                                       u32 *data) {
-  char pathbuf[0x400];
+  char converted_path[1024 + 1];
   Unk00731b70Scene *scene;
-  u32 magic, w8, wc;
-  u32 start;
-  u32 dataStart;
   i32 file;
   i32 size = 0;
-  i32 rem;
   i32 version;
-  i32 i, j;
+  i32 max_version;
+  i32 i;
+  u32 start = 0;
+  u32 data_start;
   g_unk029f4004 = 0;
-  start = 0;
   if (data == 0) {
-    NuFileExtConvert(pathbuf, path, 0x400);
-    if (*buf >= end || *buf == 0 || end == 0) {
+    u32 magic;
+    u32 file_version;
+    u32 gfx_offset;
+    NuFileExtConvert(converted_path, path, sizeof(converted_path) - 1);
+    if (*buf >= end.addr || *buf == 0 || end.addr == 0) {
       return 0;
     }
     start = *buf;
-    file = NuFileOpen(pathbuf, 0);
+    file = NuFileOpen(converted_path, 0);
     if (file == 0) {
-      FUN_006fcec0(pathbuf);
+      FUN_006fcec0(converted_path);
       goto fail;
     }
     magic = NuFileReadUnsignedInt(file);
     size = -NuFileReadInt(file);
-    w8 = NuFileReadUnsignedInt(file);
-    wc = NuFileReadUnsignedInt(file);
+    file_version = NuFileReadUnsignedInt(file);
+    gfx_offset = NuFileReadUnsignedInt(file);
     if (magic != 0x3032554e) {
-      i32 up;
-      i32 done, chunk, k;
-      char *p;
-      char *head;
+      i32 remaining;
+      i32 uploaded;
+      i32 done;
+      i32 chunk;
+      i32 k;
+      char *dest;
+      u32 *header;
       NuFileClose(file);
-      file = NuFileOpen(pathbuf, 0);
-      rem = (i32)NuFileOpenSize(file);
-      *buf = (*buf + 0x1f) & 0xffffffe0;
-      dataStart = *buf;
-      up = FUN_006f0520(buf, end, file, pathbuf, 0);
-      if (up < 0) {
+      file = NuFileOpen(converted_path, 0);
+      remaining = (i32)NuFileOpenSize(file);
+      *buf = (*buf + 31) & ~31u;
+      data_start = *buf;
+      uploaded = FUN_006f0520(buf, end.addr, file, converted_path, 0);
+      if (uploaded < 0) {
         goto fail;
       }
-      rem -= up;
-      *buf = (*buf + 0x1f) & 0xffffffe0;
-      head = (char *)*buf;
-      *buf += rem;
-      if (*buf > end) {
-        FUN_006fcea0(pathbuf);
+      remaining -= uploaded;
+      *buf = (*buf + 31) & ~31u;
+      header = (u32 *)*buf;
+      *buf += remaining;
+      if (*buf > end.addr) {
+        FUN_006fcea0(converted_path);
         goto fail;
       }
       done = 0;
-      p = head;
-      for (k = 0; k < rem; k += 0x100000) {
+      dest = (char *)header;
+      for (k = 0; k < remaining; k += 0x100000) {
         chunk = 0x100000;
-        if (done + 0x100000 > rem) {
-          chunk = rem - done;
+        if (done + 0x100000 > remaining) {
+          chunk = remaining - done;
         }
-        NuFileRead(file, p, chunk);
-        p += chunk;
+        NuFileRead(file, dest, chunk);
+        dest += chunk;
         done += chunk;
         if (g_unk029f4004 != 0) {
           goto fail;
         }
       }
-      head += 8;
-      version = *(i32 *)head;
-      head += 0x10;
-      size = rem;
-      scene = *(Unk00731b70Scene **)NuPtrBlockFix(head);
+      size = remaining;
+      header += 2;
+      version = header[0];
+      header += 4;
+      scene = *(Unk00731b70Scene **)NuPtrBlockFix(header);
+      NuFileClose(file);
+      file = -1;
     } else {
-      i32 done, chunk, k, n;
-      char *p;
-      if (wc == 0) {
+      i32 done;
+      i32 chunk;
+      i32 k;
+      i32 remaining;
+      char *dest;
+      if (gfx_offset == 0) {
         size = (i32)NuFileOpenSize(file);
       }
-      *buf = (*buf + 0x1f) & 0xffffffe0;
-      dataStart = *buf;
-      *buf += size;
-      if (*buf > end) {
-        FUN_006fcea0(pathbuf);
+      data_start = (*buf + 31) & ~31u;
+      *buf = data_start + size;
+      if (*buf > end.addr) {
+        FUN_006fcea0(converted_path);
         goto fail;
       }
-      ((u32 *)dataStart)[0] = 0x3032554e;
-      ((u32 *)dataStart)[1] = size;
-      ((u32 *)dataStart)[2] = w8;
-      ((u32 *)dataStart)[3] = wc;
-      p = (char *)(dataStart + 0x10);
+      ((u32 *)data_start)[0] = 0x3032554e;
+      ((u32 *)data_start)[1] = size;
+      ((u32 *)data_start)[2] = file_version;
+      ((u32 *)data_start)[3] = gfx_offset;
+      dest = (char *)data_start + 16;
+      remaining = size - 16;
       done = 0;
-      n = size - 0x10;
-      for (k = 0; k < n; k += 0x100000) {
+      for (k = 0; k < remaining; k += 0x100000) {
         chunk = 0x100000;
-        if (done + 0x100000 > n) {
-          chunk = size - done - 0x10;
+        if (done + 0x100000 > remaining) {
+          chunk = size - done - 16;
         }
-        NuFileRead(file, p, chunk);
-        p += chunk;
+        NuFileRead(file, dest, chunk);
+        dest += chunk;
         done += chunk;
         if (g_unk029f4004 != 0) {
           goto fail;
         }
       }
-      version = ((i32 *)dataStart)[2];
-      scene = *(Unk00731b70Scene **)NuPtrBlockFix((char *)dataStart + 0x18);
-      if (wc != 0) {
-        *buf = (*buf + 0x1f) & 0xffffffe0;
-        if (FUN_006f0520(buf, end, file, pathbuf, scene) < 0) {
+      version = ((u32 *)data_start)[2];
+      scene = *(Unk00731b70Scene **)NuPtrBlockFix((u32 *)data_start + 6);
+      if (gfx_offset != 0) {
+        *buf = (*buf + 31) & ~31u;
+        if (FUN_006f0520(buf, end.addr, file, converted_path, scene) < 0) {
           goto fail;
         }
       }
@@ -1670,28 +1678,28 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, u32 end,
     NuFileClose(file);
     file = -1;
   } else {
-    dataStart = (u32)data;
+    data_start = (u32)data;
     version = data[2];
     scene = *(Unk00731b70Scene **)NuPtrBlockFix(data + 6);
   }
   if (scene == 0) {
     return 0;
   }
-  j = 3;
+  max_version = 3;
   if (scene->charver > 0) {
-    j = 4;
+    max_version = 4;
   }
-  if (version < 0 || version > j) {
-    FUN_006fcea0(pathbuf, version, 0, j);
+  if (version < 0 || version > max_version) {
+    FUN_006fcea0(converted_path, version, 0, max_version);
     goto fail;
   }
   if (version < 2) {
     scene->legacy = 1;
   }
-  scene->dl->local_state = (*buf + 0xf) & 0xfffffff0;
-  *buf = ((*buf + 0xf) & 0xfffffff0) + 0x29c;
-  if (*buf > end) {
-    FUN_006fcea0(pathbuf);
+  scene->dl->local_state = (*buf + 15) & ~15u;
+  *buf = ((*buf + 15) & ~15u) + 0x29c;
+  if (*buf > end.addr) {
+    FUN_006fcea0(converted_path);
     goto fail;
   }
   memset((void *)scene->dl->local_state, 0, 0x29c);
@@ -1701,51 +1709,54 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, u32 end,
   } else {
     scene->f1d8 = 0;
   }
-  if (NuInitItemLinks(scene, buf, end, pathbuf) == 0) {
+  if (NuInitItemLinks(scene, buf, end.addr, converted_path) == 0) {
     goto fail;
   }
   for (i = 0; i < scene->ntex; i++) {
-    if (scene->texs[i]->refcnt < 0) {
+    Unk00731b70Tex *texture = scene->texs[i];
+    if (texture->refcnt < 0) {
       scene->tids[i] = 0xabcdabcd;
     } else {
-      scene->tids[i] = NuTexCreateNative(scene->texs[i]);
+      scene->tids[i] = NuTexCreateNative(texture);
       if (scene->tids[i] == 0) {
-        FUN_006fcea0(pathbuf);
+        FUN_006fcea0(converted_path);
         goto fail;
       }
     }
   }
   FUN_007317d0((Unk007317d0Scene *)scene);
   {
-    i32 maxids = 0;
+    i32 texture_count = 0;
+    i32 last;
     for (i = 0; i < scene->nanim; i++) {
-      Unk00731b70Anim *a = &scene->anims[i];
-      i32 e = a->count + a->ids;
-      if (e > maxids) {
-        maxids = e;
+      last = scene->anims[i].ids + scene->anims[i].count;
+      if (last > texture_count) {
+        texture_count = last;
       }
     }
-    for (i = 0; i < maxids; i++) {
-      scene->idtab[i] = (u16)scene->tids[scene->idtab[i]];
+    for (i = 0; i < texture_count; i++) {
+      u16 index = scene->idtab[i];
+      scene->idtab[i] = (u16)scene->tids[index];
     }
   }
   for (i = 0; i < scene->nanim; i++) {
-    Unk00731b70Anim *a = &scene->anims[i];
-    Unk00731b70Prog *prog = g_texAnmProgs;
+    Unk00731b70Anim *anim = &scene->anims[i];
+    Unk00731b70Prog *prog;
     const char *name;
-    a->next = 0;
-    a->prev = 0;
-    a->ids = (u32)(scene->idtab + a->ids);
-    a->flags = 0;
-    a->mtl = scene->mtls[a->mtl];
-    name = a->progname;
+    anim->next = 0;
+    anim->prev = 0;
+    anim->ids = (u32)(scene->idtab + anim->ids);
+    anim->flags = 0;
+    anim->mtl = scene->mtls[anim->mtl];
+    name = anim->progname;
+    prog = g_texAnmProgs;
     while (prog != 0) {
       if (NuStrICmp(name, prog->name) == 0) {
         break;
       }
       prog = prog->next;
     }
-    a->env = NuTexAnimEnvCreate((int *)buf, a->mtl, a->ids, (int)prog);
+    anim->env = NuTexAnimEnvCreate((int *)buf, anim->mtl, anim->ids, (int)prog);
   }
   for (i = 0; i < scene->nanim - 1; i++) {
     scene->anims[i].next = &scene->anims[i + 1];
@@ -1757,7 +1768,7 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, u32 end,
   }
   scene->fe4 = scene->f6c;
   FUN_006f0da0(scene);
-  scene->f1d8 = *buf - dataStart;
+  scene->f1d8 = *buf - data_start;
   scene->f40 = 0;
   scene->f44 = 0;
   for (i = 0; i != scene->dl->vcount; i++) {
@@ -1766,7 +1777,7 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, u32 end,
         scene->dl->vis[i] |= 0x20;
       }
     } else {
-      scene->dl->vis[i] &= 0xdf;
+      scene->dl->vis[i] &= ~0x20;
     }
   }
   return scene;
@@ -1775,9 +1786,9 @@ fail:
     NuFileClose(file);
   }
   if (start != 0) {
-    i32 n = *buf - start;
-    if (n > 0) {
-      memset((void *)start, 0, n);
+    i32 used = *buf - start;
+    if (used > 0) {
+      memset((void *)start, 0, used);
     }
     *buf = start;
   }
@@ -1905,7 +1916,7 @@ Unk00731b70Scene *FUN_00732220(Unk00731b70Scene *scene, u32 *buf) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00732510
-extern "C" void *_NuGScnRead(u32 *buf, u32 end, char *path) {
+extern "C" void *_NuGScnRead(u32 *buf, variptr_u end, char *path) {
   return FUN_00731b70(path, buf, end, 0);
 }
 
@@ -1918,10 +1929,10 @@ extern int DAT_00adf6d4;
 void _NuMtlUpdatePS(void *mtl);
 
 // FUNCTION: LEGOBATMAN 0x00732530
-Unk00732530Obj *FUN_00732530(char *path, u32 *buf, void *end) {
+Unk00732530Obj *FUN_00732530(char *path, u32 *buf, variptr_u end) {
   int i = 0;
   DAT_00adf6d4 = 1;
-  Unk00732530Obj *obj = (Unk00732530Obj *)FUN_00731b70(path, buf, (u32)end, 0);
+  Unk00732530Obj *obj = (Unk00732530Obj *)FUN_00731b70(path, buf, end, 0);
   if (obj != 0 && obj->count != 0) {
     do {
       char *m = (char *)obj->items[i];
@@ -1938,51 +1949,14 @@ Unk00732530Obj *FUN_00732530(char *path, u32 *buf, void *end) {
   return obj;
 }
 
-struct Unk007325c0Sub {
-  char pad0[0x110];
-  i32 f110;
-};
-struct Unk007325c0Obj {
-  i32 *ids;
-  i32 count;
-  Unk00731950Tex **tex;
-  char pad0c[0x40 - 0xc];
-  Unk007325c0Sub **p40;
-  char pad44[0x64 - 0x44];
-  i32 key;
-  char pad68[0x110 - 0x68];
-  i32 f110;
-};
-void FUN_006f0f50(void *p);
-
-// STUB: LEGOBATMAN 0x007325c0
-void NuGScnRemove(Unk007325c0Obj *obj) {
-  if (obj->key != 0) {
-    FUN_00712d80(obj->key);
-  }
-  FUN_00731a50((Unk00731950List *)obj);
-  for (i32 i = 0; i < obj->count; i++) {
-    if (obj->tex[i]->refcnt >= 0) {
-      QfntTexDestroy(obj->ids[i]);
-    }
-  }
-  if (obj->p40 != 0) {
-    for (i32 i = 0; obj->p40[i] != 0; i++) {
-      FUN_00720900(obj->p40[i]->f110);
-    }
-  }
-  FUN_00720900(obj->f110);
-  FUN_006f0f50(obj);
-}
-
 // FUNCTION: LEGOBATMAN 0x007326a0
 Unk00731b70Scene *FUN_007326a0(u32 *data) {
-  u32 range[2];
-  memset(range, 0, sizeof(range));
-  return FUN_00731b70(0, (u32 *)range[0], range[1], data);
+  variptr_u end;
+  end.void_ptr = 0;
+  return FUN_00731b70(0, 0, end, data);
 }
 
 // FUNCTION: LEGOBATMAN 0x007326c0
-Unk00731b70Scene *FUN_007326c0(u32 *data, u32 *buf, u32 end) {
+Unk00731b70Scene *FUN_007326c0(u32 *data, u32 *buf, variptr_u end) {
   return FUN_00731b70(0, buf, end, data);
 }

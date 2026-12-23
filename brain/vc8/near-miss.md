@@ -46,6 +46,13 @@ the diff shows. Right: what the source was. All seen on the address given.
   one `&&` chain. The original has an inline getter that returns twice, `if (p) return p->bit
   && p->q->state == 2; return 0;`. One of four sites was enough (0x00602830).
 - [confirmed] **`-1` kept in a register**: a `memset(x, -1, n)` near it does that (0x0043b970).
+- [confirmed] **A byte or word compared with `0xff` / `0xffff`, registers off by one**: the field is
+  signed and compared with `-1`. The `cmp` bytes are the same, but -1 is then one constant with the
+  function's other `!= -1` tests and can take a register, which moves the rest (0x0063a750: -1 in ebx,
+  zero to ebp; 0x00420770, 94.1 to exact). Change all compares and stores of the field in the function
+  together; one alone can score lower. `tools/permute.py --each signs` does it; `(i8)x == -1` in a lead
+  is better written as the field's type once its other users are checked. The other way round too: an
+  `i16` compared with -1 can be `u16` with `0xffff` (0x00440fd0, 70.9 to 74.2).
 
 ## stores
 
@@ -588,3 +595,22 @@ the diff shows. Right: what the source was. All seen on the address given.
   null, so the test folds away and the masked value stays (0x00445230).
 - [confirmed] **A pointer field loaded again after a float store to the same object**: store through
   a local, `nuvec_s *d = &o->pos; d->x = ...; d->y = ...` (0x00446470).
+- [confirmed] **Closing register and operand-order near misses** (2026-12-23):
+  - EAX/ECX/EDX rotation one step off: write a repeated expression out at each use
+    instead of naming a local (`WORLD->f12c`, 0x0060f640; `obj->tex[layer]`, 0x00695c40).
+  - a "method" whose `this` gets an unwanted ecx preference: a static function whose
+    argument arrives in a register (0x006063b0, 0x005d6c10).
+  - operand order in a long body: natural locals shift the symbol numbers
+    (0x00577680 `movement_sq`, 0x00570c80, 0x004a36c0: one local per swap).
+  - an `i16` against a `u16` flags field changes how bits are moved (0x005b4b20).
+  - a global used only in its file: `static` lets its load move across stores (0x005aa170).
+  - load order around a call: the callee's body has to be visible in the same file
+    (`CutSceneRemapFocus` for 0x006cf430).
+- [confirmed] **A register swap that is really control flow** (2026-12-23). Check the shape before the
+  locals:
+  - early `return 1`s against one shared return behind nested conditions (0x00465d60, 0x0045c810,
+    0x006bb680).
+  - an `a || b` guard as two `if`s, or its arms as separate `else if`s (0x006b5e00, 0x006aa110).
+  - a wrong callee prototype: `AISysBufferAlloc` takes `i32 size`, not `u32` (0x006a6620, exact).
+- [confirmed] **`this` saved around a tail-like call**: a constructor that keeps `this` over its only
+  call did not see the callee's body, so the two belong in different files (0x00692960).
