@@ -1564,6 +1564,66 @@ i32 FUN_00487280() {
   return 0;
 }
 
+void ResetShadowMapRendering(void);
+void EnableShadowMapRendering(i32);
+void GameAnimSet_DrawReflection(GAMEANIMSET_s *set, i32 axis, f32 offset,
+                                struct numtx_s *matrix);
+struct numtx_s *NuSpecialGetDrawMtx(nuhspecial_s *sp);
+int NuSpecialDrawAt(nuhspecial_s *sp, struct numtx_s *mtx);
+i32 MatrixReflection(struct numtx_s *matrix, i32 axis, f32 plane,
+                     f32 override_plane, struct numtx_s *result);
+extern "C" void NuRndrStartReflectionRender(i32 value);
+extern "C" void NuRndrEndReflectionRender(void);
+
+// FUNCTION: LEGOBATMAN 0x00487310
+void GizForces_Draw(void *world_ptr, void *system_ptr, f32 dt) {
+  WORLDINFO_s *world = (WORLDINFO_s *)world_ptr;
+  GIZFORCESYS_s *system = (GIZFORCESYS_s *)system_ptr;
+  GIZFORCE_s *force;
+  GAMEANIMOBJ_s *object;
+  numtx_s *draw_matrix;
+  numtx_s reflection;
+  f32 reflection_height;
+  i32 index;
+  if (system == NULL) {
+    return;
+  }
+  force = system->forces;
+  for (index = 0; index < system->count; ++index, ++force) {
+    if (!(force->flags & 2) || !(force->flags & 0x80) ||
+        (force->room_id >= 0 && world->p2ad8[force->room_id] == 0)) {
+      continue;
+    }
+    ResetShadowMapRendering();
+    if (force->flags74 & 4) {
+      GameAnimSet_DrawReflection(force->anim_set, 2, force->f6c, NULL);
+    }
+    if (!(force->flags74 & 0x1000)) {
+      EnableShadowMapRendering(0);
+    }
+    if (!(force->flags74 & 0x40) || !(force->flags & 0x800)) {
+      continue;
+    }
+    object = force->anim_set->objects;
+    if (object == NULL) {
+      continue;
+    }
+    draw_matrix = NuSpecialGetDrawMtx((nuhspecial_s *)object->special);
+    NuSpecialDrawAt((nuhspecial_s *)force->special2c, draw_matrix);
+    if (force->flags74 & 4) {
+      reflection_height = force->f6c + draw_matrix->m31;
+      if (MatrixReflection(draw_matrix, 2, reflection_height,
+                           g_unk00960894->current_level->reflect_y,
+                           &reflection)) {
+        NuRndrStartReflectionRender(0);
+        NuSpecialDrawAt((nuhspecial_s *)force->special2c, &reflection);
+        NuRndrEndReflectionRender();
+      }
+    }
+  }
+  ResetShadowMapRendering();
+}
+
 // FUNCTION: LEGOBATMAN 0x004874c0
 i32 Unk_HasMatchingListId(UnkIdObj *obj, UnkIdSrc *src) {
   if ((obj->flags & 0x100) != 0) {
@@ -2375,7 +2435,6 @@ i32 GizForces_Load(void *world, void *sys);
 void GizForces_AddLevelSfx(void *world, void *sys, i32 *sfx_ids, i32 *sfx_count,
                            i32 max_sfx);
 void GizForces_Update(void *world, void *sys, f32 dt);
-void GizForces_Draw(void *world, void *sys, f32 dt);
 i32 GizmoForce_GetOutput(GIZMO_s *gizmo, i32 output, i32 b);
 void GizForces_StoreProgress(void *world, void *sys, void *progress);
 void GizForces_Reset(void *world, void *sys, void *progress);
