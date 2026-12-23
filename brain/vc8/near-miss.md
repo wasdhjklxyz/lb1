@@ -91,6 +91,9 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## loads
 
+- [confirmed] **A global loaded again after an `if` where ours keeps it in a register across the
+  join**: write the call in each arm, `if (n >= 4) f(4.0f); else f((f32)n);`, not
+  `f(n >= 4 ? 4.0f : (f32)n)` (0x00499d70).
 - [confirmed] **The same field loaded again**: no local for it; or take the object pointer
   again from the parameter inside the `if` (0x00411890, 0x00423780). `mov eax, ecx` before
   an inline min/max: the compare goes through a getter, the values through the local
