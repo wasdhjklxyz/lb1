@@ -121,6 +121,9 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
 
 - [confirmed] **`flags & 0x80000000`** gives `jns`; `(i32)flags < 0` gives `jge`.
 - [confirmed] **`(u32)x <= 31` and `(u32)x < 32`** compile differently.
+- [confirmed] **Two arms ending in the same float-to-short store** stay separate when both
+  write `*(u16 *)&p->field = (u16)f(...)`; with `(i16)` casts VC8 merges them
+  (0x00472a70).
 - [confirmed] **`-1 - id` and `~id`** compile differently.
 - [confirmed] **`idx = file - 0x2000`** gives `add -0x2000`; `file -= 0x2000` gives
   `sub`.
