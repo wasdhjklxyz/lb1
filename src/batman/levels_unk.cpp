@@ -80,6 +80,56 @@ GameObject_s *FindGameObject(i32 character_id, u32 required_flags,
 // FUNCTION: LEGOBATMAN 0x00502e70
 void Unk_00502e70(void) {}
 
+struct GameObject_s;
+GameObject_s *GetNamedGameObject(AISYS_s *sys, char *name);
+extern "C" i32 NuSpecialGetInstanceix(nuhspecial_s *handle);
+extern "C" i32 FindPlatInst(i32 instance);
+extern char *g_unk507d70_boss;
+extern char *g_unk009c9fd4;
+// GLOBAL: LEGOBATMAN 0x009c9fd8
+extern GameObject_s *g_unk009c9fd8;
+extern GIZMOBLOWUP_s *g_unk009ca23c;
+// GLOBAL: LEGOBATMAN 0x009ca26c
+extern GIZAIMESSAGE_s *g_unk009ca26c;
+// GLOBAL: LEGOBATMAN 0x009ca270
+extern GIZAIMESSAGE_s *g_unk009ca270;
+// GLOBAL: LEGOBATMAN 0x009ca274
+extern GIZAIMESSAGE_s *g_unk009ca274;
+// GLOBAL: LEGOBATMAN 0x009ce7b8
+extern nuhspecial_s g_unk009ce7b8;
+// GLOBAL: LEGOBATMAN 0x009ce7c4
+extern nuhspecial_s g_unk009ce7c4;
+// GLOBAL: LEGOBATMAN 0x009ce7d0
+extern i32 g_unk009ce7d0;
+// GLOBAL: LEGOBATMAN 0x009ce7d4
+extern i32 g_unk009ce7d4;
+// GLOBAL: LEGOBATMAN 0x009ce7d8
+extern i32 g_unk009ce7d8;
+// GLOBAL: LEGOBATMAN 0x009ce7dc
+extern i32 g_unk009ce7dc;
+
+// FUNCTION: LEGOBATMAN 0x00503420
+void FortBloxHero_C_Reset(WORLDINFO_s *world) {
+  NuSpecialFind(g_unk00960894->scn140, &g_unk009ce7b8, "Mirror1base", 0);
+  g_unk009ce7d0 = FindPlatInst(NuSpecialGetInstanceix(&g_unk009ce7b8));
+  NuSpecialFind(g_unk00960894->scn140, &g_unk009ce7b8, "Mirror", 0);
+  g_unk009ce7d8 = FindPlatInst(NuSpecialGetInstanceix(&g_unk009ce7b8));
+  g_unk009ce7dc = 0;
+  NuSpecialFind(g_unk00960894->scn140, &g_unk009ce7c4, "Mirror1", 0);
+  g_unk009ce7d4 = FindPlatInst(NuSpecialGetInstanceix(&g_unk009ce7c4));
+  g_unk009ca264 = CheckGizAIMessage(gizaimessagesys, "FiringAtMirror1", 0);
+  g_unk009ca268 = (Unk00503f10View *)CheckGizAIMessage(gizaimessagesys,
+                                                       "FiringAtMirror2", 0);
+  g_unk009ca26c = CheckGizAIMessage(gizaimessagesys, "BossPhase", 0);
+  g_unk009ca270 = CheckGizAIMessage(gizaimessagesys, "ShouldBeControlled", 0);
+  g_unk009ca274 = CheckGizAIMessage(gizaimessagesys, "MoreControlled", 0);
+  g_unk507d70_boss = (char *)GetNamedGameObject(world->aiSys2bf8, "BankLaser1");
+  g_unk009c9fd4 = (char *)GetNamedGameObject(world->aiSys2bf8, "BobRiddler");
+  g_unk009c9fd8 = GetNamedGameObject(world->aiSys2bf8, "CheeseMonkey");
+  g_unk009ca23c = GizmoBlowUp_FindByName(world, "Core1");
+  (&g_unk009ca23c)[1] = GizmoBlowUp_FindByName(world, "Core2");
+}
+
 // FUNCTION: LEGOBATMAN 0x00503610
 static void StreetsChase_Reset(WORLDINFO_s *world) {
   g_unk009ce8c0 = CheckGizAIMessage(gizaimessagesys, "msgOpenRoadblock", 0);
@@ -535,10 +585,6 @@ struct __declspec(align(16)) V4_509410 {
   V4_509410(f32 x, f32 y, f32 z, f32 w) : x(x), y(y), z(z), w(w) {}
 };
 
-struct Fun509410Cam {
-  char pad0[0x60];
-  f32 f60;
-};
 struct Fun509410Entry {
   char pad0[0x44];
   u8 flags;
@@ -550,9 +596,62 @@ struct Fun509410World {
   u32 count;
 };
 extern i32 g_unk009cec98;
-extern Fun509410Cam *g_unk009cec9c;
+extern GameObject_s *g_unk009cec9c;
 i32 FUN_005e54c0(void *a, void *b, f32 *out, i32 force);
 void KillPart(void *part, i32 reason);
+
+struct AILOCATORSET_s;
+AILOCATORSET_s *AIPathFindLocatorSet(AISYS_s *system, char *name);
+struct GameObject_s;
+GameObject_s *GetNamedGameObject(AISYS_s *sys, char *name);
+// GLOBAL: LEGOBATMAN 0x009456d4
+extern f32 g_unk009456d4;
+// GLOBAL: LEGOBATMAN 0x009cec94
+extern f32 g_unk009cec94;
+// GLOBAL: LEGOBATMAN 0x009ceca0
+extern nuhspecial_s g_unk009ceca0;
+// GLOBAL: LEGOBATMAN 0x009cecac
+extern nuhspecial_s g_unk009cecac;
+// GLOBAL: LEGOBATMAN 0x009cecb8
+extern AILOCATORSET_s *g_unk009cecb8;
+// GLOBAL: LEGOBATMAN 0x009cecbc
+extern AILOCATORSET_s *g_unk009cecbc;
+// GLOBAL: LEGOBATMAN 0x009cecc0
+extern GIZAIMESSAGE_s *g_unk009cecc0;
+// GLOBAL: LEGOBATMAN 0x009cecc4
+extern GIZAIMESSAGE_s *g_unk009cecc4;
+// GLOBAL: LEGOBATMAN 0x009cecc8
+extern GIZAIMESSAGE_s *g_unk009cecc8;
+// GLOBAL: LEGOBATMAN 0x009ceccc
+extern nuvec_s g_unk009ceccc;
+// GLOBAL: LEGOBATMAN 0x009cece8
+extern GIZMOBLOWUP_s *g_unk009cece8;
+// GLOBAL: LEGOBATMAN 0x009cecec
+extern GIZMOBLOWUP_s *g_unk009cecec;
+// GLOBAL: LEGOBATMAN 0x009cecf0
+extern GIZMOBLOWUP_s *g_unk009cecf0;
+
+// FUNCTION: LEGOBATMAN 0x00509240
+void RoofBottoms_A_Reset(WORLDINFO_s *world) {
+  g_unk009cec9c = GetNamedGameObject(world->aiSys2bf8, "policeChopper");
+  if (g_unk009cec9c != NULL) {
+    g_unk009ceccc = g_unk009cec9c->position;
+    g_unk009cec9c->hover_height_override = g_unk009456d4;
+    g_unk009cec9c->flags1418 |= 0x8000000;
+  }
+  NuSpecialFind(world->scn140, &g_unk009ceca0, "flare", 0);
+  NuSpecialFind(world->scn140, &g_unk009cecac, "policeBomb", 0);
+  g_unk009cecb8 = AIPathFindLocatorSet(world->aiSys2bf8, "Chopper");
+  g_unk009cecbc = AIPathFindLocatorSet(world->aiSys2bf8, "Flare");
+  g_unk009cece8 = GizmoBlowUp_FindByName(world, "HelicopterBLOW1");
+  g_unk009cecec = GizmoBlowUp_FindByName(world, "HelicopterBLOW2");
+  g_unk009cecf0 = GizmoBlowUp_FindByName(world, "HelicopterBLOW3");
+  g_unk009cecc0 = CheckGizAIMessage(gizaimessagesys, "GoToLocator", 0);
+  g_unk009cecc4 = CheckGizAIMessage(gizaimessagesys, "DropFlare", 0);
+  g_unk009cecc8 = CheckGizAIMessage(gizaimessagesys, "DropBomb", 0);
+  g_unk009cec94 = 0.0f;
+  g_unk009cec98 = 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x00509410
 void FUN_00509410(Fun509410Part *p) {
@@ -587,7 +686,7 @@ void FUN_00509410(Fun509410Part *p) {
           if (p->f100 < p->f104 - 0.4f) {
             p->f80 = 0.0f;
             p->f88 = 0.0f;
-            if (p->y < g_unk009cec9c->f60 + 0.2f) {
+            if (p->y < g_unk009cec9c->position.y + 0.2f) {
               p->flags148 &= ~2u;
               p->f84 = 1.0f;
               if (p->b216 == 0) {
@@ -597,7 +696,7 @@ void FUN_00509410(Fun509410Part *p) {
               p->flags148 &= ~2u;
               p->f84 = 0.1f;
               if (p->b216 == 0) {
-                if (p->y > g_unk009cec9c->f60 + 0.2f) {
+                if (p->y > g_unk009cec9c->position.y + 0.2f) {
                   KillPart(p, 0);
                 }
               }
@@ -1606,6 +1705,39 @@ extern u8 g_unk009cea80[];
 // FUNCTION: LEGOBATMAN 0x00508900
 void Zoo_D_Init(WORLDINFO_s *wi) { memset(g_unk009cea80, 0, 0x4c); }
 
+struct AILOCATORSET_s;
+AILOCATORSET_s *AIPathFindLocatorSet(AISYS_s *system, char *name);
+GameObject_s *GetNamedGameObject(AISYS_s *sys, char *name);
+// GLOBAL: LEGOBATMAN 0x009cea8c
+extern GameObject_s *g_unk009cea8c;
+// GLOBAL: LEGOBATMAN 0x009cea90
+extern AILOCATORSET_s *g_unk009cea90;
+// GLOBAL: LEGOBATMAN 0x009cea94
+extern GIZMOBLOWUP_s *g_unk009cea94;
+// GLOBAL: LEGOBATMAN 0x009ceaa4
+extern nuhspecial_s g_unk009ceaa4;
+// GLOBAL: LEGOBATMAN 0x009ceab0
+extern GIZAIMESSAGE_s *g_unk009ceab0;
+// GLOBAL: LEGOBATMAN 0x009ceab4
+extern GIZAIMESSAGE_s *g_unk009ceab4;
+// GLOBAL: LEGOBATMAN 0x009ceab8
+extern f32 g_unk009ceab8;
+// GLOBAL: LEGOBATMAN 0x009ceabc
+extern i16 g_unk009ceabc;
+
+// FUNCTION: LEGOBATMAN 0x00508920
+void Zoo_D_Reset(WORLDINFO_s *world) {
+  g_unk009cea8c = GetNamedGameObject(world->aiSys2bf8, "manbat_1");
+  g_unk009cea90 = AIPathFindLocatorSet(world->aiSys2bf8, "BOMB");
+  g_unk009cea94 = GizmoBlowUp_FindByName(world, "BoomBomb1");
+  NuSpecialFind(world->scn140, &g_unk009cea98, "Bomb11", 0);
+  NuSpecialFind(world->scn140, &g_unk009ceaa4, "Bomb11Lit", 0);
+  g_unk009ceab0 = CheckGizAIMessage(gizaimessagesys, "Flying", 0);
+  g_unk009ceab4 = CheckGizAIMessage(gizaimessagesys, "Sabotage", 0);
+  g_unk009ceab8 = 0.0f;
+  g_unk009ceabc = 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x00508b40
 void FUN_00508b40(i32 mode, GameObject_s *obj, nuvec_s *pos) {
   if (obj != 0 && pos != 0 && NuSpecialExistsFn(&g_unk009cea98) != 0) {
@@ -2155,6 +2287,20 @@ extern char g_unk009ca300[];
 
 // GLOBAL: LEGOBATMAN 0x009c9fd4
 extern char *g_unk009c9fd4;
+
+// FUNCTION: LEGOBATMAN 0x00505020
+void FortBloxVillain_A_Reset(WORLDINFO_s *world) {
+  g_unk507d70_boss = (char *)GetNamedGameObject(world->aiSys2bf8, "ai_chopper");
+  if (g_unk507d70_boss != NULL) {
+    g_unk009ce96c = g_unk009454fc;
+    NuVecRotateY(&g_unk009ce96c, &g_unk009ce96c,
+                 ((GameObject_s *)g_unk507d70_boss)->u246);
+    NuVecAdd(&g_unk009ce96c, &g_unk009ce96c,
+             &((GameObject_s *)g_unk507d70_boss)->v80);
+  }
+  NuSpecialFind(world->scn140, (nuhspecial_s *)g_unk009ca300, "LightCone", 0);
+  g_unk009c9fd4 = (char *)GetNamedGameObject(world->aiSys2bf8, "swatvan_1");
+}
 
 // FUNCTION: LEGOBATMAN 0x00505100
 void FUN_00505100(void) {
