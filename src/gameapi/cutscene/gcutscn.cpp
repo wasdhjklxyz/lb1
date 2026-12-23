@@ -3504,13 +3504,13 @@ extern CsAppCommand *g_unk00ad75dc;
 void Unk_006cdda0(CsAppCommand *commands) { g_unk00ad75dc = commands; }
 
 // GLOBAL: LEGOBATMAN 0x00ad751c
-extern CUT_TRIGGER_SET *g_unk00ad751c;
+static CUT_TRIGGER_SET *g_unk00ad751c = 0;
 
 // FUNCTION: LEGOBATMAN 0x006cddb0
 void Unk_006cddb0(void) { g_unk00ad751c = 0; }
 
 // GLOBAL: LEGOBATMAN 0x00ad74d4
-extern CUT_TRIGGER_SET *g_unk00ad74d4;
+static CUT_TRIGGER_SET *g_unk00ad74d4 = 0;
 
 // FUNCTION: LEGOBATMAN 0x006cddc0
 void Unk_006cddc0(void) {
@@ -3519,23 +3519,17 @@ void Unk_006cddc0(void) {
 }
 
 // Moves the pending trigger sets onto the active list.
-// STUB: LEGOBATMAN 0x006cddd0
+// FUNCTION: LEGOBATMAN 0x006cddd0
 void CutTriggerActivatePending(void) {
-  CUT_TRIGGER_SET *pending = g_unk00ad751c;
-  if (pending != NULL) {
-    CUT_TRIGGER_SET *active = g_unk00ad74d4;
-    do {
-      CUT_TRIGGER_SET *set = pending;
-      pending = set->next;
-      set->next = active;
-      if (active != NULL) {
-        active->prev = set;
-      }
-      set->prev = NULL;
-      active = set;
-    } while (pending != NULL);
-    g_unk00ad74d4 = active;
-    g_unk00ad751c = pending;
+  while (g_unk00ad751c != NULL) {
+    CUT_TRIGGER_SET *set = g_unk00ad751c;
+    g_unk00ad751c = set->next;
+    set->next = g_unk00ad74d4;
+    if (g_unk00ad74d4 != NULL) {
+      g_unk00ad74d4->prev = set;
+    }
+    set->prev = NULL;
+    g_unk00ad74d4 = set;
   }
 }
 // FUNCTION: LEGOBATMAN 0x006cde10
@@ -5420,6 +5414,142 @@ void CutScriptExecute(CsNode *node, void *scene, CsSet *set) {
       FUN_006c8d40();
     }
   }
+}
+
+int NuStrNICmp(const char *a, const char *b, int n);
+
+// FUNCTION: LEGOBATMAN 0x006d06f0
+i32 CutScriptRun(CUT_SCRIPT *scripts, char *name, NUGSCN *scene,
+                 CUT_TRIGGER_SET *set) {
+  CsAppCommand *command = g_unk00ad75dc;
+  if (NuStrNICmp(name, "Fn", 2) == 0) {
+    for (; command != NULL && command->name != NULL; command++) {
+      if (NuStrICmp(name + 2, command->name) == 0) {
+        Unk_006c8d40(name);
+        if (command->fn != NULL)
+          command->fn(0);
+        return 0;
+      }
+    }
+    return 0;
+  }
+  for (CUT_SCRIPT *script = scripts; script != NULL; script = script->next) {
+    if (NuStrICmp(script->name, name) == 0) {
+      Unk_006c8d40(name);
+      CutScriptExecute((CsNode *)script->nodes, scene, (CsSet *)set);
+      return 0;
+    }
+  }
+  Unk_006c8d40(name);
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x006d07b0
+void CutTriggerFire(CUT_TRIGGER_SET *set, CUT_TRIGGER_ENTRY *entry,
+                    CUT_TRIGGER_STATE *state, i32 on) {
+  char buf[32];
+  if (on) {
+    FUN_006c8d40(entry->name, entry->name);
+    state->pulled |= 1;
+    CutScriptRun(set->scripts, entry->name, set->scene, set);
+  } else {
+    sprintf(buf, "reset_%s", entry->name);
+    FUN_006c8d40(entry->name, buf);
+    state->pulled &= ~1;
+    CutScriptRun(set->scripts, buf, set->scene, set);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x006d0850
+void CutTriggerUpdate(NUVEC *pos, f32 radius, i32 include_hidden) {
+  for (CUT_TRIGGER_SET *set = g_unk00ad74d4; set != NULL; set = set->next) {
+    CUT_TRIGGER_FILE *file = set->file;
+    NUGSCN *gscene = set->scene;
+    if (set->flags & 1)
+      continue;
+    for (i32 i = 0; i < file->count; i++) {
+      CUT_TRIGGER_ENTRY *entry = &file->entries[i];
+      CUT_TRIGGER_STATE *state = &set->states[i];
+      i32 inside = 0;
+      if (state->state == 0xff &&
+          (!(state->pulled & 1) || (entry->flags & 4))) {
+        switch (entry->kind) {
+        case 0:
+          inside = 1;
+          break;
+        case 1:
+          if ((entry->flags & 8) && include_hidden == 0 && !(state->pulled & 1))
+            break;
+          if (entry->scene_instance >= 0) {
+            nuinstance_s *instance = &gscene->instances[entry->scene_instance];
+            if (!(instance->flags & 1))
+              break;
+            if (instance->animation != NULL)
+              inside = CutTriggerEntryTestMtx(entry, &instance->animation->mtx,
+                                              pos, radius);
+            else
+              inside =
+                  CutTriggerEntryTestMtx(entry, &instance->mtx, pos, radius);
+          } else {
+            inside = CutTriggerEntryTest(entry, pos, radius);
+          }
+          break;
+        }
+      }
+      if (inside) {
+        if (!(state->pulled & 1))
+          CutTriggerFire(set, entry, state, 1);
+      } else if ((state->pulled & 1) && (entry->flags & 4)) {
+        CutTriggerFire(set, entry, state, 0);
+      }
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x006d0a00
+i32 CutTriggerHit(NUVEC *pos, f32 radius, i16 amount) {
+  for (CUT_TRIGGER_SET *set = g_unk00ad74d4; set != NULL; set = set->next) {
+    CUT_TRIGGER_FILE *file = set->file;
+    NUGSCN *gscene = set->scene;
+    if (set->flags & 1)
+      continue;
+    for (i32 i = 0; i < file->count; i++) {
+      CUT_TRIGGER_ENTRY *entry = &file->entries[i];
+      CUT_TRIGGER_STATE *state = &set->states[i];
+      if ((state->pulled & 1) || state->state != 0xff)
+        continue;
+      switch (entry->kind) {
+      case 2:
+        if (entry->scene_instance >= 0) {
+          nuinstance_s *instance = &gscene->instances[entry->scene_instance];
+          if (!(instance->flags & 1))
+            break;
+          if (instance->animation != NULL) {
+            if (CutTriggerEntryTestMtx(entry, &instance->animation->mtx, pos,
+                                       radius) != 0) {
+              state->count += amount;
+              if (state->count >= entry->threshold)
+                CutTriggerFire(set, entry, state, 1);
+              return 1;
+            }
+          } else if (CutTriggerEntryTestMtx(entry, &instance->mtx, pos,
+                                            radius) != 0) {
+            state->count += amount;
+            if (state->count >= entry->threshold)
+              CutTriggerFire(set, entry, state, 1);
+            return 1;
+          }
+        } else if (CutTriggerEntryTest(entry, pos, radius) != 0) {
+          state->count += amount;
+          if (state->count >= entry->threshold)
+            CutTriggerFire(set, entry, state, 1);
+          return 1;
+        }
+        break;
+      }
+    }
+  }
+  return 0;
 }
 
 // Keeps GCutsceneFireItemCallback2 alive and static until its callers
