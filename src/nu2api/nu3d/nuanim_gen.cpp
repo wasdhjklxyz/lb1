@@ -171,6 +171,83 @@ void GameObjectOrigin(GameObject_s *object);
 // GLOBAL: LEGOBATMAN 0x029f3ee8
 extern i32 MaxAnimJoints;
 
+#include "nuhgobj_unk.h"
+
+struct AnimBuffAngles {
+  i32 x;
+  i32 y;
+  i32 z;
+};
+
+#define LIMIT_JOINT_ANGLE(angle, maximum, minimum)                             \
+  do {                                                                         \
+    (angle) = (i32)((u32)(angle) & 0xffff);                                    \
+    if ((angle) >= 0x8000)                                                     \
+      (angle) -= 0x10000;                                                      \
+    if ((angle) > (maximum))                                                   \
+      (angle) = (maximum);                                                     \
+    else if ((angle) < (minimum))                                              \
+      (angle) = (minimum);                                                     \
+  } while (0)
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x0070b420
+void NuAnimBuffProceduralAnimation(ANI3_BUFFER *buffer, NUHGOBJ_EVAL *object,
+                                   i32 override_count,
+                                   NUHGOBJ_JOINT_OVERRIDE *overrides) {
+  i32 i;
+  ANI3_BUFFER *target = buffer != NULL ? buffer : (ANI3_BUFFER *)globalbuffer;
+  for (i = 0; i < override_count; ++i) {
+    NUHGOBJ_JOINT_OVERRIDE *item = &overrides[i];
+    ANI3_JOINT *joint;
+    i32 index;
+    u8 flags;
+    AnimBuffAngles angles;
+    if (item->joint_index >= object->joint_override_map_count) {
+      continue;
+    }
+    index = object->joint_override_map[item->joint_index];
+    if (index == 0xff) {
+      continue;
+    }
+    joint = &target->joints[index];
+    flags = item->flags;
+    if ((flags & 1) != 0) {
+      joint->rotation.x = item->rotation.x + joint->rotation.x;
+      joint->rotation.y = item->rotation.y + joint->rotation.y;
+      joint->rotation.z = item->rotation.z + joint->rotation.z;
+      angles.x = (i32)(joint->rotation.x * 10430.3779296875);
+      angles.y = (i32)(joint->rotation.y * 10430.3779296875);
+      angles.z = (i32)(joint->rotation.z * 10430.3779296875);
+      if ((flags & 8) != 0) {
+        LIMIT_JOINT_ANGLE(angles.x, item->rotation_max[0],
+                          item->rotation_min[0]);
+      }
+      if ((flags & 0x10) != 0) {
+        LIMIT_JOINT_ANGLE(angles.y, item->rotation_max[1],
+                          item->rotation_min[1]);
+      }
+      if ((flags & 0x20) != 0) {
+        LIMIT_JOINT_ANGLE(angles.z, item->rotation_max[2],
+                          item->rotation_min[2]);
+      }
+      joint->rotation.x = (f32)(angles.x * 9.58738019107841e-05);
+      joint->rotation.y = (f32)(angles.y * 9.58738019107841e-05);
+      joint->rotation.z = (f32)(angles.z * 9.58738019107841e-05);
+    }
+    if ((flags & 4) != 0) {
+      joint->scale.x = item->scale.x + joint->scale.x;
+      joint->scale.y = item->scale.y + joint->scale.y;
+      joint->scale.z = item->scale.z + joint->scale.z;
+    }
+    if ((flags & 2) != 0) {
+      joint->translation.x = item->translation.x + joint->translation.x;
+      joint->translation.y = item->translation.y + joint->translation.y;
+      joint->translation.z = item->translation.z + joint->translation.z;
+    }
+  }
+}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc nu2api/nu3d_includes.cpp
 // FUNCTION: LEGOBATMAN 0x0070b610
