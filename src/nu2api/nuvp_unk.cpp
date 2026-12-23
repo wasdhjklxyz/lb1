@@ -1028,44 +1028,50 @@ void FUN_0071c380(NUVEC *min, NUVEC *max, BoxMtx *matrix, u32 colour) {
 extern u16 g_unk00898250[36];
 extern u16 g_unk00898220[24];
 
-// STUB: LEGOBATMAN 0x0071c6c0
+static __forceinline void ScaleCornerTo(BoxCorner *out, const BoxCorner *v,
+                                        f32 s) {
+  BoxCorner t;
+  t.x = v->x * s;
+  t.y = v->y * s;
+  t.z = v->z * s;
+  out->x = t.x;
+  out->y = t.y;
+  out->z = t.z;
+  out->w = t.w;
+}
+
+// FUNCTION: LEGOBATMAN 0x0071c6c0
 void FUN_0071c6c0(BoxMtx *matrix, f32 fov, f32 aspect, f32 near_dist,
                   f32 far_dist, u32 colour) {
   BoxCorner corners[8];
   BoxMtx copy;
   i32 i;
   i32 off;
-  i32 angle = (i32)(fov * 0.5 * 182.04444444444446);
-  corners[1].y =
-      (f32)((f64)(NuSinApprox(angle) * near_dist) / NuCosApprox(angle));
-  corners[2].x = corners[1].y * aspect;
-  corners[7].y = far_dist / near_dist;
-  corners[0].x = -corners[2].x;
-  corners[0].y = -corners[1].y;
+  f32 half = fov * 0.5;
+  i32 angle = (i32)(half * 182.04444885253906);
+  f32 y = NuSinApprox(angle) * near_dist / NuCosApprox(angle);
+  f32 x = y * aspect;
+  f32 scale = far_dist / near_dist;
+  corners[0].x = -x;
+  corners[0].y = -y;
   corners[0].z = near_dist;
   corners[0].w = 1.0f;
-  corners[1].w = 1.0f;
-  corners[2].w = 1.0f;
-  corners[3].w = 1.0f;
+  corners[1].x = -x;
+  corners[1].y = y;
   corners[1].z = near_dist;
+  corners[1].w = 1.0f;
+  corners[2].x = x;
+  corners[2].y = y;
   corners[2].z = near_dist;
+  corners[2].w = 1.0f;
+  corners[3].x = x;
+  corners[3].y = -y;
   corners[3].z = near_dist;
-  corners[4].x = corners[7].y * corners[0].x;
-  corners[4].y = corners[0].y * corners[7].y;
-  corners[4].z = corners[7].y * near_dist;
-  corners[5].x = corners[0].x * corners[7].y;
-  corners[5].y = corners[7].y * corners[1].y;
-  corners[6].x = corners[7].y * corners[2].x;
-  corners[7].y = corners[7].y * corners[0].y;
-  corners[1].x = corners[0].x;
-  corners[2].y = corners[1].y;
-  corners[3].x = corners[2].x;
-  corners[3].y = corners[0].y;
-  corners[5].z = corners[4].z;
-  corners[6].y = corners[5].y;
-  corners[6].z = corners[4].z;
-  corners[7].x = corners[6].x;
-  corners[7].z = corners[4].z;
+  corners[3].w = 1.0f;
+  ScaleCornerTo(&corners[4], &corners[0], scale);
+  ScaleCornerTo(&corners[5], &corners[1], scale);
+  ScaleCornerTo(&corners[6], &corners[2], scale);
+  ScaleCornerTo(&corners[7], &corners[3], scale);
   for (i = 0; i < 8; ++i) {
     corners[i].w = 1.0f;
     copy.m[0] = matrix->m[0];
@@ -1087,10 +1093,19 @@ void FUN_0071c6c0(BoxMtx *matrix, f32 fov, f32 aspect, f32 near_dist,
     NuVecMtxTransform(&corners[i], &corners[i], &copy);
   }
   FUN_006f5cc0(12, 5, g_unk029e3c5c, 0);
+  u32 alpha = colour & 0xff000000;
   off = 0;
   do {
     u16 idx = *(u16 *)((u8 *)g_unk00898250 + off);
-    SET_COLOUR_INLINE(colour)
+    if (g_unk029dcc13) {
+      *(u32 *)&g_unk029dcd34->vertex_ptr->c = ((colour & 0xff) << 16) + alpha +
+                                              ((colour >> 16) & 0xff) +
+                                              (colour & 0xff00);
+    } else {
+      *(u32 *)&g_unk029dcd34->vertex_ptr->c = ((colour & 0xfe) << 15) + alpha +
+                                              ((colour >> 1) & 0x7f00) +
+                                              ((colour >> 17) & 0x7f);
+    }
     OCC_POS(&corners[(i16)idx]);
     off += 2;
   } while (off != 0x48);

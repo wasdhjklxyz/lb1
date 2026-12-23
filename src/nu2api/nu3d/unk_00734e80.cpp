@@ -1110,9 +1110,25 @@ f32 DisplaySceneDistanceFadePC(f32 distance, f32 start, f32 end);
 struct Unk0072bd40Obj;
 void FUN_0072bd40(Unk0072bd40Obj *obj);
 
+static __forceinline void SetBit7338b0(u8 *bits, u32 n) {
+  u32 byte = n >> 3;
+  u8 *p = bits + byte;
+  *p |= (u8)(1 << (n - byte * 8));
+}
+
+static __forceinline void VecSub7338b0(NUVEC4 &out, const NUVEC4 &a,
+                                       const NUVEC4 &b) {
+  out.x = a.x - b.x;
+  out.y = a.y - b.y;
+  out.z = a.z - b.z;
+}
+static __forceinline f32 LenSq7338b0(const NUVEC4 &v) {
+  return v.x * v.x + v.y * v.y + v.z * v.z;
+}
+
 // Stand-in register convention: `scene` in esi.
 // from saga-pc nu2api/nu3d_includes.cpp (DisplayClipFallbackPC)
-// STUB: LEGOBATMAN 0x007338b0
+// FUNCTION: LEGOBATMAN 0x007338b0
 static void FUN_007338b0(ClipScene7338b0 *scene,
                          ClipVisibility7338b0 *visibility) {
   i32 instance_index = 0;
@@ -1121,15 +1137,15 @@ static void FUN_007338b0(ClipScene7338b0 *scene,
   scene->alpha_values = NULL;
   if (scene->fade_ranges != NULL) {
     *(u32 *)g_unk029f3d18 = (*(u32 *)g_unk029f3d18 + 15) & ~15u;
-    u32 *cursor = (u32 *)g_unk029f3d18;
-    scene->alpha_values = (f32 *)((*cursor + 3) & ~3u);
-    *cursor = (*cursor + 3) & ~3u;
-    *cursor += scene->clip_count * sizeof(f32);
+    f32 **cursor = (f32 **)g_unk029f3d18;
+    scene->alpha_values = (f32 *)(((u32)*cursor + 3) & ~3u);
+    *cursor = (f32 *)(((u32)*cursor + 3) & ~3u);
+    *cursor += scene->clip_count;
     fade_mask = 0x40;
   }
   memset(scene->p78->bits12c, 0, (scene->clip_count + 7) / 8);
   for (clip_index = 0; clip_index < scene->clip_count;
-       ++clip_index, ++instance_index) {
+       ++instance_index, ++clip_index) {
     i32 visible = 1;
     i32 flags;
     if (visibility != NULL && visibility->instance_tree_bits != NULL) {
@@ -1149,22 +1165,19 @@ static void FUN_007338b0(ClipScene7338b0 *scene,
     }
     if (visible == 1 && (flags & 1) != 0) {
       __declspec(align(16)) NUVEC4 delta;
-      delta.x = g_unk029f3d50 - scene->clip_bounds[instance_index * 2].x;
-      delta.y = g_unk029f3d54 - scene->clip_bounds[instance_index * 2].y;
-      delta.z = g_unk029f3d58 - scene->clip_bounds[instance_index * 2].z;
-      f32 distance =
-          (delta.x * delta.x + delta.y * delta.y) + delta.z * delta.z;
+      VecSub7338b0(delta, *(NUVEC4 *)&g_unk029f3d50,
+                   scene->clip_bounds[instance_index * 2]);
+      f32 distance = LenSq7338b0(delta);
       if (scene->fade_levels[clip_index] != 0.0f) {
         while (distance < scene->fade_levels[clip_index]) {
           ++clip_index;
         }
       }
-      scene->p78->bits12c[(u32)clip_index >> 3] |=
-          (u8)(1 << ((u32)clip_index % 8));
+      SetBit7338b0(scene->p78->bits12c, clip_index);
       f32 far_clip = scene->far_clip_ranges[clip_index];
-      i32 fades = flags & fade_mask;
-      if (fades != 0 && scene->fade_ranges[instance_index * 2 + 1] >
-                            scene->fade_ranges[instance_index * 2]) {
+      if ((flags & fade_mask) != 0 &&
+          scene->fade_ranges[instance_index * 2 + 1] >
+              scene->fade_ranges[instance_index * 2]) {
         far_clip = scene->fade_ranges[instance_index * 2 + 1];
       }
       i32 result =
@@ -1173,7 +1186,7 @@ static void FUN_007338b0(ClipScene7338b0 *scene,
       if (result != 0) {
         if (scene->alpha_values != NULL) {
           scene->alpha_values[clip_index] = 1.0f;
-          if (fades != 0) {
+          if ((flags & fade_mask) != 0) {
             scene->alpha_values[clip_index] = DisplaySceneDistanceFadePC(
                 distance, scene->fade_ranges[instance_index * 2],
                 scene->fade_ranges[instance_index * 2 + 1]);
@@ -1191,8 +1204,7 @@ static void FUN_007338b0(ClipScene7338b0 *scene,
             (u8)(result << ((clip_index & 3) * 2));
       }
     } else {
-      scene->p78->bits12c[(u32)clip_index >> 3] |=
-          (u8)(1 << ((u32)clip_index % 8));
+      SetBit7338b0(scene->p78->bits12c, clip_index);
     }
     while (scene->fade_levels[clip_index] != 0.0f) {
       ++clip_index;
