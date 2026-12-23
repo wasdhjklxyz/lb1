@@ -1762,6 +1762,95 @@ NUHGOBJ_POI *NuHGobjGetPOI(NUHGOBJ_EVAL *object, u8 index) {
 // FUNCTION: LEGOBATMAN 0x006f2ee0
 i32 fun_00604c90(void) { return 16; }
 
+struct Unk006f2ef0Elem {
+  char pad0[0x90];
+};
+struct Unk006f2ef0 {
+  Unk006f2ef0Elem *At(i32 index);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f2ef0
+Unk006f2ef0Elem *Unk006f2ef0::At(i32 index) {
+  return (Unk006f2ef0Elem *)this + index;
+}
+
+struct Unk006f2f00 {
+  u32 f0;
+  u32 f4;
+  Unk006f2f00(u32 a, u32 b);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f2f00
+Unk006f2f00::Unk006f2f00(u32 a, u32 b) {
+  f0 = b;
+  f4 = a;
+}
+
+struct Unk006f2f40 {
+  u32 f0;
+  u32 f4;
+  Unk006f2f40(const Unk006f2f40 &other);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f2f40
+Unk006f2f40::Unk006f2f40(const Unk006f2f40 &other) {
+  f0 = other.f0;
+  f4 = other.f4;
+}
+
+struct Unk006f2f60 {
+  u32 f0;
+  u32 f4;
+  Unk006f2f60(u32 a, u32 b);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f2f60
+Unk006f2f60::Unk006f2f60(u32 a, u32 b) {
+  f0 = b;
+  f4 = a;
+}
+
+struct Unk006f2fa0 {
+  u32 f0;
+  u32 f4;
+  Unk006f2fa0(const Unk006f2fa0 &other);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f2fa0
+Unk006f2fa0::Unk006f2fa0(const Unk006f2fa0 &other) {
+  f0 = other.f0;
+  f4 = other.f4;
+}
+
+struct Unk006f2fc0Elem {
+  u32 f0;
+  u32 f4;
+};
+struct Unk006f2fc0Vec {
+  u32 pad0;
+  Unk006f2fc0Elem *first;
+  Unk006f2fc0Elem *last;
+  Unk006f2fc0Elem *end;
+  i32 Capacity() const;
+  i32 Size() const;
+};
+
+// FUNCTION: LEGOBATMAN 0x006f2fc0
+i32 Unk006f2fc0Vec::Capacity() const {
+  if (first == 0) {
+    return 0;
+  }
+  return end - first;
+}
+
+// FUNCTION: LEGOBATMAN 0x006f2fe0
+i32 Unk006f2fc0Vec::Size() const {
+  if (first == 0) {
+    return 0;
+  }
+  return last - first;
+}
+
 extern "C" void __cdecl __invalid_parameter_noinfo(void);
 
 struct Unk006f3160Cont {
@@ -2021,6 +2110,20 @@ PairIterAdd2 &PairIterAdd2::Add(i32 n) {
   }
   ptr += n;
   return *this;
+}
+
+struct Unk006f32e0 {
+  char pad0[0x900];
+  u16 f900;
+  u16 pad902;
+  u32 f904;
+  Unk006f32e0();
+};
+
+// FUNCTION: LEGOBATMAN 0x006f32e0
+Unk006f32e0::Unk006f32e0() {
+  f900 = 0;
+  f904 = 0;
 }
 
 struct POST_VERTEX_SHADER_CACHE_ENTRY {
@@ -4544,8 +4647,26 @@ struct Unk006f68d0Iter {
 // FUNCTION: LEGOBATMAN 0x006f6870
 i32 Unk_006f6870(void) { return 0x1fffffff; }
 
+struct Unk006f6880Alloc {
+  POST_VERTEX_SHADER_CACHE_ENTRY *Allocate(u32 count);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f6880
+POST_VERTEX_SHADER_CACHE_ENTRY *Unk006f6880Alloc::Allocate(u32 count) {
+  return std::_Allocate(count, (POST_VERTEX_SHADER_CACHE_ENTRY *)0);
+}
+
 // FUNCTION: LEGOBATMAN 0x006f68a0
 i32 Unk_006f68a0(void) { return 0x1fffffff; }
+
+struct Unk006f68b0Alloc {
+  Unk006f33b0Entry *Allocate(u32 count);
+};
+
+// FUNCTION: LEGOBATMAN 0x006f68b0
+Unk006f33b0Entry *Unk006f68b0Alloc::Allocate(u32 count) {
+  return std::_Allocate(count, (Unk006f33b0Entry *)0);
+}
 
 // FUNCTION: LEGOBATMAN 0x006f68d0
 i32 Unk006f68d0Iter::Diff(const Unk006f68d0Iter &other) const {
