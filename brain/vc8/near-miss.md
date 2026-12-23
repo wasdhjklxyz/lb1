@@ -153,6 +153,12 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## loops and branches
 
+- [confirmed] **eax/ecx/edx rotated one off from the first `lea` on**: an early return that repeats
+  the function's last lines, `if (p == 0) { s.failed = 1; return 0; }`, instead of nesting the body
+  in `if (p != 0)`. VC8 merges the two tails, but the removed copy had taken a scratch register
+  (0x00534180).
+- [confirmed] **`test 3` with the index in a lower register**: `(f & 1) || (f & 2)`, not
+  `(f & 3) != 0` (0x004cab90).
 - [confirmed] **`add eax, -N` in ours, `sub eax, N` as a `switch` bias in the original**: switch on an
   inline getter written `if (c) return x; return K;`, not on a local or a `?:` (0x00674010).
 - [confirmed] **The `return 0` block placed elsewhere**: one `if (..) return 0;` for each half of an
@@ -340,6 +346,10 @@ the diff shows. Right: what the source was. All seen on the address given.
   parameters in another order (0x00669280).
 - [likely] **A global kept in a register across a call to another file**: a `static` stand-in for
   that callee shows whether this is all that is left (0x00733bf0).
+- [confirmed] **A value kept in `eax` across a call to an empty function** (`ret` only):
+  `static void FUN_x(...) {}` in the calling file; variadic, so it is not inlined and the call
+  stays (0x00534180). Only where the original really calls it, and a comment on the stand-in says
+  which function it stands for and why.
 - [confirmed] **`shr; and` where ours has `test`**: `x = 0; if (c) x = helper(member);`, the helper
   returning a `u8 : 1` field (0x00673420). Two and/or pairs on one word: two bitfield views
   set by an inline setter (0x006f3d80).
