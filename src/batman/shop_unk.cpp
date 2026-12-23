@@ -1312,6 +1312,63 @@ i32 FUN_004e8b50() {
   return -1;
 }
 
+struct Unk004e8b70Item {
+  char pad0[0x60];
+  u16 id;
+  char pad62[6];
+  char name[0xc];
+};
+struct Unk004e8b70Shop {
+  char pad0[0xc74];
+  Unk004e8b70Item *items2;
+  char padc78[4];
+  Unk004e8b70Item *items1;
+  Unk004e8b70Item *items0;
+  char padc84[4];
+  Unk004e8b70Item *items4;
+  Unk004e8b70Item *items5;
+};
+
+// FUNCTION: LEGOBATMAN 0x004e8b70
+i32 FUN_004e8b70(i32 kind, i32 index, char *obj) {
+  Unk004e8b70Shop *p = *(Unk004e8b70Shop **)(obj + 0x53b0);
+  if (p != 0) {
+    switch (kind) {
+    case 0:
+      return p->items0[index].id;
+    case 1:
+      return p->items1[index].id;
+    case 2:
+      return p->items2[index].id;
+    case 4:
+      return p->items4[index].id;
+    case 5:
+      return p->items5[index].id;
+    }
+  }
+  return -1;
+}
+
+// FUNCTION: LEGOBATMAN 0x004e8c40
+char *FUN_004e8c40(i32 kind, i32 index, char *obj) {
+  Unk004e8b70Shop *p = *(Unk004e8b70Shop **)(obj + 0x53b0);
+  if (p != 0) {
+    switch (kind) {
+    case 0:
+      return p->items0[index].name;
+    case 1:
+      return p->items1[index].name;
+    case 2:
+      return p->items2[index].name;
+    case 4:
+      return p->items4[index].name;
+    case 5:
+      return p->items5[index].name;
+    }
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x004e8d00
 i32 Unk004e8d00(i32 kind, char *obj) {
   char *p = *(char **)(obj + 0x53b0);
@@ -3503,6 +3560,60 @@ void FUN_004efca0(void) {
                           g_unk009cda70, HubMissionActive1, select, alpha, -1,
                           back, -1, g_unk009cda70);
   }
+}
+
+struct Unk004efda0Obj {
+  char pad0[8];
+  V3 *pos;
+};
+struct Unk004efda0List {
+  i16 count;
+  char pad2[6];
+  V3 *points;
+};
+
+// FUNCTION: LEGOBATMAN 0x004efda0
+i32 FUN_004efda0(V3 *pos, V3 *target) {
+  char *p = *(char **)(WORLD + 0x53b0);
+  if (p == 0) {
+    return 0;
+  }
+  i32 mode = ((ShopSub *)p)->mode;
+  if (mode != -1) {
+    Unk004efda0Obj *obj;
+    if (mode == 1) {
+      obj = *(Unk004efda0Obj **)(p + 0x630);
+    } else if (mode == 4) {
+      obj = *(Unk004efda0Obj **)(p + 0x644);
+    } else if (mode == 2) {
+      obj = *(Unk004efda0Obj **)(p + 0x610);
+      Unk004efda0List *list = *(Unk004efda0List **)(p + 0x614);
+      if (list != 0 && g_unk009ccd30 < list->count) {
+        if (target != 0) {
+          *target = list->points[g_unk009ccd30];
+        }
+        if (pos != 0) {
+          *pos = *obj->pos;
+        }
+        return 1;
+      }
+    } else if (mode == 3) {
+      obj = *(Unk004efda0Obj **)(p + 0x100);
+    } else {
+      return 0;
+    }
+    if (obj == 0) {
+      return 0;
+    }
+    if (pos != 0) {
+      *pos = obj->pos[0];
+    }
+    if (target != 0) {
+      *target = obj->pos[1];
+    }
+    return 1;
+  }
+  return 1;
 }
 
 // FUNCTION: LEGOBATMAN 0x004efee0
