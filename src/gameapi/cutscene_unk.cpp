@@ -1150,13 +1150,13 @@ static CUTSYS *CutScenesLoadListed(struct nugscn_s *gscn1,
   CUTINFO_s *entries[32];
   char path[128];
   char config_path[128];
-  initial = buf->void_ptr;
   CS_area = area;
+  initial = buf->void_ptr;
   sys = (CUTSYS *)(((u32)initial + 3) & ~3U);
   buf->addr = ((u32)sys + 15) & ~3U;
+  CS_worldinfo = world;
   sys->count = 0;
   sys->character_bits = buf->u32_ptr;
-  CS_worldinfo = world;
   buf->addr = (buf->addr + ((g_unk00acb820 + 31) / 32) * 4 + 3) & ~3U;
   CS_cutsys = sys;
   for (i32 i = 0; i < g_unk00acb7f8; ++i) {

@@ -2373,7 +2373,7 @@ struct Unk004ec710Shop {
   i32 mode;
 };
 
-// STUB: LEGOBATMAN 0x004ec710
+// FUNCTION: LEGOBATMAN 0x004ec710
 void FUN_004ec710(void) {
   Unk004ec710Shop *p = *(Unk004ec710Shop **)(WORLD + 0x53b0);
   if (p != 0 && p->spline != 0) {
@@ -2391,15 +2391,15 @@ void FUN_004ec710(void) {
             continue;
           }
           V3 *o = &p->spline->pts[i - 1];
-          pos.x = (o->x - c->x) * k + c->x;
+          pos.x = (p->spline->pts[i - 1].x - c->x) * k + c->x;
           pos.y = (o->y - c->y) * k + c->y;
           pos.z = (o->z - c->z) * k + c->z;
-        } else if (mode == 2) {
+        } else {
           if (i == 6) {
             continue;
           }
           V3 *o = &p->spline->pts[i + 1];
-          pos.x = (o->x - c->x) * k + c->x;
+          pos.x = (p->spline->pts[i + 1].x - c->x) * k + c->x;
           pos.y = (o->y - c->y) * k + c->y;
           pos.z = (o->z - c->z) * k + c->z;
         }
