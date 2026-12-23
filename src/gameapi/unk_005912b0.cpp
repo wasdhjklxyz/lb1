@@ -1306,7 +1306,7 @@ i32 Alloc00590df0::Free(char *ptr, i32 n) {
   return size - Bit() * 2 - Bit2();
 }
 
-// STUB: LEGOBATMAN 0x00590df0
+// FUNCTION: LEGOBATMAN 0x00590df0
 char *Alloc00590df0::Alloc(i32 n) {
   i32 m = n - 1 > 0 ? n - 1 : 0;
   i32 b1 = Bit();
@@ -1314,21 +1314,20 @@ char *Alloc00590df0::Alloc(i32 n) {
   FreeNode00590df0 *cur = head;
   FreeNode00590df0 *prev = 0;
   while (cur != 0) {
-    if (cur->size > size) {
-      u32 rem = cur->size - size;
+    u32 have = cur->size;
+    if (have > size) {
       if (prev != 0) {
-        FreeNode00590df0 *nn = (FreeNode00590df0 *)((char *)cur + size);
-        prev->next = nn;
-        nn->next = cur->next;
-        prev->next->size = rem;
+        prev->next = (FreeNode00590df0 *)((char *)cur + size);
+        prev->next->next = cur->next;
+        prev->next->size = have - size;
       } else {
         head = (FreeNode00590df0 *)((char *)cur + size);
         head->next = cur->next;
-        head->size = rem;
+        head->size = have - size;
       }
       break;
     }
-    if (cur->size == size) {
+    if (have == size) {
       if (prev != 0) {
         prev->next = cur->next;
       } else {

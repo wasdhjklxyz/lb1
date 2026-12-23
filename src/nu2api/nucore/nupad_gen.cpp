@@ -1614,7 +1614,7 @@ void NuUnicodeToAscii(char *dst, const unsigned short *src) {
   ((unsigned char)((c) - 'A') <= 'Z' - 'A' ||                                  \
    (unsigned char)((c) + 0x40) <= 0x1f)
 
-// STUB: LEGOBATMAN 0x006dc1d0
+// FUNCTION: LEGOBATMAN 0x006dc1d0
 int NuStrICmpWC(char *pattern, char *text, char *wildcard) {
   int index;
   char a, b;
@@ -1650,13 +1650,22 @@ int NuStrICmpWC(char *pattern, char *text, char *wildcard) {
     *wildcard = '\0';
   }
   while (*pattern) {
-    a = NuToUpper(*pattern);
-    b = NuToUpper(*text++);
+    a = *pattern;
+    if ((unsigned char)a >= 'a' && (unsigned char)a <= 'z')
+      a -= 0x20;
+    else if ((unsigned char)a >= 0xe0)
+      a -= 0x20;
+    b = *text;
+    if ((unsigned char)b >= 'a' && (unsigned char)b <= 'z')
+      b -= 0x20;
+    else if ((unsigned char)b >= 0xe0)
+      b -= 0x20;
     if (a > b)
       return 1;
     if (a < b)
       return -1;
     ++pattern;
+    ++text;
   }
   return 0;
 }
