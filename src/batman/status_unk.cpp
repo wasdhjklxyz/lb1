@@ -614,6 +614,43 @@ i32 TriggerAutoSave(void);
 void FUN_004f9aa0(void);
 extern "C" void NewMenuBatte(i32 a, i32 b, i32 c);
 
+struct StatusPacket64;
+void FUN_0064fa60(StatusPacket64 *packet, f32 position, i32 alpha);
+
+static __forceinline f32 getFinishedStatusAlpha(STATUSPACKET_s *packet) {
+  if (packet->stage->type == 12 || packet->stage->type == 11 ||
+      packet->stage->type == 10)
+    return 0.0f;
+  if (packet->stage == 0)
+    return 0.0f;
+  return 1.0f;
+}
+
+// STUB: LEGOBATMAN 0x004811a0
+void FUN_004811a0(STATUS_STAGE_s *stage, STATUSPACKET_s *packet, i32 current) {
+  if (current != 0) {
+    if (stage->state > 0) {
+      f32 time = 0.0f;
+      f32 alpha;
+      if (stage->timer < 0.5f) {
+        alpha = (f64)stage->timer + (f64)stage->timer;
+      } else {
+        alpha = 1.0f;
+        time = stage->timer < 3.0f ? 0.0f : (f64)stage->timer - 3.0;
+      }
+      {
+        i32 opacity = (i32)((f64)alpha * 128.0);
+        i32 angle = (i32)((f64)time * -32768.0);
+        f32 position = 1.0 - ((f64)NuSinApprox(0x4000 - angle) + 1.0) * 0.5;
+        FUN_0064fa60((StatusPacket64 *)packet, position, opacity);
+      }
+    }
+  } else if (stage->shown != 0) {
+    i32 opacity = (i32)((f64)getFinishedStatusAlpha(packet) * 128.0);
+    FUN_0064fa60((StatusPacket64 *)packet, 1.0f, opacity);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x004812f0
 void Unk_004812f0(void) {}
 
