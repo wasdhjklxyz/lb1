@@ -1317,7 +1317,9 @@ struct PrimMtl {
   u32 f12 : 2;
   u32 f14 : 2;
   u32 f16 : 16;
-  u8 pad44[0x2c0 - 0x44];
+  u8 pad44[0x74 - 0x44];
+  i16 texture_id;
+  u8 pad76[0x2c0 - 0x76];
   u16 version;
 };
 extern i32 g_unk029f44ac;
@@ -2823,6 +2825,68 @@ void FUN_00737d60(i32 a, u32 *b, f32 c, i32 d, f32 e, f32 f, i32 g, i32 h,
 
 // FUNCTION: LEGOBATMAN 0x00737e10
 void FUN_00737e10(void) { NuRndrEndScene(); }
+
+// Also defined static in nuanim_gen.cpp, which creates both materials. Static
+// is needed for the match: FUN_00737e20 does not reload after storing through.
+// GLOBAL: LEGOBATMAN 0x029f3f94
+static PrimMtl *g_unk029f3f94 = 0; // z-clear material
+// GLOBAL: LEGOBATMAN 0x029f3f98
+static PrimMtl *g_unk029f3f98 = 0; // alpha mask material
+i32 FUN_00713a10(void);
+void NuRndrEndScene(void);
+
+static inline void NuPrim2DColourUV(f32 u, f32 v) {
+  NuPrim2DAddCLR(0xff000000);
+  Unk029dcd34 *vertex = *g_unk029dcd34;
+  vertex->u = u;
+  vertex->v = v;
+}
+
+static inline void NuMtlUpdate(PrimMtl *material) {
+  NuMtlUpdatePS((numtl_s *)material);
+  ++material->version;
+}
+
+// from saga-pc nu2api/nu3d_includes.cpp (RndrMaskScreen)
+// FUNCTION: LEGOBATMAN 0x00737e20
+void FUN_00737e20(i32 texture, f32 clear_x, f32 clear_y, f32 clear_width,
+                  f32 clear_height, f32 mask_x, f32 mask_y, f32 mask_width,
+                  f32 mask_height, i32 coordinate_mode) {
+  g_unk029f3f98->texture_id = (i16)texture;
+  NuMtlUpdate(g_unk029f3f98);
+  FUN_00713a10();
+  g_unk029dcd40++;
+  FUN_006ef3d0(coordinate_mode);
+  FUN_006f5b20(13, 7, g_unk029f3f94);
+  NuPrim2DColourUV(0.0f, 0.0f);
+  NuPrim2DAddXYZ(clear_x, clear_y, 0.0f);
+  NuPrim2DColourUV(0.0f, 0.0f);
+  f32 clear_right = clear_x + clear_width;
+  NuPrim2DAddXYZ(clear_right, clear_y, 0.0f);
+  NuPrim2DColourUV(0.0f, 0.0f);
+  f32 clear_bottom = clear_y + clear_height;
+  NuPrim2DAddXYZ(clear_x, clear_bottom, 0.0f);
+  NuPrim2DColourUV(0.0f, 0.0f);
+  NuPrim2DAddXYZ(clear_right, clear_bottom, 0.0f);
+  NuPrimFlushCount();
+  FUN_006ef3d0(g_unk00b0bab8[--g_unk029dcd40]);
+  g_unk029dcd40++;
+  FUN_006ef3d0(coordinate_mode);
+  FUN_006f5b20(13, 7, g_unk029f3f98);
+  NuPrim2DColourUV(0.0f, 0.0f);
+  NuPrim2DAddXYZ(mask_x, mask_y, 1.0f);
+  NuPrim2DColourUV(1.0f, 0.0f);
+  f32 mask_right = mask_x + mask_width;
+  NuPrim2DAddXYZ(mask_right, mask_y, 1.0f);
+  NuPrim2DColourUV(0.0f, 1.0f);
+  f32 mask_bottom = mask_y + mask_height;
+  NuPrim2DAddXYZ(mask_x, mask_bottom, 1.0f);
+  NuPrim2DColourUV(1.0f, 1.0f);
+  NuPrim2DAddXYZ(mask_right, mask_bottom, 1.0f);
+  NuPrimFlushCount();
+  FUN_006ef3d0(g_unk00b0bab8[--g_unk029dcd40]);
+  NuRndrEndScene();
+}
 
 struct Unk00737dc0Scene {
   i32 scene_id;
