@@ -298,6 +298,7 @@ struct StdString {
 
   ~StdString();
   StdString(const char *s);
+  StdString(const StdString &s);
   StdString &assign(const char *s, u32 n);
   StdString &FUN_006a0190(const StdString &s, u32 off, u32 n);
   void FUN_0069f110(u32 n, u32 keep);
@@ -306,7 +307,7 @@ struct StdString {
   char *Myptr() { return cap >= 16 ? u.ptr : u.buf; }
   static void Assign(char &left, const char &right) { left = right; }
   void Eos(u32 n) { Assign(Myptr()[size = n], char()); }
-  StdString &assign(const char *s) { return assign(s, strlen(s)); }
+  StdString &assign(const char *s);
   char *FUN_0069dbf0();
   void Tidy(bool built, u32 newsize = 0) {
     if (built && cap >= 16) {
@@ -968,6 +969,15 @@ struct LogicError070 : ExcBase070 {
   Str070 msg;
   ~LogicError070();
 };
+
+// FUNCTION: LEGOBATMAN 0x006a0010
+void Unk_006a0010(u32 *first, u32 count, const u32 *value) {
+  u32 n = count;
+  u32 *ptr = first;
+  for (; n > 0; --n, ++ptr) {
+    *ptr = *value;
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x006a0040
 template ShaderParserInclude **
@@ -1925,6 +1935,15 @@ StdString &StdString::assign(const char *s, u32 n) {
   return *this;
 }
 
+// FUNCTION: LEGOBATMAN 0x006a0340
+void Unk_006a0340(u32 *first, u32 count, const u32 *value) {
+  u32 n = count;
+  u32 *ptr = first;
+  for (; n > 0; --n, ++ptr) {
+    *ptr = *value;
+  }
+}
+
 // from saga-pc nu2api/shader_parser.cpp
 // FUNCTION: LEGOBATMAN 0x006a03a0
 void ShaderCompilerParser::ClearIncludes() {
@@ -1933,6 +1952,12 @@ void ShaderCompilerParser::ClearIncludes() {
     delete *i;
   }
   includes.clear();
+}
+
+// FUNCTION: LEGOBATMAN 0x006a0470
+StdString::StdString(const StdString &s) {
+  Tidy(false);
+  FUN_006a0190(s, 0, (u32)-1);
 }
 
 // FUNCTION: LEGOBATMAN 0x006a04a0
@@ -1946,6 +1971,9 @@ ShaderParserIncludeVector::Ufill(ShaderParserInclude **first, u32 count,
   }
   return first + count;
 }
+
+// FUNCTION: LEGOBATMAN 0x006a04d0
+StdString &StdString::assign(const char *s) { return assign(s, strlen(s)); }
 
 // FUNCTION: LEGOBATMAN 0x006a0370
 ShaderParserInclude **
