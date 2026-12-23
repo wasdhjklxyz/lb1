@@ -187,6 +187,9 @@ the diff shows. Right: what the source was. All seen on the address given.
   fixed a colour swap (0x006ed040).
 
 ## loops and branches
+- [confirmed] **Constant stores of a vector hoisted out of a loop in retail only**: assign it through
+  a local temporary member by member (`t_.x = ..; d.x = t_.x;`); `VuVecMake` plus `VuVecCopy`
+  does not hoist (0x00797cb0).
 - [confirmed] **An `else` block laid out far below a second test**: `x = NULL; if (a && !f(a)) x = a;
   else flag = 0; if (x) {...}`, not an `else if` chain; VC8 threads the second test
   (0x006158f0).
@@ -294,6 +297,8 @@ the diff shows. Right: what the source was. All seen on the address given.
   0x00649410).
 
 ## stack slots and x87
+- [confirmed] **Frame 4 short, temporaries in the parameter's home slot, and a `void *vp` cast into a
+  local**: give the parameter its real type and drop the local (0x0065bed0).
 - [likely, cause unknown] **Frame 4 short, temporaries in a dead parameter's home slot**: `void
   *&ref = param;` first in the body keeps the slot and was exact, but nobody writes that; left a
   STUB (0x005d7a10). Passing the parameter by reference to inline helpers does not keep it.
