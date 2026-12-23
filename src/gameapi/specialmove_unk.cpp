@@ -586,13 +586,15 @@ f32 *__fastcall FUN_0062ef90(SMObj0062ef90 *obj) {
   return 0;
 }
 
-static inline void SetAnim_0062f070(SMObj0062f070 *obj, i16 anim, i16 other) {
-  u16 *p = &obj->w42;
-  *p = anim;
-  obj->w9d0 = other;
-}
+struct AnimId0062f070 {
+  i16 id;
+  AnimId0062f070 &operator=(const AnimId0062f070 &from) {
+    id = from.id;
+    return *this;
+  }
+};
 
-// STUB: LEGOBATMAN 0x0062f070
+// FUNCTION: LEGOBATMAN 0x0062f070
 void SpecialMove_PickAnim_0062f070(SMObj0062f070 *obj) {
   if (obj != 0 && g_unk00960528 != -1) {
     if (g_unk0096052c != -1) {
@@ -615,7 +617,8 @@ void SpecialMove_PickAnim_0062f070(SMObj0062f070 *obj) {
             return;
           }
         }
-        SetAnim_0062f070(obj, m->w2, m->w2);
+        *(AnimId0062f070 *)&obj->w42 = *(AnimId0062f070 *)&m->w2;
+        *(AnimId0062f070 *)&obj->w9d0 = *(AnimId0062f070 *)&obj->w42;
       }
     }
   }
@@ -1250,7 +1253,7 @@ void PlayHurtSfx(GameObject_s *object);
 // GLOBAL: LEGOBATMAN 0x00a95fe0
 extern f32 FRAMETIME;
 
-// STUB: LEGOBATMAN 0x00630320
+// FUNCTION: LEGOBATMAN 0x00630320
 void FUN_00630320(char *obj) {
   f32 P, Q;
   f32 Za = 0.0f, Zb = 0.0f;
@@ -1258,7 +1261,8 @@ void FUN_00630320(char *obj) {
   char *other = *(char **)(obj + 0x9a8);
   i32 idx;
   char *move;
-  f32 Rx, Ry, Rz, Yv, dur, q;
+  f32 Yv, dur, q;
+  nuvec_s R;
   nuvec_s W;
   nuvec_s A = *(nuvec_s *)(other + 0x97c);
   f32 *fp;
@@ -1306,15 +1310,15 @@ void FUN_00630320(char *obj) {
       }
     }
   }
-  Rx = *(f32 *)(obj + 0x97c) + A.x;
-  Rz = *(f32 *)(obj + 0x984) + A.z;
+  R.x = *(f32 *)(obj + 0x97c) + A.x;
+  R.z = *(f32 *)(obj + 0x984) + A.z;
   if (*(i8 *)(other + 0x9db) == g_unk00960528 &&
       *(char **)(other + 0x9a8) == obj)
-    Ry = *(f32 *)(other + 0x60);
+    R.y = *(f32 *)(other + 0x60);
   else
-    Ry = *(f32 *)(obj + 0x60);
-  if (Ry == 2000000.0)
-    Ry = *(f32 *)(obj + 0x60);
+    R.y = *(f32 *)(obj + 0x60);
+  if (R.y == 2000000.0)
+    R.y = *(f32 *)(obj + 0x60);
   idx = *(i8 *)(obj + 0x9de);
   if (idx >= 0 && idx < g_unk00acd804) {
     P = *(f32 *)((char *)SpecialMoves + idx * 0x9c + 0x68);
@@ -1325,8 +1329,8 @@ void FUN_00630320(char *obj) {
     if (fp) {
       Yv = *fp;
       if (*(i16 *)(move + 0x8c) != -1) {
-        f32 t = (f32) * (i16 *)(move + 0x8e);
-        if (t > Yv && t < FRAMETIME + Yv)
+        if (*(i16 *)(move + 0x8e) < FRAMETIME + Yv &&
+            *(i16 *)(move + 0x8e) > Yv)
           PlayHurtSfx((GameObject_s *)obj);
       }
       if (P != 0.0f && (f32) * (u8 *)(move + 0x7c) < Yv) {
@@ -1356,19 +1360,19 @@ void FUN_00630320(char *obj) {
         }
         W.y = 0.0f;
         NuVecRotateY(&W, &W, *(u16 *)(other + 0x9ce));
-        Rx += W.x;
-        Rz += W.z;
+        R.x += W.x;
+        R.z += W.z;
       }
     }
   }
   {
-    f32 v = (Rx - *(f32 *)(obj + 0x5c)) * 10.0;
+    f32 v = (R.x - *(f32 *)(obj + 0x5c)) * 10.0;
     *(f32 *)(obj + 0x1440) = v;
     *(f32 *)(obj + 0x68) = v;
-    v = (Ry - *(f32 *)(obj + 0x60)) * 10.0;
+    v = (R.y - *(f32 *)(obj + 0x60)) * 10.0;
     *(f32 *)(obj + 0x1444) = v;
     *(f32 *)(obj + 0x6c) = v;
-    v = (Rz - *(f32 *)(obj + 0x64)) * 10.0;
+    v = (R.z - *(f32 *)(obj + 0x64)) * 10.0;
     *(f32 *)(obj + 0x1448) = v;
     *(f32 *)(obj + 0x70) = v;
   }
