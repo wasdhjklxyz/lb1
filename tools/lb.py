@@ -50,6 +50,7 @@ def env():
 
 
 ENV = env()
+os.environ.update(ENV)  # the tools that run in this process read the same
 
 
 def run(*cmd, keep=8000):
@@ -113,7 +114,7 @@ class Rounds:
         self.path = ROOT / f"build/rounds/{addr:08x}.json"
         row = tsv_row(addr)
         self.src = ROOT / row.get("file", "-")
-        self.STALL, self.MOST = (6, 30) if int(row.get("size", 0)) >= 1500 else (3, 10)
+        self.STALL = 6 if int(row.get("size", 0)) >= 1500 else 3
         self.JUMP = 5
         self.known = json.loads(self.path.read_text()) if self.path.exists() else {"file": "", "scores": []}
 
@@ -137,7 +138,7 @@ class Rounds:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps(self.known))
 
-    def verdict(self, pct, distance):
+    def verdict(self, pct, distance, spots_left=2):
         """The rounds so far, this one against the best of them, and whether to go on.
         A round is better when its structural distance is lower, or the same and its score higher;
         a score JUMP points apart or more decides alone. A row at distance 1 or 0 gets twice the
@@ -161,7 +162,9 @@ class Rounds:
                      f"\nworse than your best (distance {-best[0]}, score {best[1]:g}): put that one back")
         stall = self.STALL * (2 if keys and top(keys)[0] >= -1 else 1)
         stalled = len(keys) > stall and not any(beats(key, top(keys[:-stall])) for key in keys[-stall:])
-        if pct < 100 and self.known.get("capped", True) and (stalled or len(s) >= self.MOST):
+        if pct >= 98 and spots_left <= 1:  # the next spelling is often the exact one
+            stalled = False
+        if pct < 100 and self.known.get("capped", True) and stalled:
             return line + "\nSTOP: this one is over. Restore the best version, leave it `// STUB:` with its note, take the next."
         return line
 
@@ -731,12 +734,14 @@ def why(addr):
         return
     line, pct = score(addr)
     print(line)
+    out = ""
     if pct and pct < 100:
         distance, shape = structure(addr)
         if distance is None:
             distance = (rounds.known.get("distances") or [0])[-1]
         print(shape)
-        print(rounds.verdict(pct, distance))
+        out = spots(addr)
+        print(rounds.verdict(pct, distance, 2 if "== only registers" in out else len(re.findall(r"^== spot ", out, re.M))))
     if "fine" in rounds.known:
         now = [a for a in broken(str(rounds.src.relative_to(ROOT))) if a in rounds.known["fine"]]
         if now:
@@ -746,7 +751,7 @@ def why(addr):
         if bad := [l for l in tool("reloccheck", rounds.src.relative_to(ROOT), keep=10**6).splitlines() if l.startswith(f"BAD  {addr:08x}+")]:
             print("NOT DONE, a wrong global or callee:\n" + "\n".join(bad))
         return
-    out = spots(addr)
+    out = out or spots(addr)
     print(out[:SHOWN] + (f"\n[cut: fix these first; `lb.py more {addr:#x}` has the rest]" if len(out) > SHOWN else ""))
     if pct and pct >= 70:
         targets(addr)
