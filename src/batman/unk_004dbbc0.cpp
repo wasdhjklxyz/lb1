@@ -802,7 +802,7 @@ extern HeartSlot_004ddc80 g_unk009606e0;
 extern u32 g_unk009606f8;
 
 // from saga-pc legogame/panel.cpp DrawHitPoints
-// STUB: LEGOBATMAN 0x004ddc80
+// FUNCTION: LEGOBATMAN 0x004ddc80
 i32 FUN_004ddc80(PanelObjView_004dfc30 *obj, f32 x, f32 y, f32 scale,
                  f32 scale_factor, i32 alignment, f32 alpha, i32 pulse_enabled,
                  void *slot_pointer) {
@@ -915,16 +915,16 @@ i32 FUN_004ddc80(PanelObjView_004dfc30 *obj, f32 x, f32 y, f32 scale,
     } else {
       draw_alpha = 0.5f;
     }
-    draw_alpha = 0.99f < draw_alpha * alpha ? 0.99f : draw_alpha * alpha;
+    f32 final_alpha = 0.99f < draw_alpha * alpha ? 0.99f : draw_alpha * alpha;
     if (slot != 0) {
       if (i < current) {
         slot->x = x;
-        slot->object = heart;
         slot->y = row_y;
+        slot->object = heart;
         result = 2;
         slot->z = translation.z;
         slot->scale = object_scale.x;
-        slot->alpha = draw_alpha;
+        slot->alpha = final_alpha;
       }
     }
     if (slot == 0 || slot == &g_unk009606c8 || slot == &g_unk009606e0 ||
@@ -939,7 +939,7 @@ i32 FUN_004ddc80(PanelObjView_004dfc30 *obj, f32 x, f32 y, f32 scale,
       translation.x = g_unk009cca74 * x;
       NuMtxTranslate(&matrix, &translation);
       DrawPanel3DObjectMtx((nuhspecial_s *)(WORLD->level_objects + heart * 16),
-                           &matrix, draw_alpha);
+                           &matrix, final_alpha);
     }
     x += spacing;
   }
