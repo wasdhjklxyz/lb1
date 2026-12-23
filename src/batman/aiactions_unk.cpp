@@ -3148,14 +3148,12 @@ struct Unk00461f70Path {
   u8 **routes; // 0x84
 };
 
-// STUB: LEGOBATMAN 0x00461f70
+// FUNCTION: LEGOBATMAN 0x00461f70
 static Unk00461f70Node *Unk_00461f70(Unk00461f70Path *path, i32 index,
                                      f32 *distance) {
   *distance = 0.0f;
   Unk00461f70Node *node = &path->nodes[index];
-  while (node != NULL) {
-    if (node->flags & 1)
-      return node;
+  while (node != NULL && !(node->flags & 1)) {
     Unk00461f70Cnx *cnx = node->cnx[path->routes[index][node->goal]];
     if (index == cnx->node_a)
       index = cnx->node_b;
@@ -3164,6 +3162,8 @@ static Unk00461f70Node *Unk_00461f70(Unk00461f70Path *path, i32 index,
     *distance += cnx->length;
     node = &path->nodes[index];
   }
+  if (node != NULL && (node->flags & 1))
+    return node;
   *distance = g_unk00851344;
   return NULL;
 }
@@ -12998,7 +12998,7 @@ i32 FUN_00475880(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
   return 1;
 }
 
-// STUB: LEGOBATMAN 0x004758e0
+// FUNCTION: LEGOBATMAN 0x004758e0
 i32 FUN_004758e0(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
                  char **args, int argc, int flags, f32 time) {
   GameObject_s *obj;
@@ -13019,8 +13019,10 @@ i32 FUN_004758e0(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
       } else if ((s = NuStrIStr(args[i], "time=")) != NULL) {
         process->action_data_4 = AIParamToFloat(process, s + 5);
       } else if ((s = NuStrIStr(args[i], "roty")) != NULL) {
-        u16 degrees = (u16)AIParamToFloat(process, s + NuStrLen("roty") + 1);
-        process->action_data_6 = (u16)(degrees * 182.04444885253906);
+        s += NuStrLen("roty") + 1;
+        process->action_data_6 = (u16)AIParamToFloat(process, s);
+        process->action_data_6 =
+            (u16)(process->action_data_6 * 182.04444885253906);
       }
     }
   }
@@ -13041,11 +13043,12 @@ i32 FUN_004758e0(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
     process->action_timer = FRAMETIME + process->action_timer;
     if (process->action_timer >= process->action_data_4)
       return 1;
-    u16 wobble = (u16)(FUN_0044c5d0((i32)(process->action_timer * 65536.0 *
-                                          process->action_data_2 /
-                                          process->action_data_4)) *
-                       process->action_data_7);
-    obj->facing_angle = wobble + process->action_data_6;
+    *(u16 *)&obj->facing_angle =
+        (u16)(FUN_0044c5d0((i32)(process->action_timer * 65536.0 *
+                                 process->action_data_2 /
+                                 process->action_data_4)) *
+              process->action_data_7) +
+        process->action_data_6;
     GameObjectSetCanUse(obj, 0, 9, 2, 0.0f);
     obj->p112c->buttons8 |= g_unk0095f730;
     *(u32 *)((u8 *)obj->p112c + 4) |= g_unk0095f730;
