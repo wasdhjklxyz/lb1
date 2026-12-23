@@ -2614,6 +2614,110 @@ void GuidedMissile_Kill(Unk0045ef10Part *part, i32 reason) {
   NewRumbleAllPlayers(0.7f, 0.1f, 0, 0);
 }
 
+struct ADDPART_s {
+  numtx_s *matrix; // 0x00
+  u32 pad4;
+  nuvec_s *velocity; // 0x08
+  u32 padc;
+  GameObject_s *recipient; // 0x10
+  f32 f14;                 // 0x14, start radius
+  f32 f18;                 // 0x18, end radius
+  f32 gravity;             // 0x1c
+  u32 pad20;
+  nuhspecial_s *special; // 0x24
+  i32 part_id;           // 0x28
+  u32 flags;             // 0x2c
+  u32 pad30;
+  void (*move)(Unk0045ef10Part *part, f32 time); // 0x34
+  void (*deflect)(Unk0045ef10Part *part);        // 0x38
+  u32 pad3c;
+  void (*collide)(PART_s *part);                // 0x40
+  void (*kill)(Unk0045ef10Part *part, i32 why); // 0x44
+  u32 pad48[(0x9c - 0x48) / 4];
+  f32 time_step; // 0x9c
+  u32 pada0[(0xd0 - 0xa0) / 4];
+  f32 model_scale; // 0xd0
+  u32 padd4;
+};
+
+// GLOBAL: LEGOBATMAN 0x0095e070
+extern ADDPART_s Default_ADDPART;
+// GLOBAL: LEGOBATMAN 0x0093b130
+extern f32 test_missile_scale;
+
+PART_s *AddPart(ADDPART_s *part);
+void PartCollide_3D(PART_s *part);
+void FUN_0045f340(Unk0045ef10Part *part);
+numtx_s *NuSpecialGetDrawMtx(nuhspecial_s *special);
+void NuSpecialGetRadius(nuhspecial_s *sp, nuvec_s *center, float *radius);
+void NuVecMtxRotate(nuvec_s *out, nuvec_s *v, numtx_s *m);
+nuvec_s NuMtxGetScale(numtx_s *m);
+void NuMtxTranslate(void *m, nuvec_s *v);
+void NuMtxPreScale(void *m, nuvec_s *s);
+
+// FUNCTION: LEGOBATMAN 0x0045f370
+i32 Action_LaunchGuidedMissile(AISYS_s *sys, AISCRIPTPROCESS_s *processor,
+                               AIPACKET_s *packet, char **params, int count,
+                               int first_time, f32 elapsed) {
+  nuvec_s offset = {0.0f, 0.0f, 0.0f};
+  if (first_time != 0) {
+    nuhspecial_s source;
+    i32 index;
+    char *value;
+    memset(&source, 0, sizeof(source));
+    for (index = 0; index < count; ++index) {
+      value = NuStrIStr(params[index], "from=");
+      if (value != NULL) {
+        NuSpecialFind(g_unk00960894->scn140, &source, value + 5, 1);
+      } else if ((value = NuStrIStr(params[index], "dx=")) != NULL) {
+        offset.x = AIParamToFloat(processor, value + 3);
+      } else if ((value = NuStrIStr(params[index], "dy=")) != NULL) {
+        offset.y = AIParamToFloat(processor, value + 3);
+      } else if ((value = NuStrIStr(params[index], "dz=")) != NULL) {
+        offset.z = AIParamToFloat(processor, value + 3);
+      }
+    }
+    if (NuSpecialExistsFn(&source)) {
+      numtx_s matrix = *NuSpecialGetDrawMtx(&source);
+      nuvec_s scale;
+      nuvec_s direction;
+      nuvec_s centre;
+      ADDPART_s part;
+      scale = NuMtxGetScale(&matrix);
+      scale.x = 1.0f / scale.x;
+      scale.y = 1.0f / scale.y;
+      scale.z = 1.0f / scale.z;
+      NuMtxPreScale(&matrix, &scale);
+      if (offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f) {
+        NuMtxTranslate(&matrix, &offset);
+      }
+      direction.y = direction.x = 0.0f;
+      direction.z = 1.0f;
+      NuVecMtxRotate(&direction, &direction, &matrix);
+      part = Default_ADDPART;
+      part.matrix = &matrix;
+      part.velocity = &direction;
+      NuSpecialGetRadius(&g_unk00960894->lev_objs[0xcf].special, &centre,
+                         &part.f14);
+      part.part_id = 0xcf;
+      part.f14 *= test_missile_scale;
+      part.f18 = part.f14;
+      part.special = &g_unk00960894->lev_objs[0xcf].special;
+      part.time_step = FRAMETIME;
+      part.gravity = 0.0f;
+      part.flags = 0x831b;
+      part.kill = GuidedMissile_Kill;
+      part.model_scale = test_missile_scale;
+      part.move = GuidedMissile_Move;
+      part.deflect = FUN_0045f340;
+      part.collide = PartCollide_3D;
+      part.recipient = player;
+      AddPart(&part);
+    }
+  }
+  return 1;
+}
+
 // FUNCTION: LEGOBATMAN 0x0045f9e0
 i32 Action_SetMaxMovementRange(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                                AIPACKET_s *packet, char **args, int argc,
@@ -10583,27 +10687,6 @@ i32 Action_ContextSetAnimation(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   return 1;
 }
 
-struct ADDPART_s {
-  numtx_s *matrix; // 0x00
-  u32 pad4;
-  nuvec_s *velocity; // 0x08
-  u32 padc[2];
-  f32 f14;     // 0x14
-  f32 f18;     // 0x18
-  f32 gravity; // 0x1c
-  u32 pad20;
-  nuhspecial_s *special; // 0x24
-  u32 pad28;
-  u32 flags; // 0x2c
-  u32 pad30[4];
-  void (*collide)(PART_s *part); // 0x40
-  u32 pad44[(0x9c - 0x44) / 4];
-  f32 time_step; // 0x9c
-  u32 pada0[(0xd8 - 0xa0) / 4];
-};
-
-// GLOBAL: LEGOBATMAN 0x0095e070
-extern ADDPART_s Default_ADDPART;
 // GLOBAL: LEGOBATMAN 0x00941728
 extern f32 ForceThrowGravity;
 // GLOBAL: LEGOBATMAN 0x0094172c
@@ -10613,8 +10696,6 @@ extern f32 FRAMETIME;
 void MakeThrowVector(nuvec_s *out, nuvec_s *from, nuvec_s *to, nuvec_s *vel,
                      f32 speed, f32 gravity);
 void NuMtxSetTranslation(numtx_s *m, nuvec_s *v);
-void PartCollide_3D(PART_s *part);
-PART_s *AddPart(ADDPART_s *part);
 void NewRumble(nupad_s *pad, f32 strength, i32 frames);
 
 // FUNCTION: LEGOBATMAN 0x0045e830
