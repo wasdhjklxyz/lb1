@@ -15,6 +15,7 @@
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="preload" href="vendor/anton.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="how.css">
 <script>
   document.documentElement.classList.remove("nojs");
   // data.json is the biggest download: ask for it before the scripts that draw it
@@ -22,6 +23,7 @@
 </script>
 <script defer src="vendor/d3.min.js"></script>
 <script defer src="app.js"></script>
+<script defer src="how.js"></script>
 </head>
 <body>
 
@@ -31,10 +33,10 @@
     <a href="#map">Map</a>
     <a href="#progress">Progress</a>
     <a href="#stubs">Stubs</a>
+    <a href="#how">How it works</a>
     <a href="#start">Start here</a>
     <a href="#faq">FAQ</a>
     <a href="#credits">Credits</a>
-    <a href="how.html">How it works</a>
   </nav>
   <a class="gh" href="https://github.com/wasdhjklxyz/lb1">GitHub ↗</a>
 </header>
@@ -134,6 +136,24 @@
   <div class="panel reveal" id="blks"></div>
 </section>
 
+<section class="block wrap" id="how">
+  <h2 class="reveal">How it <i>works</i></h2>
+  <p class="sub reveal">A game ships as machine code. LB1 writes new C++ that the original compiler turns back into exactly the same bytes. Try it on three small functions.</p>
+  <div class="panel reveal" id="demo">
+    <div id="levels" role="group" aria-label="Puzzles"></div>
+    <p class="task"><b>Change the yellow words in the code</b> until your output is the same as the target.</p>
+    <div class="bench">
+      <pre id="src" aria-label="Your code"></pre>
+      <div id="verdict" aria-live="polite"></div>
+    </div>
+    <div class="sides">
+      <div><h3>Target</h3><ol id="target"></ol></div>
+      <div><h3>Your output</h3><ol id="yours"></ol></div>
+    </div>
+    <p class="note">Lines with no colour are the same whatever you pick. This is real output of Visual C++ 2005 SP1, the compiler the game was built with, for small functions made up for this page. None of them is from the game.</p>
+  </div>
+</section>
+
 <section class="block wrap" id="start">
   <h2 class="reveal">Start <i>here</i></h2>
   <p class="sub reveal">The functions most ready to match right now: everything they call is already matched.</p>
@@ -165,7 +185,7 @@ make match FUNC=0x…</pre></li>
   <div class="panel faq reveal">
     <details>
       <summary>What is a matching decompilation?</summary>
-      <p>C and C++ written from scratch that the game's original compiler turns back into exactly the same bytes as the game. <a href="how.html">See how it works, with a puzzle.</a></p>
+      <p>C and C++ written from scratch that the game's original compiler turns back into exactly the same bytes as the game. <a href="#how">See how it works, with a puzzle.</a></p>
     </details>
     <details>
       <summary>Can I play it? Is it a PC port?</summary>

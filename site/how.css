@@ -1,41 +1,59 @@
-/* What only how.html has; the rest is style.css. */
-.how-page { max-width: 900px; padding-top: 48px; padding-bottom: 56px; }
-.how-page h1 { margin: 0 0 14px; font: 400 clamp(38px, 6vw, 64px)/1 var(--display); letter-spacing: var(--track); text-transform: uppercase; }
-.how-page h1 i { font-style: normal; color: var(--accent); }
-.how-page .lede { font-size: 18px; color: var(--dim); margin: 0 0 32px; }
-.how-page .lede b { color: var(--ink); }
-.how-page section { margin-bottom: 40px; }
-.how-page h2 { font-size: 30px; margin-bottom: 8px; }
-.how-page .more { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
-
-#levels, .knob { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-#demo button { border: 1px solid var(--line); background: var(--bg2); border-radius: var(--r2); padding: 7px 12px; cursor: pointer; color: var(--ink); }
-#demo button:hover { border-color: var(--accent); }
-#levels { margin-bottom: 16px; }
-#levels button { font-weight: 700; font-size: 14px; }
-#demo #levels button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+/* The matching puzzle (#how, how.js); the rest is style.css. */
+.nojs #demo { display: none; }
+#demo p { margin: 0; }
+.task { margin-bottom: 14px !important; }
+#levels { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+#levels button { border: 1px solid var(--line); background: var(--bg2); border-radius: var(--r2); padding: 7px 12px; cursor: pointer; font-weight: 700; font-size: 14px; }
+#levels button:hover { border-color: var(--accent); }
+#levels button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 #levels button.done::after { content: " ✓"; }
-#knobs { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-bottom: 12px; }
-.knob span { font-size: 14px; color: var(--dim); margin-right: 2px; }
-.knob button { font: 13px var(--mono); }
-#demo .knob button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg2)); }
-#src { margin: 0 0 16px; padding: 12px 14px; min-height: 200px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r2); font: 14px/1.6 var(--mono); overflow-x: auto; }
-.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.sides ol { list-style: none; margin: 0; padding: 6px 0; min-height: 230px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r2); overflow-x: auto; }
-.sides li { display: flex; gap: 12px; padding: 1px 10px; white-space: nowrap; font-size: 14px; line-height: 1.7; }
-.sides li.diff { background: color-mix(in srgb, var(--stub) 20%, transparent); box-shadow: inset 3px 0 var(--stub); }
-.sides .bytes { width: 15ch; flex: none; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
-.verdict { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--stub); border-radius: var(--r2); }
-.verdict.ok { border-left-color: var(--good); }
-.verdict.ok b { color: var(--good); }
-#demo .verdict button { display: block; margin-top: 10px; font-weight: 700; }
-#demo .note { margin: 12px 0 0; font-size: 13px; color: var(--dim); }
 
-@media (max-width: 760px) { /* the listings one under the other */
-  .sides { grid-template-columns: minmax(0, 1fr); }
-  .sides ol { min-height: 0; }
+/* side by side, a pair of boxes is the same height */
+.bench, .sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.sides > div { display: flex; flex-direction: column; }
+.bench { margin-bottom: 20px; }
+#src, .sides ol { margin: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r2); }
+#src { padding: 10px 14px; font: 14px/2.1 var(--mono); white-space: pre-wrap; }
+/* the words that can be changed: a yellow blank with a caret, right in the code */
+#src select {
+  appearance: none; max-width: 100%; margin: 0; padding: 1px 24px 1px 7px; cursor: pointer;
+  font: 700 1em/1.6 var(--mono); color: var(--accent); border: 1px solid var(--accent); border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg2))
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath fill='%23ffd21f' d='M0 0h10L5 6z'/%3E%3C/svg%3E") no-repeat right 8px center;
 }
-@media (max-width: 420px) {
+#src select:hover { background-color: color-mix(in srgb, var(--accent) 26%, var(--bg2)); }
+#src option { background: var(--panel); color: var(--ink); }
+
+#verdict { align-content: center; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--red); border-radius: var(--r2); }
+#verdict.matched { border-color: var(--good); background: color-mix(in srgb, var(--good) 8%, transparent); }
+#verdict .state { margin-bottom: 4px; font: 400 26px/1.2 var(--display); letter-spacing: var(--track); text-transform: uppercase; }
+#verdict.matched .state { color: var(--good); }
+#verdict .btn { display: inline-block; margin-top: 12px; cursor: pointer; }
+#verdict .onward { display: flex; flex-wrap: wrap; gap: 0 10px; }
+#verdict b { display: inline-block; margin-top: 10px; }
+
+.sides ol { flex: 1; list-style: none; padding: 6px 0; }
+.sides li { display: flex; padding: 1px 10px 1px 7px; font-size: 13px; line-height: 1.9; border-left: 3px solid transparent; }
+.sides li.same { background: color-mix(in srgb, var(--good) 18%, transparent); border-color: var(--good); }
+.sides li.differs { background: color-mix(in srgb, var(--red) 24%, transparent); border-color: var(--red); }
+.sides .tick { width: 20px; flex: none; font-weight: 700; line-height: 1; align-self: center; }
+.sides .same .tick { color: var(--good); }
+.sides .differs .tick { color: #ff8a86; }
+.sides .bytes { width: 19ch; flex: none; color: var(--dim); }
+.sides code:last-child { min-width: 0; overflow-wrap: anywhere; }
+#demo .note { margin-top: 12px; font-size: 13px; color: var(--dim); }
+
+@media (max-width: 900px) { /* everything in one column */
+  .bench, .sides { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  #src select { font-size: 16px; } /* smaller and iOS zooms the page on focus */
+}
+@media (max-width: 520px) {
   .sides .bytes { display: none; }
-  .sides li { font-size: 13px; }
+}
+@media (max-width: 360px) {
+  #demo { padding-left: 10px; padding-right: 10px; }
+  #src { padding-left: 8px; padding-right: 8px; font-size: 13px; }
+  #src select { font-size: 13px; }
 }

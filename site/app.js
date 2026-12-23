@@ -1283,6 +1283,8 @@
     $("#detail").scrollIntoView({ block: "center" }); // the code arrives under it, the map stays above
   }
   addEventListener("hashchange", fromHash); fromHash();
+  // a section link jumped before the lists above it were filled: jump again
+  if (/^#[a-z]+$/.test(location.hash) && location.hash !== "#exe") $(location.hash)?.scrollIntoView({ behavior: "instant" });
   // a link to the function already in the address bar changes no hash
   document.addEventListener("click", e => {
     const a = e.target.closest('a[href^="#0x"]');

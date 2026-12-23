@@ -426,7 +426,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
 .faq details + details { border-top: 1px solid var(--line); }
 .faq summary { padding: 13px 0; font-weight: 700; cursor: pointer; }
 .faq summary:hover { color: var(--accent); }
-.faq p { margin: 0 0 14px; max-width: 78ch; color: var(--dim); }
+.faq p { margin: 0 0 14px; color: var(--dim); }
 #detail .src { margin: 12px 0 0; }
 #detail .src pre { margin: 0; max-height: 340px; overflow: auto; padding: 10px 12px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r2); font: 12.5px/1.6 var(--mono); tab-size: 4; }
 #detail .src a { display: inline-block; margin-top: 6px; font-size: 13px; }
