@@ -155,6 +155,8 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## loops and branches
 
+- [confirmed] **Registers off all through a subtract-while-it-fits loop**: assign the reloaded field
+  inside the condition, `while (n - (s = tab[t].score) >= 0) { ++c[t]; n -= s; }` (0x0048de90).
 - [confirmed] **eax/ecx/edx rotated one off from the first `lea` on**: an early return that repeats
   the function's last lines, `if (p == 0) { s.failed = 1; return 0; }`, instead of nesting the body
   in `if (p != 0)`. VC8 merges the two tails, but the removed copy had taken a scratch register
@@ -249,6 +251,9 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## stack slots and x87
 
+- [confirmed] **Stack slots and register copies off around repeated sine or cosine**: write
+  `NuSinApprox(..)` out at every use, no local for the result; VC8 merges the calls itself. An operand
+  pair still swapped: a local for the integer angle only (0x00567390, 0x00566770).
 - [confirmed] **`fimul [m]` in the original, `fild; fmulp` in ours, on a colour byte**: put the channel
   in an `f32` local first, `f32 fb = (f32)(colour & 0xff); x = (u32)(fb * 0.5);` (0x0064c5d0). Why:
   `ref/saga-pc/docs/compiler/x87.md` ("Integer operands: `fimul`, `fiadd`, `fidivr`").
