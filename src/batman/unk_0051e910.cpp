@@ -2276,11 +2276,15 @@ struct TextLabels005219d0 {
   char *hat_format;            // 0xb8
   char *unknown_name;          // 0xbc
 };
+// GLOBAL: LEGOBATMAN 0x009cff88
 extern void (*g_unk009cff88)(i32 code, char *text);
 extern TextLabels005219d0 *g_unk009cfb1c;
 extern TextLabels005219d0 *g_unk009cfae8;
+// GLOBAL: LEGOBATMAN 0x0094aaa0
 extern u8 g_unk0094aaa0[];
+// GLOBAL: LEGOBATMAN 0x0094ba50
 extern i8 g_unk0094ba50[];
+// GLOBAL: LEGOBATMAN 0x0094ba40
 extern i8 g_unk0094ba40[];
 extern char **g_unk0094aa98;
 extern const char g_str00851479[];
@@ -2288,7 +2292,7 @@ int NuStrLen(const char *s);
 int NuLanguageGet(void);
 extern "C" int sprintf(char *, const char *, ...);
 
-// STUB: LEGOBATMAN 0x005219d0
+// FUNCTION: LEGOBATMAN 0x005219d0
 i32 pcfull::PC_INPUT_RUNTIME::ButtonName(i32 device, i32 button,
                                          char *destination, i32 custom,
                                          i32 custom_index, i32 use_callback,
@@ -2296,6 +2300,7 @@ i32 pcfull::PC_INPUT_RUNTIME::ButtonName(i32 device, i32 button,
                                          char *delimiters) {
   i32 open = 0;
   i32 close = 0;
+  char name[16];
   if (button >= 256) {
     if (g_unk009cff88 != NULL) {
       g_unk009cff88(button, destination);
@@ -2305,7 +2310,7 @@ i32 pcfull::PC_INPUT_RUNTIME::ButtonName(i32 device, i32 button,
     return 1;
   }
   TextLabels005219d0 *labels =
-      alternate_labels != 0 ? g_unk009cfae8 : g_unk009cfb1c;
+      alternate_labels == 0 ? g_unk009cfb1c : g_unk009cfae8;
   i32 simple = device < 4;
   if (delimiters != NULL && delimiters[0] != 0 && delimiters[1] != 0) {
     open = delimiters[0];
@@ -2320,6 +2325,7 @@ i32 pcfull::PC_INPUT_RUNTIME::ButtonName(i32 device, i32 button,
     type = auxiliary_bindings[custom_index][button].kind;
     value = auxiliary_bindings[custom_index][button].value;
   } else {
+    simple = device < 4;
     type = devices[device].bindings[button].kind;
     value = devices[device].bindings[button].value;
   }
@@ -2331,16 +2337,15 @@ i32 pcfull::PC_INPUT_RUNTIME::ButtonName(i32 device, i32 button,
   i32 expected = 2;
   switch (type) {
   case PC_BINDING_JOYSTICK_BUTTON: {
-    char text[20];
     *destination = 0;
     if (simple != 0) {
       if (g_unk009cff88 != NULL && use_callback != 0) {
-        g_unk009cff88(value, text);
-        if (text[0] != 0) {
+        g_unk009cff88(value, name);
+        if (name[0] != 0) {
           if (open != 0) {
             --destination;
           }
-          NuStrCpy(destination, text);
+          NuStrCpy(destination, name);
           return 1;
         }
       }
@@ -2367,19 +2372,18 @@ i32 pcfull::PC_INPUT_RUNTIME::ButtonName(i32 device, i32 button,
       expected = 3;
     }
     if (simple != 0 && value < 8) {
-      char text[2];
-      text[0] = g_str00851479[0];
-      text[1] = 0;
-      value = value * 2;
+      char text[5] = {g_str00851479[0]};
+      value *= 2;
       if (command->active == expected) {
-        value += 1;
+        ++value;
       }
+      void (*callback)(i32, char *) = g_unk009cff88;
       *destination = 0;
-      if (g_unk009cff88 != NULL) {
+      if (callback != NULL) {
         if (value == 13 || value == 14) {
-          g_unk009cff88(11, text);
+          callback(11, text);
         } else if (value == 15 || value == 12) {
-          g_unk009cff88(10, text);
+          callback(10, text);
         }
         if (text[0] != 0) {
           if (open != 0) {
@@ -2460,6 +2464,8 @@ i32 pcfull::PC_INPUT_RUNTIME::ButtonName(i32 device, i32 button,
     }
     break;
   case PC_BINDING_KEY:
+  case 8:
+  case 9:
     if (value >= 1) {
       NuStrCpy(destination, g_unk0094aa98[value]);
     }
