@@ -3214,26 +3214,21 @@ f32 NewShadow(NUVEC *position, f32 a, f32 height, i32 terrain_mask) {
   return NewShadowEx(position, a, height, height, terrain_mask);
 }
 
-// STUB: LEGOBATMAN 0x0056b1c0
+// FUNCTION: LEGOBATMAN 0x0056b1c0
 i32 CheckCylinder(i32 first_vertex, i32 second_vertex, i32 *vertex_mask,
                   i32 remaining_vertex_mask) {
-  NUVEC edge_direction;
-  f64 horizontal_length_sq_wide;
-  f32 line_distance_sq;
-  f32 edge_length;
-  f32 inverse_edge_length;
-  f32 horizontal_perpendicular[2];
-  NUVEC line_cross_vector;
-  f32 closest_height;
-  NUVEC cylinder_side;
-  f32 height_offset;
+  // a and b are scratch values that the stages below reuse in turn.
+  f32 a;
+  f32 b;
   f32 hit_distance;
-  f32 negative_start_radius;
-  f32 distance;
-  f32 horizontal_length_sq;
-  f32 line_cross;
-  f32 cylinder_side_z;
-  f32 closest_parameter;
+  f32 height_offset;
+  f32 edge_length;
+  NUVEC horizontal_perpendicular;
+  NUVEC edge_direction;
+  NUVEC cylinder_side;
+  NUVEC line_cross_vector;
+  f64 horizontal_length_sq_wide;
+
   // Reject an edge when both endpoints lie outside the swept sphere's
   // expanded bounds. Once an edge is rejected this way, its endpoint bits
   // can be removed from the later vertex tests as well.
@@ -3259,37 +3254,39 @@ i32 CheckCylinder(i32 first_vertex, i32 second_vertex, i32 *vertex_mask,
                      TerI->transformed_vertices[first_vertex].x;
   edge_direction.y = TerI->transformed_vertices[second_vertex].y -
                      TerI->transformed_vertices[first_vertex].y;
-  horizontal_length_sq_wide =
+  a = horizontal_length_sq_wide =
       edge_direction.x * edge_direction.x + edge_direction.y * edge_direction.y;
-  horizontal_length_sq = horizontal_length_sq_wide;
 
   // An almost vertical edge has no stable radial cylinder in the XY plane.
   // It can only overlap the sphere at the start of the sweep when it crosses
   // z = 0.
-  if (horizontal_length_sq < 1.0e-12f) {
+  if (a < 1.0e-12f) {
     if ((TerI->transformed_vertices[first_vertex].z <= 0.0f &&
          TerI->transformed_vertices[second_vertex].z >= 0.0f) ||
         (TerI->transformed_vertices[first_vertex].z >= 0.0f &&
          TerI->transformed_vertices[second_vertex].z <= 0.0f)) {
-      f32 distance = TerI->transformed_vertices[second_vertex].x *
-                         TerI->transformed_vertices[second_vertex].x +
-                     TerI->transformed_vertices[second_vertex].y *
-                         TerI->transformed_vertices[second_vertex].y;
-      if (distance <= TerI->collision_radius_sq) {
-        distance = NuFsqrt(distance);
-        if (distance - TerI->collision_radius < TerI->hit_time) {
-          NUVEC local_normal;
-          local_normal.x = -TerI->transformed_vertices[second_vertex].x;
-          local_normal.y = -TerI->transformed_vertices[second_vertex].y;
-          local_normal.z = 0.0f;
-          RotateVec(&local_normal, &local_normal);
-          if (TerI->working_surface->normals[0].y * local_normal.y +
-                  TerI->working_surface->normals[0].x * local_normal.x +
-                  TerI->working_surface->normals[0].z * local_normal.z >
+      a = TerI->transformed_vertices[second_vertex].x *
+              TerI->transformed_vertices[second_vertex].x +
+          TerI->transformed_vertices[second_vertex].y *
+              TerI->transformed_vertices[second_vertex].y;
+      if (a <= TerI->collision_radius_sq) {
+        a = NuFsqrt(a);
+        if (a - TerI->collision_radius < TerI->hit_time) {
+          horizontal_perpendicular.x =
+              -TerI->transformed_vertices[second_vertex].x;
+          horizontal_perpendicular.y =
+              -TerI->transformed_vertices[second_vertex].y;
+          horizontal_perpendicular.z = 0.0f;
+          RotateVec(&horizontal_perpendicular, &horizontal_perpendicular);
+          if (TerI->working_surface->normals[0].y * horizontal_perpendicular.y +
+                  TerI->working_surface->normals[0].x *
+                      horizontal_perpendicular.x +
+                  TerI->working_surface->normals[0].z *
+                      horizontal_perpendicular.z >
               0.0) {
             f32 inverse_distance;
-            TerI->hit_time = distance - TerI->collision_radius;
-            inverse_distance = NuFdiv(1.0f, distance);
+            TerI->hit_time = a - TerI->collision_radius;
+            inverse_distance = NuFdiv(1.0f, a);
             TerI->hit_type =
                 TERRAIN_HIT_TYPE_CYLINDER | TERRAIN_HIT_TYPE_SECOND_NORMAL;
             TerI->movement_normal.x =
@@ -3305,75 +3302,74 @@ i32 CheckCylinder(i32 first_vertex, i32 second_vertex, i32 *vertex_mask,
     return 0;
   }
 
-  // Squared radial distance from the movement axis to the infinite line
+  // Squared radial a from the movement axis to the infinite line
   // containing the edge. This avoids a square root for the common miss.
-  line_cross = TerI->transformed_vertices[first_vertex].x * edge_direction.y -
-               TerI->transformed_vertices[first_vertex].y * edge_direction.x;
-  if (line_cross * line_cross >
-      TerI->collision_radius_sq * horizontal_length_sq) {
+  b = TerI->transformed_vertices[first_vertex].x * edge_direction.y -
+      TerI->transformed_vertices[first_vertex].y * edge_direction.x;
+  if (b * b > TerI->collision_radius_sq * a) {
     *vertex_mask &= remaining_vertex_mask;
     return 0;
   }
 
-  line_distance_sq = NuFdiv(line_cross, horizontal_length_sq) * line_cross;
+  b = NuFdiv(b, a) * b;
   edge_direction.z = TerI->transformed_vertices[second_vertex].z -
                      TerI->transformed_vertices[first_vertex].z;
   edge_length =
       NuFsqrt(edge_direction.z * edge_direction.z + horizontal_length_sq_wide);
-  inverse_edge_length = NuFdiv(1.0f, edge_length);
-  edge_direction.x *= inverse_edge_length;
-  edge_direction.y *= inverse_edge_length;
-  edge_direction.z *= inverse_edge_length;
+  a = NuFdiv(1.0f, edge_length);
+  edge_direction.x *= a;
+  edge_direction.y *= a;
+  edge_direction.z *= a;
 
-  horizontal_perpendicular[0] = -edge_direction.y;
-  horizontal_perpendicular[1] = edge_direction.x;
+  horizontal_perpendicular.x = -edge_direction.y;
+  horizontal_perpendicular.y = edge_direction.x;
   line_cross_vector.x = -TerI->transformed_vertices[first_vertex].x;
   line_cross_vector.y = -TerI->transformed_vertices[first_vertex].y;
   line_cross_vector.z = -TerI->transformed_vertices[first_vertex].z;
   NuVecCross(&line_cross_vector, &line_cross_vector, &edge_direction);
 
-  closest_height =
-      -NuFdiv(line_cross_vector.y * horizontal_perpendicular[1] +
-                  line_cross_vector.x * horizontal_perpendicular[0],
-              horizontal_perpendicular[0] * horizontal_perpendicular[0] +
-                  horizontal_perpendicular[1] * horizontal_perpendicular[1]);
+  hit_distance =
+      -NuFdiv(line_cross_vector.y * horizontal_perpendicular.y +
+                  line_cross_vector.x * horizontal_perpendicular.x,
+              horizontal_perpendicular.x * horizontal_perpendicular.x +
+                  horizontal_perpendicular.y * horizontal_perpendicular.y);
 
   // This normal lies in the plane formed by the edge and the movement axis.
   // Its z component tells how far along the sweep the cylinder surface is
   // reached.
-  cylinder_side.x = edge_direction.x * edge_direction.z;
-  cylinder_side.y = -(edge_direction.y * edge_direction.z);
-  cylinder_side.z = -edge_direction.x * edge_direction.x -
-                    edge_direction.y * edge_direction.y;
-  cylinder_side_z =
+  cylinder_side.x = horizontal_perpendicular.y * edge_direction.z;
+  cylinder_side.y = -(horizontal_perpendicular.x * edge_direction.z);
+  cylinder_side.z = horizontal_perpendicular.x * edge_direction.y -
+                    horizontal_perpendicular.y * edge_direction.x;
+  cylinder_side.z =
       NuFdiv(cylinder_side.z, NuFsqrt(cylinder_side.x * cylinder_side.x +
                                       cylinder_side.y * cylinder_side.y +
                                       cylinder_side.z * cylinder_side.z));
-  height_offset = NuFdiv(NuFsqrt(TerI->collision_radius_sq - line_distance_sq),
-                         cylinder_side_z);
+  height_offset =
+      NuFdiv(NuFsqrt(TerI->collision_radius_sq - b), cylinder_side.z);
 
   if (height_offset < 0.0f) {
-    hit_distance = height_offset + closest_height;
+    hit_distance = height_offset + hit_distance;
   } else {
-    hit_distance = closest_height - height_offset;
+    hit_distance = hit_distance - height_offset;
   }
   if (hit_distance >= 0.0f && hit_distance <= TerI->movement_length) {
-    f32 edge_parameter =
-        -TerI->transformed_vertices[first_vertex].x * edge_direction.x +
-        -TerI->transformed_vertices[first_vertex].y * edge_direction.y +
+    const f32 start_x = -TerI->transformed_vertices[first_vertex].x;
+    const f32 start_y = -TerI->transformed_vertices[first_vertex].y;
+    b = start_x * edge_direction.x + start_y * edge_direction.y +
         (hit_distance - TerI->transformed_vertices[first_vertex].z) *
             edge_direction.z;
-    if (edge_parameter > 0.0f && edge_parameter <= edge_length) {
+    if (b > 0.0f && b <= edge_length) {
       if (NuFdiv(hit_distance, TerI->movement_length) < TerI->hit_time) {
         TerI->hit_type = TERRAIN_HIT_TYPE_CYLINDER;
         TerI->hit_time = NuFdiv(hit_distance, TerI->movement_length);
-        TerI->movement_normal.x = -(edge_parameter * edge_direction.x +
+        TerI->movement_normal.x = -(b * edge_direction.x +
                                     TerI->transformed_vertices[first_vertex].x);
-        TerI->movement_normal.y = -(edge_parameter * edge_direction.y +
+        TerI->movement_normal.y = -(b * edge_direction.y +
                                     TerI->transformed_vertices[first_vertex].y);
         TerI->movement_normal.z =
-            hit_distance - (edge_parameter * edge_direction.z +
-                            TerI->transformed_vertices[first_vertex].z);
+            hit_distance -
+            (b * edge_direction.z + TerI->transformed_vertices[first_vertex].z);
         *vertex_mask &= remaining_vertex_mask;
         return 1;
       }
@@ -3384,59 +3380,60 @@ i32 CheckCylinder(i32 first_vertex, i32 second_vertex, i32 *vertex_mask,
 
   // No forward-time hit was found. Test whether the sphere already overlaps
   // the finite edge at the start of the sweep.
-  negative_start_radius = -TerI->collision_radius;
-  if (TerI->transformed_vertices[first_vertex].z < negative_start_radius &&
-      TerI->transformed_vertices[second_vertex].z < negative_start_radius) {
-    return 0;
+  {
+    const f32 negative_start_radius = -TerI->collision_radius;
+    if (!(TerI->transformed_vertices[first_vertex].z >=
+          negative_start_radius) &&
+        !(TerI->transformed_vertices[second_vertex].z >=
+          negative_start_radius)) {
+      return 0;
+    }
   }
-  if (TerI->transformed_vertices[first_vertex].z > TerI->collision_radius &&
-      TerI->transformed_vertices[second_vertex].z > TerI->collision_radius) {
+  if (!(TerI->transformed_vertices[first_vertex].z <= TerI->collision_radius) &&
+      !(TerI->transformed_vertices[second_vertex].z <=
+        TerI->collision_radius)) {
     return 0;
   }
 
-  closest_parameter =
-      -edge_direction.x * TerI->transformed_vertices[first_vertex].x -
+  a = -edge_direction.x * TerI->transformed_vertices[first_vertex].x -
       TerI->transformed_vertices[first_vertex].y * edge_direction.y -
       TerI->transformed_vertices[first_vertex].z * edge_direction.z;
-  if (closest_parameter < 0.0f ||
-      closest_parameter > (TerI->transformed_vertices[second_vertex].x -
-                           TerI->transformed_vertices[first_vertex].x) *
-                                  edge_direction.x +
-                              (TerI->transformed_vertices[second_vertex].y -
-                               TerI->transformed_vertices[first_vertex].y) *
-                                  edge_direction.y +
-                              (TerI->transformed_vertices[second_vertex].z -
-                               TerI->transformed_vertices[first_vertex].z) *
-                                  edge_direction.z) {
+  b = (TerI->transformed_vertices[second_vertex].x -
+       TerI->transformed_vertices[first_vertex].x) *
+          edge_direction.x +
+      (TerI->transformed_vertices[second_vertex].y -
+       TerI->transformed_vertices[first_vertex].y) *
+          edge_direction.y +
+      (TerI->transformed_vertices[second_vertex].z -
+       TerI->transformed_vertices[first_vertex].z) *
+          edge_direction.z;
+  if (a < 0.0f || a > b) {
     return 0;
   }
 
   // The normalized direction is no longer needed after the closest
   // parameter has been bounded, so reuse it for the closest point itself.
-  edge_direction.x = edge_direction.x * closest_parameter +
-                     TerI->transformed_vertices[first_vertex].x;
-  edge_direction.y = edge_direction.y * closest_parameter +
-                     TerI->transformed_vertices[first_vertex].y;
-  edge_direction.z = edge_direction.z * closest_parameter +
-                     TerI->transformed_vertices[first_vertex].z;
-  distance = edge_direction.x * edge_direction.x +
-             edge_direction.y * edge_direction.y +
-             edge_direction.z * edge_direction.z;
-  if (distance < TerI->collision_radius_sq) {
-    distance = NuFsqrt(distance);
-    if (distance - TerI->collision_radius < TerI->hit_time) {
-      NUVEC rotated;
-      NUVEC *surface_normal;
-      RotateVec(&edge_direction, &rotated);
-      surface_normal = &TerI->working_surface->normals[0];
-      if (surface_normal->y * rotated.y + surface_normal->x * rotated.x +
-              surface_normal->z * rotated.z <
+  edge_direction.x =
+      edge_direction.x * a + TerI->transformed_vertices[first_vertex].x;
+  edge_direction.y =
+      edge_direction.y * a + TerI->transformed_vertices[first_vertex].y;
+  edge_direction.z =
+      edge_direction.z * a + TerI->transformed_vertices[first_vertex].z;
+  a = edge_direction.x * edge_direction.x +
+      edge_direction.y * edge_direction.y + edge_direction.z * edge_direction.z;
+  if (a < TerI->collision_radius_sq) {
+    a = NuFsqrt(a);
+    if (a - TerI->collision_radius < TerI->hit_time) {
+      RotateVec(&edge_direction, &horizontal_perpendicular);
+      if (TerI->working_surface->normals[0].y * horizontal_perpendicular.y +
+              TerI->working_surface->normals[0].x * horizontal_perpendicular.x +
+              TerI->working_surface->normals[0].z * horizontal_perpendicular.z <
           0.0) {
         f32 inverse_distance;
         TerI->hit_type =
             TERRAIN_HIT_TYPE_CYLINDER | TERRAIN_HIT_TYPE_SECOND_NORMAL;
-        TerI->hit_time = distance - TerI->collision_radius;
-        inverse_distance = 1.0f / distance;
+        TerI->hit_time = a - TerI->collision_radius;
+        inverse_distance = 1.0f / a;
         TerI->movement_normal.x = -edge_direction.x * inverse_distance;
         TerI->movement_normal.y = -edge_direction.y * inverse_distance;
         TerI->movement_normal.z = -edge_direction.z * inverse_distance;
