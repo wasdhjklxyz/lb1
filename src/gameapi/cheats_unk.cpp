@@ -299,9 +299,62 @@ void Unk_InlineUser_cheats_unk(f32 *v, f32 a, i32 i) {
   NuVec4Set(v, a, a, a, a);
 }
 
-static inline i32 CheatHasFlag(i32 i, unsigned __int64 mask) {
+static __forceinline i32 CheatHasFlag(i32 i, unsigned __int64 mask) {
   return i >= 0 && i < CheatSystem->cheats_count &&
          (CheatSystem->cheats[i].cheat->flags & mask) != 0;
+}
+
+// The fields of the menu this file reads.
+typedef struct CHEATMENU_s {
+  u8 pad0[0x34];
+  i32 selected; // 0x34
+  u8 pad38[0x64 - 0x38];
+  i32 confirm; // 0x64
+  i32 cancel;  // 0x68
+} CHEATMENU_s;
+
+void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
+i32 GameAudio_GetSfxId(i32 sfx);
+void Players_UpdateHitPoints(void);
+void BackupMenu(void);
+// GLOBAL: LEGOBATMAN 0x00936f10
+extern CHEAT_s g_unk00936f10[];
+// GLOBAL: LEGOBATMAN 0x00960b08
+extern i32 g_unk00960b08;
+// GLOBAL: LEGOBATMAN 0x0099e380
+extern i32 MenuSFX;
+
+// The index of the n-th cheat that the menu lists.
+static __forceinline i32 CheatMenuIndex(i32 n) {
+  i32 count = 0;
+  for (i32 i = 0; i < CheatSystem->cheats_count; i++) {
+    if (!CheatHasFlag(i, 0x6000000)) {
+      if (count == n)
+        return i;
+      count++;
+    }
+  }
+  return -1;
+}
+
+// FUNCTION: LEGOBATMAN 0x005ceeb0
+void Unk_005ceeb0(CHEATMENU_s *menu) {
+  if (menu->confirm != 0) {
+    i32 i = CheatMenuIndex(menu->selected);
+    if (i != -1 && CheatUnlocked(i) &&
+        (BonusArea == 0 || !CheatHasFlag(i, 0x200000))) {
+      CHEAT_s *cheat = CheatSystem->cheats[i].cheat;
+      Cheat_SetOn(cheat, !Cheat_IsOn(cheat), 1);
+      if (g_unk00960b08 != -1 && cheat == &g_unk00936f10[g_unk00960b08])
+        Players_UpdateHitPoints();
+      GameAudio_PlaySfx(0x43, 0, 0, 0);
+    } else {
+      GameAudio_PlaySfx(0x45, 0, 0, 0);
+    }
+  } else if (menu->cancel != 0) {
+    BackupMenu();
+    MenuSFX = GameAudio_GetSfxId(0x44);
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x005cf000
