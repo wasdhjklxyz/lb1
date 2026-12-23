@@ -93,6 +93,9 @@ the diff shows. Right: what the source was. All seen on the address given.
 
 ## loads
 
+- [confirmed] **Same instructions, registers shifted from a "value or default" on**: write it as one
+  `x = a != -1 && t[a] != 0 ? a : b;`, not a local set by an `if` (0x004a84c0).
+
 - [confirmed] **A global loaded again after an `if` where ours keeps it in a register across the
   join**: write the call in each arm, `if (n >= 4) f(4.0f); else f((f32)n);`, not
   `f(n >= 4 ? 4.0f : (f32)n)` (0x00499d70).
