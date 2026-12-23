@@ -1248,7 +1248,8 @@ i32 Alloc00590df0::Free(char *ptr, i32 n) {
   i32 m = n - 1 > 0 ? n - 1 : 0;
   i32 b1 = Bit();
   u32 size = (b1 + ((m / 32) + 1) * 16) * 2 + Bit2();
-  FreeNode00590df0 *node = (FreeNode00590df0 *)(ptr - (Bit() + Bit2()));
+  const i32 &hdr = Bit() + Bit2();
+  FreeNode00590df0 *node = (FreeNode00590df0 *)(ptr - hdr);
   FreeNode00590df0 *end;
   FreeNode00590df0 *nx;
   u32 sz;
@@ -1279,22 +1280,23 @@ i32 Alloc00590df0::Free(char *ptr, i32 n) {
       cur->size = sz;
       return sz - Bit() * 2 - Bit2();
     }
-    if (nx == 0) {
+    if (nx != 0) {
+      if (end == nx) {
+        sz = nx->size;
+        node->next = nx->next;
+        cur->next = node;
+        node->size = sz + size;
+        return node->size - Bit() * 2 - Bit2();
+      }
+      if (end < nx) {
+        cur->next = node;
+        node->next = nx;
+        node->size = size;
+        break;
+      }
+    } else {
       cur->next = node;
       node->next = 0;
-      node->size = size;
-      break;
-    }
-    if (end == nx) {
-      sz = nx->size;
-      node->next = nx->next;
-      cur->next = node;
-      node->size = sz + size;
-      return node->size - Bit() * 2 - Bit2();
-    }
-    if (end < nx) {
-      cur->next = node;
-      node->next = nx;
       node->size = size;
       break;
     }
