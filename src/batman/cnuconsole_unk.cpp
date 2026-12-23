@@ -812,6 +812,22 @@ extern "C" void PCDeviceGetPixelShaderConstantBPc(u32 start, BOOL *data,
   g_unk009d6970 = device->GetPixelShaderConstantB(start, data, count);
 }
 
+// FUNCTION: LEGOBATMAN 0x00530650
+extern "C" void PCDeviceGetPixelShaderConstantFPc(u32 start, f32 *data,
+                                                  u32 count) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->GetPixelShaderConstantF(start, data, count);
+}
+
+// FUNCTION: LEGOBATMAN 0x00530680
+extern "C" void PCDeviceGetPixelShaderConstantIPc(u32 start, i32 *data,
+                                                  u32 count) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->GetPixelShaderConstantI(start, (int *)data, count);
+}
+
 // FUNCTION: LEGOBATMAN 0x005306b0
 extern "C" void PCDeviceGetRasterStatus(u32 swap_chain,
                                         D3DRASTER_STATUS *status) {
@@ -842,6 +858,14 @@ extern "C" void PCDeviceGetRenderTargetData(IDirect3DSurface9 *target,
   IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
   extern i32 g_unk009d6970;
   g_unk009d6970 = device->GetRenderTargetData(target, dest);
+}
+
+// FUNCTION: LEGOBATMAN 0x00530730
+extern "C" void PCDeviceGetSamplerState(u32 stage, i32 state, u32 *value) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->GetSamplerState(stage, (D3DSAMPLERSTATETYPE)state,
+                                          (DWORD *)value);
 }
 
 // FUNCTION: LEGOBATMAN 0x00530760
@@ -890,6 +914,14 @@ extern "C" void PCDeviceGetTexture(u32 stage, IDirect3DBaseTexture9 **texture) {
   g_unk009d6970 = device->GetTexture(stage, texture);
 }
 
+// FUNCTION: LEGOBATMAN 0x00530830
+extern "C" void PCDeviceGetTextureStageState(u32 stage, i32 state, u32 *value) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->GetTextureStageState(
+      stage, (D3DTEXTURESTAGESTATETYPE)state, (DWORD *)value);
+}
+
 // FUNCTION: LEGOBATMAN 0x00530860
 extern "C" void PCDeviceGetTransform(D3DTRANSFORMSTATETYPE state,
                                      D3DMATRIX *matrix) {
@@ -911,6 +943,30 @@ extern "C" void PCDeviceGetVertexShader(IDirect3DVertexShader9 **shader) {
   IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
   extern i32 g_unk009d6970;
   g_unk009d6970 = device->GetVertexShader(shader);
+}
+
+// FUNCTION: LEGOBATMAN 0x005308c0
+extern "C" void PCDeviceGetVertexShaderConstantBPc(u32 start, BOOL *data,
+                                                   u32 count) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->GetVertexShaderConstantB(start, data, count);
+}
+
+// FUNCTION: LEGOBATMAN 0x005308f0
+extern "C" void PCDeviceGetVertexShaderConstantFPc(u32 start, f32 *data,
+                                                   u32 count) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->GetVertexShaderConstantF(start, data, count);
+}
+
+// FUNCTION: LEGOBATMAN 0x00530920
+extern "C" void PCDeviceGetVertexShaderConstantIPc(u32 start, i32 *data,
+                                                   u32 count) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  extern i32 g_unk009d6970;
+  g_unk009d6970 = device->GetVertexShaderConstantI(start, (int *)data, count);
 }
 
 // GLOBAL: LEGOBATMAN 0x009d0a48
@@ -1284,6 +1340,13 @@ extern "C" void PCDeviceSetPixelShader(IDirect3DPixelShader9 *shader) {
   g_unk009d6970 = device->SetPixelShader(shader);
 }
 
+// FUNCTION: LEGOBATMAN 0x00530c10
+extern "C" void PCDeviceSetPixelShaderConstantBPc(u32 start, const BOOL *data,
+                                                  u32 count) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  g_unk009d6970 = device->SetPixelShaderConstantB(start, data, count);
+}
+
 // FUNCTION: LEGOBATMAN 0x00530ed0
 extern "C" void PCDeviceSetSoftwareVertexProcessing(BOOL software) {
   IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
@@ -1294,6 +1357,13 @@ extern "C" void PCDeviceSetSoftwareVertexProcessing(BOOL software) {
 extern "C" void PCDeviceSetVertexShader(IDirect3DVertexShader9 *shader) {
   IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
   g_unk009d6970 = device->SetVertexShader(shader);
+}
+
+// FUNCTION: LEGOBATMAN 0x00531080
+extern "C" void PCDeviceSetVertexShaderConstantBPc(u32 start, const BOOL *data,
+                                                   u32 count) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  g_unk009d6970 = device->SetVertexShaderConstantB(start, data, count);
 }
 
 // FUNCTION: LEGOBATMAN 0x005314d0
@@ -1382,6 +1452,14 @@ extern "C" void PCDeviceSetPixelShaderConstantsF(u32 reg, const f32 *data,
                                                  u32 count) {
   IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
   g_unk009d6970 = device->SetPixelShaderConstantF(reg, data, count);
+}
+
+// FUNCTION: LEGOBATMAN 0x00530c70
+extern "C" void PCDeviceSetPixelShaderConstantIPc(u32 start, const i32 *data,
+                                                  u32 count) {
+  IDirect3DDevice9 *device = (IDirect3DDevice9 *)g_unk009d08d8;
+  g_unk009d6970 =
+      device->SetPixelShaderConstantI(start, (const int *)data, count);
 }
 
 // FUNCTION: LEGOBATMAN 0x00530fd0
