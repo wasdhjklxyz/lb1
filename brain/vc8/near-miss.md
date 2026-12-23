@@ -310,6 +310,8 @@ the diff shows. Right: what the source was. All seen on the address given.
   0x00649410).
 
 ## stack slots and x87
+- [likely] **A float stored twice, `fstp t; fld t; fstp v`**: a scale of one as a named constant,
+  `v = (f32)((f32)(x * 0.5) * kScale);` with `static const f32 kScale = 1.0f;` (0x00713f50).
 - [confirmed] **Frame 12 short, scratch registers one turn off**: a local pointer array filled by
   index and never read (`T *a[3]; a[i] = p;`), a leftover in the source (0x005081e0).
 - [confirmed] **`edi`/`ebx` swapped between two locals far above an `if`/`else`**: one `return r;`
