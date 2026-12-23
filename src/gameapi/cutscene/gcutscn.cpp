@@ -4605,8 +4605,14 @@ CsInstance *instNuGCutSceneFindActive(char *name);
 void instNuGCutScenePlay(INSTNUGCUTSCENE *instance, i32 forward);
 
 extern i32 g_Unk0099f174;
-extern INSTNUGCUTSCENE *g_Unk00ad7578;
-void Unk_006c8d50(char *filename);
+extern volatile INSTNUGCUTSCENE *g_Unk00ad7578;
+// GLOBAL: LEGOBATMAN 0x00ad75cc
+extern i32 g_unk00ad75cc;
+i32 FUN_006c9a80(void *instance, i32 force);
+char *NuStrStr(char *haystack, const char *needle);
+// Stand-in for 0x006c8d50 (lives elsewhere, a bare ret): lets
+// instNuGCutSceneServiceLoad keep values in caller-saved registers across it.
+static void Unk_006c8d50(...) {}
 void copyAnims(void *target, void *source);
 void CutSceneSwapStreamAsset(void *instance);
 
@@ -4630,6 +4636,64 @@ static inline i32 instNuGCutSceneSwapBuffers(INSTNUGCUTSCENE *instance,
   }
   Unk_006c8d50(instance->scene->filename);
   return 1;
+}
+
+// STUB: LEGOBATMAN 0x006cf430
+void instNuGCutSceneServiceLoad(void) {
+  char path[256];
+  char extension[8];
+  char *dot;
+  i32 tens;
+  i32 units;
+  VARIPTR buffer;
+  VARIPTR buffer_end;
+  INSTNUGCUTSCENE *instance;
+  CUT_SCENE_LOAD *stream;
+  void *data;
+
+  if (g_Unk00ad7578 == 0 || g_unk00ad75cc != 0 || g_Unk00ad7578->scene == 0) {
+    return;
+  }
+  NuStrCpy(path, g_Unk00ad7578->scene->filename);
+  dot = NuStrStr(path, ".");
+  NuStrCpy(extension, dot);
+  tens = (g_Unk00ad7578->stream_index + 1) / 10;
+  units = (g_Unk00ad7578->stream_index + 1) % 10;
+  if (tens != 0) {
+    *dot++ = (char)('0' + tens);
+  }
+  *dot++ = (char)('0' + units);
+  NuStrCpy(dot, extension);
+  instance = (INSTNUGCUTSCENE *)g_Unk00ad7578;
+  data = instance->pending_stream;
+  buffer.void_ptr = data;
+  instance->pending_stream = 0;
+  if (data == 0) {
+    return;
+  }
+  g_Unk00ad7578->flags_8c = g_Unk00ad7578->flags_8c | 0x80;
+  buffer_end.addr = buffer.addr + g_Unk00ad7578->scene->stream_buffer_size;
+  FUN_006c8d40(path, buffer.void_ptr);
+  Unk_006c8d50(path);
+  FUN_006ce9a0(path, &buffer, &buffer_end, 1);
+  Unk_006c8d50(path);
+  g_Unk00ad7578->flags_88 = g_Unk00ad7578->flags_88 | 0x8000000;
+  if (g_Unk00ad7578->stream_index == 0 &&
+      (g_Unk00ad7578->scene->flags & 8) != 0) {
+    FUN_006c9a80((INSTNUGCUTSCENE *)g_Unk00ad7578, 1);
+    stream = (CUT_SCENE_LOAD *)g_Unk00ad7578->scene->stream_buffer_1;
+    if (g_unk0099f174 < 2) {
+      copyAnims(g_Unk00ad7578->scene, stream);
+    } else {
+      g_Unk00ad7578->flags_88 = g_Unk00ad7578->flags_88 | 0x10000000;
+      CutSceneSwapStreamAsset((INSTNUGCUTSCENE *)g_Unk00ad7578);
+    }
+    g_Unk00ad7578->scene->flags &= ~8;
+    g_Unk00ad7578->flags_88 = g_Unk00ad7578->flags_88 & ~0x8000000;
+    g_Unk00ad7578->stream_index = 1;
+  }
+  g_Unk00ad7578->flags_8c = g_Unk00ad7578->flags_8c & ~0x80;
+  g_Unk00ad7578 = 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x006cf6b0
