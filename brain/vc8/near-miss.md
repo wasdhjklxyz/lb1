@@ -197,6 +197,10 @@ the diff shows. Right: what the source was. All seen on the address given.
   fixed a colour swap (0x006ed040).
 
 ## loops and branches
+- [confirmed] **A block both arms share is hoisted**: the separate global may really be a member of
+  the neighbouring struct; use the member in both arms (0x00509a70).
+- [confirmed] **A swapped operand pair that needs more entries**: `permute.py --each entries`
+  finds the local that adds them (`f32 right = hi.x; d.x = right - lo.x;`, 0x00515860).
 - [confirmed] **Two derived-pointer setup stores swapped before a loop**: they are set up in reverse
   order of first use in the body; move the `&tab[i]` declaration below or above the other
   indexed access (0x005081e0).
