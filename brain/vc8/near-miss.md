@@ -53,6 +53,12 @@ the diff shows. Right: what the source was. All seen on the address given.
   together; one alone can score lower. `tools/permute.py --each signs` does it; `(i8)x == -1` in a lead
   is better written as the field's type once its other users are checked. The other way round too: an
   `i16` compared with -1 can be `u16` with `0xffff` (0x00440fd0, 70.9 to 74.2).
+- [confirmed] **Two bits of one word tested, registers off**: `f & 0xa00` and `(f & 0x200) || (f & 0x800)`
+  give the same test and differ in the values they hold (0x0050bcc0, 55.0 to exact; 0x004cab90).
+  `tools/permute.py --each flag_tests` tries both ways.
+- [confirmed] **Spellings the allocator does not see** (tried on every stub with a site, about 400): `!= 0`
+  or nothing, `== 0` or `!x`, `0` or `0.0f` or `NULL` in a store, `~0` or `-1`, `x != 0` for a truth value.
+  A `u` suffix or an integer compare of pointers changed three functions each.
 
 ## stores
 
@@ -614,3 +620,34 @@ the diff shows. Right: what the source was. All seen on the address given.
   - a wrong callee prototype: `AISysBufferAlloc` takes `i32 size`, not `u32` (0x006a6620, exact).
 - [confirmed] **`this` saved around a tail-like call**: a constructor that keeps `this` over its only
   call did not see the callee's body, so the two belong in different files (0x00692960).
+- [confirmed] **`fimul` against `fild; fmulp`** (2026-12-23): `* 0.5` against `* 0.5f` on an integer
+  (0x0064c5d0).
+- [confirmed] **`sub reg,N` before a jump table, not `add reg,-N`**: the switch operand is an inline
+  getter with two returns (0x00674010).
+- [confirmed] **A frame 16 bytes too big: a by-value result should share the slot of a local whose
+  address was passed** (2026-12-23): the callee is a header inline, so its body has to be visible in
+  the file, not `extern` (0x005e5570).
+- [confirmed] **Control word and int temporaries in the dead parameter's slot**: declare the parameter
+  with its real type, not `void *` plus a cast local (0x0065bed0).
+- [confirmed] **Five small shapes** (2026-12-23):
+  - a parameter loaded at entry where ours loads it before the loop: the function is `static`
+    (no jmp thunk, one caller in the file; 0x00485540).
+  - a spilled register reloaded too late inside a mixed `&&`/`||` test: the inner condition is a
+    local (0x004e29d0).
+  - `fld`/`fmul` order wrong far below a flags clear: two clears, not one mask (0x006050c0).
+  - reload order wrong after an inner loop: the variable is declared inside the loop (0x0070c860).
+  - argument pushes out of order around a ternary argument: `if`/`else` before the call
+    (0x00572d90).
+- [confirmed] **`add esp,4` where ours has `add esp,0xc; sub esp,8`** (2026-12-23): the statement after
+  the call belongs in both arms (0x006a9e20).
+- [confirmed] **A shared `return 0` in the middle**: an inline `bool` helper for the range test, with
+  the success path nested (0x005f9000).
+- [confirmed] **`mov cx,[m]; mov dx,cx` before two stores**: store one field in the `if`/`else`, then
+  copy it to the second field after it (0x0062f070).
+- [confirmed] **A `?:` argument evaluated too early** can be two whole calls in an `if`/`else`
+  (0x004dbe70).
+- [confirmed] **The last store of a struct copy one load too early**: a float used only in this file is
+  `static` with the exe's initial value (0x0060c770).
+- [confirmed] **One `fld`/`fmul` pair in a long body whose loops share a counter** (2026-12-23): give
+  several loops their own `for (i32 i = 0; ...)` counter at once, also loops after the spot. One loop
+  alone did not help; the last three together turned the pair (rtlCalcLights 0x0058c560).

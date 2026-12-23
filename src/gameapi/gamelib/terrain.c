@@ -7405,7 +7405,7 @@ i32 NewRayCastScaleYMask(NUVEC *position, NUVEC *movement, f32 radius,
   TerI->object_scale = scale_y;
   TerI->object_scale_sq = scale_y * scale_y;
   TerrOverRideScan = NULL;
-  TerI->inverse_object_scale = scale_y != 0.0f ? NuFdiv(1.0f, scale_y) : 0.0f;
+  TerI->inverse_object_scale = NuFdiv(1.0f, scale_y);
   TerI->inverse_object_scale_sq =
       TerI->inverse_object_scale * TerI->inverse_object_scale;
   TerI->collision_radius = radius;

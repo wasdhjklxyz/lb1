@@ -1506,6 +1506,12 @@ struct Cls00674010 {
   char pad3[0xc0 - 0x80];
   i32 fc0[2];
   i32 fc8[2];
+  i32 GetOption(i32 i) {
+    if (f6c[i] == 0.0f) {
+      return f4c[i];
+    }
+    return 0x10;
+  }
   void FUN_00672490(i32 a, i32 b);
   void Fn(i32 i);
   i32 State(i32 i) const {
@@ -1526,7 +1532,7 @@ void Cls00674010::Fn(i32 i) {
   if (f6c[i] != 0.0f) {
     return;
   }
-  switch (State(i)) {
+  switch (GetOption(i)) {
   case 11:
     ((Cls00673ef0 *)this)->RandomizeCharacter(i);
     break;
@@ -1603,7 +1609,7 @@ struct Cls00674230 {
   void Fn(i32 i, i32 d);
 };
 
-// STUB: LEGOBATMAN 0x00674230
+// FUNCTION: LEGOBATMAN 0x00674230
 void Cls00674230::Fn(i32 i, i32 d) {
   if (d == 0) {
     return;
@@ -1652,13 +1658,15 @@ void Cls00674230::Fn(i32 i, i32 d) {
         break;
       }
     }
-    i32 k = 0;
+    i32 k;
     if (j < 0x26) {
       k = j;
+    } else {
+      k = 0;
     }
     k += d;
-    if (k < 0) {
-      k += ((u32)(-1 - k) / 0x26 + 1) * 0x26;
+    while (k < 0) {
+      k += 0x26;
     }
     k %= 0x26;
     *p = g_unk0086ed24[k];

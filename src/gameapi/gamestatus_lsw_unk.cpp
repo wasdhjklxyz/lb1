@@ -99,14 +99,10 @@ void FUN_0064c5d0(void *text, u16 angle, f32 x, f32 y, f32 scale, u32 colour,
   u16 encoded[512];
   NUVEC off = {0.0f, 0.0f, 800.0f};
   NUVEC pos = {g_unk00966b6c * x, g_unk00966b70 * y, 0.0f};
-  f32 fa = (f32)(colour >> 24);
-  f32 fr = (f32)((colour >> 16) & 0xff);
-  f32 fg = (f32)((colour >> 8) & 0xff);
-  f32 fb = (f32)(colour & 0xff);
-  u32 a = (u32)(fa * 0.5);
-  u32 r = (u32)(fr * 0.5);
-  u32 g = (u32)(fg * 0.5);
-  u32 b = (u32)(fb * 0.5);
+  u32 r = (u32)(((colour >> 16) & 0xff) * 0.5f);
+  u32 a = (u32)((colour >> 24) * 0.5f);
+  u32 g = (u32)(((colour >> 8) & 0xff) * 0.5f);
+  u32 b = (u32)((colour & 0xff) * 0.5f);
   u32 c = (((a << 8 | (r & 0xff)) << 8 | (g & 0xff)) << 8) | (b & 0xff);
   if (Game_OptionsSave[0xc] != 0) {
     pos.x *= 1.15f;

@@ -2429,46 +2429,31 @@ static void rtlCalcLights(NUVEC *position, NUMTX *rotation, f32 scale,
                &lighting_data->intensity_vectors[1], scale);
     NuVecScale(&lighting_data->intensity_vectors[2],
                &lighting_data->intensity_vectors[2], scale);
-    for (i32 slot = 0; slot < lighting_data->point_light_count; ++slot) {
-      NuVecScale(&lighting_data->point_colours[slot],
-                 &lighting_data->point_colours[slot], scale);
+    for (i32 i = 0; i < lighting_data->point_light_count; ++i) {
+      NuVecScale(&lighting_data->point_colours[i],
+                 &lighting_data->point_colours[i], scale);
     }
-    for (i32 slot = 0; slot < lighting_data->spot_light_count; ++slot) {
-      NuVecScale(&lighting_data->spot_colours[slot],
-                 &lighting_data->spot_colours[slot], scale);
+    for (i32 i = 0; i < lighting_data->spot_light_count; ++i) {
+      NuVecScale(&lighting_data->spot_colours[i],
+                 &lighting_data->spot_colours[i], scale);
     }
   }
   NuVecClear(&lighting_data->ambient);
-  for (i32 slot = 0; slot < 3; ++slot) {
-    if (lighting_data->ambient_lights[slot] != NULL) {
-      strength = lighting_data->ambient_lights[slot]->intensity *
-                 lighting_data->ambient_strengths[slot];
-      strength = ApplyAntilights(lighting_data->ambient_lights[slot],
-                                 lighting_data, strength);
+  for (i32 i = 0; i < 3; ++i) {
+    if (lighting_data->ambient_lights[i] != NULL) {
+      strength =
+          ApplyAntilights(lighting_data->ambient_lights[i], lighting_data,
+                          lighting_data->ambient_lights[i]->intensity *
+                              lighting_data->ambient_strengths[i]);
       lighting_data->ambient.x =
-          lighting_data->ambient.x +
-                      lighting_data->ambient_lights[slot]->ambient.x *
-                          strength >
-                  1.0f
-              ? 1.0f
-              : lighting_data->ambient.x +
-                    lighting_data->ambient_lights[slot]->ambient.x * strength;
+          MIN(1.0f, lighting_data->ambient.x +
+                        lighting_data->ambient_lights[i]->ambient.x * strength);
       lighting_data->ambient.y =
-          lighting_data->ambient.y +
-                      lighting_data->ambient_lights[slot]->ambient.y *
-                          strength >
-                  1.0f
-              ? 1.0f
-              : lighting_data->ambient.y +
-                    lighting_data->ambient_lights[slot]->ambient.y * strength;
+          MIN(1.0f, lighting_data->ambient.y +
+                        lighting_data->ambient_lights[i]->ambient.y * strength);
       lighting_data->ambient.z =
-          lighting_data->ambient.z +
-                      lighting_data->ambient_lights[slot]->ambient.z *
-                          strength >
-                  1.0f
-              ? 1.0f
-              : lighting_data->ambient.z +
-                    lighting_data->ambient_lights[slot]->ambient.z * strength;
+          MIN(1.0f, lighting_data->ambient.z +
+                        lighting_data->ambient_lights[i]->ambient.z * strength);
     }
   }
   if (scale != 1.0f) {

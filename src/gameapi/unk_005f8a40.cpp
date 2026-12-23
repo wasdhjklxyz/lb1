@@ -345,29 +345,32 @@ struct Unk5f9000View {
   char f24f;
 };
 
-static __forceinline i32 SurfaceIsWater(char s) {
-  if (s < 0) {
-    return 0;
+// Flag 8 marks a water-like ground layer (saga-pc twin: IntersectWater).
+static inline bool Unk_GroundLayerIsLiquid(char layer) {
+  if (layer < 0) {
+    return false;
   }
-  if (s >= 0x11) {
-    return 0;
+  if (layer >= 0x11) {
+    return false;
   }
-  if (!(g_unk0096274c[s].flags & 8)) {
-    return 0;
+  if (g_unk0096274c[layer].flags & 8) {
+    return true;
   }
-  return 1;
+  return false;
 }
 
 // FUNCTION: LEGOBATMAN 0x005f9000
 i32 Unk_005f9000(Unk5f9000View *o) {
-  char s = o->f24f;
-  if ((s != 9 && !SurfaceIsWater(s)) || o->f188 < o->f220) {
-    return 0;
+  if (o->f24f == 9 || Unk_GroundLayerIsLiquid(o->f24f)) {
+    if (o->f188 < o->f220) {
+      return 0;
+    }
+    if (o->f17c > o->f220) {
+      return 0;
+    }
+    return 1;
   }
-  if (o->f17c > o->f220) {
-    return 0;
-  }
-  return 1;
+  return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x005f9060

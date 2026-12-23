@@ -1516,7 +1516,7 @@ i32 FUN_004e8d90(i32 kind, i32 idx) {
 }
 
 // GLOBAL: LEGOBATMAN 0x009ccbd8
-static i32 g_unk009ccbd8 = 0;
+static i32 g_unk009ccbd8;
 // GLOBAL: LEGOBATMAN 0x009ccbd0
 extern f32 g_unk009ccbd0;
 // GLOBAL: LEGOBATMAN 0x009ccbe8
@@ -3585,13 +3585,13 @@ i32 FUN_004ef8e0(i32 x) {
       g_unk00acb6c0 = 0;
       g_unk009ccc38 = (Unk4ecaa0Fn)g_unk009ccc34;
       for (i32 i = 0; i < 3; i++) {
-        g_unk009ccd00[i] = (Unk4ecaa0Fn)g_unk009ccc3c[i];
         g_unk009ccc18[i] = (void (*)())g_unk009ccc94[i];
+        g_unk009ccd00[i] = (Unk4ecaa0Fn)g_unk009ccc3c[i];
       }
       g_unk009ccc88 = (void (*)())g_unk009ccd10;
+      g_unk009ccc10 = g_unk009ccc0c;
       g_unk009ccc90 = g_unk009ccc24;
       g_unk009ccca4 = g_unk009ccc8c;
-      g_unk009ccc10 = g_unk009ccc0c;
       g_unk009ccce8 = g_unk009ccc30;
       *(f32 *)(s + 0x1104) = *(f32 *)(s + 0x13e0);
       *(f32 *)(s + 0x10bc) = *(f32 *)(s + 0x13e4);
@@ -3606,10 +3606,10 @@ i32 FUN_004ef8e0(i32 x) {
       g_unk009ccce8 = picked;
       g_unk009ccd20 = 0;
       g_unk009ccc88 = (void (*)())0x4e8b10;
+      g_unk009ccc90 = 0;
       g_unk009ccca4 = 0;
       g_unk009ccd00[0] = 0;
       g_unk009ccc18[0] = 0;
-      g_unk009ccc90 = 0;
     }
   }
   return FUN_004ecaa0(x, s) != 0;

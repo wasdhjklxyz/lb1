@@ -131,8 +131,6 @@ void FUN_00684ad0(nuvec_s *out, nuvec_s *v, i32 a);
 void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 void FUN_0065bb40(void *);
 void FUN_005f7cc0(void *);
-struct HatPartDraw;
-i32 FUN_0065bed0(HatPartDraw *p);
 void FUN_005f7bb0(void *);
 void FUN_005f8a10(void *);
 

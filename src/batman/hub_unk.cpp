@@ -1815,7 +1815,7 @@ static void Hub_DrawMiniKitCount(i32 count, f32 x, f32 y, i32 total,
   char buf[128];
   u16 ang;
   f32 v;
-  i32 idx = g_unk009c974c != 0 ? 0xb1 : 0xad;
+  const i32 idx = g_unk009c974c != 0 ? 0xb1 : 0xad;
   g_unk009c974c = 0;
   if (total == 1) {
     NuStrCpy(buf, count == total ? "$" : "X");

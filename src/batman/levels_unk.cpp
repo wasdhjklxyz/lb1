@@ -5159,8 +5159,8 @@ void ShopComputer::FUN_00515860() {
   v50.x = (f32)(v50.x - (f64)0.03f);
   f32 al = g_unk00945e40[2];
   RenderSolidCircle(&v50.x, 0.02f, 0x10, mtl384,
-                    Unk_00512cf0(g_unk00945e40[3], g_unk00945e40[0],
-                                 g_unk00945e40[1], (u8)(al * f380),
+                    Unk_00512cf0(g_unk00945e40[3], g_unk00945e40[1],
+                                 g_unk00945e40[0], (u8)(al * f380),
                                  (Unk00512cf0Mtl *)mtl384, 0));
 }
 

@@ -316,17 +316,15 @@ extern "C" void NuSpecialSetVisibility(nuhspecial_s *sp, i32 visible);
 static __forceinline i32 Unk_DragBombModel() {
   if (apicharsys->playermodelids[id_DRAGBOMBGROUND] != -1)
     return id_DRAGBOMBGROUND;
-  i32 ground = id_DRAGBOMBGROUND;
-  i16 *ids = apicharsys->playermodelids;
-  if (ids[id_DRAGBOMBAIR] != -1)
+  if (apicharsys->playermodelids[id_DRAGBOMBAIR] != -1)
     return id_DRAGBOMBAIR;
-  if (ids[id_DRAGBOMBWATER] != -1)
+  if (apicharsys->playermodelids[id_DRAGBOMBWATER] != -1)
     return id_DRAGBOMBWATER;
-  if (ids[id_DRAGBOMBLAND] != -1)
+  if (apicharsys->playermodelids[id_DRAGBOMBLAND] != -1)
     return id_DRAGBOMBLAND;
-  if (ids[id_DRAGBOMBSPACE] != -1)
+  if (apicharsys->playermodelids[id_DRAGBOMBSPACE] != -1)
     return id_DRAGBOMBSPACE;
-  return ground;
+  return id_DRAGBOMBGROUND;
 }
 
 // FUNCTION: LEGOBATMAN 0x00485540
