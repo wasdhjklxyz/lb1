@@ -10395,6 +10395,80 @@ struct Unk6b4d00Sys {
   NULISTHDR scripts;
 };
 
+// STUB: LEGOBATMAN 0x006b4a80
+void Unk_006b4a80(Unk6b4d00Sys *sys, i32 index, char *path) {
+  char names[128][24];
+  char filepath[0x80];
+  struct {
+    char head[0x10];
+    char text[0x98];
+  } message;
+  i32 count = 0;
+  i32 i;
+  i32 file;
+  char *dir = path;
+  char **script_name = sys->script_names;
+
+  for (char **name = script_name; *name != 0; count++, name++) {
+    NuStrCpy(names[count], *name);
+  }
+  sys->buffer = sys->start;
+
+  sprintf(filepath, "%s\\new_scripts.txt", dir);
+  file = NuFileOpen(filepath, 0);
+  if (file != 0) {
+    i32 base_count = count;
+    i32 line = count;
+    LAPFpar *parser = NuFParOpen(file);
+    if (parser != 0) {
+      while (NuFParGetLine(parser) != 0) {
+        NuFParGetWord(parser);
+        if (NuStrLen(parser->word_buf) > 15u) {
+          Unk_006a10a0(message.text);
+        }
+        for (i = 0; i < base_count; i++) {
+          if (NuStrCmp(parser->word_buf, names[i]) == 0) {
+            goto next_line;
+          }
+        }
+        if (line == index - 1) {
+          NuStrCpy(names[count], parser->word_buf);
+          count++;
+        }
+        line++;
+      next_line:;
+      }
+      NuFParClose(parser);
+    }
+    NuFileClose(file);
+
+    char **out = script_name;
+    for (i32 j = 0; j < count; j++) {
+      NuStrCat(names[j], ".scp");
+      void *list = FUN_006a5c40((AISYS_s *)sys, names[j]) == 1
+                       ? (void *)&sys->scripts
+                       : (void *)global_aiscripts;
+      char *script =
+          AIScriptLoadPakFile(0, dir, names[j], &sys->buffer, &sys->end);
+      *(i16 *)(script + 0xc) = 0;
+      NuListAppend((NULISTHDR *)list, (NULISTLNK *)script);
+      *out++ = *(char **)(script + 8);
+    }
+
+    i32 done;
+    do {
+      done = 1;
+      for (NULISTLNK *script = (NULISTLNK *)NuListGetHead(&sys->scripts);
+           script != 0; script = NuListGetNext(&sys->scripts, script)) {
+        if (AIScriptBuildDerivedScript((LAPNode *)script, &sys->buffer,
+                                       &sys->end, (LAPSys *)sys) == 0) {
+          done = 0;
+        }
+      }
+    } while (done == 0);
+  }
+}
+
 // STUB: LEGOBATMAN 0x006b4d00
 void Unk_006b4d00(Unk6b4d00Sys *sys, char *path) {
   char names[128][24];
