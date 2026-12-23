@@ -5,6 +5,7 @@
 #include "../numath/nuinline_unk.h"
 #include "../numath/nutrig.h"
 #include "../numath/nutrig_unk.h"
+#include <math.h>
 #include <string.h>
 
 // FUNCTION: LEGOBATMAN 0x0067e270
@@ -1157,10 +1158,20 @@ f32 EnforceSockYLimits(f32 y, SOCKPOSITION *position, SOCKSYS *sock_sys) {
 // FUNCTION: LEGOBATMAN 0x006800f0
 void SockParCircuit(NUFPAR *, void *) { sockpar_sock->looping = 1; }
 
+// FUNCTION: LEGOBATMAN 0x00680100
+void Unk_00680100(NUFPAR *parser, void *) {
+  *(f32 *)sockpar_sock->pad70 = NuFParGetFloat(parser);
+}
+
 // from saga-pc nu2api/socksysall.c
 // FUNCTION: LEGOBATMAN 0x00680120
 void SockParMidRangeInner(NUFPAR *parser, void *) {
   sockpar_sock->mid_force_inner_radius = NuFParGetFloat(parser);
+}
+
+// FUNCTION: LEGOBATMAN 0x00680180
+void Unk_00680180(NUFPAR *parser, void *) {
+  sockpar_sock->look_scale = NuFParGetFloat(parser);
 }
 
 // from saga-pc nu2api/socksysall.c (exact there, same size)
@@ -1424,6 +1435,9 @@ void SockCamATSTTILTRATE(NUFPAR *parser, void *) {
   sockpar_sock->camera_tilt_angle_rate = NuFParGetFloat(parser);
 }
 
+// FUNCTION: LEGOBATMAN 0x00680b30
+void Unk_00680b30(NUFPAR *, void *) { sockpar_sock->f12c = 1; }
+
 // FUNCTION: LEGOBATMAN 0x00680b60
 i32 SockParCamCutPlayerReset(NUFPAR *parser, void *) {
   SockEdgeView *v = (SockEdgeView *)sockpar_sock;
@@ -1435,6 +1449,16 @@ i32 SockParCamCutPlayerReset(NUFPAR *parser, void *) {
                       ->e[((SockEdgeView *)sockpar_sock)->count++]
                       .name,
                   parser->word_buf);
+}
+
+// GLOBAL: LEGOBATMAN 0x00ad39dc
+extern void (*g_unk00ad39dc)(NUFPAR *parser, SOCK *sock);
+
+// FUNCTION: LEGOBATMAN 0x00680bc0
+void Unk_00680bc0(NUFPAR *parser, void *) {
+  if (g_unk00ad39dc) {
+    g_unk00ad39dc(parser, sockpar_sock);
+  }
 }
 
 struct SockParContext {
@@ -2898,6 +2922,24 @@ i32 SockSysCameraWithOverlapBlend(
                        overlap_blend, position_seek, angle_seek, camera_shake,
                        separation_scale);
 }
+
+// FUNCTION: LEGOBATMAN 0x00683e90
+f32 Unk_00683e90(f32 v) { return (f32)exp((f64)v); }
+
+// FUNCTION: LEGOBATMAN 0x00683eb0
+f32 Unk_00683eb0(f32 v) { return (f32)sqrt((f64)v); }
+
+// FUNCTION: LEGOBATMAN 0x00683ed0
+f32 Unk_00683ed0(f32 a, f32 b) { return (f32)pow((f64)a, (f64)b); }
+
+// FUNCTION: LEGOBATMAN 0x00683ef0
+f32 Unk_00683ef0(f32 v) { return (f32)exp((f64)v); }
+
+// FUNCTION: LEGOBATMAN 0x00683f10
+f32 Unk_00683f10(f32 v) { return (f32)sqrt((f64)v); }
+
+// FUNCTION: LEGOBATMAN 0x00683f30
+f32 Unk_00683f30(f32 a, f32 b) { return (f32)pow((f64)a, (f64)b); }
 
 // FUNCTION: LEGOBATMAN 0x00683f50
 void Unk_00683f50(void) {}
