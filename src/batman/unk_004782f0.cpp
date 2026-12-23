@@ -42,37 +42,28 @@ extern u8 *g_unk009c59cc;
 
 struct WORLDINFO_s;
 
-static __inline i32 Unk478330Mode(char *p) {
-  u32 flags = *(u32 *)(p + 0x7c);
-  if (flags & 4) {
-    if (!(flags & 0x4000) && (flags & 0x8000)) {
-      return 1;
-    }
-  } else if (flags & 0x4000) {
-    return 2;
-  } else if (flags & 0x8000) {
-    return 3;
-  }
-  return 0;
-}
-
-// STUB: LEGOBATMAN 0x00478330
+// FUNCTION: LEGOBATMAN 0x00478330
 void Status_SceneName(WORLDINFO_s *world, char *out) {
   char hero[] = "stuff\\status\\hero_";
   char villain[] = "stuff\\status\\villain_";
   char name[4];
   i32 mode = 0;
-  u32 flags;
   if (world == 0) {
     return;
   }
   memset(out, 0, 32);
-  char *p = *(char **)((char *)world + 0x130);
-  name[3] = 0;
-  name[2] = 0;
-  name[1] = 0;
-  name[0] = 0;
-  mode = Unk478330Mode(p);
+  name[0] = name[1] = name[2] = name[3] = 0;
+  if (*(u32 *)(*(char **)((char *)world + 0x130) + 0x7c) & 4) {
+    if (*(u32 *)(*(char **)((char *)world + 0x130) + 0x7c) & 0x4000) {
+      mode = 0;
+    } else if (*(u32 *)(*(char **)((char *)world + 0x130) + 0x7c) & 0x8000) {
+      mode = 1;
+    }
+  } else if (*(u32 *)(*(char **)((char *)world + 0x130) + 0x7c) & 0x4000) {
+    mode = 2;
+  } else if (*(u32 *)(*(char **)((char *)world + 0x130) + 0x7c) & 0x8000) {
+    mode = 3;
+  }
   switch (mode) {
   case 0:
     NuStrCpy(out, hero);
@@ -2387,9 +2378,10 @@ void FUN_0047e030(Unk47e300State *ctx, Unk47e030Packet *packet, f32 elapsed) {
 }
 
 // STUB: LEGOBATMAN 0x0047e300
-void FUN_0047e300(Unk47e300State *ctx, Unk47e300Player *player, f32 x) {
+void FUN_0047e300(Unk47e300State *ctx, Unk47e300Player *player, i32 active) {
+  f32 x;
   f32 y;
-  if (*(i32 *)&x == 0) {
+  if (active == 0) {
     return;
   }
   switch (ctx->state) {
