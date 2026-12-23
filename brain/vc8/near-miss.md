@@ -181,6 +181,9 @@ the diff shows. Right: what the source was. All seen on the address given.
   fixed a colour swap (0x006ed040).
 
 ## loops and branches
+- [confirmed] **An `else` block laid out far below a second test**: `x = NULL; if (a && !f(a)) x = a;
+  else flag = 0; if (x) {...}`, not an `else if` chain; VC8 threads the second test
+  (0x006158f0).
 
 - [confirmed] **Two counters in the original, one down and one up**: the source has one,
   `while (rev != 0) { i = 12 - rev; ..; rev--; }`; VC8 derives the other and tests it. Two
@@ -285,6 +288,8 @@ the diff shows. Right: what the source was. All seen on the address given.
   0x00649410).
 
 ## stack slots and x87
+- [confirmed] **A parameter's home slot lent to temporaries in ours only**: cast it
+  (`T *c = (T *)p;`) after the first early return, not at the top (0x0061ce10).
 - [confirmed] **A large frame with several matrix users**: declare the matrices once at the top of
   the function and reuse them in the later blocks (0x006137e0, 68.4 to 85.4).
 - [confirmed] **Frame too big with address-taken temporaries**: give each section its own block
