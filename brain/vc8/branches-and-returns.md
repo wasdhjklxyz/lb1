@@ -122,6 +122,8 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
 - [confirmed] **`int r = 0; if (f() == x) r = 1; return r;`** gives `xor esi, esi` before
   the call and `lea eax, [esi+1]`.
 - [confirmed] **Comparing a saved BOOL after a store** gives `sete`.
+- [confirmed] **`xor ecx, ecx; cmp; setne cl; mov al, cl`** is `return arr[i].f != x;` from a `bool`
+  function with `arr` declared `volatile`; a `u8` return has no `xor` (0x006e39f0).
 - [confirmed] **`sign ? v * sign : v` vs `if (sign) return sign * v; return v;`**
   allocate registers differently.
 - [confirmed] **`if (x) return true; return false;`** gives `sete`; `return x == 0;`
@@ -132,6 +134,8 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
   g = 31; }` matched; saga's ternaries did not (MenuDrawEndChallenge).
 - [confirmed] **`return *found ? true : false;`** matched where `!= NULL` didn't
   (FindFurthestPlayerFromVec).
+- [confirmed] **`shr; not; and; or` picking one of two constants by a flag** is `if (flag) x = 1; else x = 5;`,
+  not the bit arithmetic spelled out, which narrows the `not` to a byte (0x0042ddb0).
 
 ## comparisons and integer spellings
 

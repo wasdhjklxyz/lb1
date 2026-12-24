@@ -2171,7 +2171,7 @@ extern char g_unk029f441c[];
 // original
 static i32 g_unk009a7264 = 8;
 // GLOBAL: LEGOBATMAN 0x009a7268
-extern i32 g_unk009a7268;
+static i32 g_unk009a7268 = 6;
 // GLOBAL: LEGOBATMAN 0x009a7830
 extern char *g_unk009a7830;
 // GLOBAL: LEGOBATMAN 0x029f4424
@@ -2772,7 +2772,9 @@ struct SceneList733170 {
   Scene733170 *scenes[1];
 };
 
-#define ALIGN_UP(a, n) (((a) + ((n) - 1)) & ~((n) - 1))
+static inline u32 AlignUp(u32 value, u32 align) {
+  return (value + (align - 1)) & ~(align - 1);
+}
 
 // Stand-in for 0x0071f990 (lives in ../nulgt_unk.cpp): gives
 // NuDisplaySceneClone its register convention (scene in esi).
@@ -2833,7 +2835,7 @@ static __forceinline void InsertSort733170(SortPri733170 *node) {
 }
 
 // from saga-pc nu2api/nu3d_includes.cpp (NuDisplaySceneClone)
-// STUB: LEGOBATMAN 0x00733170
+// FUNCTION: LEGOBATMAN 0x00733170
 Scene733170 *NuDisplaySceneClone(Scene733170 *source, VARIPTR *buffer,
                                  VARIPTR buffer_end) {
   u32 original;
@@ -2849,8 +2851,8 @@ Scene733170 *NuDisplaySceneClone(Scene733170 *source, VARIPTR *buffer,
 
   NuThreadCriticalSectionBegin(g_unk029f45f4);
   original = buffer->addr;
-  scene = (Scene733170 *)ALIGN_UP(buffer->addr, 4);
-  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  scene = (Scene733170 *)AlignUp(buffer->addr, 4);
+  buffer->addr = AlignUp(buffer->addr, 4);
   buffer->addr += sizeof(*scene);
   if (buffer->addr > buffer_end.addr) {
     buffer->addr = original;
@@ -2858,48 +2860,48 @@ Scene733170 *NuDisplaySceneClone(Scene733170 *source, VARIPTR *buffer,
     return NULL;
   }
   *scene = *source;
-  scene->items = (Item733170 *)ALIGN_UP(buffer->addr, 4);
-  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  scene->items = (Item733170 *)AlignUp(buffer->addr, 4);
+  buffer->addr = AlignUp(buffer->addr, 4);
   buffer->addr += source->item_count * sizeof(Item733170);
   clip_bytes = (((source->clip_count + 7) / 8) * 2 / 16 + 1) * 16;
-  scene->clip_used[0] = (void *)ALIGN_UP(buffer->addr, 16);
-  buffer->addr = ALIGN_UP(buffer->addr, 16);
+  scene->clip_used[0] = (void *)AlignUp(buffer->addr, 16);
+  buffer->addr = AlignUp(buffer->addr, 16);
   buffer->addr += clip_bytes;
-  scene->clip_used[1] = (void *)ALIGN_UP(buffer->addr, 16);
-  buffer->addr = ALIGN_UP(buffer->addr, 16);
+  scene->clip_used[1] = (void *)AlignUp(buffer->addr, 16);
+  buffer->addr = AlignUp(buffer->addr, 16);
   buffer->addr += clip_bytes;
   material_bytes = (((i32)((source->material_count + 7) >> 3) >> 4) + 1) * 16;
-  scene->material_used[0] = (void *)ALIGN_UP(buffer->addr, 16);
-  buffer->addr = ALIGN_UP(buffer->addr, 16);
+  scene->material_used[0] = (void *)AlignUp(buffer->addr, 16);
+  buffer->addr = AlignUp(buffer->addr, 16);
   buffer->addr += material_bytes;
-  scene->material_used[1] = (void *)ALIGN_UP(buffer->addr, 16);
-  buffer->addr = ALIGN_UP(buffer->addr, 16);
+  scene->material_used[1] = (void *)AlignUp(buffer->addr, 16);
+  buffer->addr = AlignUp(buffer->addr, 16);
   buffer->addr += material_bytes;
-  first_list = (List733170 *)ALIGN_UP(buffer->addr, 4);
-  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  first_list = (List733170 *)AlignUp(buffer->addr, 4);
+  buffer->addr = AlignUp(buffer->addr, 4);
   buffer->addr += source->material_count * sizeof(*first_list);
-  scene->material_lists = (List733170 **)ALIGN_UP(buffer->addr, 4);
-  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  scene->material_lists = (List733170 **)AlignUp(buffer->addr, 4);
+  buffer->addr = AlignUp(buffer->addr, 4);
   buffer->addr += source->material_count * sizeof(*scene->material_lists);
-  states = (State733170 *)ALIGN_UP(buffer->addr, 4);
-  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  states = (State733170 *)AlignUp(buffer->addr, 4);
+  buffer->addr = AlignUp(buffer->addr, 4);
   buffer->addr += source->material_count * sizeof(*states);
-  heads = (Item733170 *)ALIGN_UP(buffer->addr, 4);
-  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  heads = (Item733170 *)AlignUp(buffer->addr, 4);
+  buffer->addr = AlignUp(buffer->addr, 4);
   buffer->addr += source->material_count * sizeof(*heads);
-  materials = (Mtl733170 *)ALIGN_UP(buffer->addr, 4);
-  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  materials = (Mtl733170 *)AlignUp(buffer->addr, 4);
+  buffer->addr = AlignUp(buffer->addr, 4);
   buffer->addr += source->material_count * sizeof(*materials);
-  scene->materials = (Mtl733170 **)ALIGN_UP(buffer->addr, 4);
-  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  scene->materials = (Mtl733170 **)AlignUp(buffer->addr, 4);
+  buffer->addr = AlignUp(buffer->addr, 4);
   buffer->addr += source->material_count * sizeof(*scene->materials);
   if (source->material_anims != NULL) {
-    scene->material_anims = (Anim733170 *)ALIGN_UP(buffer->addr, 4);
+    scene->material_anims = (Anim733170 *)AlignUp(buffer->addr, 4);
   }
-  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  buffer->addr = AlignUp(buffer->addr, 4);
   buffer->addr += sizeof(Anim733170);
-  scene->local_state = (void *)ALIGN_UP(buffer->addr, 4);
-  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  scene->local_state = (void *)AlignUp(buffer->addr, 4);
+  buffer->addr = AlignUp(buffer->addr, 4);
   buffer->addr += 0x29c;
   if (buffer->addr > buffer_end.addr) {
     buffer->addr = original;
@@ -2907,8 +2909,8 @@ Scene733170 *NuDisplaySceneClone(Scene733170 *source, VARIPTR *buffer,
     return NULL;
   }
   memcpy(scene->items, source->items, source->item_count * sizeof(Item733170));
-  scene->sort_pris = (SortPri733170 *)ALIGN_UP(buffer->addr, 4);
-  buffer->addr = ALIGN_UP(buffer->addr, 4);
+  scene->sort_pris = (SortPri733170 *)AlignUp(buffer->addr, 4);
+  buffer->addr = AlignUp(buffer->addr, 4);
   buffer->addr += source->sort_count * sizeof(SortPri733170);
   memset(scene->clip_used[0], 0, clip_bytes);
   memset(scene->clip_used[1], 0, clip_bytes);
@@ -2928,13 +2930,13 @@ Scene733170 *NuDisplaySceneClone(Scene733170 *source, VARIPTR *buffer,
     scene->material_lists[i]->first = &heads[i];
     scene->material_lists[i]->mtl_last = scene->material_lists[i]->first;
     scene->material_lists[i]->scene_first[0] =
-        (Item733170 *)ALIGN_UP(buffer->addr, 16);
-    buffer->addr = ALIGN_UP(buffer->addr, 16);
+        (Item733170 *)AlignUp(buffer->addr, 16);
+    buffer->addr = AlignUp(buffer->addr, 16);
     buffer->addr +=
         source->material_lists[i]->scene_item_count * sizeof(Item733170);
     scene->material_lists[i]->scene_first[1] =
-        (Item733170 *)ALIGN_UP(buffer->addr, 16);
-    buffer->addr = ALIGN_UP(buffer->addr, 16);
+        (Item733170 *)AlignUp(buffer->addr, 16);
+    buffer->addr = AlignUp(buffer->addr, 16);
     buffer->addr +=
         source->material_lists[i]->scene_item_count * sizeof(Item733170);
     {
@@ -3009,8 +3011,8 @@ Scene733170 *NuDisplaySceneClone(Scene733170 *source, VARIPTR *buffer,
   scene->render_flags = (scene->render_flags & ~0x10u) | 0x2000;
   {
     i32 bytes = (source->clip_count + 7) / 8;
-    source->p78->addr12c = ALIGN_UP(buffer->addr, 128);
-    buffer->addr = ALIGN_UP(buffer->addr, 128);
+    source->p78->addr12c = AlignUp(buffer->addr, 128);
+    buffer->addr = AlignUp(buffer->addr, 128);
     buffer->addr += bytes;
   }
   NuDisplaySceneAddPS((NuDisplayScene *)scene);
@@ -3026,8 +3028,6 @@ fail:
   NuThreadCriticalSectionEnd(g_unk029f45f4);
   return NULL;
 }
-
-#undef ALIGN_UP
 
 // Display scene as the clip walkers see it (saga NUDISPLAY_LIST).
 struct ClipObjects7338b0 {
@@ -6884,7 +6884,12 @@ extern f32 g_unk009a6dd0;
 extern f32 g_unk009a6dd4;
 
 static inline void SetICGap739a50(VUFNT *font, f32 ic_gap) {
-  font->ic_gap = ic_gap;
+  if (font == NULL) {
+    font = system_qfont;
+  }
+  if (font != NULL) {
+    font->ic_gap = ic_gap;
+  }
 }
 
 static inline void SetSpaceWidth739a50(VUFNT *font, f32 width) {
@@ -7989,113 +7994,113 @@ i32 FUN_0073ab20(Unk73ab20Hier *hier, NUMTX *world, i32 render_count,
       if (matrix.m32 >= max.z)
         max.z = matrix.m32;
     }
-    min.x -= 0.2f;
-    min.y -= 0.2f;
-    min.z -= 0.2f;
-    max.x += 0.2f;
-    max.y += 0.2f;
-    max.z += 0.2f;
     const f64 grid = 0.2f;
     const f64 pad = grid * 0.6f;
-    min.x = (f32)FUN_0073c990((min.x - pad) / grid) * 0.2f;
-    min.y = (f32)FUN_0073c990((min.y - pad) / grid) * 0.2f;
-    min.z = (f32)FUN_0073c990((min.z - pad) / grid) * 0.2f;
-    max.x = (f32)FUN_0073c990((max.x + pad) / grid) * 0.2f;
-    max.y = (f32)FUN_0073c990((max.y + pad) / grid) * 0.2f;
-    max.z = (f32)FUN_0073c990((max.z + pad) / grid) * 0.2f;
+    min.x -= grid;
+    min.y -= grid;
+    min.z -= grid;
+    max.x += grid;
+    max.y += grid;
+    max.z += grid;
+    min.x = (f32)(i32)((min.x - pad) / grid) * grid;
+    min.y = (f32)(i32)((min.y - pad) / grid) * grid;
+    min.z = (f32)(i32)((min.z - pad) / grid) * grid;
+    max.x = (f32)(i32)((max.x + pad) / grid) * grid;
+    max.y = (f32)(i32)((max.y + pad) / grid) * grid;
+    max.z = (f32)(i32)((max.z + pad) / grid) * grid;
     shadow = _NuSpecialClipTestShadowLights((ClipV3 *)&min, (ClipV3 *)&max, 1);
   }
-  if (clip == 0 && shadow == 0) {
-    nuspecial_shadowLightHaveClipOverrides = 0;
-    return 0;
-  }
-  old_clip = nuspecial_clip_state;
-  nuspecial_clip_state = clip;
-  if (Unk_006f2db0((Unk006f2db0Obj *)hier)) {
-    remap = 1;
-    if (hier->shadow_groups == NULL && hier->alt != NULL) {
-      src = hier->alt;
-    }
-    remap_table = src->remap;
-  }
-  FUN_006eac90((Unk6eac90Obj *)src, world, joints, remap_table);
-  if (remap) {
-    for (i = 0; i < hier->joint_count; i++) {
-      if (hier->remap[i] != i) {
-        joints[i] = joints[hier->remap[i]];
+  if (clip != 0 || shadow != 0) {
+    old_clip = nuspecial_clip_state;
+    nuspecial_clip_state = clip;
+    if (Unk_006f2db0((Unk006f2db0Obj *)hier)) {
+      remap = 1;
+      if (hier->shadow_groups == NULL && hier->alt != NULL) {
+        src = hier->alt;
       }
+      remap_table = src->remap;
     }
-  }
-  for (index = 0; index < render_count; index++) {
-    i32 layer;
-    Unk73ab20Part *part;
-    if (render_indices != NULL) {
-      layer = render_indices[index];
-      if (layer < 0 || layer >= hier->render_count) {
-        continue;
-      }
-    } else {
-      render_count = 1;
-      layer = 0;
-    }
-    part = &hier->parts[layer];
-    if (part->smooth != NULL || part->alt_smooth != NULL) {
-      *(u32 *)g_unk029f3d18 = (*(u32 *)g_unk029f3d18 + 15) & ~15u;
-      skin = NuScratchAlloc128(hier->joint_count << 6);
-      scratch_depth++;
-    }
-    blend = weights != NULL ? weights[index] : NULL;
-    if (part->rigid != NULL) {
+    FUN_006eac90((Unk6eac90Obj *)src, world, joints, remap_table);
+    if (remap) {
       for (i = 0; i < hier->joint_count; i++) {
-        if (part->rigid[i] != NULL) {
-          nuhspecial_s *h;
-          NuMtxMulVU0(&matrix, &joints[i], world);
-          h = part->rigid[i];
-          drawn |= (h != NULL && h->scene != NULL && h->display_special != NULL)
-                       ? NuDisplayListRndrSpecial(h, &matrix, 0, 0, 0)
-                       : 0;
+        if (hier->remap[i] != i) {
+          joints[i] = joints[hier->remap[i]];
         }
       }
     }
-    if (part->alt_rigid != NULL) {
-      for (i = 0; i < hier->joint_count; i++) {
-        if (part->alt_rigid[i] != NULL) {
-          nuhspecial_s *h;
-          NuMtxMulVU0(&matrix, &joints[i], world);
-          h = part->alt_rigid[i];
-          drawn |= (h != NULL && h->scene != NULL && h->display_special != NULL)
-                       ? NuDisplayListRndrSpecial(h, &matrix, 0, 0, 0)
+    for (index = 0; index < render_count; index++) {
+      i32 layer;
+      if (render_indices != NULL) {
+        layer = render_indices[index];
+        if (layer < 0 || layer >= hier->render_count) {
+          continue;
+        }
+      } else {
+        render_count = 1;
+        layer = 0;
+      }
+      if (hier->parts[layer].smooth != NULL ||
+          hier->parts[layer].alt_smooth != NULL) {
+        *(u32 *)g_unk029f3d18 = (*(u32 *)g_unk029f3d18 + 15) & ~15u;
+        skin = NuScratchAlloc128(hier->joint_count << 6);
+        scratch_depth++;
+      }
+      blend = weights != NULL ? weights[index] : NULL;
+      if (hier->parts[layer].rigid != NULL) {
+        for (i = 0; i < hier->joint_count; i++) {
+          if (hier->parts[layer].rigid[i] != NULL) {
+            nuhspecial_s *h;
+            NuMtxMulVU0(&matrix, &joints[i], world);
+            h = hier->parts[layer].rigid[i];
+            drawn |=
+                (h != NULL && h->scene != NULL && h->display_special != NULL)
+                    ? NuDisplayListRndrSpecial(h, &matrix, 0, 0, 0)
+                    : 0;
+          }
+        }
+      }
+      if (hier->parts[layer].alt_rigid != NULL) {
+        for (i = 0; i < hier->joint_count; i++) {
+          if (hier->parts[layer].alt_rigid[i] != NULL) {
+            nuhspecial_s *h;
+            NuMtxMulVU0(&matrix, &joints[i], world);
+            h = hier->parts[layer].alt_rigid[i];
+            drawn |=
+                (h != NULL && h->scene != NULL && h->display_special != NULL)
+                    ? NuDisplayListRndrSpecial(h, &matrix, 0, 0, 0)
+                    : 0;
+          }
+        }
+      }
+      if (hier->parts[layer].smooth != NULL ||
+          hier->parts[layer].alt_smooth != NULL) {
+        NUMTX wcopy;
+        nuhspecial_s *h;
+        NuMtxMulArrayVU0((NUMTX *)skin, hier->inverse_bind, joints,
+                         hier->joint_count);
+        wcopy = *world;
+        h = hier->parts[layer].smooth;
+        if (h != NULL) {
+          drawn |= (h->scene != NULL && h->display_special != NULL)
+                       ? NuDisplayListRndrSpecial(h, &wcopy, 2, (int)skin,
+                                                  (int)blend)
+                       : 0;
+        }
+        h = hier->parts[layer].alt_smooth;
+        if (h != NULL) {
+          drawn |= (h->scene != NULL && h->display_special != NULL)
+                       ? NuDisplayListRndrSpecial(h, &wcopy, 2, (int)skin,
+                                                  (int)blend)
                        : 0;
         }
       }
-    }
-    if (part->smooth != NULL || part->alt_smooth != NULL) {
-      NUMTX wcopy;
-      nuhspecial_s *h;
-      NuMtxMulArrayVU0((NUMTX *)skin, hier->inverse_bind, joints,
-                       hier->joint_count);
-      wcopy = *world;
-      h = part->smooth;
-      if (h != NULL) {
-        drawn |=
-            (h->scene == NULL || h->display_special == NULL)
-                ? 0
-                : NuDisplayListRndrSpecial(h, &wcopy, 2, (int)skin, (int)blend);
-      }
-      h = part->alt_smooth;
-      if (h != NULL) {
-        drawn |=
-            (h->scene == NULL || h->display_special == NULL)
-                ? 0
-                : NuDisplayListRndrSpecial(h, &wcopy, 2, (int)skin, (int)blend);
+      if (scratch_depth > 0) {
+        NuScratchRelease();
+        scratch_depth--;
       }
     }
-    if (scratch_depth > 0) {
-      NuScratchRelease();
-      scratch_depth--;
-    }
+    nuspecial_clip_state = old_clip;
   }
-  nuspecial_clip_state = old_clip;
   nuspecial_shadowLightHaveClipOverrides = 0;
   return drawn;
 }
