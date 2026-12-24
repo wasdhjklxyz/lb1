@@ -169,10 +169,16 @@ second program.
 Never open the GUI while `make ghidra-import`, `make ghidra-sync` or
 `make fid*` runs: headless holds the project lock.
 
+### what is matched, in Ghidra
+
 `make ghidra` also shows what `src/` matches, through a plugin it builds from
-`tools/ghidra-plugin/` into `build/` (a bare `ghidra` does not load it). It
-first compiles `src/`, so it needs VC8, then colours the listing of
-`LEGOBatman.exe` without changing the project:
+`tools/ghidra-plugin/` into `build/`. There is nothing to configure, and the
+project is not changed. A bare `ghidra` does not load it. It compiles `src/`
+first, so it takes longer and needs VC8. On nix, enter `nix develop` again if
+your shell is from before the plugin.
+
+Quick start: `make ghidra`, open `LEGOBatman.exe`, click anywhere. The listing
+is coloured and the **LB1 Source** panel on the right is about what you clicked.
 
 | colour | meaning |
 | --- | --- |
@@ -186,12 +192,18 @@ A function is green when `src/` marks it `// FUNCTION:`; `make match` judges
 that, not the view. Data is green when the objects built from `src/` hold the
 exe's bytes at that address.
 
-The "LB1 Source" panel shows the status of what the cursor is on and its code
-in `src/`, read again at every move; on data, the functions that use it.
-Double-click a name to go there. Its two buttons go to the next item of the
-same kind that is not matched, and compile `src/` and read the statuses again
-(after you edit or pull). For the whole image at a glance, pick "Show LB1 status" in the
-listing's overview menu. The colours are `color.lb1.*` in Ghidra's theme editor.
+| to | do |
+| --- | --- |
+| see status, size and file of an address, and its code in `src/` | click it; the panel reads the file again at every move |
+| see which functions use a piece of data | click the data, then a name under "used by" |
+| go to something the shown code names | double-click the name |
+| find work | click something of the kind you want (a function, a string, ...), then the panel's down arrow: the next one that is a stub or not matched |
+| see your edits or a pull | the panel's refresh button: compiles `src/` again and warns about files that don't compile |
+| see the whole exe at once | the ▾ menu in the listing's title bar, "Show LB1 status"; hover for the kind, click to jump |
+| change a colour | in the project window, Edit > Theme > Configure: the `color.lb1.*` entries |
+
+A global that `src/` only declares `extern` is red even with a `// GLOBAL`
+comment: nothing built from `src/` holds its bytes.
 
 ## one-time ghidra GUI setup
 
