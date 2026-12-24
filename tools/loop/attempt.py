@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
-"""Turn one model reply into a measured candidate, without touching src/.
+"""Measure a candidate body of one function, without touching src/.
 
-    parse(reply, name)                  the one function in the reply, or why it is refused
-    evaluate(src, addr, name, code, d)  compile it in a copy of its file under `d`, score it
+    Judge().evaluate(src, addr, name, code, d)
+        compile `code` in place of the function in a copy of its file under `d`, score it
 
-A reply is accepted only as exactly one fenced code block holding exactly one
-function definition with the target's name: no preprocessor lines, no goto,
-nothing tools/manifest.py forbids (inline asm, naked, code sections). The
-function replaces the target's definition in a copy of the source file under
-build/loop/tu/, compiled with the file's own flags and its directory on the
-include path. So a candidate can change one function body and nothing else,
-and src/ only ever sees a winner the caller writes.
+tools/permute.py and tools/spell.py judge through this. The candidate replaces
+the target's definition in a copy of the source file, compiled with the file's
+own flags and its directory on the include path, so src/ only ever sees a winner
+the caller writes.
 
 Exact means what CI means: bytes equal at our relocations, no code missing
 at the end (tools/match.py) and the manifest entry satisfied
@@ -35,7 +32,6 @@ import whyline  # noqa: E402
 TU = match.BUILD / "loop" / "tu"
 WIBO = shutil.which("wibo")
 NUMBERED = re.compile(r"^\$(SG|LN|L|T)\d+")  # names the compiler numbers by position in the file
-FENCE = re.compile(r"```[\w+]*[ \t]*\n(.*?)```", re.S)
 
 
 def code_chars(text, start=0, end=None):
@@ -95,38 +91,6 @@ def span(text, addr):
         start += len(line)
     opened, end = body(text, start)
     return start, opened, end
-
-
-def parse(reply, name):
-    """(code, None) or (None, why the reply is refused). Of several code
-    blocks the last usable one is the answer."""
-    why = "no code block"
-    for block in reversed(FENCE.findall(reply)):
-        code, why = check(block.strip(), name)
-        if code:
-            return code, None
-    return None, why
-
-
-def check(code, name):
-    """(code, None) when `code` is one natural definition of `name`, else (None, why not)."""
-    if manifest.FORBIDDEN.search(code):
-        return None, "forbidden construct " + manifest.FORBIDDEN.search(code).group(0)
-    bare = "".join(c for _, c in code_chars(code))
-    if re.search(r"^\s*#", bare, re.M):
-        return None, "preprocessor line"
-    if re.search(r"\bgoto\b", bare):
-        return None, "goto"
-    try:
-        opened, end = body(code, 0)
-    except LookupError as e:
-        return None, str(e)
-    if any(not c.isspace() for _, c in code_chars(code, end)):
-        return None, "more than one definition"
-    head = "".join(c for _, c in code_chars(code, 0, opened))
-    if not re.search(r"(?:^|[\s*&])" + r"\s*::\s*".join(map(re.escape, name.split("::"))) + r"\s*\(", head):
-        return None, f"the function is not {name}"
-    return code, None
 
 
 def cl(src, copy, *args):
