@@ -640,11 +640,10 @@ static char *FUN_0062c5e0(char *obj) {
 }
 
 #include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 PLAYERITEMTYPE_s *PlayerItemType_FindFromIx(i32 ix);
 i32 NewRayCastScaleYMask(nuvec_s *a, nuvec_s *b, f32 x, f32 y, i32 z, u32 mask);
 extern "C" i32 TerrainPlatId(void);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 extern const f64 g_unk00851018;
 
 // FUNCTION: LEGOBATMAN 0x0062c690
@@ -1105,11 +1104,6 @@ struct Unk0062d160Obj {
   u8 pad15a6[0x15c1 - 0x15a6];
   u8 model_draw_result; // 0x15c1
   u8 pad15c2[0x1648 - 0x15c2];
-};
-
-struct CHARCONTEXTINFO_s {
-  u8 pad0[8];
-  unsigned __int64 flags; // 0x08
 };
 
 // GLOBAL: LEGOBATMAN 0x00ab3648

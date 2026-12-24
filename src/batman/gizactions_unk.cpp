@@ -7,6 +7,7 @@
 #include "../gameapi/sfx_unk.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nutrig.h"
+#include "../nu2api/numath/nuvec_api.h"
 #include "../nu2api/numusic/numusic_unk.h"
 #include "../nu2api/numusic/sfx_id.h"
 #include "worldinfo_unk.h"
@@ -15,16 +16,6 @@
 struct GIZFLOW_s;
 struct FLOWBOX_s;
 
-typedef struct GIZMOSET_s {
-  struct gizmotype_s *type; // 0x00
-  i32 count;                // 0x04
-  i32 max_count;            // 0x08
-  GIZMO *gizmos;            // 0x0c
-  void *data;               // 0x10
-} GIZMOSET;
-struct GIZMOSYS_s {
-  GIZMOSET *sets; // 0x00
-};
 struct GIZFLOW_s {
   GIZMOSYS_s *gizmo_sys; // 0x00
 };
@@ -51,7 +42,6 @@ extern WORLDINFO_s *WORLD;
 GameObject_s *GetNamedGameObject(AISYS_s *sys, char *name);
 AISTATE *AIStateFind(char *name, AISCRIPT *script);
 i32 CharIDFromName(char *name);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 
 // from saga-pc legogame/gizactions.cpp
 // FUNCTION: LEGOBATMAN 0x00483070
@@ -1503,9 +1493,7 @@ struct Unk00487280Player {
 };
 extern Unk00487280Player *Player[];
 
-struct Unk004870b0Vec {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 struct Unk004870b0Node {
   Unk004870b0Node *next;
   char special[4];
@@ -1520,8 +1508,7 @@ struct Unk004870b0Obj {
 };
 extern f32 g_unk00851344;
 extern f32 g_unk008515ec;
-extern "C" void NuSpecialGetBounds(void *special, Unk004870b0Vec *min,
-                                   Unk004870b0Vec *max);
+extern "C" void NuSpecialGetBounds(void *special, nuvec_s *min, nuvec_s *max);
 
 void FUN_00604320(GAMEANIMSET_s *set, nuvec_s *centre, f32 *radius, i32 a,
                   i32 frames, i32 b, i32 c);
@@ -1655,7 +1642,7 @@ static f32 GizForce_GetHeight(Unk004870b0Obj *o) {
     f32 lo = g_unk00851344;
     f32 hi = g_unk008515ec;
     for (Unk004870b0Node *n = o->inner->list; n != 0; n = n->next) {
-      Unk004870b0Vec mn, mx;
+      nuvec_s mn, mx;
       NuSpecialGetBounds(n->special, &mn, &mx);
       if (mn.y < lo)
         lo = mn.y;
@@ -2242,8 +2229,6 @@ typedef nuvec_s NUVEC;
 BoltTypeKw_s *BoltType_FindByID(i32 id, BTWorld_s *world);
 i32 Player_HasDoubleBoltDamage_FromBolt(BOLT_s *bolt);
 i32 SphereSphereOverlap(NUVEC *a, f32 radius_a, NUVEC *b, f32 radius_b);
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
 void GameCam_HitJudder(void);
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
 void Bolt_AddDeflectedBolt(BOLT_s *bolt, NUVEC *incoming, NUVEC *normal,
@@ -2265,9 +2250,6 @@ struct GizForceSetRef {
 };
 // GLOBAL: LEGOBATMAN 0x0095fd2c
 extern nuvec_s v001;
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-f32 NuVecDot(nuvec_s *a, nuvec_s *b);
-f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 // FUNCTION: LEGOBATMAN 0x00487e60
 static i32 GizForces_BoltHitPlatAll(WORLDINFO_s *world, GizForceHitSys *sys,
@@ -2617,9 +2599,6 @@ f32 GameAnimSet_GetCurrentFrame(GAMEANIMSET_s *set);
 i32 IsSfxLooping(i32 id);
 void AddShoveObject(nuhspecial_s *special, i16 platform_id);
 i32 FUN_0048dc20(void);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecRotateZ(nuvec_s *out, nuvec_s *v, i32 angle);
 void AddPickups(i32 coins, i32 hearts, i32 torpedoes, i32 powerups,
                 nuvec_s *position, nuvec_s *direction, f32 unused,
                 i32 player_id, f32 speed, f32 lifetime, GameObject_s *owner,

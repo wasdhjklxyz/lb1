@@ -6,6 +6,7 @@
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "gizmo_unk.h"
 #include <stddef.h>
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
@@ -115,13 +116,7 @@ typedef struct GIZACTIONDEF { // size 0x8
   GIZACTIONFN action_fn;      // 0x4
 } GIZACTIONDEF;
 
-// TCS layout, from saga-pc legoapi/core/input/timer.h
-typedef struct TIMER_s {        // size 0x10
-  f32 time_elapsed;             // 0x0
-  f32 last_time_elapsed;        // 0x4
-  f32 time_elapsed_mod_seconds; // 0x8
-  u32 update_count;             // 0xc
-} TIMER;
+#include "timer_unk.h"
 
 // TCS layout, from saga-pc legoapi/gizmo/base/gizflow.h
 typedef struct FLOWBOXACTION {     // size 0x10
@@ -207,25 +202,6 @@ typedef struct FLOWBOX_CALLBACKS {
 // GLOBAL: LEGOBATMAN 0x00966e24
 extern const FLOWBOX_CALLBACKS flowbox_callbacks[3];
 
-struct GIZMO_s {
-  u8 pad0[6];
-  u8 type_id; // 0x6
-};
-
-typedef struct GIZMOTYPE_s {
-  char name[0x20]; // 0x00
-  char prefix[8];  // 0x20
-  u8 pad28[0x44 - 0x28];
-  char *(*get_gizmo_name_fn)(struct GIZMO_s *gizmo); // 0x44
-  u8 pad48[0xa0 - 0x48];
-} GIZMOTYPE;
-
-typedef struct GIZMOTYPES_s {
-  i32 count;        // 0x00
-  i32 unk4;         // 0x04
-  GIZMOTYPE *types; // 0x08
-} GIZMOTYPES;
-
 // GLOBAL: LEGOBATMAN 0x00ab07f4
 extern GIZMOTYPES *gizmotypes;
 
@@ -238,7 +214,7 @@ extern "C" void DynamicAddGizmoToFlow(GIZFLOW *system, GIZMO_s *gizmo) {
   i32 i;
   if (system == NULL || gizmo == NULL || gizmotypes == NULL ||
       gizmo->type_id >= gizmotypes->count ||
-      gizmotypes->types[gizmo->type_id].get_gizmo_name_fn == NULL) {
+      gizmotypes->types[gizmo->type_id].fns.get_gizmo_name_fn == NULL) {
     return;
   }
   box = system->flowboxes;
@@ -253,7 +229,7 @@ extern "C" void DynamicAddGizmoToFlow(GIZFLOW *system, GIZMO_s *gizmo) {
         continue;
       }
       if (NuStrICmp(data->gizmos[j]->name,
-                    gizmotypes->types[gizmo->type_id].get_gizmo_name_fn(
+                    gizmotypes->types[gizmo->type_id].fns.get_gizmo_name_fn(
                         gizmo)) != 0) {
         continue;
       }

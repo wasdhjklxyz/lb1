@@ -3,8 +3,10 @@
 
 #include "../nucore/numem.h"
 #include "../numath/nuinline_unk.h"
+#include "../numath/numtx_api.h"
 #include "../numath/nutrig_unk.h"
 #include "../numath/nuvec4_state.h"
+#include "shader_alloc_unk.h"
 #include <stddef.h>
 
 // FUNCTION: LEGOBATMAN 0x006951b0
@@ -57,27 +59,6 @@ struct NuShaderObject {
   NuShaderObject();
   ~NuShaderObject();
   void AddRef() { refs++; }
-};
-
-struct ShaderCompilerBufferAllocator {
-  char *data;
-  i32 length;
-  i32 capacity;
-  char pad[4];
-  ShaderCompilerBufferAllocator(i32 size, bool owns);
-  ~ShaderCompilerBufferAllocator();
-};
-
-struct VirtualStackAllocator { // size 0x10
-  char *start;
-  char *cursor;
-  char *end;
-  char pad0c[4];
-  void *Alloc(i32 size) {
-    char *memory = (char *)((u32)(cursor + 0xf) & 0xfffffff0);
-    cursor = memory + size;
-    return memory;
-  }
 };
 
 struct Unk69a610VSA;
@@ -230,7 +211,6 @@ struct Unk6954e0Ent {
 extern Unk6954e0Ent g_unk0099af10[];
 void ShaderParamSetValuesByIndex(void *table, i32 index, i32 first, i32 count,
                                  const f32 *values);
-extern "C" void NuMtxTranspose(void *m, void *m0);
 extern "C" void PCDeviceSetVertexShaderConstantsF(u32 reg, const f32 *data,
                                                   u32 count);
 extern "C" void PCDeviceSetPixelShaderConstantsF(u32 reg, const f32 *data,
@@ -258,7 +238,7 @@ void Unk695430Mgr::FUN_006954e0(u32 idx, f32 *data) {
   f32 transposed[16];
   const f32 *submitted;
   if (uniform->kind == 4) {
-    NuMtxTranspose(transposed, data);
+    NuMtxTranspose((numtx_s *)transposed, (numtx_s *)data);
     submitted = transposed;
   } else {
     submitted = data;
@@ -299,7 +279,7 @@ void Unk695430Mgr::FUN_00695610(u32 idx, u32 off, f32 *data) {
   }
   f32 *src;
   if (e->kind == 4) {
-    NuMtxTranspose(tmp, data);
+    NuMtxTranspose((numtx_s *)tmp, (numtx_s *)data);
     src = tmp;
   } else {
     src = data;
@@ -342,7 +322,7 @@ void Unk695430Mgr::FUN_00695760(u32 idx, u32 first, i32 count, f32 *data) {
   if (e->kind == 4) {
     f32 *matrices = data;
     for (i32 i = 0; i < count; i++) {
-      NuMtxTranspose(tmp[i], matrices);
+      NuMtxTranspose((numtx_s *)tmp[i], (numtx_s *)matrices);
       matrices += 16;
     }
     first *= 4;

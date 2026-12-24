@@ -9,6 +9,7 @@
 #include "../nu2api/nucore/numem.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nurand.h"
 
 // TCS layout, from saga-pc legoapi/props/system/socksys.h
@@ -198,8 +199,6 @@ extern nuvec_s g_unk0095fd20;
 i16 GetGenericGoon(i32 a, i32 b);
 i32 ReleaseHearts(void);
 extern "C" f32 NuFloatRand(NURAND_s *rand);
-extern "C" void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
-extern "C" void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 GameObject_s *AddDynamicCreature(i32 type, nuvec_s *pos, i32 angle,
                                  char *script, AIPATHINFO *path_info,
                                  void *group, i32 set_on_surface, void *spline,
@@ -526,7 +525,8 @@ void GameObject_Release_00432420(void);
 void FUN_00432780(void);
 void FUN_004e2810(void);
 void FUN_004e29d0(void);
-void FUN_005f8a10(void);
+struct PART_s;
+void PartCollide_3D(PART_s *part);
 void FUN_004e2b10(void);
 void FUN_004e3060(void);
 void Unk_ReturnZero_004e3370(void);
@@ -2195,7 +2195,7 @@ void InitGameAfterConfig(void) {
   g_unk00962ecc = 1;
   g_unk00aca004 = (void *)FUN_004e2810;
   g_unk00ac9ff4 = (void *)FUN_004e29d0;
-  g_unk00ac9ff8 = (void *)FUN_005f8a10;
+  g_unk00ac9ff8 = (void *)PartCollide_3D;
   g_unk00ac9ffc = (void *)FUN_004e2b10;
   g_unk00aca000 = (void *)FUN_004e3060;
   g_unk00aca00c = (void *)Unk_ReturnZero_004e3370;
@@ -2461,9 +2461,6 @@ void Unk_InlineUser_004395a0(f32 *v, f32 a, i32 i) {
 extern i16 temp_xrot;
 extern i16 temp_yrot;
 void FindAnglesXY(nuvec_s *direction, u16 *x_rotation, u16 *y_rotation);
-void NuMtxSetRotationX(numtx_s *m, i32 a);
-void NuMtxRotateY(numtx_s *m, i32 a);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
 
 struct SplashPadView {
   void *pad;

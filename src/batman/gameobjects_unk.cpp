@@ -4,6 +4,7 @@
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numath/nuvec.h"
 #include <stddef.h>
@@ -387,10 +388,6 @@ void Unk_InlineUser_2_gameobjects_unk(f32 *v, f32 a, i32 i) {
 // Keeps the vector add/sub copies above alive.
 void Unk_InlineUser_AddSub_004a3500(f32 *v) { NuVecSubInline(v, v + 4, v + 8); }
 
-struct Vec3_004a3fc0 {
-  f32 x, y, z;
-};
-
 struct Inner_004a3fc0 {
   char pad0[0x21a];
   char slot;
@@ -418,7 +415,7 @@ struct Obj_004a3fc0 {
   f32 f194;
   char pad4[0xbc8 - 0x198];
   struct {
-    Vec3_004a3fc0 v;
+    nuvec_s v;
     char pad[0x40 - 12];
   } slots[1];
 };
@@ -817,7 +814,7 @@ i32 FUN_004a3e80(char *a, char *b, i32 c) {
 }
 
 // FUNCTION: LEGOBATMAN 0x004a3fc0
-void Obj_GetSlotPos_004a3fc0(Obj_004a3fc0 *o, Vec3_004a3fc0 *out) {
+void Obj_GetSlotPos_004a3fc0(Obj_004a3fc0 *o, nuvec_s *out) {
   i32 s = o->mid->inner->slot;
   if (s != -1 && o->tab->present[s] != 0) {
     *out = o->slots[s].v;
@@ -832,7 +829,7 @@ struct Obj_004a4040 {
   char pad0[0x58];
   i16 s58;
   i16 s5a;
-  Vec3_004a3fc0 v5c;
+  nuvec_s v5c;
   char pad1[0xb8 - 0x68];
   char mtx[0x244 - 0xb8];
   i16 s244;
@@ -845,12 +842,10 @@ struct Obj_004a4040Src {
   char pad0[0x58];
   i16 s58;
 };
-extern "C" void NuMtxSetTranslation(void *m, void *v);
-extern "C" void NuMtxPreRotateY(void *m, i32 a);
 void GameObjectOrigin(void *);
 
 // FUNCTION: LEGOBATMAN 0x004a4040
-static void FUN_004a4040(Vec3_004a3fc0 *v, Obj_004a4040 *o) {
+static void FUN_004a4040(nuvec_s *v, Obj_004a4040 *o) {
   if (o->p1158 != 0) {
     if (v != 0) {
       o->v5c = *v;
@@ -862,8 +857,8 @@ static void FUN_004a4040(Vec3_004a3fc0 *v, Obj_004a4040 *o) {
     o->s246 = ((Obj_004a4040Src *)o->p1158)->s58;
     o->s58 = ((Obj_004a4040Src *)o->p1158)->s58;
     o->s5a = ((Obj_004a4040Src *)o->p1158)->s58;
-    NuMtxSetTranslation(o->mtx, &o->v5c);
-    NuMtxPreRotateY(o->mtx, (u16)o->s246);
+    NuMtxSetTranslation((numtx_s *)o->mtx, &o->v5c);
+    NuMtxPreRotateY((numtx_s *)o->mtx, (u16)o->s246);
   }
   GameObjectOrigin(o);
 }
@@ -1141,7 +1136,7 @@ i32 TakeOverStart_004a4750(char *obj, char *other, i32 blend) {
   *(char *)(obj + 0x9db) = 0x3b;
   TakeOver_SetAction(obj, (char *)vehicle);
   *(f32 *)(obj + 0x125c) = g_unk00965494;
-  *(Vec3_004a3fc0 *)(obj + 0x94c) = *(Vec3_004a3fc0 *)(obj + 0x5c);
+  *(nuvec_s *)(obj + 0x94c) = *(nuvec_s *)(obj + 0x5c);
   if (blend != 0) {
     GameCam_Blend(g_unk0095f624, g_unk008510a4, 0.0f, 1);
   }
@@ -1206,7 +1201,7 @@ void FUN_004a4970(char *a, char *b) {
       *(i16 *)(a + 0x9d0) = 5;
     }
     *(f32 *)(a + 0x98c) = 0.0f;
-    *(Vec3_004a3fc0 *)(a + 0x94c) = *(Vec3_004a3fc0 *)(a + 0x5c);
+    *(nuvec_s *)(a + 0x94c) = *(nuvec_s *)(a + 0x5c);
     *(u16 *)(a + 0x9ca) = *(u16 *)(a + 0x246);
     *(char **)(a + 0x9a8) = b;
     *(i32 *)(a + 0x13bc) = 0;
@@ -1226,10 +1221,6 @@ void TakeOverGameObject(struct GameObject_s *rider,
   }
 }
 
-typedef struct CHARCONTEXTINFO_s {
-  u8 pad0[8];
-  unsigned __int64 flags; // 0x08
-} CHARCONTEXTINFO;
 // GLOBAL: LEGOBATMAN 0x0094176c
 extern CHARCONTEXTINFO *CInfo;
 
@@ -1379,7 +1370,7 @@ extern WORLDINFO_s *g_unk00960894;
 // FUNCTION: LEGOBATMAN 0x004a4b70
 void TakeOverCode(GameObject_s *object_, i32 tag_pressed) {
   Obj004a4b70 *object = (Obj004a4b70 *)object_;
-  Vec3_004a3fc0 dest;
+  nuvec_s dest;
 
   if (object->context == 0x3c) {
     Obj004a4b70 *target = object->entry_target;
@@ -1614,7 +1605,6 @@ GIZMO *GizmoFindByName(GIZMOSYS_s *gizmo_sys, i32 type_id, char *name);
 HINT *Hint_FindHint(i32 id);
 unsigned int Unk_GetByte16_005d4830(const unsigned char *p);
 void Unk_005d5330(Unk005d5330View *h);
-float NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 AIAREA_s *AISysFindArea(AISYS_s *sys, char *name);
 WORLDINFO_s *WorldInfo_CurrentlyActive(void);
 extern WORLDINFO_s *g_unk00960894;

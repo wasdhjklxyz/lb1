@@ -24,6 +24,7 @@ extern u16 DAT_009618fc;
 
 struct GameObject_s;
 #include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 struct AISYS_s;
 i32 Ledge_AttachPoint(void *a, void *b, f32 *pos, f32 *dir, f32 *c, i32 *out,
                       i32 *d, i32 *e, i32 f);
@@ -38,9 +39,6 @@ struct BugPitCyl;
 struct Unk5e2220Entry;
 struct Unk5e2220Table;
 struct Unk5e22c0;
-struct BugPitPos {
-  f32 x, y, z;
-};
 typedef i32 (*Unk5e2220Cb)(Unk5e2220Entry *, Unk5e22c0 *, i32, u8, u8);
 i32 FUN_00411890(GameObject_s *o);
 i32 FUN_0044c150(GameObject_s *object, TeleportNodeView *node, i32 tightrope,
@@ -49,7 +47,7 @@ i32 FUN_004121f0(void *self, void *p2, void *p3);
 Unk5e2220Entry *FUN_005e2220(Unk5e2220Table *t, Unk5e22c0 *p, i32 id, u8 a,
                              u8 b, Unk5e2220Cb cb);
 i32 FUN_005e22c0(Unk5e22c0 *p, u8 v);
-i32 BugPitPosInCylinder(BugPitPos *pos, BugPitCyl *cyl);
+i32 BugPitPosInCylinder(nuvec_s *pos, BugPitCyl *cyl);
 i32 StartBigJump(GameObject_s *, nuvec_s *, i32, f32, f32, i32, i32);
 void UnkAISet(UnkAIResetView *o, u32 a, u32 b, u8 c);
 void UnkAIReset(UnkAIResetView *o);
@@ -57,9 +55,6 @@ void GameObjectSetCanUse(GameObject_s *object, void *target, u8 action, u8 b,
                          f32 time);
 i32 FUN_005adb00(TechnoView_005adb00 *t);
 i32 NuSpecialExistsFn(nuhspecial_s *special);
-f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 // GLOBAL: LEGOBATMAN 0x00960894
 extern char *WORLD_;
 // GLOBAL: LEGOBATMAN 0x0096048c
@@ -145,8 +140,6 @@ i32 FUN_00411890(GameObject_s *go) {
 
 struct AIPATH;
 struct AIPATHNODE;
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 i32 NuSpecialGetInstanceix(nuhspecial_s *handle);
 void FUN_006a9f40(void *context, AIPATH *path, AIPATHNODE *node);
 // GLOBAL: LEGOBATMAN 0x009f78f4
@@ -298,8 +291,6 @@ i32 FUN_00411d90(void *system, Packet00411d90 *packet, void **object) {
   UAT(object, 0x25e, u16) |= 0x4000;
   return 1;
 }
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 struct Unk5e5a20Obj;
 int FUN_005e5a20(Unk5e5a20Obj *o);
 int NuSpecialCompare(nuhspecial_s *a, nuhspecial_s *b);
@@ -381,7 +372,7 @@ i32 FUN_004121f0(void *self, void *p2, void *p3) {
       }
     } else {
       if (UAT(owner, 0x9db, i8) == g_unk0096048c) {
-        BugPitPos pos;
+        nuvec_s pos;
         pos.x = UAT(owner, 0x5c, f32);
         pos.y = UAT(owner, 0x950, f32);
         pos.z = UAT(owner, 0x64, f32);
@@ -833,8 +824,7 @@ i32 FUN_00413470(Packet00411d90 *packet, void *p2, void *p3) {
         pos.x = UAT(go, 0x5c, f32);
         pos.y = UAT(go, 0x950, f32);
         pos.z = UAT(go, 0x64, f32);
-        if (BugPitPosInCylinder((BugPitPos *)&pos, (BugPitCyl *)destination) !=
-            0)
+        if (BugPitPosInCylinder((nuvec_s *)&pos, (BugPitCyl *)destination) != 0)
           return 0;
       }
       pos = destination->position;
@@ -1321,9 +1311,6 @@ i32 FUN_00414850(void *system, void *packet, Object00412f80 *object) {
   return 0;
 }
 
-f32 NuVecXZDist(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 i32 NuRndrLine3d(void *vertices, i32 a, i32 b);
 
 #define LF(i) (*(f32 *)&L[i])

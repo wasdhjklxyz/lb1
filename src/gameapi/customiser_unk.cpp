@@ -933,9 +933,8 @@ void CustomiserFlushMaterials(i32 a) {
   }
 }
 
-struct M16_00610df0 {
-  f32 m[16];
-};
+#include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
 struct Res00610df0 {
   i32 pad0;
   i32 special[8];
@@ -963,7 +962,7 @@ struct Obj00610df0 {
     CharData00610df0 *data;
   } *cd;
   char pad58[0xb98 - 0x58];
-  M16_00610df0 locators[1];
+  numtx_s locators[1];
   char padbd8[0x1548 - 0xbd8];
   f32 f1548;
   char pad154c[0x1574 - 0x154c];
@@ -1591,11 +1590,7 @@ struct CamSlot00611d20 {
   f32 z;
   f32 pad[13];
 };
-struct V3_00611d20 {
-  f32 x;
-  f32 y;
-  f32 z;
-};
+#include "../nu2api/numath/nuvec.h"
 struct V4_00611d20 {
   f32 x;
   f32 y;
@@ -1627,9 +1622,9 @@ extern i32 g_unk00acadac;
 f32 NuFmod(f32 a, f32 b);
 
 // FUNCTION: LEGOBATMAN 0x00611d20
-void FUN_00611d20(V3_00611d20 *position, V3_00611d20 *target) {
-  __declspec(align(16)) V3_00611d20 look;
-  __declspec(align(16)) V3_00611d20 cur;
+void FUN_00611d20(nuvec_s *position, nuvec_s *target) {
+  __declspec(align(16)) nuvec_s look;
+  __declspec(align(16)) nuvec_s cur;
   i32 mode_a = 0;
   i32 mode_b = 0;
   if (g_unk0096350c >= 0) {
@@ -2684,8 +2679,6 @@ i32 GameDrawCharacterModel(char *model, void *animation, Unk429060Mtx *matrix,
                            Unk429060Mtx *secondary, Unk429060Mtx *reflection,
                            Unk429060Mtx *auxiliary, char *object, u32 flags,
                            void *character_data);
-void NuMtxPreRotateX(void *m, i32 a);
-void NuMtxPreRotateY(void *m, i32 a);
 void FUN_00686340(void *m, i32 a);
 void FUN_006863f0(void *m, void *angles);
 char *NuSpecialGetName(void *sp);
@@ -2930,13 +2923,13 @@ void Customiser::Draw3D() {
       CustomiserMtxMulUnk(rot, rot, m);
       if (item == NULL &&
           NuStrICmp(NuSpecialGetName(special), "MachineGun") == 0) {
-        NuMtxPreRotateX(rot, -5000);
+        NuMtxPreRotateX((numtx_s *)rot, -5000);
       }
       static VuVec00612dd0 offset(0.01f, -0.01f, 0.005f, 1.0f);
       if (item == NULL &&
           NuStrICmp(NuSpecialGetName(special), "batarang") == 0) {
         FUN_00686340(rot, g_unk00963644);
-        NuMtxPreRotateY(rot, g_unk00963640);
+        NuMtxPreRotateY((numtx_s *)rot, g_unk00963640);
         FUN_00686340(rot, g_unk00acafa4);
         NuMtxCopyInline(tmp, g_unk00969630);
         ((VuMtx *)tmp)->SetTranslation(*(VuVector *)&offset);

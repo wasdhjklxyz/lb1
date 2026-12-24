@@ -67,6 +67,7 @@ nusound_filename_info_s *ConfigureMusic(char *file, VARIPTR *bufferStart,
 }
 
 #include "../numath/nuvec.h"
+#include "../numath/nuvec_api.h"
 
 struct GAMECAMERA_s {
   u8 pad0[0x11c];
@@ -111,8 +112,6 @@ extern i32 VehicleArea;
 extern GAMECAMERA_s *GameCam;
 // GLOBAL: LEGOBATMAN 0x00960894
 extern WORLDINFO_s *WORLD;
-
-f32 NuVecDist(NUVEC *v0, NUVEC *v1, NUVEC *d);
 
 static inline f32 NuFabs(f32 f) {
   *(u32 *)&f &= 0x7fffffff;
@@ -484,13 +483,10 @@ void GameCam_HitJudder(void) {
 struct SceNumtx {
   f32 m[4][4];
 };
-struct SceNuvec {
-  f32 x, y, z;
-};
 // GLOBAL: LEGOBATMAN 0x029f3d20
 extern SceNumtx g_camera_mtx_029f3d20;
 void NuMtxInvR(SceNumtx *m, SceNumtx *m0);
-void NuMtxScale(SceNumtx *m, SceNuvec *s);
+void NuMtxScale(SceNumtx *m, nuvec_s *s);
 i32 NuRndrSetFxMtx_006ecb20(SceNumtx *m);
 
 // FUNCTION: LEGOBATMAN 0x005a23d0
@@ -502,7 +498,7 @@ void GameCam_HitRoll(void) {
 // FUNCTION: LEGOBATMAN 0x005a2460
 void SetCameraEffectMatrix(void) {
   SceNumtx effect_matrix;
-  SceNuvec scale;
+  nuvec_s scale;
   scale.x = 0.5f;
   scale.y = 0.5f;
   scale.z = 0.5f;

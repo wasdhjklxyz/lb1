@@ -29,6 +29,7 @@ void Unk_InlineUser_0065d8a0(f32 *v, f32 a, i32 i) {
 #include <stddef.h>
 
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/nuvec_api.h"
 
 #include "../nu2api/numath/nuvec.h"
 
@@ -122,9 +123,6 @@ struct Unk65dc50Box {
 };
 extern Unk65dc50Player *Player;
 
-struct Unk65dc50V {
-  f32 x, y, z;
-};
 // FUNCTION: LEGOBATMAN 0x0065dc50
 void FUN_0065dc50(Unk65dc50Box *b) {
   f32 cell_x = (b->x1 - b->x0) * (1.0 / 64.0);
@@ -132,8 +130,8 @@ void FUN_0065dc50(Unk65dc50Box *b) {
   f32 i;
   f64 x;
   f64 z;
-  Unk65dc50V start;
-  Unk65dc50V end;
+  nuvec_s start;
+  nuvec_s end;
   for (i = 0.0f; i < 64.0f; i++) {
     x = i * cell_x + b->x0;
     start.x = x;
@@ -481,10 +479,6 @@ void GameAntinode_UnregisterAntiNode(void *opaque_system, void *opaque_node) {
 
 void *GameAntinode_RegisterAntiNode(void *, NUVEC *, f32, f32, f32, u16, i32,
                                     f32);
-
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 
 extern NUVEC v000;
 void GameAntinode_FindGridPosition(void *world, NUVEC *pos, f32 w, f32 h,

@@ -7,6 +7,7 @@
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numusic/numusic_unk.h"
 #include "batman_types.h"
@@ -196,17 +197,13 @@ void FindSpecialSlots(void) {
 struct HintMtx {
   f32 m[4][4];
 };
-struct HintVec {
-  f32 x, y, z;
-};
-extern "C" void NuVecRotateX(HintVec *v, HintVec *v0, i32 a);
-extern "C" void NuVecRotateY(HintVec *v, HintVec *v0, i32 a);
+#include "../nu2api/numath/nuvec.h"
 extern "C" i32 NuSpecialExistsFn(SpecialSlot *sp);
-extern "C" void NuMtxSetScale(HintMtx *m, HintVec *s);
+extern "C" void NuMtxSetScale(HintMtx *m, nuvec_s *s);
 extern "C" void NuMtxRotateX(HintMtx *m, i32 a);
 extern "C" void NuMtxRotateY(HintMtx *m, i32 a);
 extern "C" void NuMtxRotateZ(HintMtx *m, i32 a);
-extern "C" void NuMtxTranslate(HintMtx *m, HintVec *v);
+extern "C" void NuMtxTranslate(HintMtx *m, nuvec_s *v);
 extern void DrawPanel3DObjectMtxNoAlpha(SpecialSlot *sp, HintMtx *m);
 extern void FUN_0063e140(f32 v);
 // GLOBAL: LEGOBATMAN 0x00944140
@@ -220,11 +217,11 @@ extern u16 g_unk00944138;
 // GLOBAL: LEGOBATMAN 0x00944144
 extern f32 g_unk00944144;
 // GLOBAL: LEGOBATMAN 0x00944128
-extern HintVec g_unk00944128;
+extern nuvec_s g_unk00944128;
 // GLOBAL: LEGOBATMAN 0x009440dc
-extern HintVec g_unk009440dc;
+extern nuvec_s g_unk009440dc;
 // GLOBAL: LEGOBATMAN 0x0095fd2c
-extern HintVec g_unk0095fd2c;
+extern nuvec_s g_unk0095fd2c;
 // GLOBAL: LEGOBATMAN 0x009cca74
 extern f32 g_unk009cca74;
 // GLOBAL: LEGOBATMAN 0x009ccac4
@@ -233,7 +230,7 @@ extern f32 g_unk009ccac4;
 // FUNCTION: LEGOBATMAN 0x004f4720
 void FUN_004f4720(f32 t, f32 p) {
   HintMtx m;
-  HintVec v;
+  nuvec_s v;
   i32 i;
   if (p == 0.0f || p >= g_unk0094413c + g_unk00944140 || g_unk009ccedc == 0) {
     return;
@@ -549,7 +546,6 @@ extern void EnableShadowMapRendering(i32 enable);
 extern void ResetShadowMapRendering(void);
 extern void FUN_0063e330(void *c, f32 f, void *a, void *buf);
 extern void FUN_006cd190(u8 a, u8 b);
-extern void NuMtxMul(void *m, void *m0, void *m1);
 extern void FUN_0073ab20(void *model, void *mtx, i32 count, u16 *list,
                          void *buf, void *shadow, u32 flag);
 
@@ -625,7 +621,7 @@ void Unk_004f5150(i32 idx, ShObj *obj, f32 t) {
             FUN_006cd190(q->f41, 1);
           }
           if ((obj->f88 & 0x80) != 0) {
-            NuMtxMul(mtx, mtx, obj->mtx);
+            NuMtxMul((numtx_s *)mtx, (numtx_s *)mtx, (numtx_s *)obj->mtx);
           }
           FUN_0073ab20(model, mtx, count, list, c1044, shadow, rec->f5c & 8);
           ResetShadowMapRendering();
@@ -2381,7 +2377,7 @@ f32 NuFrameEnd(void);
 void ReadPads(void);
 void FUN_004b3560(Unk004b3560Pad *pad, i32 check_buttons);
 void UpdateTimer(TIMER *timer);
-void FUN_005360e0();
+void NuSound3Update();
 void __fastcall NuMusic_Process_005380f0(NuMusic *music, f32 delta);
 vufnt_s *Text_IsFontLoaded(void);
 MENU *NewMenuBatte(i32 menu_id, i32 menu_y, i32 unused);
@@ -2451,7 +2447,7 @@ void FUN_004f84b0(void) {
     HintMtx save_icon_mtx;
     SpecialMtx legal_mtx;
     SpecialMtx logo_mtx;
-    HintVec scale;
+    nuvec_s scale;
     f32 save_icon_time;
     f32 menu_time;
     f32 card_time;
@@ -2515,7 +2511,7 @@ void FUN_004f84b0(void) {
       UpdateTimer((TIMER *)&g_unk00a95ff0);
       g_unk00ad6974 = NuFmod(g_unk00a95ff8, 0.2f) < 0.1f ? 1 : 0;
       if (g_unk00a28b4c == 0) {
-        FUN_005360e0();
+        NuSound3Update();
         NuMusic_Process_005380f0(&music_man, g_unk00a95fe0);
       }
       if (save_icon_time < Unk_004f4e70(2.5f) && g_unk00a958b4 != NULL) {

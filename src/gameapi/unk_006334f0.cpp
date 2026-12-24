@@ -3,6 +3,7 @@
 
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
@@ -165,7 +166,7 @@ i32 Arcade_GetMode(u32 *flags);
 struct MISSIONDATA *Mission_Active(struct MISSIONSYS *ms);
 void PlaySfx(char *name, nuvec_s *position);
 i32 qrand(void);
-void FUN_005f7f40(nuvec_s *out, nuvec_s *normal, f32 scale);
+void MakePartVector(nuvec_s *out, nuvec_s *normal, f32 scale);
 // The trailing flag is pushed by this caller; the callees never read it.
 void FUN_0048e9e0(i32 coins, nuvec_s *position, i32 player, f32 unused,
                   void *owner, i32 random_types, i32 panel);
@@ -272,7 +273,7 @@ void AddPickups(i32 coins, i32 hearts, i32 torpedoes, i32 powerups,
     if (to_panel) {
       velocity = v000;
     } else {
-      FUN_005f7f40(&velocity, direction, speed);
+      MakePartVector(&velocity, direction, speed);
     }
     GameObject_s *recipient = NULL;
     if (both_players) {
@@ -295,12 +296,12 @@ void AddPickups(i32 coins, i32 hearts, i32 torpedoes, i32 powerups,
     FUN_0048d480(recipient, position, &velocity, scale, lifetime, 1);
   }
   for (i32 j = 0; j < torpedoes; j++) {
-    FUN_005f7f40(&velocity, direction, speed);
+    MakePartVector(&velocity, direction, speed);
     FUN_0048d2c0(position, &velocity, scale, lifetime, 1);
   }
   if (!FUN_006338d0(world)) {
     for (i32 k = 0; k < powerups; k++) {
-      FUN_005f7f40(&velocity, direction, speed);
+      MakePartVector(&velocity, direction, speed);
       FUN_0048d870(position, &velocity, scale, lifetime, 1);
     }
   }
@@ -338,7 +339,6 @@ void Unk_InlineUser_00633e40(u8 *codes, i32 *out) {
   out[0] = FindPickupTypeIndex(codes[0]);
   out[1] = FindPickupTypeIndex(codes[1]);
 }
-float NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 // FUNCTION: LEGOBATMAN 0x00633e70
 Unk_WorldInfo5220Entry *FUN_00633e70(WORLDINFO_s *world, nuvec_s *position,
@@ -391,15 +391,8 @@ struct Unk633ef0Level {
   u8 pad0[0xa9];
   u8 intensity; // 0xa9
 };
-struct Unk633ef0Vec {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 f32 NuFmod(f32 a, f32 b);
-void NuMtxSetScale(numtx_s *m, nuvec_s *s);
-void NuMtxMulR(numtx_s *out, numtx_s *a, numtx_s *b);
-void NuMtxPreScaleU(numtx_s *m, f32 s);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
-void NuMtxSetTranslation(numtx_s *m, nuvec_s *v);
 i32 NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
 void FUN_007328a0(f32 *p, f32 r, i32 a, u16 b, u16 c, u16 d);
 i32 FUN_0073c990(f32 v);
@@ -412,8 +405,8 @@ static void FUN_00633ef0(Unk_WorldInfo5220Entry *pickup, WORLDINFO_s *world,
   i32 model_index;
   Unk633ef0Type *type;
   f32 matrix[16];
-  Unk633ef0Vec shadow_position;
-  Unk633ef0Vec scale;
+  nuvec_s shadow_position;
+  nuvec_s scale;
   f32 draw_distance;
   f32 maximum_distance_squared;
   f32 shadow_distance_squared;

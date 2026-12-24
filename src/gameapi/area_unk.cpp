@@ -10,6 +10,7 @@
 #include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 #include "../nu2api/numusic/numusic_unk.h"
 #include "gameapi_types.h"
 #include <stdio.h>
@@ -257,10 +258,6 @@ static void FUN_005f6eb0(Unk5f6eb0Obj *o) {
 
 extern f32 FRAMETIME;
 
-struct CHARCONTEXTINFO_s {
-  u8 pad0[8];
-  unsigned __int64 flags; // 0x08
-};
 // GLOBAL: LEGOBATMAN 0x0094176c
 extern CHARCONTEXTINFO_s *CInfo;
 // GLOBAL: LEGOBATMAN 0x00ab3648
@@ -638,8 +635,6 @@ extern nuvec_s g_unk009c59e4;
 extern f32 g_unk009622fc;
 extern f32 brickimpactwait;
 extern f32 g_unk008514cc;
-extern "C" f32 NuVecMagSqr(nuvec_s *v);
-extern "C" void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 void KillPart(PART_s *part, i32 reason);
 void GameAudio_PlaySfxAndSetVolume(i32 sfx, nuvec_s *position, f32 volume);
 i32 FUN_0073c990(f32 v);
@@ -724,8 +719,6 @@ i32 FUN_005f7d00(PART_s *part) {
   return result;
 }
 
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 i32 LineIntersectSphere(nuvec_s *origin, nuvec_s *direction, nuvec_s *center,
                         f32 radius_squared, f32 *distance_squared);
 
@@ -780,13 +773,9 @@ extern u16 temp_xrot;
 extern f32 AreaPickupScale;
 extern f32 AreaPickupGravity;
 void FindAnglesZX(nuvec_s *normal, u16 *x_rotation, u16 *z_rotation);
-void NuVecRotateY(nuvec_s *out, nuvec_s *v, i32 angle);
-void NuVecRotateZ(nuvec_s *out, nuvec_s *v, i32 angle);
-void NuVecRotateX(nuvec_s *out, nuvec_s *v, i32 angle);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 
 // FUNCTION: LEGOBATMAN 0x005f7f40
-void FUN_005f7f40(nuvec_s *out, nuvec_s *normal, f32 scale) {
+void MakePartVector(nuvec_s *out, nuvec_s *normal, f32 scale) {
   if (normal != 0) {
     i32 spread;
     u16 z_random;
@@ -815,8 +804,6 @@ void FUN_005f7f40(nuvec_s *out, nuvec_s *normal, f32 scale) {
   }
 }
 
-float NuVecDot(nuvec_s *a, nuvec_s *b);
-float NuVecNorm(nuvec_s *out, nuvec_s *v);
 extern nuvec_s v001;
 
 struct BoltTypeTargetView {
@@ -1178,10 +1165,10 @@ void FUN_005f83e0(KpObj *obj, i32 animation, i32 excluded, i32 mode,
 void PartCollide(PART_s *part, i32 threeDimensional);
 
 // FUNCTION: LEGOBATMAN 0x005f8a00
-void FUN_005f8a00(PART_s *part) { PartCollide(part, 0); }
+void PartCollide_2D(PART_s *part) { PartCollide(part, 0); }
 
 // FUNCTION: LEGOBATMAN 0x005f8a10
-void FUN_005f8a10(PART_s *part) { PartCollide(part, 1); }
+void PartCollide_3D(PART_s *part) { PartCollide(part, 1); }
 
 // FUNCTION: LEGOBATMAN 0x005fb060
 AREADATA *Area_FindByName(char *name, i32 *indexDest) {

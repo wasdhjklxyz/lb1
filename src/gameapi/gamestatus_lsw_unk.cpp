@@ -3,6 +3,7 @@
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/numem.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numusic/numusic_unk.h"
@@ -68,13 +69,7 @@ struct numtx_s;
 struct nuvec_s;
 struct VUFNT;
 void NuQFntSetJustifiedTolerances(f32 squash, f32 stretch);
-void NuMtxSetIdentity(struct numtx_s *m);
-void NuMtxSetRotationX(struct numtx_s *m, i32 a);
-void NuMtxRotateY(struct numtx_s *m, i32 a);
-void NuMtxRotateZ(struct numtx_s *m, i32 a);
-void NuMtxTranslate(struct numtx_s *m, struct nuvec_s *v);
 struct nuvec_s *NuCameraGetAxes2(void);
-void NuMtxMul(struct numtx_s *m, struct numtx_s *m0, struct numtx_s *m1);
 void NuQFntSet(VUFNT *font);
 void NuQFntSetMtx(VUFNT *font, struct numtx_s *mtx);
 void NuQFntPushPrintMode(u32 mode);
@@ -664,12 +659,7 @@ struct StatusMissionData64d2c0 {
   char pad0[0x10];
   u16 time;
 };
-typedef struct TIMER_s {
-  f32 time_elapsed;
-  f32 last_time_elapsed;
-  f32 time_elapsed_mod_seconds;
-  u32 update_count;
-} TIMER;
+#include "timer_unk.h"
 struct StatusCollect64d2c0 {
   u8 completion_points;
   u8 pad1;
@@ -1398,7 +1388,6 @@ extern f32 g_unk009ccac4;
 extern f32 g_unk00a96020;
 // GLOBAL: LEGOBATMAN 0x00967730
 extern i32 g_unk00967730;
-void NuMtxScale(numtx_s *m, nuvec_s *s);
 i32 DrawPanel3DObjectMtxNoAlpha(nuhspecial_s *special, numtx_s *matrix);
 
 // FUNCTION: LEGOBATMAN 0x0064e8a0
@@ -1612,7 +1601,6 @@ extern f32 FRAMETIME;
 struct StatusWorld64;
 extern StatusWorld64 *g_unk00960894;
 i32 qrand(void);
-void NuVecRotateZ(NUVEC *out, NUVEC *input, i32 angle);
 void *AddPart(StatusPart64 *part);
 void *AddGameMsg(StatusMessage64 *message);
 extern "C" i32 AddGameDebris(void *system, i32 type, NUVEC *position);

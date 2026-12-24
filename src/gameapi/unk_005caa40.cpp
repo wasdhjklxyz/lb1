@@ -5,6 +5,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numath_types.h"
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "area_unk.h"
@@ -173,12 +174,9 @@ static GameObject_s *BuildItFindActiveBuilder(GIZBUILDIT *buildit) {
 }
 
 extern "C" {
-f32 NuVecDot(nuvec_s *a, nuvec_s *b);
 void NuMtxGetXAxis(NUMTX *m, nuvec_s *axis);
 void NuMtxGetYAxis(NUMTX *m, nuvec_s *axis);
 void NuMtxGetZAxis(NUMTX *m, nuvec_s *axis);
-void NuVecRotateY(nuvec_s *out, nuvec_s *v, i32 angle);
-f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *delta);
 NUMTX *NuSpecialGetDrawMtx(void *special);
 void NuSpecialSetDrawMtx(void *special, NUMTX *mtx);
 }
@@ -478,9 +476,6 @@ void GizDrawBuildItPiece(GameObject_s *object, i32 draw_reflection) {
     }
   }
 }
-
-extern "C++" void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *dst, nuvec_s *src, f32 scale);
 
 #define BUILDIT_DATA(o, i) (((BuildItPiece **)BUILDIT_OF(o)->p14)[i]->data)
 
@@ -818,7 +813,6 @@ typedef struct BUILDITANIMSET_s {
 
 extern "C" void *memset(void *, int, unsigned int);
 void EvalAnim(void *special, f32 frame, NUMTX *matrix, i32 flags);
-void NuMtxRotateY(NUMTX *m, i32 a);
 i16 NuPortalWhichRoom(nugscn_s *scene, nuvec_s *pos);
 
 // FUNCTION: LEGOBATMAN 0x005cc3e0
@@ -1029,12 +1023,9 @@ void GizBuildIts_Draw(void *world_ptr, void *sys_ptr, f32 dt) {
   ResetShadowMapRendering();
 }
 
-struct KPMtx {
-  f32 m[16];
-};
 struct KPAnimData {
   char pad0[0x40];
-  KPMtx end_mtx;
+  numtx_s end_mtx;
 };
 struct KPObj {
   KPObj *next;
@@ -1047,7 +1038,7 @@ struct KPAnimSet {
   KPObj *objects;
 };
 struct KPAddPart {
-  KPMtx *matrix;
+  numtx_s *matrix;
   u32 pad4;
   nuvec_s *velocity;
   u32 padc[2];
@@ -1098,7 +1089,7 @@ void GizBuildIt_KillParts(GIZBUILDIT *buildit) {
   object = ((KPAnimSet *)buildit->parts)->objects;
   while (object != NULL) {
     KPPart *part;
-    KPMtx matrix;
+    numtx_s matrix;
     KPAddPart params = Default_ADDPART;
     KPAnimData *data = object->data;
     matrix = data->end_mtx;
@@ -1506,16 +1497,12 @@ void GizmoBuildit_Activate(GIZMO *gizmo, i32 active) {
 }
 
 extern "C" {
-void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 nuvec_s *NuSpecialGetPos(void *special);
 nuvec_s *NuSpecialGetDrawPos(void *special);
 NUMTX *NuSpecialGetMtx(void *special);
 void NuSpecialSetVisibility(void *special, i32 visible);
 i32 NuSpecialGetOnScreenFn(void *special);
 void NuSpecialUpdate(void *special);
-void NuMtxPreRotateX(NUMTX *m, i32 a);
-void NuMtxPreRotateY(NUMTX *m, i32 a);
-void NuMtxPreRotateZ(NUMTX *m, i32 a);
 }
 void EvalAnim2(void *special, f32 frame);
 void Hint_SetComplete(i32 id);

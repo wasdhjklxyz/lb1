@@ -8,6 +8,7 @@
 #include "../nucore/common.h"
 #include "../nucore/nuthread.h"
 #include "../numath/numtx.h"
+#include "../numath/numtx_api.h"
 #include "../numath/nutrig_unk.h"
 #include "nu3d_types.h"
 #include "nucamera.h"
@@ -47,12 +48,6 @@ struct __declspec(align(16)) NUVEC4 {
   }
 };
 void NuVec4MtxTransform(NUVEC4 *out, const NUVEC *v, const NUMTX *m);
-
-void NuVecAdd(NUVEC *out, NUVEC *a, NUVEC *b);
-void NuVecMtxTransform(NUVEC *out, NUVEC *v, NUMTX *m);
-void NuVecCross(NUVEC *out, const NUVEC *l, const NUVEC *r);
-f32 NuVecNorm(NUVEC *out, NUVEC *v);
-f32 NuVecMtxTransformH(NUVEC *out, NUVEC *v, NUMTX *m);
 
 struct NuPostFilterGen {
   NuPostFilterGen() : enabled(false) {}
@@ -789,8 +784,6 @@ extern NUVEC4 PostShadowSymmetricCorners[8];
 // GLOBAL: LEGOBATMAN 0x009a7520
 extern NUVEC4 PostShadowPositiveCorners[8];
 
-void NuMtxSetOrthoBlend(NUMTX *mtx, f32 l, f32 r, f32 b, f32 t, f32 n, f32 f);
-
 // FUNCTION: LEGOBATMAN 0x00705ab0
 void PostShadowComputeBoundingSpace(const NUVEC4 *points, NUMTX *matrix) {
   f32 min_x = 3.402823466e38f;
@@ -1042,26 +1035,24 @@ i32 PostShadowComputePlanes(const NUVEC4 *direction, const NUVEC4 *corners,
   return count;
 }
 
-struct SscVec {
-  f32 x, y, z;
-};
-static inline f32 SscLenSq(const SscVec &v) {
+#include "../numath/nuvec.h"
+static inline f32 SscLenSq(const nuvec_s &v) {
   return v.x * v.x + v.y * v.y + v.z * v.z;
 }
-static inline void SscAdd(SscVec &o, const SscVec &a, const SscVec &b) {
+static inline void SscAdd(nuvec_s &o, const nuvec_s &a, const nuvec_s &b) {
   o.x = a.x + b.x;
   o.y = a.y + b.y;
   o.z = a.z + b.z;
 }
-static inline void SscScale(SscVec &o, const SscVec &v, f32 s) {
+static inline void SscScale(nuvec_s &o, const nuvec_s &v, f32 s) {
   o.x = v.x * s;
   o.y = v.y * s;
   o.z = v.z * s;
 }
-static inline f32 SscDot(const SscVec &a, const SscVec &b) {
+static inline f32 SscDot(const nuvec_s &a, const nuvec_s &b) {
   return a.x * b.x + a.y * b.y + a.z * b.z;
 }
-static inline void SscSub(SscVec &o, const SscVec &a, const SscVec &b) {
+static inline void SscSub(nuvec_s &o, const nuvec_s &a, const nuvec_s &b) {
   o.x = a.x - b.x;
   o.y = a.y - b.y;
   o.z = a.z - b.z;
@@ -1075,31 +1066,32 @@ void PostShadowComputeCapsule(const NUVEC4 *direction, const NUVEC4 *corners,
   center->z = corners[0].z;
   center->w = corners[0].w;
   for (i32 i = 1; i < 8; ++i) {
-    SscAdd(*(SscVec *)center, *(const SscVec *)&corners[i], *(SscVec *)center);
+    SscAdd(*(nuvec_s *)center, *(const nuvec_s *)&corners[i],
+           *(nuvec_s *)center);
   }
-  SscScale(*(SscVec *)center, *(SscVec *)center, 0.125f);
+  SscScale(*(nuvec_s *)center, *(nuvec_s *)center, 0.125f);
   *radius = 0.0f;
   f32 distance;
   NUVEC4 delta;
   for (i32 i = 0; i < 8; ++i) {
-    SscSub(*(SscVec *)&delta, *(SscVec *)center, *(SscVec *)&corners[i]);
-    distance = SscLenSq(*(SscVec *)&delta);
+    SscSub(*(nuvec_s *)&delta, *(nuvec_s *)center, *(nuvec_s *)&corners[i]);
+    distance = SscLenSq(*(nuvec_s *)&delta);
     if (distance > *radius) {
       *radius = distance;
     }
   }
   *radius = NuFsqrt(distance);
   NUVEC4 scaled;
-  SscScale(*(SscVec *)&scaled, *(const SscVec *)direction, 100.0f);
-  SscSub(*(SscVec *)&delta, *(SscVec *)center, *(SscVec *)&scaled);
+  SscScale(*(nuvec_s *)&scaled, *(const nuvec_s *)direction, 100.0f);
+  SscSub(*(nuvec_s *)&delta, *(nuvec_s *)center, *(nuvec_s *)&scaled);
   OccluderVertexSet(endpoint, delta.x, delta.y, delta.z, delta.w);
 }
 
 // FUNCTION: LEGOBATMAN 0x007069d0
-static i32 ShadowSegmentClip(const SscVec *start, const SscVec *end,
-                             const SscVec *point, f32 radius0, f32 radius1) {
-  __declspec(align(16)) SscVec segment;
-  SscVec delta;
+static i32 ShadowSegmentClip(const nuvec_s *start, const nuvec_s *end,
+                             const nuvec_s *point, f32 radius0, f32 radius1) {
+  __declspec(align(16)) nuvec_s segment;
+  nuvec_s delta;
   SscSub(segment, *end, *start);
   f32 length = SscLenSq(segment);
   SscSub(delta, *point, *start);
@@ -1121,9 +1113,9 @@ static i32 ShadowSegmentClip(const SscVec *start, const SscVec *end,
 }
 
 struct Unk00706b80Set { // stride 0x2d0
-  SscVec endpoint0;     // 0x00
+  nuvec_s endpoint0;    // 0x00
   f32 w0;
-  SscVec endpoint1; // 0x10
+  nuvec_s endpoint1; // 0x10
   f32 w1;
   f32 shadow_radius; // 0x20
   u8 unknown_24[0x2d0 - 0x24];
@@ -1133,11 +1125,11 @@ class Unk00706b80Light {
 public:
   u8 unknown_0000[0x3e0];
   Unk00706b80Set sets[1]; // 0x3e0
-  i32 TestSphere(const SscVec *center, f32 radius, i32 set);
+  i32 TestSphere(const nuvec_s *center, f32 radius, i32 set);
 };
 
 // FUNCTION: LEGOBATMAN 0x00706b80
-i32 Unk00706b80Light::TestSphere(const SscVec *center, f32 radius, i32 set) {
+i32 Unk00706b80Light::TestSphere(const nuvec_s *center, f32 radius, i32 set) {
   return ShadowSegmentClip(&sets[set].endpoint0, &sets[set].endpoint1, center,
                            sets[set].shadow_radius, radius);
 }
@@ -1249,7 +1241,6 @@ u32 *PCGraphicsEffectTextureSampler(UnkGraphicsRenderTexture *texture);
 void PCGraphicsSetSamplerTuple(u32 stage, const u32 *tuple);
 void PCGraphicsBindEffectTexture(PCEffectTexView *texture, u32 stage);
 extern "C" void PCDeviceSetRenderState(i32 state, u32 value);
-void NuMtxSetIdentity(numtx_s *m);
 void FUN_00692d70(i32 a, i32 b, i32 c, numtx_s *m);
 void FUN_006ea560(char flag);
 void FUN_006e84c0(char flag);
@@ -1389,7 +1380,6 @@ struct Unk707da0Mtx {
 };
 
 void NuMtxSetIdentity(Unk707da0Mtx *m);
-void NuVecNeg(NUVEC *out, NUVEC *v);
 void NuMtxInv(Unk707da0Mtx *m, Unk707da0Mtx *m0);
 
 void NuMtxTranspose(Unk707da0Mtx *m, Unk707da0Mtx *m0);
@@ -1860,8 +1850,6 @@ NUVEC *Unk_InlineUser_00707b90(NUVEC *out, const NUVEC *l, const NUVEC *r) {
   return Unk_00707b90(out, l, r);
 }
 
-float NuVecDot(nuvec_s *a, nuvec_s *b);
-
 // FUNCTION: LEGOBATMAN 0x00707ba0
 static __declspec(noinline) float Unk_00707ba0(nuvec_s *a, nuvec_s *b) {
   return NuVecDot(a, b);
@@ -2003,7 +1991,6 @@ void Unk_00707da0_Caller(Unk707da0Mtx *in, char *out) {
   FUN_00707e60(in, out);
 }
 
-void NuMtxInvH(NUMTX *mi, const NUMTX *m0);
 // GLOBAL: LEGOBATMAN 0x00897df0
 extern NUMTX g_unk00897df0;
 
@@ -2174,7 +2161,7 @@ struct OcclusionManager { // size 0x170
   void OnCameraSet();
   void RenderZPass() const;
   void RenderStats() const;
-  void FUN_0072a240(const NUVEC *, const NUVEC *, const NUVEC *, const NUVEC *);
+  void AddOccluder(const NUVEC *, const NUVEC *, const NUVEC *, const NUVEC *);
   void AddOccluder(const NUVEC *, f32);
   void AddOccluder(const NUVEC *, const NUVEC *, const NUMTX *);
   bool IsInitialized();
@@ -2692,8 +2679,6 @@ struct PcShadowLight00705330 {
   NUMTX projection; // 0x120
 };
 
-void NuMtxSetOrthoBlend(NUMTX *mtx, f32 l, f32 r, f32 b, f32 t, f32 n, f32 f);
-
 // FUNCTION: LEGOBATMAN 0x00705330
 extern "C" void NuDynamicLightSetDirectional(PcShadowLight00705330 *light,
                                              f32 left, f32 right, f32 bottom,
@@ -2732,8 +2717,8 @@ void OcclusionManager::FUN_0072a220() {
 }
 
 // FUNCTION: LEGOBATMAN 0x0072a240
-void OcclusionManager::FUN_0072a240(const NUVEC *a, const NUVEC *b,
-                                    const NUVEC *c, const NUVEC *d) {
+void OcclusionManager::AddOccluder(const NUVEC *a, const NUVEC *b,
+                                   const NUVEC *c, const NUVEC *d) {
   if (!initialized || !enabled ||
       building_set->count >= building_set->capacity) {
     return;
@@ -2853,8 +2838,8 @@ void OcclusionManager::AddOccluder(const NUVEC *center, f32 radius) {
     v[3].x -= f.x;
     v[3].y -= f.y;
     v[3].z -= f.z;
-    FUN_0072a240((const NUVEC *)&v[0], (const NUVEC *)&v[1],
-                 (const NUVEC *)&v[2], (const NUVEC *)&v[3]);
+    AddOccluder((const NUVEC *)&v[0], (const NUVEC *)&v[1],
+                (const NUVEC *)&v[2], (const NUVEC *)&v[3]);
   }
 }
 
@@ -2911,10 +2896,10 @@ void OcclusionManager::AddOccluder(const NUVEC *min, const NUVEC *max,
       NuVecMtxTransform((nuvec_s *)p, (nuvec_s *)p, (numtx_s *)mtx);
       ++p;
     } while (--i != 0);
-    self->FUN_0072a240((const NUVEC *)&c[0], (const NUVEC *)&c[1],
-                       (const NUVEC *)&c[2], (const NUVEC *)&c[3]);
-    self->FUN_0072a240((const NUVEC *)&c[4], (const NUVEC *)&c[5],
-                       (const NUVEC *)&c[6], (const NUVEC *)&c[7]);
+    self->AddOccluder((const NUVEC *)&c[0], (const NUVEC *)&c[1],
+                      (const NUVEC *)&c[2], (const NUVEC *)&c[3]);
+    self->AddOccluder((const NUVEC *)&c[4], (const NUVEC *)&c[5],
+                      (const NUVEC *)&c[6], (const NUVEC *)&c[7]);
   }
 }
 
@@ -3118,7 +3103,7 @@ void Unk_0072af00(void) {
 // FUNCTION: LEGOBATMAN 0x0072af20
 void Unk_0072af20(const NUVEC *a, const NUVEC *b, const NUVEC *c,
                   const NUVEC *d) {
-  g_OcclusionManager.FUN_0072a240(a, b, c, d);
+  g_OcclusionManager.AddOccluder(a, b, c, d);
 }
 
 struct Unk_00729d50_wind {
@@ -3135,9 +3120,6 @@ extern nuwind_s *g_unk00adf6cc;
 struct Unk71f3f0View;
 void FUN_0071f3f0(Unk71f3f0View *obj, f32 *out, f32 a, f32 b);
 void FUN_0071f6b0(Unk71f3f0View *obj, f32 *out, f32 a, f32 b);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecInvMtxRotate(NUVEC *out, NUVEC *v, NUMTX *m);
-void NuMtxMulVU0(NUMTX *result, NUMTX *left, NUMTX *right);
 struct NuAngVecUnk {
   i32 x, y, z;
 };
@@ -3315,10 +3297,6 @@ struct Vec4Copy007287d0 {
   f32 x, y, z, w;
 };
 void FUN_007287d0(Vec4Copy007287d0 *dst, Vec4Copy007287d0 *src, i32 n);
-void NuMtxGetPerspectiveD3D(NUMTX *mtx, f32 *fovy, f32 *aspect, f32 *znear,
-                            f32 *zfar);
-f32 NuVecDot(NUVEC *a, NUVEC *b);
-void NuMtxSetTranslation(NUMTX *m, NUVEC *v);
 void NuMtxSetFrustumBlend(NUMTX *m, f32 left, f32 right, f32 bottom, f32 top,
                           f32 znear, f32 zfar);
 

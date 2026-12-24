@@ -4,6 +4,7 @@
 #include "../gameapi/gameapi_types.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
@@ -157,7 +158,6 @@ Vec3Add_492ba0 *Vec3Add_492ba0::Add(const Vec3Add_492ba0 *o) {
 
 struct nuvec_s;
 struct numtx_s;
-void NuVecMtxTransform(nuvec_s *out, nuvec_s *v, numtx_s *m);
 
 struct Unk_00492bd0_s {
   Unk_00492bd0_s *Get();
@@ -294,17 +294,15 @@ void Unk_00492d50_s::Set(f32 x, f32 y) {
   b = y;
 }
 
-struct Vec3_492de0 {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 struct Unk_00492de0_s {
   u8 unk_00[0x48];
-  Vec3_492de0 value; // 0x48
-  void Set(const Vec3_492de0 *v);
+  nuvec_s value; // 0x48
+  void Set(const nuvec_s *v);
 };
 
 // FUNCTION: LEGOBATMAN 0x00492de0
-void Unk_00492de0_s::Set(const Vec3_492de0 *v) { value = *v; }
+void Unk_00492de0_s::Set(const nuvec_s *v) { value = *v; }
 
 i32 Customiser_GetSlotState_00610300(i32 i);
 
@@ -776,75 +774,8 @@ void Arcade_Kill(i32 player_index, i32 killed_player) {
   }
 }
 
+#include "../gameapi/menu_unk.h"
 #include <stddef.h>
-
-// TCS layout, from saga-pc gameapi/gui/apimenu.h
-typedef struct menu_s {     // size 0xe0
-  f32 menu_time;            // 0x00
-  f32 time_04;              // 0x04
-  i16 selected_column;      // 0x08
-  i16 selected_row;         // 0x0a
-  i16 first_column;         // 0x0c
-  i16 first_row;            // 0x0e
-  i16 last_column;          // 0x10
-  i16 last_row;             // 0x12
-  i16 menu;                 // 0x14
-  i8 previous_menu;         // 0x16
-  i8 flags_17;              // 0x17
-  f32 transition_time;      // 0x18
-  f32 transition_duration;  // 0x1c
-  f32 repeat_up_time;       // 0x20
-  f32 repeat_down_time;     // 0x24
-  f32 repeat_left_time;     // 0x28
-  f32 repeat_right_time;    // 0x2c
-  u8 repeat_up_count;       // 0x30
-  u8 repeat_down_count;     // 0x31
-  u8 repeat_left_count;     // 0x32
-  u8 repeat_right_count;    // 0x33
-  i32 selected_item;        // 0x34
-  i32 selected_item_column; // 0x38
-  i32 previous_item;        // 0x3c
-  u32 buttons_held;         // 0x40
-  u32 buttons_pressed;      // 0x44
-  i32 column_count;         // 0x48
-  i32 row_count;            // 0x4c
-  i32 enter_state;          // 0x50
-  i32 up_pressed;           // 0x54
-  i32 down_pressed;         // 0x58
-  i32 left_pressed;         // 0x5c
-  i32 right_pressed;        // 0x60
-  i32 confirm_pressed;      // 0x64
-  i32 cancel_pressed;       // 0x68
-  i32 up_held;              // 0x6c
-  i32 down_held;            // 0x70
-  i32 left_held;            // 0x74
-  i32 right_held;           // 0x78
-  u32 start_pressed;        // 0x7c
-  u32 select_pressed;       // 0x80
-  u32 action_04_pressed;    // 0x84
-  u32 action_08_pressed;    // 0x88
-  i32 draw_item;            // 0x8c
-  f32 item_scale;           // 0x90
-  f32 draw_x;               // 0x94
-  f32 draw_y;               // 0x98
-  f32 draw_z;               // 0x9c
-  f32 draw_offset;          // 0xa0
-  f32 centre_offset;        // 0xa4
-  u8 reserved_a8[4];        // 0xa8
-  i32 paused;               // 0xac
-  i32 state_b0;             // 0xb0
-  i32 state_b4;             // 0xb4
-  i32 state_b8;             // 0xb8
-  i32 state_bc;             // 0xbc
-  i32 state_c0;             // 0xc0
-  f32 *item_offsets;        // 0xc4
-  f32 item_offset_scale;    // 0xc8
-  u8 unknown_00cc[4];       // 0xcc
-  f32 item_scale_x;         // 0xd0
-  f32 item_spacing;         // 0xd4
-  i32 input_disabled;       // 0xd8
-  i32 state;                // 0xdc
-} MENU;
 
 extern "C" void SmartTextEx(char *text, f32 x, f32 y, f32 z, f32 x_scale,
                             f32 y_scale, f32 z_scale, u32 alignment, u8 red,
@@ -2516,7 +2447,6 @@ struct STATUSCOLLECT_s {
 extern STATUSCOLLECT_s *Game_CompletionSave;
 extern i32 COMPLETIONPOINTS;
 extern GameObject_s *Player[8];
-float NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 // GLOBAL: LEGOBATMAN 0x0093f5bc
 extern nuvec_s g_unk0093f5bc;
 
@@ -4947,13 +4877,6 @@ void SetLevelLights(void *set, f32 scale);
 void FUN_0063e330(void *position, f32 scale, void *set, void *buf);
 i32 MatrixReflection(numtx_s *matrix, i32 axis, f32 plane, f32 override_plane,
                      numtx_s *out);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuMtxSetRotationX(numtx_s *m, i32 a);
-void NuMtxSetRotationY(numtx_s *m, i32 a);
-void NuMtxRotateY(numtx_s *m, i32 a);
-void NuMtxPreRotateZ(numtx_s *m, i32 a);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
-void NuMtxMulVU0(numtx_s *result, numtx_s *left, numtx_s *right);
 i32 NuSpecialDrawAtAlpha(nuhspecial_s *handle, numtx_s *matrix, f32 alpha);
 extern "C" i32 NuSpecialDrawAt(nuhspecial_s *special, numtx_s *matrix);
 extern "C" void NuSpecialGetBounds(nuhspecial_s *special, nuvec_s *min,
@@ -5529,7 +5452,6 @@ void NuQFntSetMtx(struct vufnt_s *font, numtx_s *mtx);
 void NuQFntSetColour(struct vufnt_s *font, u32 colour);
 void NuQFntMove(struct vufnt_s *font, f32 x, f32 y, f32 z);
 void NuQFntPrintU(struct vufnt_s *font, char *text);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
 nuvec_s *NuSpecialGetDrawPos(nuhspecial_s *sp);
 i32 NuSpecialDrawAtAlpha(nuhspecial_s *handle, numtx_s *matrix, f32 alpha);
 
@@ -6047,10 +5969,6 @@ extern MISSIONSYS *MissionSys;
 // GLOBAL: LEGOBATMAN 0x00ad11c4
 extern i32 g_unk00ad11c4;
 
-void NuVecMtxRotate(nuvec_s *out, nuvec_s *v, numtx_s *m);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-float NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 i32 MenuHasParentWithId(i32 id);
 void FUN_006158f0(WORLDINFO_s *world, DOOR_s *door, GameObject_s *object,
                   i32 mode);

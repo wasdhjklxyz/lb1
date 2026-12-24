@@ -35,19 +35,16 @@ struct Unk58f350IV3 {
 extern Unk58f350IV3 nuvec_zero;
 extern Unk58f350IV3 g_unk00969610;
 extern i32 g_unk00a37464;
-extern "C" void NuVecRotateX(void *v, void *v0, i32 a);
-extern "C" void NuVecRotateY(void *v, void *v0, i32 a);
 
-struct Unk58f350V3 {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 
 struct Unk58f350Light {
   Unk58f350IV3 pos;
   Unk58f350IV3 dir;
   char pad18[0xc];
-  Unk58f350V3 colour;
-  Unk58f350V3 colour2;
+  nuvec_s colour;
+  nuvec_s colour2;
   f32 f3c, f40;
   f32 params[4];
   f32 f54;
@@ -121,8 +118,8 @@ Unk58f350Light *Unk0058f4b0Set::Create(i32 a, i32 b, i32 c) {
     light->w5c = 0;
     light->dir = g_unk00969610;
     light->f64 = 0.0f;
-    NuVecRotateX(&light->dir, &light->dir, light->w5a);
-    NuVecRotateY(&light->dir, &light->dir, light->w5c);
+    NuVecRotateX((nuvec_s *)&light->dir, (nuvec_s *)&light->dir, light->w5a);
+    NuVecRotateY((nuvec_s *)&light->dir, (nuvec_s *)&light->dir, light->w5c);
     light->b79 = -1;
     light->b7a = -1;
     light->b7b = 0;

@@ -605,9 +605,7 @@ void Unk_InlineUser_0042dc90(f32 *v, f32 a, i32 i) {
   NuVec4Set(v, a, a, a, a);
 }
 
-struct Unk42de40V3 {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 struct Unk42de40Flags {
   int pad0;
   unsigned int flags;
@@ -616,7 +614,7 @@ struct Unk42de40 {
   char pad0[0x54];
   Unk42de40Flags *fl;
   char pad58[4];
-  Unk42de40V3 pos;
+  nuvec_s pos;
   f32 f68;
   f32 f6c;
   char pad70[0x24d - 0x70];
@@ -984,12 +982,7 @@ struct Unk42def0Fl148 {
   char pad0[0x148];
   u32 flags148;
 };
-struct TIMER_s {
-  f32 time_elapsed;
-  f32 last_time_elapsed;
-  f32 time_elapsed_mod_seconds;
-  u32 update_count;
-};
+#include "../gameapi/timer_unk.h"
 struct menu_s;
 struct Unk486120View;
 struct Obj0040f450;

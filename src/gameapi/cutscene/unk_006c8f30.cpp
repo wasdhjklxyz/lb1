@@ -63,10 +63,8 @@ struct CsVariptr {
 // FUNCTION: LEGOBATMAN 0x006c9030
 void Unk_006c9030(void) {}
 
-struct numtx_s {
-  f32 m[16];
-};
-void NuMtxSetIdentity(numtx_s *m);
+#include "../../nu2api/numath/numtx.h"
+#include "../../nu2api/numath/numtx_api.h"
 struct ListNodeView {
   ListNodeView *next;
   ListNodeView *prev;
@@ -401,8 +399,6 @@ struct Unk006c9c40CutScene {
   f32 center[3]; // 0x60
 };
 
-void NuVecMtxTransform(f32 *out, f32 *v, f32 *m);
-
 struct CutLoc {
   u8 pad0[0x50];
   void *animation;
@@ -655,7 +651,6 @@ struct SwClipInstance {
   f32 radius_squared;
   u32 flags;
 };
-extern f32 numtx_identity[16];
 f32 DistSqrToUnk716a80(f32 *a);
 i32 FUN_006f2490(SwBounds *b, f32 *min, f32 *mtx, f32 r, i32 z);
 
@@ -679,8 +674,8 @@ static void instNuGCutSceneClipTest(SwClipInstance *instance) {
                        0.0f, 0) == 0) {
         instance->flags &= ~0x400;
       }
-    } else if (FUN_006f2490(scene->bounds, scene->bounds->min, numtx_identity,
-                            0.0f, 0) == 0) {
+    } else if (FUN_006f2490(scene->bounds, scene->bounds->min,
+                            &numtx_identity.m00, 0.0f, 0) == 0) {
       instance->flags &= ~0x400;
     }
   }
@@ -899,7 +894,7 @@ i32 instNuGCutScenePreload(i32 inst) {
 }
 
 // FUNCTION: LEGOBATMAN 0x006c9a80
-i32 FUN_006c9a80(Unk006c9a80Obj *o, i32 arg) {
+i32 instNuGCutSceneSwapBuffers(Unk006c9a80Obj *o, i32 arg) {
   if ((o->flags8c & 0x80) != 0 && arg == 0) {
     Unk_006c8d50(o->scene->v2c);
     return 0;
@@ -961,7 +956,8 @@ static void NuGCutSceneUpdateMtx(Unk006c9c40CutScene *cs, f32 *mtx) {
     cs->center[2] = 0.0f;
   }
   if (mtx != 0)
-    NuVecMtxTransform(cs->center, cs->center, mtx);
+    NuVecMtxTransform((nuvec_s *)cs->center, (nuvec_s *)cs->center,
+                      (numtx_s *)mtx);
 }
 
 // Keeps the register-convention static above alive until its real callers

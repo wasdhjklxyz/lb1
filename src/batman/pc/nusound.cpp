@@ -3,6 +3,7 @@
 #include "../../nu2api/nucore/nustring.h"
 #include "../../nu2api/numath/nufloat.h"
 #include "../../nu2api/numath/numtx.h"
+#include "../../nu2api/numath/numtx_api.h"
 #include "../../nu2api/numath/nuvec.h"
 #include "../../nu2api/numusic/numusic_types.h"
 #include "../../nu2api/nusound/nusound_api.h"
@@ -867,8 +868,6 @@ bool Unk534980Obj::FUN_00534980(int a, int b, int *out) {
 
 extern float g_unk0094eaa8;
 extern float g_unk0094eaac;
-void NuVecInvMtxTransform(NUVEC *out, NUVEC *v, NUMTX *m);
-extern "C" f32 NuVecMagSqr(nuvec_s *v);
 // FUNCTION: LEGOBATMAN 0x005349f0
 static int FUN_005349f0(NUVEC *out, NUVEC *v, int n) {
   NUMTX *m = (NUMTX *)g_unk009e6e20;
@@ -1950,7 +1949,7 @@ void FUN_00536080(int signal) {
 }
 
 // FUNCTION: LEGOBATMAN 0x005360e0
-void FUN_005360e0() {
+void NuSound3Update() {
   if (g_nuSoundUnk009e6ddc) {
     if (g_nuSoundUnk009e6dd0 && g_nuSoundUnk009e6dd8)
       memcpy((void *)g_nuSoundUnk009e6ddc, (void *)g_nuSoundUnk009e6dd0,

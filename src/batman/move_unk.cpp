@@ -7,6 +7,7 @@
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig.h"
@@ -601,10 +602,6 @@ struct Unk4b8420Obj {
 extern int VehicleArea;
 extern nuvec_s v001;
 extern i32 HIGHGAMEOBJECT;
-extern "C" void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
-extern "C" void NuVecSub(f32 *out, f32 *a, f32 *b);
-extern "C" void NuVecInvMtxRotate(nuvec_s *out, nuvec_s *v, void *m);
-extern "C" void NuVecMtxRotate(nuvec_s *out, nuvec_s *v, void *m);
 extern "C" nuvec_s *NuSpecialGetDrawPos(void *special);
 void SetHeadTarget(GameObject_s *object, nuvec_s *target, i8 flag, f32 a, f32 b,
                    f32 c);
@@ -616,7 +613,6 @@ JObj *FUN_00401ed8(JObj *object, f32 range, i32 arc);
 u32 FUN_005dd240(JObj *object, f32 range, f32 a, f32 b, i32 mode, i32 c, i32 d,
                  i32 e, i32 f, i32 g, i32 h);
 u16 GamePad_InputAngle(GameObject_s *object, void *pad);
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 i32 RotDiff(u16 current, u16 target);
 // GLOBAL: LEGOBATMAN 0x00965618
 extern i32 g_unk00965618;
@@ -628,7 +624,6 @@ extern f32 g_unk009cb070;
 extern f32 g_unk00ac7384;
 // GLOBAL: LEGOBATMAN 0x009cb060
 extern f32 g_unk009cb060;
-extern "C" void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 
 // FUNCTION: LEGOBATMAN 0x004b8420
 static i32 FUN_004b8420(JObj *object) {
@@ -760,7 +755,6 @@ extern JObj *g_ab3980;
 extern JObj *g_ab3984;
 // GLOBAL: LEGOBATMAN 0x009cb0c0
 static i32 g_unk009cb0c0;
-extern "C" f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 static __inline f32 Unk4b8940Short(f32 a, f32 b) {
   f32 low = a - b;
@@ -835,8 +829,6 @@ struct Unk4b9810Obj {
   char pad126c[0x1440 - 0x126c];
   nuvec_s dir;
 };
-extern "C" void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-extern "C" void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 extern Unk4b9810Obj *Player2[];
 extern nuvec_s g_unkab056c;
 extern "C" void SeekVec(NUVEC *result, NUVEC *current, NUVEC *target, f32 rate);
@@ -849,8 +841,6 @@ extern f32 g_unk00ac74f8;
 extern f32 g_unk00ad0c04;
 extern f32 g_unk00ad0c08;
 extern f32 FRAMETIME;
-extern "C" f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
 void FUN_006302c0(char *obj, f32 *out);
 
 struct Unk4b8c10Suit {
@@ -1071,8 +1061,8 @@ f32 FUN_004b92d0(JObj *object) {
         delta.z = object->sock_midpoint.z - object->position.z;
         distance_squared = delta.x * delta.x + delta.z * delta.z;
       } else {
-        NuVecSub((f32 *)&delta, (f32 *)&object->sock_midpoint,
-                 (f32 *)&object->position);
+        NuVecSub((nuvec_s *)&delta, (nuvec_s *)&object->sock_midpoint,
+                 (nuvec_s *)&object->position);
         distance_squared =
             delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
       }
@@ -1086,9 +1076,11 @@ f32 FUN_004b92d0(JObj *object) {
         if (ratio >= 0.0f) {
           if (planar == 0 && sock->vertical_scale != 1.0f) {
             if (object->movement_mode == 4) {
-              NuVecInvMtxRotate(&delta, &delta, object->vehicle_orientation);
+              NuVecInvMtxRotate(&delta, &delta,
+                                (numtx_s *)object->vehicle_orientation);
               delta.y *= 1.0f / sock->vertical_scale;
-              NuVecMtxRotate(&delta, &delta, object->vehicle_orientation);
+              NuVecMtxRotate(&delta, &delta,
+                             (numtx_s *)object->vehicle_orientation);
             } else {
               i32 pitch = RotDiff(0, object->sock_pitch);
               i32 yaw = RotDiff(0, object->sock_heading);
@@ -1326,7 +1318,6 @@ struct Obj4b9d10 {
 extern f32 g_unk00a95fa4;
 void GameAudio_PlaySfxAndSetVolume(i32 sfx, nuvec_s *position, f32 volume);
 void NewBuzzFrames(u32 *pad, i32 frames, i32 unused);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
 
 // FUNCTION: LEGOBATMAN 0x004b9d10
 static void FUN_004b9d10(Obj4b9d10 *p) {
@@ -2036,7 +2027,8 @@ void FUN_004ba1a0(GameObject_s *obj) {
           f32 factor;
           i32 ahead;
           NuVecRotateY(&direction, &v001, object->sock_heading);
-          NuVecSub(&separation.x, &other->position.x, &object->position.x);
+          NuVecSub((nuvec_s *)&separation.x, (nuvec_s *)&other->position.x,
+                   (nuvec_s *)&object->position.x);
           longitudinal =
               separation.x * direction.x + separation.z * direction.z;
           distance = NuFabs(longitudinal);
@@ -2238,8 +2230,6 @@ struct Unk4bc450Obj {
 };
 extern f32 g_unk00942e38;
 extern f32 g_unk009cb05c;
-extern "C" void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-extern "C" void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 
 static inline void Unk4bc450Set(nuvec_s *v, f32 x, f32 y, f32 z) {
   v->x = x;
@@ -2440,7 +2430,6 @@ struct __declspec(align(16)) NUVEC4 {
   nuvec_s operator-(const NUVEC4 &o) const;
   void NormaliseXYZ();
 };
-extern "C" void NuMtxPreRotateY(numtx_s *m, i32 a);
 void FUN_0062fd70(char *obj);
 void FUN_004fc590(void *obj);
 void Tag_Check(GameObject_s *obj);
@@ -2618,8 +2607,6 @@ struct JumpLinkB {
 };
 extern i16 g_936500;
 extern nuvec_s v000;
-extern "C" void NuMtxGetTranslation(void *m, nuvec_s *t);
-extern "C" f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 // FUNCTION: LEGOBATMAN 0x004bd190
 void FUN_004bd190(JumpLinkA *a, JumpLinkB *b, u16 i, i16 j) {
@@ -2649,7 +2636,7 @@ void FUN_004bd190(JumpLinkA *a, JumpLinkB *b, u16 i, i16 j) {
     nuvec_s d;
     nuvec_s p;
     b->f116c = j;
-    NuMtxGetTranslation(b->mtx + j * 64, &p);
+    NuMtxGetTranslation((numtx_s *)(b->mtx + j * 64), &p);
     NuVecXZDistSqr(&b->pos80, &p, &d);
     b->v1170 = d;
   }
@@ -2865,8 +2852,6 @@ extern i16 g_943438;
 extern i32 g_94343c;
 // GLOBAL: LEGOBATMAN 0x009cb118
 extern u16 g_9cb118;
-void NuMtxPreRotateX(numtx_s *m, i32 a);
-void NuMtxPreRotateY(numtx_s *m, i32 a);
 void FUN_00686340(numtx_s *m, i32 a);
 
 // STUB: LEGOBATMAN 0x004bd970
@@ -3278,9 +3263,7 @@ static void FUN_004be680(GameObject_s *go) {
                object->movement_angle);
 }
 
-struct Unk4be910Vec {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 struct CHEAT_s;
 extern f32 FRAMETIME;
 extern f32 *_AnimPlaying(void *packet, i32 anim, i32 target, i32 source);
@@ -3291,11 +3274,10 @@ extern void Arcade_Kill(i32 player_index, i32 killed_player);
 extern i32 FUN_0048dc20(void);
 extern void FUN_0043de90(char *o, i32 a, i32 b, i32 c, f32 d, i32 e, i32 f,
                          f32 g);
-extern void FUN_005dd5a0(GameObject_s *p, Unk4be910Vec *pos, i32 a, f32 r,
-                         Unk4be910Vec *lo, Unk4be910Vec *hi, i32 b, i32 c,
-                         i32 d);
-extern void AddPickups(i32 type, i32 a, i32 b, i32 c, Unk4be910Vec *pos,
-                       Unk4be910Vec *vel, f32 f1, i32 d, f32 f2, f32 f3,
+extern void FUN_005dd5a0(GameObject_s *p, nuvec_s *pos, i32 a, f32 r,
+                         nuvec_s *lo, nuvec_s *hi, i32 b, i32 c, i32 d);
+extern void AddPickups(i32 type, i32 a, i32 b, i32 c, nuvec_s *pos,
+                       nuvec_s *vel, f32 f1, i32 d, f32 f2, f32 f3,
                        GameObject_s *obj, i32 e, i32 f);
 extern i32 BonusArea;
 extern i32 g_unk00ad1178;
@@ -3326,7 +3308,7 @@ struct Unk4be910Obj {
   Unk4be910Model *character_model;   // 0x50
   Unk4be910CharData *character_data; // 0x54
   char pad58[0x80 - 0x58];
-  Unk4be910Vec collision_position; // 0x80
+  nuvec_s collision_position; // 0x80
   char pad8c[0x1dc - 0x8c];
   f32 radius; // 0x1dc
   char pad1e0[0x24c - 0x1e0];
@@ -3392,9 +3374,9 @@ void FUN_004be910(GameObject_s *obj) {
         mode = 2;
         GameObject_s *p = PlayerIdToGameObj(object->hit_variant);
         if (p != 0) {
-          Unk4be910Vec *pos = &object->collision_position;
+          nuvec_s *pos = &object->collision_position;
           f32 r = object->radius * 1.5;
-          Unk4be910Vec lo, hi;
+          nuvec_s lo, hi;
           lo.x = pos->x - r;
           lo.z = object->collision_position.z - r;
           hi.x = pos->x + r;
@@ -3744,7 +3726,6 @@ extern "C" f32 AnimDuration(i32 character_id, i32 animation, f32 start_frame,
 extern "C" i32 AddGameDebris(void *system, i32 type, nuvec_s *position);
 void PlaySfx(char *name, struct nuvec_s *position);
 void GameCam_HitJudder(void);
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 i32 qrand(void);
 // GLOBAL: LEGOBATMAN 0x00aca580
 extern i32 g_unk00aca580;
@@ -3986,7 +3967,6 @@ extern f32 _AnimListFrame(void *model, i32 anim, i32 frame);
 extern f32 FRAMETIME;
 
 extern i32 g_unk00ac7454;
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 i32 ObjHitObj(GameObject_s *attacker, GameObject_s *target, i32 damage, i32 b,
               i32 c, i32 d);
 
@@ -4628,11 +4608,11 @@ struct AddPartParams;
 extern AddPartParams Default_ADDPART;
 // GLOBAL: LEGOBATMAN 0x00a96020
 extern f32 g_a96020;
-extern "C" void NuMtxSetTranslation(numtx_s *m, nuvec_s *v);
 extern "C" void NuSpecialGetRadius(void *sp, nuvec_s *center, f32 *radius);
 Unk4c0de0Part *AddPart(Unk4c0de0Add *part);
 u32 ObjHitObj_Flags(void *obj);
-void FUN_005f8a10(void *part);
+struct PART_s;
+void PartCollide_3D(PART_s *part);
 
 // FUNCTION: LEGOBATMAN 0x004c0de0
 void FUN_004c0de0(Unk4c0de0Obj *o) {
@@ -4674,7 +4654,7 @@ void FUN_004c0de0(Unk4c0de0Obj *o) {
   p.gravity = 0.5f;
   p.object = o;
   p.fa0 = o->b259;
-  p.collide = (void *)FUN_005f8a10;
+  p.collide = (void *)PartCollide_3D;
   if (((Unk4c0de0World *)((Unk4c3920World *)WORLD))->lev_objs[215].active !=
       0) {
     p.fbc = (u16)(NuFmod(g_a96020, 0.4f) / (f64)0.4f * 65536.0);
@@ -6068,11 +6048,7 @@ selected_animation:
 #undef R
 #undef CLS
 
-extern "C" {
-void NuVecSub(f32 *out, f32 *a, f32 *b);
-void NuVecAddScale(f32 *v, f32 *v0, f32 *v1, f32 k);
-f32 NuVecXZDist(f32 *v0, f32 *v1, f32 *d);
-}
+extern "C" {}
 extern f32 FRAMETIME;
 extern double g_unk00851018;
 
@@ -6092,11 +6068,11 @@ void Jump_CalcLaunchVel(f32 *out, f32 *p, f32 *q, f32 *r, f32 spd, f32 grav) {
     horizontal[0] = p[0];
     horizontal[1] = 0.0f;
     horizontal[2] = p[2];
-    NuVecSub(d, (f32 *)&cur, horizontal);
+    NuVecSub((nuvec_s *)d, (nuvec_s *)&cur, (nuvec_s *)horizontal);
     time = NuVecMag((nuvec_s *)d) / spd;
-    NuVecAddScale((f32 *)&cur, q, r, time);
+    NuVecAddScale((nuvec_s *)&cur, (nuvec_s *)q, (nuvec_s *)r, time);
   }
-  xz = NuVecXZDist((f32 *)&cur, p, 0);
+  xz = NuVecXZDist((nuvec_s *)&cur, (nuvec_s *)p, 0);
   time = xz / spd;
   vertical_delta = cur.y - p[1];
   vertical_speed = vertical_delta / (FRAMETIME + time) - grav * 0.5 * time;
@@ -6172,7 +6148,6 @@ struct Unk4c4d10 {
 };
 
 extern "C" i16 g_unk00941774[][8];
-extern "C" void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 extern "C" i32 AddGameDebris(void *system, i32 type, nuvec_s *position);
 extern const f64 g_unk00851338;
 extern const f32 g_unk00852224;
@@ -6612,8 +6587,9 @@ static void FUN_004c3ab0(StreakObj *object, i32 blade, i32 effect) {
                   0) {
             f32 maximum_speed;
             f32 magnitude_squared;
-            NuVecSub((f32 *)&difference, (f32 *)&target->collision_position,
-                     (f32 *)&object->collision_position);
+            NuVecSub((nuvec_s *)&difference,
+                     (nuvec_s *)&target->collision_position,
+                     (nuvec_s *)&object->collision_position);
             if (difference.x == 0.0f && difference.z == 0.0f) {
               difference.x = (f32)(qrand() * (f64)(1.0f / 65535.0f) - 0.5);
               difference.z = (f32)(qrand() * (f64)(1.0f / 65535.0f) - 0.5);
@@ -7018,7 +6994,6 @@ struct Unk4c5300Obj {
 extern f32 g_943440;
 extern f32 g_943444;
 Unk4c5300Fx *FUN_0072afd0(void);
-extern "C" void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 
 static __inline void Unk4c5300_SetCone(Unk4c5300Fx *fx, f32 sin) {
   fx->f38 = Jumping_AcosFromSin(sin) * 0.0054931640625;
@@ -7077,14 +7052,14 @@ void FUN_004c5300(Unk4c5300Obj *obj) {
     NuVecRotateX(&dir, &dir, s->rotx);
     nuvec_s *src;
     if (obj->p50[idx + 5] != 0) {
-      NuVecMtxRotate(&dir, &dir, obj->joints[idx].m);
+      NuVecMtxRotate(&dir, &dir, (numtx_s *)obj->joints[idx].m);
       src = &obj->joints[idx].pos;
     } else {
       NuVecRotateY(&dir, &dir, obj->s246);
       src = &obj->pos80;
     }
     if (s->target != 0) {
-      NuVecSub((f32 *)&dir, (f32 *)s->target, (f32 *)src);
+      NuVecSub((nuvec_s *)&dir, (nuvec_s *)s->target, (nuvec_s *)src);
       NuVecNorm(&dir, &dir);
     }
     if (s->spin != 0) {
@@ -7511,7 +7486,8 @@ static void FUN_004c65f0(JObj *object, i32 pressed, i32 held) {
     if (position == NULL) {
       return;
     }
-    NuVecSub((f32 *)&delta, (f32 *)position, (f32 *)&object->position);
+    NuVecSub((nuvec_s *)&delta, (nuvec_s *)position,
+             (nuvec_s *)&object->position);
     NuVecRotateY(&delta, &delta, -object->facing_angle);
     if (!(object->pad->input_magnitude > 0.0f &&
           NuFabs(delta.x) > NuFabs(delta.z)) &&
@@ -8022,8 +7998,6 @@ typedef numtx_s DrawMtx;
 int NuSpecialExistsFn(nuhspecial_s *sp);
 void NuSpecialSetVisibility(nuhspecial_s *sp, i32 visible);
 DrawMtx *NuSpecialGetDrawMtx(nuhspecial_s *sp);
-void NuMtxSetTranslation(DrawMtx *m, NUVEC *v);
-void NuMtxPreScale(DrawMtx *m, NUVEC *s);
 struct SetMtxSpecial;
 struct SetMtxM;
 void NuSpecialSetDrawMtx(SetMtxSpecial *sp, SetMtxM *m);
@@ -8107,9 +8081,6 @@ extern MoveNuCam *pNuCam;
 WORLDINFO_s *WorldInfo_CurrentlyActive(void);
 void ResetShadowMapRendering(void);
 void EnableShadowMapRendering(i32 enable);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-void NuMtxSetScale(MoveMtx *m, nuvec_s *s);
-void NuMtxMulR(MoveMtx *m, MoveMtx *m0, MoveMtx *m1);
 f32 NuFmod(f32 a, f32 b);
 i32 NuSpecialDrawAtAlpha(nuhspecial_s *handle, MoveMtx *matrix, f32 alpha);
 
@@ -8146,19 +8117,10 @@ static f32 rocket_speed = 1.2f;
 // GLOBAL: LEGOBATMAN 0x00943448
 static f32 rocket_lock_distance = 1.0f;
 
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
-extern "C" void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 extern "C" f32 NuFsqrt(f32 f);
 i32 NuAngAdd(i32 a, i32 b);
 u16 SeekRot(u16 current, u16 target, f32 rate);
 f32 SeekValF(f32 current, f32 target, f32 rate);
-void NuMtxSetRotationX(numtx_s *m, i32 a);
-void NuMtxRotateY(numtx_s *m, i32 a);
-void NuMtxPreRotateY(numtx_s *m, i32 a);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
 i32 ParticlesPerFrame(f32 particles_per_frame, f32 frame_time);
 struct APIDEBRISSYS_s;
 i32 AddGameDebrisMom(APIDEBRISSYS_s *system, i32 type, nuvec_s *position,
@@ -8736,7 +8698,6 @@ extern "C" i32 CurrentAnim(void *packet);
 void NewRumble(nupad_s *pad, f32 strength, i32 a);
 i32 qrand(void);
 struct GAMECAMERA_s;
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 void SetHeadTarget(Unk5e6150Obj *o, nuvec_s *target, i8 prio, f32 a4, f32 a5,
                    f32 a6);
 MoveGlowPart *FindPartBySpecial(nuhspecial_s *special);
@@ -9091,8 +9052,6 @@ void ForcedBackCode(MoveObj *object) {
 extern f32 ForcePush_Speed;
 // GLOBAL: LEGOBATMAN 0x0085cb20
 extern const f32 ForcePushApproachInnerSquare;
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 extern "C" f32 NuFsqrt(f32 f);
 
 // FUNCTION: LEGOBATMAN 0x004c9100
@@ -9396,7 +9355,6 @@ extern f32 lightning_endw[2];
 extern i32 lightning_col[2];
 void ForceLightning_Origin(GameObject_s *obj, nuvec_s *primary,
                            nuvec_s *secondary);
-f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
 void NuLgtLaser(i32 type, f32 sizew, f32 sizel, f32 sizewab, nuvec_s *pos,
                 nuvec_s *dir, u32 col, f32 endw, f32 len);
 
@@ -10586,7 +10544,6 @@ void MoveFireKeep(MoveObj *object, i32 pressed, i32 held, f32 fire_delay,
   FireCode(object, pressed, held, fire_delay, delay_threshold);
 }
 
-extern "C++" void NuVecMtxRotate(nuvec_s *out, nuvec_s *v, numtx_s *m);
 // GLOBAL: LEGOBATMAN 0x00936518
 extern i16 MoveAimCharacterId;
 
@@ -11049,8 +11006,6 @@ extern i32 g_unk00963240;
 // GLOBAL: LEGOBATMAN 0x009cb078
 extern nuvec_s poopos[2];
 void PlaySfxAndSetVolume(char *name, nuvec_s *pos, f32 volume);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
 void NuSpecialGetRadius(nuhspecial_s *sp, nuvec_s *center, f32 *radius);
 PART_s *AddPart(PooAddPart *params);
 PART_s *FindPart(nuvec_s *position, i32 player, void *owner);
@@ -11246,7 +11201,6 @@ struct Unk4cdef0Obj {
   char pad994[0x9db - 0x994];
   u8 b9db;
 };
-f32 NuVecDistSqr(void *a, void *b, void *d);
 void FUN_004cdb70(Unk4cdef0Obj *o, void *p);
 extern f32 g_942e40;
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
@@ -11432,7 +11386,8 @@ void FUN_004cdb70(Unk4cdef0Obj *obj, void *destination) {
         SeekRot(obj->roll_angle, (u16)(obj->roll_angle + 0x4000), 3.0f);
 
   nuvec_s delta;
-  f32 distance_squared = NuVecDistSqr(obj->v80, obj->v94c, (void *)&delta);
+  f32 distance_squared = NuVecDistSqr((nuvec_s *)obj->v80, (nuvec_s *)obj->v94c,
+                                      (nuvec_s *)&delta);
   f32 speed = 75.0 / (distance_squared / 6.0 + 1.0);
   f32 ratio = (delta.x + (f64)0.01f) / (delta.z + (f64)0.01f);
   nuvec_s velocity;
@@ -11466,7 +11421,7 @@ void FUN_004cdef0(Unk4cdef0Obj *obj, u32 *pos, f32 range) {
   if (obj->b9db == 0x40) {
     FUN_004cdb70(obj, obj->v94c);
     obj->f98c = obj->f98c + FRAMETIME;
-    f32 d = NuVecDistSqr(obj->v80, obj->v94c, 0);
+    f32 d = NuVecDistSqr((nuvec_s *)obj->v80, (nuvec_s *)obj->v94c, 0);
     if (d > range * 1.5 && obj->f98c > 3.0f) {
       obj->b9db = 0xff;
       Jump_StartSfx((SfxView *)obj);
@@ -11670,8 +11625,6 @@ void GetRotationAngles(nuvec_s *direction, u16 *x_rotation, u16 *y_rotation);
 void AddVariableShotDebrisEffectTimed1(i32 effect, nuvec_s *position, i32 count,
                                        f32 time, i16 z_rotation, i16 y_rotation,
                                        struct numtx_s *particle_orientation);
-void NuVecNeg(nuvec_s *out, nuvec_s *v);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 void SeekVec(nuvec_s *result, nuvec_s *current, nuvec_s *target, f32 rate);
 void NewRumble(nupad_s *pad, float strength, i32 a);
 void NewBuzz(nupad_s *pad, float duration, i32 a);
@@ -11748,13 +11701,6 @@ void TractorBeamCode(GameObject_s *object) {
 f32 InverseLerpFactor(f32 a, f32 b, f32 c);
 i32 RotDiff(u16 current, u16 target);
 extern "C" f32 NuFsqrt(f32 f);
-void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecScale(nuvec_s *out, nuvec_s *v, float s);
-void NuMtxSetRotationX(numtx_s *m, i32 a);
-void NuMtxSetRotationY(numtx_s *m, i32 a);
-void NuMtxSetRotationZ(numtx_s *m, i32 a);
-void NuMtxRotateY(numtx_s *m, i32 a);
 void AddVariableShotDebrisEffectTimed5(
     i32 effect_index, nuvec_s *position, nuvec_s *momentum,
     nuvec_s *position_delta, i32 count, f32 duration,
@@ -13168,10 +13114,6 @@ i32 RotatingSameDirection(u16 a, u16 b, u16 c);
 u16 TurnRot(u16 current, u16 target, i32 rate, i32 *difference);
 void SeekRotToFacing(Unk4d1100Obj *object);
 void SeekRotToBack(Unk4d1100Obj *object);
-void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 void FindAnglesZX(nuvec_s *normal, u16 *x_rotation, u16 *z_rotation);
 i32 NuAtan2D(f32 dx, f32 dy);
 void *FUN_00601460(void *grabber, void *out);
@@ -14509,10 +14451,6 @@ void Unk_00401438(GameObject_s *o);
 f32 Unk_0065c5b0(char *obj);
 f32 SeekValF(f32 current, f32 target, f32 rate);
 char *FUN_005de890(WORLDINFO_s *w, nuvec_s *pos, f32 r, i32 flags);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 struct ANIMPACKET_s;
 struct CHARACTERMODEL_s;
@@ -14559,7 +14497,6 @@ i32 FaceOpponent(GameObject_s *o, nuvec_s *position);
 i32 FUN_005f1480(GameObject_s *o);
 void FUN_005cf760(char *o, i32 type, i32 sfx);
 void *FUN_005e8470(GameObject_s *o, i32 check_owner, i32 mark_hit);
-void NuVecRotateY(nuvec_s *out, nuvec_s *v, i32 angle);
 
 struct MoveVehCInfoEntry {
   u64 pad0;
@@ -15097,15 +15034,8 @@ void Cheat_SpecialHits(float damage, nuvec_s *position);
 void FUN_00439d10(char *obj);
 void FUN_0040e1e0(char *object, i32 mode);
 void FUN_00643ec0(char *obj, i32 mode);
-void NuMtxSetRotationX(numtx_s *m, i32 a);
-void NuMtxPreRotateX(numtx_s *m, i32 a);
-void NuMtxRotateY(numtx_s *m, i32 a);
-void NuVecMtxRotate(nuvec_s *out, nuvec_s *v, numtx_s *m);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
 void BobaRocket_Kill(MovePart *part);
 void Unk_004cb370(char *part);
-void FUN_005f8a10(PART_s *part);
 PART_s *AddPart(AddPartParams *parameters);
 i32 ObjHitObj_Flags(GameObject_s *object);
 void FUN_004fa390(GameObject_s *object);
@@ -15375,7 +15305,7 @@ void FUN_004d6360(void) {
         part.kill_fn = BobaRocket_Kill;
         part.move_fn = BobaRocket_Move;
         part.deflect_fn = Unk_004cb370;
-        part.collision_fn = FUN_005f8a10;
+        part.collision_fn = PartCollide_3D;
         part.time_step = FRAMETIME;
         part.gravity = 0.0f;
         part.fade_time =
@@ -15689,7 +15619,6 @@ f32 FUN_004ba060(GameObject_s *go, f32 x);
 
 f32 FUN_004b87f0(char *p);
 u16 TurnRot(u16 current, u16 target, i32 rate, i32 *difference);
-void NuVecRotateX(nuvec_s *out, nuvec_s *v, i32 angle);
 
 i32 FUN_00631c30(GameObject_s *o);
 i32 Techno_GetFlag25(GameObject_s *o);

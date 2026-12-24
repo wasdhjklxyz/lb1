@@ -1573,10 +1573,9 @@ struct Fnt006c3f10 {
 extern void *g_unk00ad744c;
 extern f32 g_unk0099f02c;
 
-struct NumtxMT {
-  f32 m[16];
-};
-void NuMtxMul(struct numtx_s *m, struct numtx_s *m0, struct numtx_s *m1);
+#include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
+#include "menu_unk.h"
 void NuQFntPushPrintMode(u32 mode);
 void NuQFntPopPrintMode(void);
 void NuQFntPushCoordinateSystem(i32 mode);
@@ -1597,11 +1596,11 @@ extern f32 g_unk0099eff8;
 // FUNCTION: LEGOBATMAN 0x006c3d00
 extern "C" void MatrixText(void *font, unsigned char *text, f32 x, f32 y, f32 z,
                            f32 x_scale, f32 y_scale, u32 alignment, u32 colour,
-                           NumtxMT *matrix, i32 camera_relative) {
+                           numtx_s *matrix, i32 camera_relative) {
   u16 encoded[512];
   f32 width;
   f32 height;
-  NumtxMT draw_matrix;
+  numtx_s draw_matrix;
   if (text == NULL || text[0] == '\0' || MenuStopDraw != 0) {
     return;
   }
@@ -1718,73 +1717,6 @@ extern "C" char *_getbutton(int ctrl, int pad0, int pad1) {
 void DrawMenuButtonPromptsEx(i32, i32, i32, i32, u8, u8, u8, u8);
 
 extern i32 MenuDrawDropShadows;
-
-typedef struct menu_s {     // size 0xe0
-  f32 menu_time;            // 0x00
-  f32 time_04;              // 0x04
-  i16 selected_column;      // 0x08
-  i16 selected_row;         // 0x0a
-  i16 first_column;         // 0x0c
-  i16 first_row;            // 0x0e
-  i16 last_column;          // 0x10
-  i16 last_row;             // 0x12
-  i16 menu;                 // 0x14
-  i8 previous_menu;         // 0x16
-  i8 flags_17;              // 0x17
-  f32 transition_time;      // 0x18
-  f32 transition_duration;  // 0x1c
-  f32 repeat_up_time;       // 0x20
-  f32 repeat_down_time;     // 0x24
-  f32 repeat_left_time;     // 0x28
-  f32 repeat_right_time;    // 0x2c
-  u8 repeat_up_count;       // 0x30
-  u8 repeat_down_count;     // 0x31
-  u8 repeat_left_count;     // 0x32
-  u8 repeat_right_count;    // 0x33
-  i32 selected_item;        // 0x34
-  i32 selected_item_column; // 0x38
-  i32 previous_item;        // 0x3c
-  u32 buttons_held;         // 0x40
-  u32 buttons_pressed;      // 0x44
-  i32 column_count;         // 0x48
-  i32 row_count;            // 0x4c
-  i32 enter_state;          // 0x50
-  i32 up_pressed;           // 0x54
-  i32 down_pressed;         // 0x58
-  i32 left_pressed;         // 0x5c
-  i32 right_pressed;        // 0x60
-  i32 confirm_pressed;      // 0x64
-  i32 cancel_pressed;       // 0x68
-  i32 up_held;              // 0x6c
-  i32 down_held;            // 0x70
-  i32 left_held;            // 0x74
-  i32 right_held;           // 0x78
-  u32 start_pressed;        // 0x7c
-  u32 select_pressed;       // 0x80
-  u32 action_04_pressed;    // 0x84
-  u32 action_08_pressed;    // 0x88
-  i32 draw_item;            // 0x8c
-  f32 item_scale;           // 0x90
-  f32 draw_x;               // 0x94
-  f32 draw_y;               // 0x98
-  f32 draw_z;               // 0x9c
-  f32 draw_offset;          // 0xa0
-  f32 centre_offset;        // 0xa4
-  u8 reserved_a8[4];        // 0xa8
-  i32 paused;               // 0xac
-  i32 state_b0;             // 0xb0
-  i32 state_b4;             // 0xb4
-  i32 state_b8;             // 0xb8
-  i32 state_bc;             // 0xbc
-  i32 state_c0;             // 0xc0
-  f32 *item_offsets;        // 0xc4
-  f32 item_offset_scale;    // 0xc8
-  u8 unknown_00cc[4];       // 0xcc
-  f32 item_scale_x;         // 0xd0
-  f32 item_spacing;         // 0xd4
-  i32 input_disabled;       // 0xd8
-  i32 state;                // 0xdc
-} MENU;
 
 // GLOBAL: LEGOBATMAN 0x0099e380
 extern i32 MenuSFX;
@@ -2824,7 +2756,7 @@ void MenuSmartTextEx(char *, f32, f32, f32, f32, f32, f32, u32, u8, u8, u8, f32,
 
 extern char *apitxt_NOTENOUGHSPACE;
 
-extern void *FUN_0072e270(void *a, void *b, i32 c, void *d, void *e, void *f);
+extern void *NuQFntLoadPtr(void *a, void *b, i32 c, void *d, void *e, void *f);
 
 // FUNCTION: LEGOBATMAN 0x006c6110
 void *FUN_006c6110(void *a1, void *a2, void *a3, void *a4, void *a5,
@@ -2832,7 +2764,7 @@ void *FUN_006c6110(void *a1, void *a2, void *a3, void *a4, void *a5,
   g_unk0099f02c = scale;
   void *r = g_unk00ad744c;
   if (r == NULL) {
-    r = FUN_0072e270(a1, a2, 4, a5, a3, a4);
+    r = NuQFntLoadPtr(a1, a2, 4, a5, a3, a4);
     g_unk00ad744c = r;
     if (r != NULL) {
       FUN_006c3f10((Fnt006c3f10 *)g_unk00ad7434, (Fnt006c3f10 *)r);
@@ -2847,7 +2779,7 @@ void *FUN_006c6170(void *a1, void *a2, void *a3, void *a4, void *a5) {
   g_unk0099f02c = 1.0f;
   void *r = g_unk00ad744c;
   if (r == NULL) {
-    r = FUN_0072e270(a1, a2, 4, a5, a3, a4);
+    r = NuQFntLoadPtr(a1, a2, 4, a5, a3, a4);
     g_unk00ad744c = r;
     if (r != NULL) {
       FUN_006c3f10((Fnt006c3f10 *)g_unk00ad7434, (Fnt006c3f10 *)r);

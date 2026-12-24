@@ -6,6 +6,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "../nu2api/numath/nuvec_api.h"
 #include "batman_types.h"
 
 // FUNCTION: LEGOBATMAN 0x00431950
@@ -1243,7 +1244,6 @@ extern char *g_unk009ca8a4;
 // GLOBAL: LEGOBATMAN 0x009ca840
 extern char *g_unk009ca840;
 extern i32 g_unk009ca23c[8];
-float NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 struct Unk433310Obj {
   char pad0[0x5c];
@@ -1552,11 +1552,8 @@ extern char **TTab;
 extern char *g_unk00acb7f0;
 extern i16 g_unk009cd6f8;
 
-struct Vec433c40 {
-  f32 x, y, z;
-};
-void NuVecRotateY(Vec433c40 *v, Vec433c40 *v0, i32 a);
-i32 AddGameDebris(void *system, i32 type, Vec433c40 *position);
+#include "../nu2api/numath/nuvec.h"
+i32 AddGameDebris(void *system, i32 type, nuvec_s *position);
 
 // GLOBAL: LEGOBATMAN 0x0093a4ac
 extern i32 g_unk0093a4ac;
@@ -1593,7 +1590,7 @@ void FUN_00433c40(char *obj) {
         *(u8 *)(obj + 0x9db) == 0xff && !(*(u32 *)(p54 + 4) & 0x40002000) &&
         !(flags & 0x101000)) {
       f32 best = -100.0f;
-      Vec433c40 pos;
+      nuvec_s pos;
       pos.x = *(f32 *)(obj + 0x5c);
       pos.y = *(f32 *)(obj + 0x1524) * *(f32 *)(obj + 0xa8) +
               *(f32 *)(obj + 0x60) + 0.05f;
@@ -1603,7 +1600,7 @@ void FUN_00433c40(char *obj) {
       for (; i < 20; i++, p += 16) {
         if (*(u32 *)(*(char **)(*(char **)(obj + 0x54) + 0x24) + 0x174) &
             (1 << i)) {
-          Vec433c40 tmp;
+          nuvec_s tmp;
           tmp.x = p[-2] - *(f32 *)(obj + 0x5c);
           tmp.z = p[0] - *(f32 *)(obj + 0x64);
           NuVecRotateY(&tmp, &tmp, -(i32) * (u16 *)(obj + 0x246));
@@ -2558,7 +2555,7 @@ void ResetScene(RS_SCN *scene, RS_PROG *progress);
 void GizmoBlowupVisibilityOverrides(WORLDINFO_s *world);
 void SetTexAnimSignals(void);
 void CutScenes_Reset(CutWorld *world);
-void FUN_005360e0();
+void NuSound3Update();
 void Rail_Reset(List006323a0 *list);
 void FUN_00612090();
 void FUN_005f8b30();
@@ -2649,13 +2646,13 @@ void CheckResetBits() {
   SetTexAnimSignals();
   CutScenes_Reset((CutWorld *)g_unk00960894);
   if (g_unk00a28b4c == 0) {
-    FUN_005360e0();
+    NuSound3Update();
   }
   if ((ResetBits & 0x40) == 0) {
     FUN_00434f60();
   }
   if (g_unk00a28b4c == 0) {
-    FUN_005360e0();
+    NuSound3Update();
   }
   Rail_Reset(WORLD00435140->list528c);
   FUN_00612090();
@@ -2850,7 +2847,7 @@ void CheckResetBits() {
   g_unk009c5a5c = 0;
   Unk_0061b560();
   if (g_unk00a28b4c == 0) {
-    FUN_005360e0();
+    NuSound3Update();
   }
   g_unk00936944 = g_unk008514cc;
   WORLD00435140->resetFlags = 1;
@@ -2979,7 +2976,6 @@ void KillPart(PART_s *part, i32 reason);
 PART_s *AddPart(ADDPART_s *parameters);
 void PartCollide_3D(PART_s *part);
 void Jump_CalcLaunchVel(f32 *out, f32 *p, f32 *q, f32 *r, f32 spd, f32 grav);
-void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 i32 ObjHitObj_Flags(GameObject_s *object);
 struct Unk63a200Obj;
 i32 NewBlockAction(Unk63a200Obj *obj);
@@ -3012,7 +3008,7 @@ void DeflectPart(PART_s *part, Deflector00435ea0 *object, f32 speed,
       velocity.z = 2.0f;
       NuVecRotateX(&velocity, &velocity,
                    (i32)(qrand() * (1.0f / 65535.0f) * -5461.0f));
-      NuVecRotateY((Vec433c40 *)&velocity, (Vec433c40 *)&velocity,
+      NuVecRotateY((nuvec_s *)&velocity, (nuvec_s *)&velocity,
                    (i32)(qrand() * (1.0f / 65535.0f) * 10922.0f +
                          (object->facingAngle - 0x1555)));
     }
@@ -3164,7 +3160,6 @@ i32 ObjHitObj(GameObject_s *attacker, GameObject_s *target, i32 damage,
 i32 SphereSphereOverlapScaleY(nuvec_s *position_a, float radius_a,
                               float y_radius_a, nuvec_s *position_b,
                               float radius_b, float y_radius_b);
-float NuVecNorm(nuvec_s *out, nuvec_s *v);
 i32 NuAtan2D(f32 dx, f32 dy);
 void FUN_0048db00(PowerObjView *obj, nuvec_s *pos);
 void FUN_0048ba20(char *object, nuvec_s *position, u16 rotation);

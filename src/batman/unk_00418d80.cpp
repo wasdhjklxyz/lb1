@@ -30,13 +30,11 @@ void Unk_InlineUser_Hs_00418da0(f32 *v, i32 i) {
   v[1] = (f32)NuAngSubInline(i, (i32)v[0]);
 }
 
-struct Unk00419830Vec {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 
 struct Unk00419830Player {
   u8 pad0[0x80];
-  Unk00419830Vec pos;
+  nuvec_s pos;
 };
 
 // GLOBAL: LEGOBATMAN 0x00ab3980
@@ -44,7 +42,7 @@ extern Unk00419830Player *g_unk00ab3980;
 // GLOBAL: LEGOBATMAN 0x00936168
 extern void *g_unk00936168;
 // GLOBAL: LEGOBATMAN 0x0093616c
-extern Unk00419830Vec g_unk0093616c;
+extern nuvec_s g_unk0093616c;
 // GLOBAL: LEGOBATMAN 0x0093618c
 extern i32 g_unk0093618c;
 
@@ -297,7 +295,7 @@ void *GetUnk00936168() { return g_unk00936168; }
 i32 GetUnk0093618c() { return g_unk0093618c; }
 
 // FUNCTION: LEGOBATMAN 0x004198c0
-Unk00419830Vec *GetUnk0093616cPtr() { return &g_unk0093616c; }
+nuvec_s *GetUnk0093616cPtr() { return &g_unk0093616c; }
 
 // FUNCTION: LEGOBATMAN 0x004198d0
 void Unk004198d0(void) {}
@@ -610,11 +608,8 @@ void FUN_0041a060(nuvec_s *pos, nuvec_s *target) {
       ->UpdateCamera_Internal(*pos, *target);
 }
 
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nuvec.h"
-
-struct numtx_s {
-  f32 m[4][4];
-};
 
 struct Unk41a080Sock { // SOCKPOSITION, size 0x38
   u8 b0;
@@ -984,14 +979,6 @@ void NuVecAdd(NUVEC *out, NUVEC *a, NUVEC *b);
 void NuVecSub(NUVEC *out, NUVEC *a, NUVEC *b);
 void NuVecScale(NUVEC *out, NUVEC *v, f32 s);
 f32 NuVecDist(NUVEC *v0, NUVEC *v1, NUVEC *d);
-void NuMtxSetIdentity(numtx_s *m);
-void NuMtxSetRotationZ(numtx_s *m, i32 a);
-void NuMtxTranslate(numtx_s *m, NUVEC *v);
-void NuMtxRotateX(numtx_s *m, i32 a);
-void NuMtxRotateY(numtx_s *m, i32 a);
-void NuMtxPreRotateX(numtx_s *m, i32 a);
-void NuMtxPreRotateY(numtx_s *m, i32 a);
-void NuMtxPreRotateZ(numtx_s *m, i32 a);
 void FUN_006f1e80(i32 a);
 f32 NuCameraFocalLenToFOV(f32 focal_length);
 
@@ -1678,11 +1665,11 @@ void FUN_0041a080(GAMECAMERA_s *cam) {
     for (i = 0; i < 2; i++) {
       if (PLAYER41A080(i) != 0 && (PLAYER41A080(i)->f1fc & 0x80) != 0 &&
           PLAYER41A080(i)->b15c2 == 4) {
-        NuVecAdd((NUVEC *)sum.m[0], (NUVEC *)sum.m[0],
+        NuVecAdd((NUVEC *)&sum.m00, (NUVEC *)&sum.m00,
                  (NUVEC *)PLAYER41A080(i)->f1098[0]);
-        NuVecAdd((NUVEC *)sum.m[1], (NUVEC *)sum.m[1],
+        NuVecAdd((NUVEC *)&sum.m10, (NUVEC *)&sum.m10,
                  (NUVEC *)PLAYER41A080(i)->f1098[1]);
-        NuVecAdd((NUVEC *)sum.m[2], (NUVEC *)sum.m[2],
+        NuVecAdd((NUVEC *)&sum.m20, (NUVEC *)&sum.m20,
                  (NUVEC *)PLAYER41A080(i)->f1098[2]);
         matrices++;
       }
@@ -1691,22 +1678,22 @@ void FUN_0041a080(GAMECAMERA_s *cam) {
       NuMtxSetIdentity(&cam->mtx);
       if (matrices > 1) {
         tmp = 1.0f / (f32)matrices;
-        NuVecScale((NUVEC *)sum.m[0], (NUVEC *)sum.m[0], tmp);
-        NuVecScale((NUVEC *)sum.m[1], (NUVEC *)sum.m[1], tmp);
-        NuVecScale((NUVEC *)sum.m[2], (NUVEC *)sum.m[2], tmp);
-        NuVecNorm((NUVEC *)sum.m[0], (NUVEC *)sum.m[0]);
-        NuVecNorm((NUVEC *)sum.m[1], (NUVEC *)sum.m[1]);
-        NuVecNorm((NUVEC *)sum.m[2], (NUVEC *)sum.m[2]);
+        NuVecScale((NUVEC *)&sum.m00, (NUVEC *)&sum.m00, tmp);
+        NuVecScale((NUVEC *)&sum.m10, (NUVEC *)&sum.m10, tmp);
+        NuVecScale((NUVEC *)&sum.m20, (NUVEC *)&sum.m20, tmp);
+        NuVecNorm((NUVEC *)&sum.m00, (NUVEC *)&sum.m00);
+        NuVecNorm((NUVEC *)&sum.m10, (NUVEC *)&sum.m10);
+        NuVecNorm((NUVEC *)&sum.m20, (NUVEC *)&sum.m20);
       }
-      *(NUVEC *)cam->mtx.m[0] = *(NUVEC *)sum.m[0];
-      *(NUVEC *)cam->mtx.m[1] = *(NUVEC *)sum.m[1];
-      *(NUVEC *)cam->mtx.m[2] = *(NUVEC *)sum.m[2];
+      *(NUVEC *)&cam->mtx.m00 = *(NUVEC *)&sum.m00;
+      *(NUVEC *)&cam->mtx.m10 = *(NUVEC *)&sum.m10;
+      *(NUVEC *)&cam->mtx.m20 = *(NUVEC *)&sum.m20;
       NuMtxTranslate(&cam->mtx, &cam->position);
       cam->render_mtx = cam->mtx;
       NuMtxPreRotateZ(&cam->render_mtx, rot_z);
-      NuVecNorm((NUVEC *)cam->render_mtx.m[0], (NUVEC *)cam->render_mtx.m[0]);
-      NuVecNorm((NUVEC *)cam->render_mtx.m[1], (NUVEC *)cam->render_mtx.m[1]);
-      NuVecNorm((NUVEC *)cam->render_mtx.m[2], (NUVEC *)cam->render_mtx.m[2]);
+      NuVecNorm((NUVEC *)&cam->render_mtx.m00, (NUVEC *)&cam->render_mtx.m00);
+      NuVecNorm((NUVEC *)&cam->render_mtx.m10, (NUVEC *)&cam->render_mtx.m10);
+      NuVecNorm((NUVEC *)&cam->render_mtx.m20, (NUVEC *)&cam->render_mtx.m20);
       cam->target_mtx = cam->render_mtx;
     } else {
       NuMtxSetRotationZ(&cam->mtx, rot_z);
@@ -1748,9 +1735,9 @@ void FUN_0041a080(GAMECAMERA_s *cam) {
               (player2 != 0 && player2->b9db == 0x54)))
       shake = 0.5f;
     GameCam_UpdateShake(cam, shake);
-    cam->shaken_right = *(NUVEC *)cam->render_mtx.m[0];
-    cam->shaken_up = *(NUVEC *)cam->render_mtx.m[1];
-    cam->dir = *(NUVEC *)cam->render_mtx.m[2];
+    cam->shaken_right = *(NUVEC *)&cam->render_mtx.m00;
+    cam->shaken_up = *(NUVEC *)&cam->render_mtx.m10;
+    cam->dir = *(NUVEC *)&cam->render_mtx.m20;
     pNuCam->mtx = cam->render_mtx;
     FUN_006f1e80((i32)pNuCam);
     MakePlayPlanes(cam);

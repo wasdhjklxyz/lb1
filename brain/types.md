@@ -34,6 +34,10 @@ A type with several different bodies is a set of partial views, not a copy.
   expression does not match.
 - [confirmed] A view that looks in conflict may only have two names swapped:
   two `numtl_s` views had `alpha_mode`/`filter_mode` at each other's bits.
+- [confirmed] Local three-float and `f32 m[16]` structs are `nuvec_s`/`numtx_s`:
+  renaming them and writing `m[12]` as `m30` changes no byte. Do not add an
+  `f32 m[16]` union to `numtx_s`: the union alone changes the scheduling of
+  `Grabber_Configure` (0x00600e90). Views used by claimed functions were left.
 - [open] Views of the material under other names remain: `MtlColourView`,
   `UnkAnimMtl`, `Unk_00727b10_Mtl`, `MtlPoolEntry` (`numtl_unk.cpp`) and
   `QFntLoadMtl` (`unk_00734e80.cpp`). `MtlColourView` is part of
@@ -44,11 +48,14 @@ A type with several different bodies is a set of partial views, not a copy.
 - [confirmed] Linkage is part of the bytes. VC8 `/EHsc` assumes `extern "C"`
   functions don't throw, so a C++-linkage `NuThreadCriticalSectionBegin` adds an
   EH frame to `OggReader::OggReader` (0x0053ab50) that the original lacks.
-- [confirmed] Some names have one prototype per struct view (`NuVecAdd`,
-  `NuMtlUpdate`, `NuFPar*`, `NuSpecial*`): each TU defines only the fields it
-  reads, and they are overloads. Including `numtx.h`/`nuvec.h`/`nufpar.h`
-  everywhere fails: dozens of TUs define their own `numtx_s`, and some
-  definers' parameter types are not in those headers. Move the structs first.
+- [confirmed] Some names have one prototype per struct view (`NuMtlUpdate`,
+  `NuFPar*`, `NuSpecial*`): each TU defines only the fields it reads, and they
+  are overloads. Move the structs first.
+- [confirmed] The nuvec/numtx functions are declared in
+  `numath/nuvec_api.h`/`numtx_api.h`, not beside the types: adding them to
+  `nuvec.h`/`numtx.h` changes `FUN_006fb1e0` (0x006fb1e0), whose TU calls none
+  of them. `Grabber_Configure` (0x00600e90) keeps its own declarations; it
+  differs with either header.
 - [confirmed] `__fastcall` statics and the header-static inline copies are not
   external declarations. `.c` files keep their own declarations (headers hold
   C++ linkage).

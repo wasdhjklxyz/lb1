@@ -1979,7 +1979,7 @@ void NuVecLerp(NUVEC *out, NUVEC *left, NUVEC *right, f32 t);
 void NuVecMtxRotate(NUVEC *out, NUVEC *v, NUMTX *m);
 f32 NuVecNorm(NUVEC *out, NUVEC *v);
 f32 NuVecDot(NUVEC *a, NUVEC *b);
-void NuVecNeg(NUVEC *out, NUVEC *v);
+#include "../numath/nuvec_api.h"
 void NuRndrStateSetSpecularLightEx(const NUVEC *direction, const NUMTX *m,
                                    const NUVEC *intensity);
 
@@ -2315,9 +2315,9 @@ void NuVecMtxTransform(NUVEC *out, NUVEC *v, NUMTX *m);
 
 // from saga-pc nu2api/nu3d_pc_includes.cpp (NuRndrParticleDraw)
 // FUNCTION: LEGOBATMAN 0x006ee7d0
-void FUN_006ee7d0(i32 unused0, PC_PARTICLE_SHAPE *shape,
-                  PC_PARTICLE_LAUNCH *launches, f32 time, NUMTX *matrix,
-                  i32 unused1, f32 plane_limit, i32 type) {
+void NuRndrParticleDraw(i32 unused0, PC_PARTICLE_SHAPE *shape,
+                        PC_PARTICLE_LAUNCH *launches, f32 time, NUMTX *matrix,
+                        i32 unused1, f32 plane_limit, i32 type) {
   PC_PARTICLE_LAUNCH *launch = &launches[1];
   PC_PARTICLE_SHAPE_KEY *frames = shape->keys;
   i32 count = 32;

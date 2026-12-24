@@ -5,6 +5,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "../nu2api/numath/nuvec_api.h"
 #include "../nu2api/numusic/sfx_id.h"
 #include "area_unk.h"
 #include "gizmo_unk.h"
@@ -525,15 +526,12 @@ extern i32 (*g_unk00ab06d8)(GIZOBSTACLE *ob, char *o, i32 z);
 // GLOBAL: LEGOBATMAN 0x00ab06dc
 extern i32 (*g_unk00ab06dc)(GIZOBSTACLE *ob, char *o, i32 z);
 extern f32 FRAMETIME;
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 extern "C" f32 NuFsqrt(f32 f);
 void Hint_SetComplete(i32 id);
 f32 GameAnimSet_GetCurrentFrame(GAMEANIMOBJ *set);
 f32 GameAnimSet_GetStartFrame(GAMEANIMOBJ *set);
 f32 GameAnimSet_GetEndFrame(GAMEANIMOBJ *set);
 void GameAnimSet_PlayToFrame(GAMEANIMOBJ *set, f32 frame, f32 a, f32 b);
-extern "C" void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-extern "C" void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 
 // FUNCTION: LEGOBATMAN 0x005b7840
 static i32 FUN_005b7840(GIZOBSTACLE *obstacle, nuvec_s *position) {
@@ -901,18 +899,6 @@ void GizObstacle_ShakeUnk005b8370(void) {
   GameCam_NewShake(g_unk0095f624, 1.0f, 1.0f, 1.0f);
 }
 
-typedef struct GIZMOSET_s {
-  void *type;    // 0x00
-  i32 count;     // 0x04
-  i32 max_count; // 0x08
-  GIZMO *gizmos; // 0x0c
-  void *data;    // 0x10
-} GIZMOSET;
-
-struct GIZMOSYS_s {
-  GIZMOSET *sets; // 0x00
-};
-
 // GLOBAL: LEGOBATMAN 0x0095ff68
 extern void (*GizObstacleUpdateFns[])(GIZOBSTACLE *obstacle);
 // GLOBAL: LEGOBATMAN 0x0095fd20
@@ -927,8 +913,6 @@ i32 IsSfxLooping(i32 id);
 void GameAudio_PlaySfxById(i32 sfx_id, nuvec_s *position, i32 flags, i32);
 nuvec_s *NuSpecialGetDrawPos(nuhspecial_s *sp);
 void GizmoBlowUpTypeBlowUp(WORLDINFO_s *world, i32 type_index, nuvec_s *pos);
-extern "C" void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-extern "C" void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 i32 GameAnimSet_JumpToStart(GAMEANIMOBJ *set);
 void AddPickups(i32 coins, i32 hearts, i32 torpedoes, i32 powerups,
                 nuvec_s *position, nuvec_s *direction, f32 unused,
@@ -1122,8 +1106,6 @@ void GizObstacle_SetPushControlled(GIZOBSTACLE *obstacle, GameObject_s *pusher,
     obstacle->pusher = pusher;
   }
 }
-
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 // FUNCTION: LEGOBATMAN 0x005b8a20
 GIZOBSTACLE *GizObstacle_FindNearest(GIZOBSTACLESYS *sys, nuvec_s *position,
@@ -1481,7 +1463,6 @@ void NewRumble(nupad_s *pad, float strength, i32);
 void GameCam_HitJudder(void);
 i32 SphereSphereOverlap(nuvec_s *a, f32 radius_a, nuvec_s *b, f32 radius_b);
 unsigned __int64 Cheats_CheckFlags(unsigned __int64 flags);
-float NuVecNorm(nuvec_s *out, nuvec_s *v);
 
 struct GizForceBoltSys {
   u8 pad0[0xc];
@@ -1499,8 +1480,6 @@ extern const f32 g_unk00851344;
 extern f32 g_unk008510bc;
 extern char *WORLD;
 
-float NuVecDot(nuvec_s *a, nuvec_s *b);
-float NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 // GLOBAL: LEGOBATMAN 0x0095fd2c
 extern nuvec_s v001;
 

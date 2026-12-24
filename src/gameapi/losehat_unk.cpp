@@ -3,6 +3,7 @@
 #include "../batman/worldinfo_unk.h"
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "anim_unk.h"
@@ -46,7 +47,6 @@ extern i32 DAT_009605a0;
 extern f32 FRAMETIME;
 void KillPart(void *part, i32 reason);
 
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 i32 NuAngSub(i32 a, i32 b);
 void PartRandomizeSeedsUnk(char *p);
 
@@ -128,11 +128,11 @@ extern f32 DAT_008514cc;
 extern f32 DAT_00854284;
 void *AddPart(HatAddPart *p);
 void FUN_00684ad0(nuvec_s *out, nuvec_s *v, i32 a);
-void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 void FUN_0065bb40(void *);
 void FUN_005f7cc0(void *);
 void FUN_005f7bb0(void *);
-void FUN_005f8a10(void *);
+struct PART_s;
+void PartCollide_3D(PART_s *part);
 
 struct HatPartDraw {
   u8 pad0[0x30];
@@ -159,9 +159,6 @@ extern f32 g_unk008514d0;
 i32 FUN_005f7d00(void *part);
 void SetLevelLights(void *set, f32 scale);
 i32 NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
-void NuMtxSetRotationZ(numtx_s *m, i32 a);
-void NuMtxMulR(numtx_s *m, numtx_s *m0, numtx_s *m1);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
 float NuFmod(float a, float b);
 
 struct HatPartHit {
@@ -226,7 +223,6 @@ extern f32 g_unk00a96028;
 
 struct KpObj;
 i32 ObjLandReady(char *obj);
-extern "C" float NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 extern "C" f32 AnimDuration(i32 character_id, i32 animation, f32 start_frame,
                             f32 end_frame, i32 subtract_blend_out);
 void LoseHat(GameObject_s *object);
@@ -369,7 +365,7 @@ void Unk0065c0b0(void *mtx, nuvec_s *vel, GameObject_s *object, i32 b) {
   params.f50 = FUN_005f7cc0;
   params.f58 = (void (*)(void *))FUN_0065bed0;
   params.f3c = FUN_005f7bb0;
-  params.f40 = FUN_005f8a10;
+  params.f40 = (void (*)(void *))PartCollide_3D;
   char *r = (char *)AddPart(&params);
   if (r != 0)
     *(u32 *)(r + 0x240) = o->f1574;

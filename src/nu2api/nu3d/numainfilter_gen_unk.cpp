@@ -5,6 +5,7 @@
 #include "../nucore/common.h"
 #include "../numath/nuinline_unk.h"
 #include "../numath/numtx.h"
+#include "../numath/numtx_api.h"
 #include "../numath/numtx_inline_unk.h"
 #include "../numath/nutrig_unk.h"
 
@@ -106,8 +107,6 @@ void Unk_006fcec0(void) {}
 // FUNCTION: LEGOBATMAN 0x006fced0
 void Unk_006fced0(void) {}
 
-void NuMtxLookAtD3D(NUMTX *mtx, NUVEC *eye, NUVEC *center, NUVEC *up);
-
 // FUNCTION: LEGOBATMAN 0x006fcee0
 static __declspec(noinline) void Unk_006fcee0(NUMTX *mtx, NUVEC *eye,
                                               NUVEC *center, NUVEC *up) {
@@ -161,16 +160,14 @@ static void Nu3dIncludesMtxFlipZ(NUMTX *matrix) {
 // Keeps Nu3dIncludesMtxFlipZ alive until its real caller is matched.
 void Unk_InlineUser_006fd1e0(NUMTX *matrix) { Nu3dIncludesMtxFlipZ(matrix); }
 
-struct V3_6d {
-  f32 x, y, z;
-};
-void FUN_006eaf90(V3_6d *a0, V3_6d *a1, V3_6d *a2, V3_6d *a3, V3_6d *a4,
-                  V3_6d *a5);
-extern V3_6d g_29f1b4c[6];
+#include "../numath/nuvec.h"
+void FUN_006eaf90(nuvec_s *a0, nuvec_s *a1, nuvec_s *a2, nuvec_s *a3,
+                  nuvec_s *a4, nuvec_s *a5);
+extern nuvec_s g_29f1b4c[6];
 
 // FUNCTION: LEGOBATMAN 0x006fd220
-static void SetGlobalsAndCall(V3_6d *a0, V3_6d *a1, V3_6d *a2, V3_6d *a3,
-                              V3_6d *a4, V3_6d *a5) {
+static void SetGlobalsAndCall(nuvec_s *a0, nuvec_s *a1, nuvec_s *a2,
+                              nuvec_s *a3, nuvec_s *a4, nuvec_s *a5) {
   g_29f1b4c[0] = *a0;
   g_29f1b4c[1] = *a2;
   g_29f1b4c[2] = *a4;
@@ -238,8 +235,8 @@ void Unk_InlineUser_006fd310(NUVEC *direction, NUVEC4 *intensity) {
 
 // Keeps SetGlobalsAndCall alive and static until its caller (0x00703f10) is in
 // this file.
-void Unk_InlineUser_006fd220(V3_6d *a, V3_6d *b, V3_6d *c, V3_6d *d, V3_6d *e,
-                             V3_6d *f) {
+void Unk_InlineUser_006fd220(nuvec_s *a, nuvec_s *b, nuvec_s *c, nuvec_s *d,
+                             nuvec_s *e, nuvec_s *f) {
   SetGlobalsAndCall(a, b, c, d, e, f);
 }
 
@@ -1392,10 +1389,6 @@ void NuMainFilterGen::preprocessBlurTextures(nueffecttex_s *color,
   }
 }
 
-void NuMtxGetPerspectiveD3D(NUMTX *mtx, f32 *fovy, f32 *aspect, f32 *zNear,
-                            f32 *zFar);
-void NuMtxInvH(NUMTX *mi, const NUMTX *m0);
-void NuMtxTranspose(numtx_s *m, numtx_s *m0);
 extern "C" void PCDeviceSetPixelShaderConstantsF(u32 reg, const f32 *data,
                                                  u32 count);
 void FUN_006f4a80(void *info, i32 zero, void *tex);
@@ -1746,12 +1739,12 @@ i32 Unk_006fed00_s::Get() { return value; }
 
 struct Unk_006fed10_s {
   u8 unk_00[0x48];
-  V3_6d value; // 0x48
-  V3_6d Get();
+  nuvec_s value; // 0x48
+  nuvec_s Get();
 };
 
 // FUNCTION: LEGOBATMAN 0x006fed10
-V3_6d Unk_006fed10_s::Get() { return value; }
+nuvec_s Unk_006fed10_s::Get() { return value; }
 
 struct Unk_006fed30_s {
   u8 unk_00[0x54];

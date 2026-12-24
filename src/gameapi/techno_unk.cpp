@@ -3,6 +3,7 @@
 #include "../nu2api/nu3d/nuspecial.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
@@ -217,13 +218,6 @@ struct TechnoEnt_005a7310 {
   i16 s88; // 0x88
 };
 
-void NuMtxSetRotationX(numtx_s *m, i32 a);
-void NuMtxSetRotationY(numtx_s *m, i32 a);
-void NuMtxSetRotationZ(numtx_s *m, i32 a);
-void NuMtxRotateY(numtx_s *m, i32 a);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
-void NuMtxSetTranslation(numtx_s *m, nuvec_s *v);
-
 // Stand-in for 0x005a7310 (lives in batman/unk_005a63c0.cpp): gives
 // FUN_005a7e40 its register convention.
 static __declspec(noinline) void FUN_005a7310(TechnoEnt_005a7310 *ent,
@@ -361,14 +355,6 @@ void FUN_005a7e40(TechnoArrayWorld_005a7e40 *world) {
   }
 }
 
-struct GIZMOTYPE_005a81a0 {
-  char name[0xa0]; // 0x00, type name first
-};
-struct GIZMOTYPES_s {
-  i32 count;                 // 0x00
-  i32 unk4;                  // 0x04
-  GIZMOTYPE_005a81a0 *types; // 0x08
-};
 // GLOBAL: LEGOBATMAN 0x00ab07f4
 extern GIZMOTYPES_s *gizmotypes;
 extern u32 g_unk0095f730;
@@ -606,7 +592,6 @@ static __declspec(noinline) Unk5a9830Inner *Unk5a9830(Unk5a9830Obj *o) {
 
 extern f32 g_unk00851344;
 extern const f64 g_unk00851018;
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 struct Unk5a9b80Ent {
   u8 pad0[0x24];
@@ -718,8 +703,6 @@ struct Unk5a9860Tech {
   };
 };
 extern GRAPPLE DynamicGrapple[4];
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 
 // FUNCTION: LEGOBATMAN 0x005a9860
 __declspec(noinline) static void FUN_005a9860(Unk5a9860Ent *e, i32 count,
@@ -839,7 +822,6 @@ Unk5a9b80Ent *FUN_005a9b80(Unk5a9b80Obj *obj, nuvec_s *pos) {
   return found;
 }
 
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 // GLOBAL: LEGOBATMAN 0x00a984d0
 extern i32 g_unk00a984d0;
 // GLOBAL: LEGOBATMAN 0x00851018
@@ -1077,9 +1059,6 @@ static void Grapple_ResetRopePoints(GRAPPLE *grapple) {
   }
 }
 
-void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 extern "C" void NewTerrPlatformsOff(void);
 f32 GameShadow(GameObject_s *object, nuvec_s *position, f32 probe_height,
                i32 flags);
@@ -1153,7 +1132,6 @@ static void Grapple_Reset(GRAPPLE *grapple, nuvec_s *offset) {
 extern nuvec_s GrapplePointOffset;
 // GLOBAL: LEGOBATMAN 0x00a97e48
 extern GRAPPLE DynamicGrapple[4];
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 extern f32 g_unk00851344;
 
 // FUNCTION: LEGOBATMAN 0x005a9c40
@@ -1213,9 +1191,6 @@ void FloorTarget_Draw(Unk5a73d0World *world, nuvec_s *position, u16 x_rotation,
                       i32 object1);
 void DrawRopeCurvedDC(nuvtx_tc1_s *start, nuvtx_tc1_s *verts, i32 count,
                       i32 unused, numtl_s *material, f32 a, f32 b, u8 shade);
-void NuMtxSetRotationX(numtx_s *m, i32 a);
-void NuMtxRotateY(numtx_s *m, i32 a);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
 i32 NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
 
 // Draws every dynamic grapple (register convention: world in edi, count in
@@ -1332,15 +1307,13 @@ void Grapples_Reset(void *world_ptr, void *unused, void *progress_ptr) {
   }
 }
 
-struct Unk5aa2b0V {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 f32 *FUN_007163b0();
 // FUNCTION: LEGOBATMAN 0x005aa2b0
 void MtxCalcCheapFaceY(f32 *m, f32 *pos) {
   f32 *vp = (f32 *)FUN_007163b0();
-  Unk5aa2b0V v;
-  Unk5aa2b0V w;
+  nuvec_s v;
+  nuvec_s w;
   v.x = -vp[0];
   v.y = 0.0f;
   v.z = -vp[8];
@@ -1389,13 +1362,6 @@ extern void *g_unk00ab05a8;
 // GLOBAL: LEGOBATMAN 0x00961974
 extern i16 g_unk00961974;
 i32 FUN_0073c990(f32 v);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
-void NuMtxSetRotationY(numtx_s *m, i32 a);
-void NuMtxRotateZ(numtx_s *m, i32 a);
-void NuMtxRotateX(numtx_s *m, i32 a);
-f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
 i32 NuRndrLine3d(void *vertices, void *material, void *unused);
 
 #define UNK5AA370_GRAPPLE(object) (*(GRAPPLE **)((object) + 0x9bc))

@@ -8,6 +8,7 @@
 #include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nuvec.h"
 #include "../nu2api/numusic/numusic_unk.h"
 #include "../nu2api/numusic/sfx_id.h"
@@ -1775,7 +1776,6 @@ i32 NuGCutLocatorIsVisble(CUT_LOAD_LOCATOR *locator, f32 frame,
                           NUANIM_TIME2 *time, f32 *scale, f32 *rate);
 f32 *NuGCutLocatorCalcMtx(CUT_LOAD_LOCATOR *locator, f32 frame, NUMTX *matrix,
                           NUANIM_TIME2 *time);
-void NuMtxPreTranslate(numtx_s *m, nuvec_s *t);
 i32 Draw3DObjectMtx(struct WORLDINFO_s *world, i32 object_index, numtx_s *mtx);
 
 // FUNCTION: LEGOBATMAN 0x0061b690
@@ -1973,9 +1973,6 @@ void CutScenes_BGLoadManager() {
 
 struct CamResetView;
 extern CamResetView *GameCam;
-struct Unk0061b9d0Mtx {
-  f32 m[16];
-};
 struct Unk0061b9d0Surf {
   u32 pad0;
   u32 flags;
@@ -1992,7 +1989,6 @@ struct CutReflectWorld {
   u8 pad0[0x2b04];
   CutLevelObject *level_objects; // 0x2b04
 };
-f32 NuVecDistSqr(void *a, void *b, void *d);
 f32 GameShadow(void *object, void *position, f32 probe_height, i32 mask);
 extern "C" i32 ShadowInfo(void);
 char *NuSpecialGetName(nuhspecial_s *sp);
@@ -2009,7 +2005,8 @@ void CutScene_Cb_0061b9d0(void *rigid, nuhspecial_s *instance, NUMTX *matrix) {
     return;
   }
   NUVEC *position = (NUVEC *)&matrix->m30;
-  if (!(NuVecDistSqr(position, (char *)GameCam + 0xe8, 0) < g_unk00acb730)) {
+  if (!(NuVecDistSqr(position, (nuvec_s *)((char *)GameCam + 0xe8), 0) <
+        g_unk00acb730)) {
     return;
   }
   f32 ground = GameShadow(0, position, g_unk009ca98c, -1);
@@ -2229,10 +2226,6 @@ void NuGCutCharAnimProcess(CutDrawCharacter *character, f32 frame,
                            NUMTX *matrix, i32 *visible, u32 *animation_index,
                            f32 *animation_rate, f32 *blend_time,
                            f32 *start_frame, i32 *layer_mask);
-void NuMtxMul(NUMTX *m, NUMTX *m0, NUMTX *m1);
-f32 NuVecNorm(NUVEC *out, NUVEC *v);
-void NuVecScale(NUVEC *out, NUVEC *v, f32 s);
-void NuVecAdd(NUVEC *out, NUVEC *a, NUVEC *b);
 i32 FUN_005e7ab0(i32 key);
 void FUN_00737d60(CutDrawHier *hierarchy, void *animation_a, f32 frame_a,
                   void *animation_b, f32 frame_b, f32 blend, i32 override_count,
@@ -2279,7 +2272,6 @@ void DrawObjectOnCharacter(struct WORLDINFO_s *world, struct GameObject_s *gobj,
                            i32 extra, struct numtx_s *out);
 void *APICharacterLoaded(i32 id);
 i32 NuHGobjRndr(CutDrawHier *hierarchy, NUMTX *matrix, i32 count, i16 *layers);
-void NuMtxMulVU0(NUMTX *result, NUMTX *left, NUMTX *right);
 void FUN_006d0ba0(GCutscene *inst, CutDrawLocatorSys *system,
                   CutDrawLocatorInst *state, CutDrawLocator *locator, f32 frame,
                   NUMTX *matrix, i32 paused);
@@ -2686,8 +2678,8 @@ void CutScene_Cb_0061bb10(int index, GCutscene *cs, float frame, i32 paused) {
   }
 
   if ((character->flags & 0x20) != 0 && (game_data->flags_13c & 0x8000) == 0 &&
-      NuVecDistSqr(&world_matrix.m30, (char *)GameCam + 0xe8, NULL) <
-          g_unk00acb730) {
+      NuVecDistSqr((nuvec_s *)&world_matrix.m30,
+                   (nuvec_s *)((char *)GameCam + 0xe8), NULL) < g_unk00acb730) {
     if (shadow_sampled == 0) {
       ground_height = GameShadow(NULL, &world_matrix.m30, g_unk009ca98c, -1);
       if (ground_height != 2000000.0f) {
@@ -3762,7 +3754,7 @@ LEVELDATA *Area_FindNextPlayLevel(i32 levelIdx);
 void Unk_00719d90Set(i32 v);
 void NeedScreenGrab(i32 needed);
 void PauseGameCut(void);
-void FUN_005360e0();
+void NuSound3Update();
 DOOR_s *Door_FindByName(WORLDINFO_s *world, char *name);
 void FUN_006158f0(WORLDINFO_s *world, DOOR_s *door, GameObject_s *object,
                   i32 mode);
@@ -4076,7 +4068,7 @@ found:
       g_unk00acb7a4 = 1;
       PauseGameCut();
       music_man.PauseTrack(16);
-      FUN_005360e0();
+      NuSound3Update();
       g_unk00963954 = 1;
     }
   } else {
