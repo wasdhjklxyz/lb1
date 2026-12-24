@@ -1,9 +1,10 @@
 package lb1;
 
-import java.awt.Color;
+import java.awt.*;
 import java.util.*;
+import java.util.List;
 
-import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import docking.action.DockingActionIf;
 import generic.theme.GThemeDefaults.Colors;
@@ -34,8 +35,16 @@ public class Lb1OverviewColorService implements OverviewColorService {
 
 	@Override
 	public void initialize(PluginTool tool) {
-		// later: the tool is still adding its plugins
-		SwingUtilities.invokeLater(() -> {
+		// The tool is still restoring its plugins, and adding one then breaks Ghidra's
+		// loop over them. A modal dialog, as for opening an archive or a program, runs
+		// events from inside such a loop: wait for the window and for no dialog.
+		Timer wait = new Timer(100, null);
+		wait.addActionListener(event -> {
+			if (!tool.isVisible() || Arrays.stream(Window.getWindows())
+					.anyMatch(w -> w instanceof Dialog d && d.isModal() && d.isShowing())) {
+				return;
+			}
+			wait.stop();
 			if (tool.getManagedPlugins().stream().anyMatch(Lb1MatchPlugin.class::isInstance)) {
 				return;
 			}
@@ -46,6 +55,7 @@ public class Lb1OverviewColorService implements OverviewColorService {
 				Msg.showError(this, null, "LB1", "cannot add the LB1 plugin", e);
 			}
 		});
+		wait.start();
 	}
 
 	@Override
