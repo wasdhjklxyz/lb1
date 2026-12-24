@@ -33,18 +33,6 @@ typedef struct GIZMOTYPES_s {
   GIZMOTYPE *types; // 0x08
 } GIZMOTYPES;
 
-typedef struct GIZMOSET_s {
-  GIZMOTYPE *type; // 0x00
-  i32 count;       // 0x04
-  i32 max_count;   // 0x08
-  GIZMO *gizmos;   // 0x0c
-  void *data;      // 0x10
-} GIZMOSET;
-
-struct GIZMOSYS_s {
-  GIZMOSET *sets; // 0x00
-};
-
 // GLOBAL: LEGOBATMAN 0x00ab07f4
 extern GIZMOTYPES *gizmotypes;
 

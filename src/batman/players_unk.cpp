@@ -3231,20 +3231,6 @@ void RegisterGizmoTypes(variptr_u *buffer, variptr_u *buffer_end,
   }
 }
 
-typedef struct GIZMOSET_s {
-  GIZMOTYPE *type; // 0x00
-  i32 count;       // 0x04
-  i32 max_count;   // 0x08
-  GIZMO *gizmos;   // 0x0c
-  void *data;      // 0x10
-} GIZMOSET;
-
-struct GIZMOSYS_s {
-  GIZMOSET *sets;  // 0x00
-  char *error_log; // 0x04
-  u16 flags;       // 0x08
-};
-
 // GLOBAL: LEGOBATMAN 0x00960114
 extern i32 gizmoerrorlogsize;
 

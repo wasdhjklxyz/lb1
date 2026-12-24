@@ -86,3 +86,17 @@ typedef struct ADDGIZMOTYPE_s {
 
 // Defined in batman/players_unk.cpp.
 extern ADDGIZMOTYPE Default_ADDGIZMOTYPE;
+
+typedef struct GIZMOSET_s {
+  struct GIZMOTYPE_s *type; // 0x00
+  i32 count;                // 0x04
+  i32 max_count;            // 0x08
+  GIZMO *gizmos;            // 0x0c
+  void *data;               // 0x10
+} GIZMOSET;
+
+typedef struct GIZMOSYS_s {
+  GIZMOSET *sets;  // 0x00
+  char *error_log; // 0x04
+  u16 flags;       // 0x08
+} GIZMOSYS;
