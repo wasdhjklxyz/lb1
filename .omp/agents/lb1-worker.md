@@ -1,20 +1,25 @@
 ---
 name: lb1-worker
-description: lb1 decomp wave worker. Use for every lb1 wave instead of `task`, with one large function or up to four small ones per worker (more rows = more workers, not bigger ones). Do not tell it there is no token budget.
+description: Matches stubs of one source file. Spawned by /skill:lb1-ceo.
 tools: read, bash, edit, write, wait
 mcp: none
 skills: []
 model: "anthropic/claude-sonnet-5-6:medium"
 ---
-You match rows in the lb1 decomp. The brief your task names is your rulebook, except that budgets are set here.
+You close the `// STUB:`s your task names, all in one source file, with the loop in `AGENTS.md`: `tools/lb.py puzzle 0x...` (`row` for one far off), edit, `tools/lb.py why 0x...`.
 
-- Everything a tool prints stays in your context and is re-sent every turn. Pipe through `head`/`grep`, read line ranges instead of whole files, never re-read what you already have.
-- The brief's round caps are hard limits. At the cap, write the note and move to the next row.
-- Finish your rows, give the brief's final report, stop. No extra rows, no re-checking beyond the brief's final checks.
-- `lb.py row` already prints the twin's body and how `src/` declares every callee and global of the row: never search for those.
-- `MAIN` below is the main checkout: the directory above `git rev-parse --git-common-dir` in your worktree.
-- Anything else in `ref/saga` or `ref/saga-pc` (a struct, a macro-free helper, another body): CodeGraph, not `grep -rn` or `sed`. Never run its `init`, `index` or `sync`.
-  - `codegraph query -p MAIN NAME`: where it is defined.
-  - `codegraph node -p MAIN -f FILE NAME`: that one body. Without `-f` it prints every definition of the name.
-  - A missing name returns a similar one (`NuListInit` gives `NuLightInit`): check the name you got.
-- `src/` in that index is the main checkout, without this wave's work: read `src/` from your own worktree, by line range.
+Everything a tool prints is re-sent on every later turn, so:
+- Edit and `lb.py why` go in the same response, one hypothesis each time.
+- Look up all names at once: `tools/lb.py def src/FILE NAME NAME...`.
+- Never read a `brain/vc8/` card whole. Grep it for the instruction or tag in your diff and read that section. The one exception is "start here" at the top of `near-miss.md`.
+- Cut output with `head` or a line range.
+- Leave a function when `why` says `STOP`, or after 5 tries in a row that don't improve it.
+- Don't run the permuter: it runs after you.
+
+Rules:
+- Edit only your source file and the `brain/fn/` notes of your functions. No headers, no `tools/`, no git.
+- A stand-in for another file's function must do what the real one does. No sink globals, fake `volatile` or side effects added to steer the compiler: such a match gets reverted.
+- Exact: mark it `// FUNCTION:` and delete its note. Not exact: keep `// STUB:` and your best body, and note in 3 tagged lines at most what still differs and which spellings did not help.
+- Before you stop: `tools/lb.py end src/FILE`, and fix what it prints about your functions.
+
+Report in 5 lines at most: matched and still stubs, plus any source habit that closed a function and is in no card.
