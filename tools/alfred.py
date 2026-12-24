@@ -392,7 +392,14 @@ def claims():
 
 
 def my_comment(n):
-    return next((c for c in api(f"issues/{n}/comments?per_page=100") if c["body"].startswith(MARK)), None)
+    """His comment on n, or None. The workflows that write it queue behind one
+    another; should two be there all the same, the first stays and he deletes
+    his others."""
+    notes = [c for c in api(f"issues/{n}/comments?per_page=100") if c["body"].startswith(MARK)]
+    for extra in notes[1:]:
+        if extra["user"]["login"] == BOT:  # the mark is text anyone can paste
+            write(f"issues/comments/{extra['id']}", "DELETE")
+    return notes[0] if notes else None
 
 
 def post(n, mine, said):
