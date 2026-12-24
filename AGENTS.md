@@ -8,9 +8,9 @@ section 1 (including `make hooks`) and work inside `nix develop`.
 
 ```
 make next                      # todo functions most ready to match, and why
-tools/lb.py row 0x6dc300       # everything to know: brief, file, types, note, twin's body, asm
+tools/lb.py row 0x6dc300       # everything to know: brief, file, types, note, twin's body, asm (--body: ours too)
                                # write it, in address order in its file
-tools/lb.py why 0x6dc300       # score, what to fix first, source line of each differing spot
+tools/lb.py why 0x6dc300       # score, what to fix first, the differing spots by source line
 make match FUNC=0x6dc300       # the verdict: says matched
 tools/lb.py end src/FILE.cpp   # before the commit: neighbours, call targets, format
 ```
