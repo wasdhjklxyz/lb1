@@ -85,7 +85,8 @@ For a stub above about 85%, where only registers, slots or order are left:
   functions that have the original's instructions at each spot, with the
   source that made them (`tools/like.py`). Copy that spelling.
 - `tools/spell.py 0x... <<'E'`: scores many spellings in one call, and every
-  combination of them. Put ten ideas in one call, not one idea in ten. Five
+  combination of them, mostly in one compile. Put ten ideas in one call, not
+  one idea in ten. `--show N` prints row N's differing instructions. Five
   calls without a gain: stop.
 - `tools/statics.py src/FILE`: tries the file's `extern` globals as defined
   here or `static`. VC8 orders loads and stores by that. `EXACT` with nothing
