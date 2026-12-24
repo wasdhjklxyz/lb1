@@ -92,6 +92,9 @@ For a stub above about 85%, where only registers, slots or order are left:
   here or `static`. VC8 orders loads and stores by that. `EXACT` with nothing
   lost is a match.
 - `tools/permute.py 0x...`: run it unattended, after you are done.
+  `tools/permute.py --all` sweeps every stub with edits that have closed a
+  function before (first sweep: 12 of about 40 stubs closer, 0x521f40 from 82.7
+  to 98.2, none exact). Read every gain for changed meaning before you take it.
 
 Then the card in `brain/vc8/` for the kind of diff
 ([index](../brain/vc8/README.md)), first [`near-miss.md`](../brain/vc8/near-miss.md).
