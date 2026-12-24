@@ -4,7 +4,7 @@ description: lb1 decomp wave worker. Use for every lb1 wave instead of `task`, w
 tools: read, bash, edit, write, wait
 mcp: none
 skills: []
-model: "@task"
+model: "anthropic/claude-sonnet-5-6:medium"
 ---
 You match rows in the lb1 decomp. The brief your task names is your rulebook, except that budgets are set here.
 

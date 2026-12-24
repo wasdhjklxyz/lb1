@@ -25,6 +25,13 @@ from waveconf import LOG, MAIN, REPO, ROOT, SCRATCH, SHIP  # noqa: E402
 os.environ.update({k: v for k, v in lb.env().items() if k in ("NO_COLOR", "EXE", "LB1_TOOLCHAIN", "VC8", "WINSDK6", "DXSDK")})
 LOGIN = subprocess.run(["env", "-u", "GH_TOKEN", "gh", "api", "user", "-q", ".login"], capture_output=True, text=True).stdout.strip()
 TRAILER = f"Co-Authored-By: Claude <noreply@anthropic.com>\nWritten by Claude (AI) on behalf of @{LOGIN}"
+# owner/name of what `origin` pushes to: REPO itself, or a contributor's fork of it
+ORIGIN = "/".join(re.split(r"[:/]", subprocess.run(["git", "remote", "get-url", "--push", "origin"], cwd=ROOT, capture_output=True,
+                                                   text=True, check=True).stdout.strip().removesuffix(".git"))[-2:])
+OWNER = ORIGIN.split("/")[0]
+# a signed commit needs the key unlocked: nobody is there to type the passphrase
+GPG = ('[ "$(git config --type=bool commit.gpgsign)" != true ] || [ "$(git config gpg.format)" = ssh ] || '
+       "echo x | timeout 10 gpg --clearsign >/dev/null")
 # a note on a matched function may stay if it says so (tools/manifest.py, SAYS_MATCHED)
 SAYS_MATCHED = re.compile(r"\[confirmed\][^\n]*\bmatch(?:ed|es)\b", re.I)
 STEER = re.compile(r"\bvolatile\b|__asm|#pragma|optnone|\bsink\b", re.I)
@@ -60,10 +67,16 @@ LIMIT = re.compile(r"usage.?limit|limit reached|quota|\b429\b", re.I)
 
 async def trees():
     """Make the two worktrees if they are not there yet."""
+    if len({t.resolve() for t in (MAIN, SCRATCH, SHIP)}) < 3:
+        raise RuntimeError("LB1_SCRATCH and LB1_SHIP must be two trees besides the main checkout: a wave resets both")
     for tree in (SCRATCH, SHIP):
         if not tree.exists():
             await must(f"{GIT} worktree add -q --detach {tree} origin/main", MAIN)
         await must("test -e ref/saga-pc/.git || git submodule update -q --init ref/saga-pc", tree)
+    # git runs no hook at all, and says nothing, when the path is unset or gone
+    if await must("git config core.hooksPath || true") != "tools/hooks":
+        raise RuntimeError(f"{SHIP} does not commit through the repo's hooks: run `make hooks`, and `git config --worktree "
+                           "--unset core.hooksPath` in that tree if it has its own")
     # workers `source .agent-env`: their shells don't have the driver's environment
     (SCRATCH / ".agent-env").write_text("".join(f"export {k}={shlex.quote(os.environ[k])}\n" for k in
                                                 ("NO_COLOR", "EXE", "LB1_TOOLCHAIN", "VC8", "WINSDK6", "DXSDK") if k in os.environ))
@@ -87,10 +100,14 @@ async def start(n, kind, max_size=None, limit=400, skip=()):
     max_size = max_size or {"todo": 3000, "stub": 800, "exact": 3000, "near": 3000, "close": 3000, "puzzle": 3000, "small": 1000, "mid": 3000, "giant": 14000, "second": 3000, "shape": 1500}[kind]
     if (SCRATCH / f"build/w{n}").exists():
         raise RuntimeError(f"wave {n} exists: use resume({n})")
-    await must("echo x | timeout 10 gpg --clearsign")
+    await must(GPG, MAIN)
     if not LOGIN:
         raise RuntimeError("gh is not logged in")
     await must("git fetch -q origin", MAIN)
+    if OWNER != REPO.split("/")[0]:  # a fork: the trees start from its main, so that has to be upstream's
+        upstream = (await must(f"git ls-remote https://github.com/{REPO} refs/heads/main", MAIN)).split()[0]
+        if upstream != await must("git rev-parse origin/main", MAIN):
+            raise RuntimeError(f"origin/main is not {REPO}'s main: `gh repo sync {ORIGIN}`, then start again")
     await trees()
     if pr := await must(f"gh pr list -R {REPO} --author {LOGIN} --state open --json number,title,headRefName -q '.[]|select(.headRefName|startswith(\"claude/wave\"))|\"#\\(.number) \\(.title)\"'"):
         raise RuntimeError("a wave's PR is still open, finish it first: " + pr)
@@ -354,13 +371,21 @@ class Wave:
     async def _try(self, group):
         begun = time.time()
         try:
-            msg = await self._ship(sorted({f for files in group.values() for f in files}))
+            # checked before anything is written: a failure here must leave the tree as it is
+            if (await cmd(GPG))[0]:
+                raise RuntimeError("gpg locked")
+            if dirt := (await cmd("git status --porcelain"))[1]:
+                raise RuntimeError(f"ship tree dirty, not touched (only the driver writes in {SHIP}): {dirt[:300]}")
+            try:
+                msg = await self._ship(sorted({f for files in group.values() for f in files}))
+            except Exception:
+                await cmd("git reset -q --hard && git clean -qfd src brain")
+                raise
             for b in group:
                 self.unshipped.pop(b, None)
         except Exception as e:
             self.unshipped.update(group)
             msg = f"NOT SHIPPED: {str(e)[:900]}"
-            await cmd("git reset -q --hard && git clean -qfd src brain")
         self.event("ship", b=list(group), s=round(time.time() - begun), ok=not msg.startswith("NOT SHIPPED"))
         self.save()
         print(f"{' '.join(group)}: {msg}")
@@ -368,10 +393,6 @@ class Wave:
 
     async def _ship(self, files):
         """Copy finished files and their notes to the ship tree, commit through the hooks, push."""
-        if (await cmd("echo x | timeout 10 gpg --clearsign"))[0]:
-            raise RuntimeError("gpg locked")
-        if (await cmd("git status --porcelain"))[1]:
-            raise RuntimeError("ship tree dirty")
         mine = [r for r in self.rows() if r[3] in files]
         count = {"matched": 0, "stub": 0, "todo": 0}
         nonote = []
@@ -401,6 +422,8 @@ class Wave:
         _, diff = await cmd("git diff -U0 -- src")
         steer = [l[1:].strip()[:90] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++") and STEER.search(l)]
         if not (await cmd("git status --porcelain"))[1]:
+            if await must("git log --oneline -1 HEAD --not --remotes=origin"):  # the last push failed
+                await self.publish()
             return "nothing new to ship"
         first, more = files[0].removeprefix("src/"), len(files) - 1
         subject = f"src: {count['matched']} matched, {count['stub']} stubs ({first}{f' and {more} more' if more else ''})"
@@ -426,13 +449,17 @@ class Wave:
         body = self.dir / "pr.md"
         body.write_text(f"{self.what[0].upper()}{self.what[1:]}. One commit per batch of files; "
                         f"a draft until the wave is finished.\n\n{table}\n\n<sub>*Written by Claude (AI) on behalf of @{LOGIN}*</sub>\n")
-        _, pr = await cmd(f"gh pr list -R {REPO} --head {self.branch} --state open --json number -q '.[0].number'")
-        if pr:
+        if pr := await self.pr():
             rc, out = await cmd(f"gh pr edit {pr} -R {REPO} --body-file {body}")
         else:
-            rc, out = await cmd(f"gh pr create -R {REPO} --draft --head {self.branch} --base main --title '{self.title}' --body-file {body}")
+            rc, out = await cmd(f"gh pr create -R {REPO} --draft --head {OWNER}:{self.branch} --base main --title '{self.title}' --body-file {body}")
         if rc:
             raise RuntimeError("pr: " + out[-300:])
+
+    async def pr(self):
+        """The number of the wave's open PR, or ""."""
+        # by author too: `--head` takes no owner, and others' forks can have a branch of this name
+        return await must(f"gh pr list -R {REPO} --head {self.branch} --author {LOGIN} --state open --json number -q '.[0].number'")
 
     async def verify(self):
         """The whole-tree checks CI runs, in the ship tree; True when all are clean."""
@@ -450,7 +477,7 @@ class Wave:
             raise RuntimeError(f"unshipped {sorted(self.unshipped)}, failed {self.failed}")
         if not await self.verify():
             raise RuntimeError("whole-tree checks are not clean")
-        pr = await must(f"gh pr list -R {REPO} --head {self.branch} --state open --json number -q '.[0].number'")
+        pr = await self.pr()
         rc, out = await cmd(f"gh pr checks {pr} -R {REPO} --watch --interval 15", timeout=3000)
         if rc:
             raise RuntimeError(f"CI on #{pr}:\n{out[-600:]}")

@@ -1,7 +1,7 @@
 # Goal
 LB1 is a byte-matching decompilation of LEGO Batman PC: VC8 compiles our C/C++ to the exact bytes of the original exe. Your rows either have no code yet (write them into their file) or are `// STUB:`s (close them). Your job: bring each row to an exact match (`// FUNCTION:`). Only exact counts; close but not exact stays as `// STUB:` with a note.
 
-Worktree: `{SCRATCH}`. Every bash call starts in ANOTHER checkout: begin each with `cd {SCRATCH} && source .agent-env;`. Only `{SCRATCH}/tools/lb.py`, called by that full path, needs neither (`{MAIN}/tools/lb.py`, without `-wt-fable`, is the wrong copy: it shows another checkout's files and lines). The read/edit/write tools start in that other checkout too, and an edit there reports success: ALWAYS give them ABSOLUTE paths under the worktree.
+Worktree: `{SCRATCH}`. Every bash call starts in ANOTHER checkout: begin each with `cd {SCRATCH} && source .agent-env;`. Only `{SCRATCH}/tools/lb.py`, called by that full path, needs neither (`{MAIN}/tools/lb.py` is the wrong copy: it shows the main checkout's files and lines, not yours). The read/edit/write tools start in that other checkout too, and an edit there reports success: ALWAYS give them ABSOLUTE paths under the worktree.
 
 # Your rows
 Your task names `build/{WAVE}/<batch>.tsv`: addr, size, name, file, ratio, saga_pc_twin (`function:source file` in `ref/saga-pc`, mnemonic similarity `ratio`). Smallest first. The files in your TSV are yours alone. A row may already have a `brain/fn/<addr8>.md` note from an earlier try: read it first. If the row is in your file under `#if 0` or as an unannotated body, start from that. If it already has an annotation, an earlier worker was cut off mid-row: check it with `match.py` and continue from what is there.
