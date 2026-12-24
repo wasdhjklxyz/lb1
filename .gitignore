@@ -12,13 +12,5 @@ orig/*.exe
 !/ref/saga-pc
 __pycache__/
 /play/
-# omp: only the lb1-ceo skill and its worker are shared. Plans and anything else in .omp stay local.
-# `!/.omp/` first: some users ignore .omp globally.
-!/.omp/
-/.omp/*
-!/.omp/agents/
-/.omp/agents/*
-!/.omp/agents/lb1-worker.md
-!/.omp/skills/
-/.omp/skills/*
-!/.omp/skills/lb1-ceo/
+# an agent harness's local files (plans, settings)
+/.omp/
