@@ -12,3 +12,5 @@ orig/*.exe
 !/ref/saga-pc
 __pycache__/
 /play/
+# the wave skill and agents; some users ignore .omp globally
+!/.omp/

@@ -143,3 +143,36 @@ and cost over $2.50 a match.
 
 A habit that closed functions in two places belongs in `brain/vc8/`, with an
 address that proves it.
+
+## running a wave
+
+A wave is one round of workers over a list of functions, ending in one PR. It
+needs [omp](https://github.com/can1357/oh-my-pi): the drivers use its `task`
+tool, `agent://` reports and the eval kernel's `commit`. The rules of a wave are
+in `.omp/skills/lb1-ceo/SKILL.md`, the workers in `.omp/agents/lb1-worker*.md`,
+the tools and the workers' rulebooks in `tools/wave/`.
+
+You need the build set up (`docs/setup.md`), `make hooks`, `make match` done
+once and `gh` logged in. Then, in the main checkout:
+
+```
+nix develop       # workers' shells and the commit hooks use its toolchain
+omp
+/skill:lb1-ceo
+```
+
+The first wave makes two worktrees next to the main checkout, each with its
+`ref/saga-pc`: `<main>-wt-scratch`, where the workers edit, and
+`<main>-wt-ship`, the only one that commits. Set these before starting omp to
+change that:
+
+| variable | default |
+|---|---|
+| `LB1_SCRATCH` | `<main>-wt-scratch` |
+| `LB1_SHIP` | `<main>-wt-ship` |
+| `LB1_WAVE_LOG` | `<main>/build/wave-log`, what each wave cost (`tools/wave/bench.py`) |
+| `LB1_REPO` | `wasdhjklxyz/lb1`, where the wave PRs go |
+
+`tools/wave/rows.py state`, run in the scratch worktree, shows what is left for
+each kind of wave. A wave spends real money: `bench.py` prints dollars per
+matched function.
