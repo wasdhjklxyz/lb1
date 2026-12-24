@@ -302,16 +302,24 @@ u8 *Unk_0060ff90(i32 idx, i32 saved) {
   return (u8 *)((i32(*)[15])g_unk009c59d0 + idx);
 }
 
-// STUB: LEGOBATMAN 0x0060ffc0
-// inlined memcmp gets different registers (count in esi, pointers ecx/edx)
+static __forceinline i32 Unk_BytesDiffer0060ffc0(const void *a, const void *b,
+                                                 u32 size) {
+  return memcmp(a, b, size) != 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x0060ffc0
 i32 Customiser::HasChangedSinceSave() {
   u8 *saved = g_unk00acad30;
   u8 *cur = g_unk009c59d0;
-  if (memcmp(cur, saved, 0x78) != 0 ||
-      memcmp(cur + 0x18, saved + 0x18, 0x20) != 0 || cur[0x38] != saved[0x38] ||
-      cur[0x74] != saved[0x74])
-    return 1;
-  return 0;
+  i32 changed = 0;
+  if (Unk_BytesDiffer0060ffc0(cur, saved, 0x78) != 0 ||
+      Unk_BytesDiffer0060ffc0(cur + 0x18, saved + 0x18, 0x20) != 0) {
+    changed = 1;
+  }
+  if (changed == 0 && (cur[0x38] != saved[0x38] || cur[0x74] != saved[0x74])) {
+    changed = 1;
+  }
+  return changed;
 }
 
 struct Cls00673370 {
@@ -2436,12 +2444,14 @@ extern f32 g_unk00851084;
 
 struct __declspec(align(16)) Vec006130b0 { // VuVec
   f32 x, y, z, w;
+  Vec006130b0() {}
+  Vec006130b0(f32 a, f32 b, f32 c) {
+    x = a;
+    y = b;
+    z = c;
+  }
   Vec006130b0 operator*(f32 s) const {
-    Vec006130b0 r;
-    r.x = x * s;
-    r.y = y * s;
-    r.z = z * s;
-    return r;
+    return Vec006130b0(x * s, y * s, z * s);
   }
   Vec006130b0 &operator=(const Vec006130b0 &v) {
     x = v.x;
@@ -2491,10 +2501,11 @@ struct Obj6130b0 {
 };
 #define CUST006130B0 ((Cust6130b0 *)g_unk00acad34)
 static inline void Customiser_SetAnimation(i32 side, i32 animation) {
-  CUST006130B0->animation_packets[side].requested_animation = animation;
+  Cust6130b0 *chars = (Cust6130b0 *)CUSTOMISER_SLOTS->chars;
+  chars->animation_packets[side].requested_animation = animation;
 }
 
-// STUB: LEGOBATMAN 0x006130b0
+// FUNCTION: LEGOBATMAN 0x006130b0
 void FUN_006130b0(CustomiserOwnerView *world) {
 #define SAVE006130B0 ((Save006130b0 *)g_unk009c59d0)
   Cust6130b0 *customiser = CUST006130B0;
@@ -2539,8 +2550,8 @@ void FUN_006130b0(CustomiserOwnerView *world) {
       if (customiser->animation_state[side] > 0) {
         --customiser->animation_state[side];
       }
-      CUST006130B0->animation_packets[side].previous_animation =
-          CUST006130B0->animation_packets[side].animation_index;
+      Packet006130b0 *packet = &CUST006130B0->animation_packets[side];
+      packet->previous_animation = packet->animation_index;
       Obj6130b0 *object = (Obj6130b0 *)Unk_FindItemType_00610260(side);
       if (object != NULL) {
         Customiser_SetAnimation(side, object->animation);
@@ -2969,28 +2980,22 @@ static __forceinline i32 Unk_PlayerActive00614400(i32 i) {
   return players[i] != NULL && players[i]->active;
 }
 
-static __forceinline i32 Unk_PlayersPressed00614400(i32 first, i32 second) {
-  if (Unk_PlayerActive00614400(0) && Unk_PlayerActive00614400(1) &&
-      first == 1 && second == 1) {
-    return 1;
-  }
-  if (!(Unk_PlayerActive00614400(0) && Unk_PlayerActive00614400(1)) &&
-      (first || second)) {
-    return 1;
-  }
-  return 0;
+static __forceinline i32 Unk_BothActive00614400(void) {
+  return Unk_PlayerActive00614400(0) && Unk_PlayerActive00614400(1);
 }
 
-// STUB: LEGOBATMAN 0x00614400
+// FUNCTION: LEGOBATMAN 0x00614400
 void FUN_00614400(f32 *timer) {
-  Obj00614400 *obj = (Obj00614400 *)&g_obj00acad30;
+  Obj00614400 *obj = (Obj00614400 *)&g_unk00acad30;
   if (*timer > 0.5f) {
     ((Cls00674420 *)obj)->Fn();
   }
-  if (Unk_PlayersPressed00614400(obj->fc0[0], obj->fc0[1])) {
+  if ((Unk_BothActive00614400() && obj->fc0[0] == 1 && obj->fc0[1] == 1) ||
+      (!Unk_BothActive00614400() && (obj->fc0[0] || obj->fc0[1]))) {
     Customiser::MenuSaveAndExit();
   }
-  if (Unk_PlayersPressed00614400(obj->fc8[0], obj->fc8[1])) {
+  if ((Unk_BothActive00614400() && obj->fc8[0] == 1 && obj->fc8[1] == 1) ||
+      (!Unk_BothActive00614400() && (obj->fc8[0] || obj->fc8[1]))) {
     if (obj->fc8[0] != 0 && Customiser_GetSlotState_00610300(0) != 2) {
       obj->fc8[0] = 0;
       ((Cls00674610 *)obj)->Fn(0);

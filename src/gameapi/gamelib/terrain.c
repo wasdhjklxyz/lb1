@@ -1477,20 +1477,21 @@ i32 cntrots;
 // GLOBAL: LEGOBATMAN 0x029f3d20
 NUMTX CameraMtx;
 
+static f32 NuFabsX(f32 f) {
+  f32 rv;
+  *(i32 *)&rv = *(i32 *)&f & 0x7fffffff;
+  return rv;
+}
+
 // STUB: LEGOBATMAN 0x00564660
 void TerrainPlatformNewUpdate(void) {
-  f32 min_x;
-  i16 *group_index;
   i32 i;
-  f32 max_z;
-  f64 back_z;
-  f64 product_x;
-  f64 product_z;
-  f32 max_x;
-  f64 back_x;
-  f32 negative_distance;
-  f32 min_z;
   f32 x;
+  f32 min_x;
+  f32 min_z;
+  f32 max_x;
+  f32 max_z;
+  i16 *group_index;
   if (CurTerr != NULL) {
     for (i = 0; i < 64; ++i) {
       if (CurTerr->track_slots[i].id != NULL) {
@@ -1516,53 +1517,60 @@ void TerrainPlatformNewUpdate(void) {
   if (CurTerr == NULL) {
     return;
   }
-  negative_distance = -TerrPlatScanDist;
-  back_x = CameraMtx.m20 * TerrPlatScanDist * 0.25;
-  min_x = max_x = CameraMtx.m00 * negative_distance * 0.25 - back_x;
-  back_z = CameraMtx.m22 * TerrPlatScanDist * 0.25;
-  min_z = max_z = CameraMtx.m02 * negative_distance * 0.25 - back_z;
-  product_x = CameraMtx.m00 * TerrPlatScanDist;
-  x = CameraMtx.m20 * TerrPlatScanDist - product_x * (f64)0.35f;
+  min_x = CameraMtx.m00 * -TerrPlatScanDist * 0.25 -
+          CameraMtx.m20 * TerrPlatScanDist * 0.25;
+  max_x = CameraMtx.m00 * -TerrPlatScanDist * 0.25 -
+          CameraMtx.m20 * TerrPlatScanDist * 0.25;
+  min_z = CameraMtx.m02 * -TerrPlatScanDist * 0.25 -
+          CameraMtx.m22 * TerrPlatScanDist * 0.25;
+  max_z = CameraMtx.m02 * -TerrPlatScanDist * 0.25 -
+          CameraMtx.m22 * TerrPlatScanDist * 0.25;
+  x = CameraMtx.m20 * TerrPlatScanDist -
+      CameraMtx.m00 * TerrPlatScanDist * (f64)0.35f;
   if (x < min_x) {
     min_x = x;
   }
-  if (x > max_x) {
+  if (max_x < x) {
     max_x = x;
   }
-  product_z = CameraMtx.m02 * TerrPlatScanDist;
-  x = CameraMtx.m22 * TerrPlatScanDist - product_z * (f64)0.35f;
+  x = CameraMtx.m22 * TerrPlatScanDist -
+      CameraMtx.m02 * TerrPlatScanDist * (f64)0.35f;
   if (x < min_z) {
     min_z = x;
   }
-  if (x > max_z) {
+  if (max_z < x) {
     max_z = x;
   }
-  x = CameraMtx.m20 * TerrPlatScanDist + product_x * (f64)0.35f;
+  x = CameraMtx.m20 * TerrPlatScanDist +
+      CameraMtx.m00 * TerrPlatScanDist * (f64)0.35f;
   if (x < min_x) {
     min_x = x;
   }
-  if (x > max_x) {
+  if (max_x < x) {
     max_x = x;
   }
-  x = CameraMtx.m22 * TerrPlatScanDist + product_z * (f64)0.35f;
+  x = CameraMtx.m22 * TerrPlatScanDist +
+      CameraMtx.m02 * TerrPlatScanDist * (f64)0.35f;
   if (x < min_z) {
     min_z = x;
   }
-  if (x > max_z) {
+  if (max_z < x) {
     max_z = x;
   }
-  x = product_x * 0.25 - back_x;
+  x = CameraMtx.m00 * TerrPlatScanDist * 0.25 -
+      CameraMtx.m20 * TerrPlatScanDist * 0.25;
   if (x < min_x) {
     min_x = x;
   }
-  if (x > max_x) {
+  if (max_x < x) {
     max_x = x;
   }
-  x = product_z * 0.25 - back_z;
+  x = CameraMtx.m02 * TerrPlatScanDist * 0.25 -
+      CameraMtx.m22 * TerrPlatScanDist * 0.25;
   if (x < min_z) {
     min_z = x;
   }
-  if (x > max_z) {
+  if (max_z < x) {
     max_z = x;
   }
   min_x += CameraMtx.m30 - 1.0f;
@@ -1579,21 +1587,23 @@ void TerrainPlatformNewUpdate(void) {
     TERRAIN_GROUP *group = &CurTerr->groups[*group_index];
     i32 index = group->scene_index;
     TERRAIN_PLATFORM *platform = &CurTerr->platforms[index];
+    i32 visible = 1;
     if (platform->instance_flags != NULL) {
-      if (platform->display_list_backed) {
-        if ((*platform->instance_flags & 2) == 0) {
-          continue;
-        }
+      if (platform->flags & 4) {
+        visible = *platform->instance_flags & 2;
       } else if ((*platform->instance_flags & 1) == 0) {
-        continue;
+        visible = 0;
       }
+    }
+    if (!visible) {
+      continue;
     }
     if (group->chunk_type == 0) {
       continue;
     }
-    if (platform->scene_object != NULL) {
-      if (platform->bounce_frames != 0) {
-        if (platform->bounce_frames > 124) {
+    if (CurTerr->platforms[index].scene_object != NULL) {
+      if (CurTerr->platforms[index].bounce_frames != 0) {
+        if (CurTerr->platforms[index].bounce_frames > 124) {
           CurTerr->platforms[index].bounce_velocity =
               (CurTerr->platforms[index].bounce_impulse -
                CurTerr->platforms[index].bounce_damping *
@@ -1607,7 +1617,7 @@ void TerrainPlatformNewUpdate(void) {
         }
         CurTerr->platforms[index].bounce_velocity =
             (-CurTerr->platforms[index].bounce_offset *
-                 NuFabs(CurTerr->platforms[index].bounce_offset) *
+                 NuFabsX(CurTerr->platforms[index].bounce_offset) *
                  CurTerr->platforms[index].bounce_spring * 0.5 -
              CurTerr->platforms[index].bounce_offset *
                  CurTerr->platforms[index].bounce_spring) +
@@ -1620,7 +1630,7 @@ void TerrainPlatformNewUpdate(void) {
       }
       group->origin.x = CurTerr->platforms[index].scene_object->m30;
       group->origin.y = CurTerr->platforms[index].scene_object->m31;
-      group->origin.x = CurTerr->platforms[index].scene_object->m32;
+      group->origin.z = CurTerr->platforms[index].scene_object->m32;
     }
     if (CurTerr->platforms[index].hit) {
       CurTerr->platforms[index].bounce_frames = 128;
@@ -1630,11 +1640,14 @@ void TerrainPlatformNewUpdate(void) {
     if (CurTerr->platforms[index].rotating) {
       if (group->origin.x - group->radius > max_x ||
           group->radius + group->origin.x < min_x ||
-          group->origin.z - group->radius > max_z) {
+          group->origin.z - group->radius > max_z ||
+          group->origin.z + group->radius < min_z) {
         continue;
       }
-      if (group->origin.z + group->radius < min_z) {
-        continue;
+      if (CurTerr->active_platform_count < 96) {
+        CurTerr->active_platform_groups[CurTerr->active_platform_count] =
+            *group_index;
+        ++CurTerr->active_platform_count;
       }
     } else {
       if (group->bounds_min.x + group->origin.x > max_x ||
@@ -1643,11 +1656,11 @@ void TerrainPlatformNewUpdate(void) {
           group->bounds_max.z + group->origin.z < min_z) {
         continue;
       }
-    }
-    if (CurTerr->active_platform_count < 96) {
-      CurTerr->active_platform_groups[CurTerr->active_platform_count] =
-          *group_index;
-      ++CurTerr->active_platform_count;
+      if (CurTerr->active_platform_count < 96) {
+        CurTerr->active_platform_groups[CurTerr->active_platform_count] =
+            *group_index;
+        ++CurTerr->active_platform_count;
+      }
     }
   }
 }
@@ -3684,8 +3697,8 @@ void NewScanRot(NUVEC *position, i32 terrain_mask) {
 // STUB: LEGOBATMAN 0x0056a350
 f32 NewCast(NUVEC *position, f32 height_above, f32 roof_range) {
   TERRAIN_SCAN_WORD *scan;
-  i32 roof_group;
-  i32 eroof_group;
+  i16 roof_group;
+  i16 eroof_group;
   f32 floor_y;
   f32 roof_y;
   NUVEC floor_normal;
@@ -3701,7 +3714,8 @@ f32 NewCast(NUVEC *position, f32 height_above, f32 roof_range) {
   i32 group_index;
   i32 i;
   i32 facing;
-  i32 side;
+  i32 plane;
+  i16 side;
   f32 x;
   f32 y;
   f32 z;
@@ -3729,29 +3743,29 @@ f32 NewCast(NUVEC *position, f32 height_above, f32 roof_range) {
     entry = scan + 1;
     for (i = scan->header.shape_count; i > 0; --i, ++entry) {
       TERRAIN_SHAPE *surface = entry->shape;
+      facing = 0;
       if (surface->normals[1].y > 65535.0) {
         /* Triangle: a single plane. */
         if (surface->normals[0].y > 0.0f) {
-          if (!InsideLineF(x, z, surface->vectors[1].x, surface->vectors[1].z,
-                           surface->vectors[0].x, surface->vectors[0].z) ||
-              !InsideLineF(x, z, surface->vectors[0].x, surface->vectors[0].z,
-                           surface->vectors[2].x, surface->vectors[2].z) ||
-              !InsideLineF(x, z, surface->vectors[2].x, surface->vectors[2].z,
-                           surface->vectors[1].x, surface->vectors[1].z)) {
-            continue;
+          if (InsideLineF(x, z, surface->vectors[1].x, surface->vectors[1].z,
+                          surface->vectors[0].x, surface->vectors[0].z) &&
+              InsideLineF(x, z, surface->vectors[0].x, surface->vectors[0].z,
+                          surface->vectors[2].x, surface->vectors[2].z) &&
+              InsideLineF(x, z, surface->vectors[2].x, surface->vectors[2].z,
+                          surface->vectors[1].x, surface->vectors[1].z)) {
+            facing = 1;
           }
-          facing = 1;
         } else if (surface->normals[0].y < 0.0f) {
-          if (!InsideLineF(x, z, surface->vectors[0].x, surface->vectors[0].z,
-                           surface->vectors[1].x, surface->vectors[1].z) ||
-              !InsideLineF(x, z, surface->vectors[2].x, surface->vectors[2].z,
-                           surface->vectors[0].x, surface->vectors[0].z) ||
-              !InsideLineF(x, z, surface->vectors[1].x, surface->vectors[1].z,
-                           surface->vectors[2].x, surface->vectors[2].z)) {
-            continue;
+          if (InsideLineF(x, z, surface->vectors[0].x, surface->vectors[0].z,
+                          surface->vectors[1].x, surface->vectors[1].z) &&
+              InsideLineF(x, z, surface->vectors[2].x, surface->vectors[2].z,
+                          surface->vectors[0].x, surface->vectors[0].z) &&
+              InsideLineF(x, z, surface->vectors[1].x, surface->vectors[1].z,
+                          surface->vectors[2].x, surface->vectors[2].z)) {
+            facing = 2;
           }
-          facing = 2;
-        } else {
+        }
+        if (facing == 0) {
           continue;
         }
         /* The height of the chosen plane under the point; keep the nearest
@@ -3792,47 +3806,42 @@ f32 NewCast(NUVEC *position, f32 height_above, f32 roof_range) {
         if (surface->normals[0].y > 0.0f) {
           side = InsideLineF(x, z, surface->vectors[2].x, surface->vectors[2].z,
                              surface->vectors[1].x, surface->vectors[1].z);
-          if (side != 0) {
-            if (!InsideLineF(x, z, surface->vectors[1].x, surface->vectors[1].z,
-                             surface->vectors[0].x, surface->vectors[0].z) ||
-                !InsideLineF(x, z, surface->vectors[0].x, surface->vectors[0].z,
-                             surface->vectors[2].x, surface->vectors[2].z)) {
-              continue;
-            }
-          } else if (!InsideLineF(x, z, surface->vectors[3].x,
-                                  surface->vectors[3].z, surface->vectors[1].x,
-                                  surface->vectors[1].z) ||
-                     !InsideLineF(x, z, surface->vectors[2].x,
-                                  surface->vectors[2].z, surface->vectors[3].x,
-                                  surface->vectors[3].z)) {
-            continue;
+          plane = side;
+          if ((side != 0 &&
+               InsideLineF(x, z, surface->vectors[1].x, surface->vectors[1].z,
+                           surface->vectors[0].x, surface->vectors[0].z) &&
+               InsideLineF(x, z, surface->vectors[0].x, surface->vectors[0].z,
+                           surface->vectors[2].x, surface->vectors[2].z)) ||
+              (side == 0 &&
+               InsideLineF(x, z, surface->vectors[3].x, surface->vectors[3].z,
+                           surface->vectors[1].x, surface->vectors[1].z) &&
+               InsideLineF(x, z, surface->vectors[2].x, surface->vectors[2].z,
+                           surface->vectors[3].x, surface->vectors[3].z))) {
+            facing = 1;
           }
-          facing = 1;
         } else if (surface->normals[0].y < 0.0f) {
           side = InsideLineF(x, z, surface->vectors[1].x, surface->vectors[1].z,
                              surface->vectors[2].x, surface->vectors[2].z);
-          if (side != 0) {
-            if (!InsideLineF(x, z, surface->vectors[0].x, surface->vectors[0].z,
-                             surface->vectors[1].x, surface->vectors[1].z) ||
-                !InsideLineF(x, z, surface->vectors[2].x, surface->vectors[2].z,
-                             surface->vectors[0].x, surface->vectors[0].z)) {
-              continue;
-            }
-          } else if (!InsideLineF(x, z, surface->vectors[1].x,
-                                  surface->vectors[1].z, surface->vectors[3].x,
-                                  surface->vectors[3].z) ||
-                     !InsideLineF(x, z, surface->vectors[3].x,
-                                  surface->vectors[3].z, surface->vectors[2].x,
-                                  surface->vectors[2].z)) {
-            continue;
+          plane = side;
+          if ((side != 0 &&
+               InsideLineF(x, z, surface->vectors[0].x, surface->vectors[0].z,
+                           surface->vectors[1].x, surface->vectors[1].z) &&
+               InsideLineF(x, z, surface->vectors[2].x, surface->vectors[2].z,
+                           surface->vectors[0].x, surface->vectors[0].z)) ||
+              (side == 0 &&
+               InsideLineF(x, z, surface->vectors[1].x, surface->vectors[1].z,
+                           surface->vectors[3].x, surface->vectors[3].z) &&
+               InsideLineF(x, z, surface->vectors[3].x, surface->vectors[3].z,
+                           surface->vectors[2].x, surface->vectors[2].z))) {
+            facing = 2;
           }
-          facing = 2;
-        } else {
+        }
+        if (facing == 0) {
           continue;
         }
         /* The height of the chosen plane under the point; keep the nearest
          * floor below and roof above. */
-        if (side == 0 && surface->normals[1].y != 0.0f) {
+        if (plane == 0 && surface->normals[1].y != 0.0f) {
           y = ((x - surface->vectors[3].x) * surface->normals[1].x +
                (z - surface->vectors[3].z) * surface->normals[1].z) /
               -surface->normals[1].y;
@@ -3941,19 +3950,25 @@ f32 NewCast(NUVEC *position, f32 height_above, f32 roof_range) {
       EShadNorm.y = eroof_normal.y;
       EShadNorm.z = eroof_normal.z;
     }
-  } else if (!(efloor_y > -2000000.0) ||
-             (floor_y > -2000000.0 && floor_y > efloor_y)) {
+  } else if (efloor_y > -2000000.0) {
+    if (floor_y > -2000000.0 && floor_y > efloor_y) {
+      eshadhit = 3;
+      EShadPoly = NULL;
+      EShadY = 2000000.0f;
+      EShadNorm.y = 1.0f;
+    } else {
+      EShadY = efloor_y;
+      eshadhit = 2;
+      EShadNorm.x = efloor_normal.x;
+      EShadPoly = efloor_poly;
+      EShadNorm.y = efloor_normal.y;
+      EShadNorm.z = efloor_normal.z;
+    }
+  } else {
     eshadhit = 3;
     EShadPoly = NULL;
     EShadY = 2000000.0f;
     EShadNorm.y = 1.0f;
-  } else {
-    EShadY = efloor_y;
-    eshadhit = 2;
-    EShadNorm.x = efloor_normal.x;
-    EShadPoly = efloor_poly;
-    EShadNorm.y = efloor_normal.y;
-    EShadNorm.z = efloor_normal.z;
   }
 
   if (roof_y < 2000000.0 && roof_normal.y < 0.0f &&

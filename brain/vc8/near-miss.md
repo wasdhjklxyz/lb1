@@ -3,6 +3,26 @@
 What closed (or clearly moved) functions that were already 85% or better. Left: what
 the diff shows. Right: what the source was. All seen on the address given.
 
+## start here: the common spots
+
+- [likely] original loads `n` and compares the register before a loop, ours compares memory: `if (n > 0)` around the `for`.
+- [confirmed] original loads a field and then `test`s the register, ours does `cmp [mem], 0`: the test went through an inline getter with its own null check (`if (e) return e->b0e; return 0;`, returning `i32` or the pointer), even right after the same check (0x00452980, 0x00445f00).
+- [confirmed] a store moved across an `fld` or a constant: the global is `static` in the original (0x0047ffe0), only if no other file of `src/` declares it (`grep -rl`).
+- [confirmed] pointer set up before the counter: all steps in the `for` header, `for (n = 0; n < 3; n++, i++, e++)` (0x00511010).
+- [likely] extra register or stack slot on our side: one local fewer, or two locals that were one variable. On theirs: the opposite.
+- [likely] registers swapped between two locals: the one with more uses wins. Declaration order, scope (inside the loop or outside), a parameter copied into a local or used directly.
+- [confirmed] two flags in each other's stack slots: the tail that tests them is written the other way round (0x0046e4e0).
+- [confirmed] a `push esi` later than ours: the outer `if` has its own `return 0;`, and there is one more after the last call (0x00475500).
+- [confirmed] last pair of stores: an inline reset helper that takes a pointer to the pair (0x006e5060).
+- [confirmed] vector code: `NuVecScaleInline(&v.x, &v.x, s)`, `NuVecSubInline`, `VuVecCopy`, `operator*`, one per line; a `VuVec` declared in its own block for each use (0x007981e0, 0x007987b0).
+- [confirmed] x87 operands or an `fld`/`fmul` pair the other way round: read "Operand order" at the top of `ref/saga-pc/docs/compiler/x87.md`, then in one call try, on each float statement up to ten lines BEFORE the spot too, one loaded field or parameter copied into its own `f32` or `f64` local first. It adds no code and flips later pairs (0x0072d000, 0x005b0e00, 0x006826d0).
+- [confirmed] zero stores that sit too early or late, or push another store out of place: `memset(&obj->a, 0, 12)` over the neighbours instead of `= 0` for each (0x004f6080, 0x0041de50, 0x00660250).
+- [confirmed] `cmp eax, ebx` where ours has `test eax, eax`: the result went into a local that is compared again later as the known zero (0x0042ffd0).
+- [confirmed] a register or stack slot kept for a result: one tail that reuses the local, `result = x; return result;` (0x0057c640); two swapped locals: `if (A || B) x = 1; else if (C) x = 1;` (0x005a39b0).
+- [confirmed] pointer to an array element: `T *e = &tab[n];` with everything written through `e`, then `n++` (0x00637020); test `f->a[i].flags` first and set `c = &f->a[i]` after (0x0066ad60); flag bytes as bitfields `u8 b0 : 1` (0x0040c450).
+- [confirmed] `mov cx, 0x4000; sub cx, ax` after a call: the callee returns `u16` in this file (0x005103a0); a `pop` in the middle of equal stores: they were a `for` loop (0x00514bd0).
+- [confirmed] x87 pops before a jump into a body: `if (v < 0 ? (a || b) : (v > 0 && c))` (0x005a7970); a minus on the wrong constant: `x / 0.15f * -32768.0f` against `-32768.0f * (x / 0.15f)` (0x005ba620).
+
 ## constants and globals
 
 - [confirmed] **A byte field compared with `0xff` may be `i8` compared with `-1`**: the `cmp` bytes are the
@@ -335,6 +355,13 @@ the diff shows. Right: what the source was. All seen on the address given.
 - [confirmed] **`add eax, N; push eax` where ours works on bytes**: the callee takes `i32`, although
   it stores bytes (0x0064d2c0).
 
+- [confirmed] **Ours threads every later test past the original's, from the top of the function on**: two
+  locals start from one global and ours copies the first (`picked = entry;`). Read the global twice
+  (`entry = g; picked = g;`), as saga-pc's twin does: 58 -> 84 in one edit (0x004eef50).
+- [confirmed] **A pointer or counter loaded above the `if`, used in both arms**: the statement stands
+  inside both arms and VC8 hoists the common part. `++level` before the `if` keeps the loads below (0x004eef50).
+- [confirmed] **A literal float kept on the x87 stack over several blocks, the original loads it each
+  time**: it is a named `static const f32` there (0x004eef50).
 - [confirmed] **A jump past a later test, or one `je` shared by two tests**: VC8 threads a value it
   knows into a later test, so write the test once and set the value on the earlier path.
   `if (w == 0) w = 0; else w = 1;` falling into the next `case`'s `(u16)w != 0`, not `w = w != 0`
@@ -347,6 +374,19 @@ the diff shows. Right: what the source was. All seen on the address given.
   0x00649410).
 
 ## stack slots and x87
+- [confirmed] **A field reloaded (`fmul [edx]`) where ours reuses the local that was stored into it**: the
+  local was overwritten in between, one variable for the old and the new value (`x = v[0] * k; v[0] = x;
+  ... x = a * x - b * v[1]; v[1] = b * v[0] + ...`), seen as two values in one stack slot. Joining the
+  variables alone did nothing: `v[0] *= k; f32 x = v[0];` had to become the form above (0x005c4740).
+- [confirmed] **The original keeps the address of a field (`lea ebp,[esi+eax+0x62]`), ours the index**: read
+  the field in two ways in the same chain, some tests through a pointer and some as `items[i].type`; the
+  index then loses its register (89 -> 96.5). Cross the ways per test, a byte local included; "all the
+  same" never does it (0x004e8190). A global that only this file uses was the rest: `static`.
+- [confirmed] **`movsx` where ours has `movzx` or none before a push**: test the callee with an `i32`
+  parameter: if it still matches, its prototype was wrong (0x005d50f0, for 0x004e8190).
+- [confirmed] **A local kept on the x87 stack that the original reloads from its slot**: recount the slot
+  after every `push`; it was another local of the same formula (`1 / limit`, not `1 / quarter`,
+  91 -> exact, 0x004bd970). saga-pc's twin had it right: compare which variable, not only the shape.
 - [confirmed] **A slot offset that looks wrong can be a wrong variable**: allow for arguments still
   on the stack at each load before blaming the frame (0x00425ed0, a local re-read where ours
   read a matrix field).
@@ -354,6 +394,9 @@ the diff shows. Right: what the source was. All seen on the address given.
   itself may be wrong, not its spelling (0x0079f210).
 - [confirmed] **An EXACT helper can still read a table one element off** (`tab[n]; n--` against
   `n--; tab[n]`); in the caller that inlines it the sign is a misplaced `add esp` (0x00709550).
+- [confirmed] **`fstp t; fld t; fst v; fstp [field]`, ours the field first or one store short**: the sum
+  is an `f64` local written to both, `f64 t = p->x + dt; v = t; p->x = t;`, with `v` the function-level
+  variable that is reused further down (0x006381c0; chains, `f32 t` and inline helpers all miss).
 - [likely] **A float stored twice, `fstp t; fld t; fstp v`**: a scale of one as a named constant,
   `v = (f32)((f32)(x * 0.5) * kScale);` with `static const f32 kScale = 1.0f;` (0x00713f50).
 - [confirmed] **Frame 12 short, scratch registers one turn off**: a local pointer array filled by

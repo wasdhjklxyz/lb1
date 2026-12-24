@@ -321,9 +321,7 @@ struct Unk672c00View;
 struct Cls00672d90 {
   char pad0[4];
   Tab00672d90 *p4;
-  Ent00672d90 *Get(i32 a, i32 b) {
-    return (Ent00672d90 *)((char *)p4->t[a] + b * 0x2c);
-  }
+  Tab00672d90 *GetTab() { return p4; }
   i32 Fn(i32 a, i32 b);
   i32 Check(Unk672c00View *p);
   i32 Available(Entry672270 *e);
@@ -618,7 +616,6 @@ char *__stdcall CustomiserInternal::MenuGetItemName(MenuItemType type) {
 
 extern char g_flag_00aca818;
 extern char g_flag_00aca819;
-extern u8 g_unk00aca818[];
 
 struct Unk672870Vec {
   f32 x, y, z, w;
@@ -882,11 +879,11 @@ i32 CustomiserInternal::FindSetFromName(char *name) {
   return -1;
 }
 
-// STUB: LEGOBATMAN 0x00672d90
+// FUNCTION: LEGOBATMAN 0x00672d90
 i32 Cls00672d90::Fn(i32 a, i32 b) {
   // The two checks below are members (the call sites load ecx) that ignore
   // this.
-  Ent00672d90 *e = (Ent00672d90 *)((char *)p4->t[a] + b * 0x2c);
+  Ent00672d90 *e = (Ent00672d90 *)((char *)GetTab()->t[a] + b * 0x2c);
   if (g_unk009c5a00 != 0) {
     if (a == 7) {
       return 0;
@@ -902,8 +899,8 @@ i32 Cls00672d90::Fn(i32 a, i32 b) {
   } else {
     ok = 0;
   }
-  i32 c = Check((Unk672c00View *)Get(a, b));
-  i32 av = Available((Entry672270 *)Get(a, b));
+  i32 c = Check((Unk672c00View *)((char *)GetTab()->t[a] + b * 0x2c));
+  i32 av = Available((Entry672270 *)((char *)GetTab()->t[a] + b * 0x2c));
   if (ok && c && av) {
     return 1;
   }
@@ -1014,7 +1011,7 @@ struct Cls00672f80 {
   void Fn(f32 dt, i32 i);
 };
 
-// STUB: LEGOBATMAN 0x00672f80
+// FUNCTION: LEGOBATMAN 0x00672f80
 void Cls00672f80::Fn(f32 dt, i32 i) {
   __declspec(align(16)) f32 a[4];
   __declspec(align(16)) f32 b[4];
@@ -1023,15 +1020,18 @@ void Cls00672f80::Fn(f32 dt, i32 i) {
     p->timer = g_unk0086ed4c;
     return;
   }
-  p->timer += dt;
-  f64 h = p->timer * 0.5;
-  f32 f = 1.0f - (NuSinApprox(0x4000 - (i32)(h * -32768.0)) + 1.0f) * 0.5;
+  f32 t = p->timer += dt;
+  f64 h = t * 0.5;
+  f32 s = NuSinApprox(0x4000 - (i32)(h * -32768.0));
+  f32 f = 1.0f - (s + 1.0f) * 0.5;
   f32 *g = (f32 *)&g_unk00acae30[i];
   a[0] = g[0];
   a[1] = g[1];
   a[2] = g[2];
   NuVecAddInline(b, f150[i], a);
-  NuVecSubInline(a, b, p->tgt);
+  a[0] = b[0] - p->tgt[0];
+  a[1] = b[1] - p->tgt[1];
+  a[2] = b[2] - p->tgt[2];
   NuVecScaleInline(b, a, f);
   a[0] = p->tgt[0] + b[0];
   a[1] = p->tgt[1] + b[1];
@@ -1058,7 +1058,7 @@ struct Cls00674140 {
 void PlaySfx(char *name, nuvec_s *position);
 void NewBuzzFrames(void *pad, i32 frames, i32 a);
 void FUN_00611850(i32 x, i32 y);
-extern void *g_unk00a96388[];
+#include "gamepads_unk.h"
 struct Ent00673ef0 {
   char pad0[0x3a];
   u8 b3a;
@@ -1470,7 +1470,7 @@ void Cls00673ef0::RandomizeCharacter(i32 i) {
   } else {
     j = i;
   }
-  NewBuzzFrames(g_unk00a96388[j * 24], 1, 0);
+  NewBuzzFrames(GamePad[j].bound_pad, 1, 0);
   i32 k = 0;
   do {
     i32 n = p4->cnt[k];
@@ -1694,14 +1694,18 @@ struct Cls00674420 {
   void Fn();
 };
 
+extern i16 HubFreePlayModel[2];
+extern u8 HubMissionActive0;
+extern u8 HubMissionActive1;
+
 static __inline i32 Unk_Slot00674420(i32 k, i32 solo) {
-  if ((!g_unk00aca818[0] || !g_unk00aca818[1]) && solo != 0) {
+  if ((!HubMissionActive0 || !HubMissionActive1) && solo != 0) {
     return (k + 1) % 2;
   }
   return k;
 }
 
-// STUB: LEGOBATMAN 0x00674420
+// FUNCTION: LEGOBATMAN 0x00674420
 void Cls00674420::Fn() {
   u32 held = g_unk0095f72c;
   g_unk00ad29f4[7] = 0.0f;
@@ -1713,14 +1717,14 @@ void Cls00674420::Fn() {
   g_unk00ad29f4[1] = 0.0f;
   g_unk00ad29f4[0] = 0.0f;
   for (i32 k = 0; k < 2; k++) {
-    u32 *p = (u32 *)&g_unk00a96388[2] + k * 0x18;
-    u32 b = p[-1] | p[1];
-    u32 a = p[2] | p[0];
+    u32 b = GamePad[k].left_held | GamePad[k].buttons_held;
+    u32 a = GamePad[k].left_pressed | GamePad[k].buttons_pressed;
     i32 sl = Unk_Slot00674420(k, f7c);
     if (Customiser_GetSlotState_00610300(sl) == 0) {
       f74[sl] = 0.0f;
     }
-    if (g_unk00aca818[k] != 0) {
+    // HubMissionActive0/1 lie right after HubFreePlayModel[2].
+    if (((u8 *)&HubFreePlayModel[2])[k] != 0) {
       if ((a & g_unk0095f740) != 0 || (b & g_unk0095f740) != 0) {
         ((Cls00674230 *)this)->Fn(sl, 1);
       } else if ((a & g_unk0095f744) != 0 || (b & g_unk0095f744) != 0) {
@@ -1729,12 +1733,12 @@ void Cls00674420::Fn() {
         ((Cls00674140 *)this)->Fn(sl, -1);
       } else if ((a & g_unk0095f74c) != 0 || (b & g_unk0095f74c) != 0) {
         ((Cls00674140 *)this)->Fn(sl, 1);
-      } else if ((g_unk0095f778 & p[0]) != 0) {
+      } else if ((g_unk0095f778 & GamePad[k].buttons_pressed) != 0) {
         ((Cls00674010 *)this)->Fn(sl);
-      } else if ((held & p[0]) != 0 &&
+      } else if ((held & GamePad[k].buttons_pressed) != 0 &&
                  Customiser_GetSlotState_00610300(sl) == 0 && f6c[sl] == 0.0f) {
         fc8[sl] = 1;
-      } else if ((p[0] & g_unk0095f77c) != 0) {
+      } else if ((GamePad[k].buttons_pressed & g_unk0095f77c) != 0) {
         if (Customiser_GetSlotState_00610300(sl) == 1) {
           FUN_0060ff20(sl, 0);
         } else {
