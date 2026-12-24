@@ -14,7 +14,7 @@ static f32 NuFabs(f32 f);
 // FUNCTION: LEGOBATMAN 0x005fcc60
 static f32 NuFsign(f32 f);
 // FUNCTION: LEGOBATMAN 0x005fcc90
-static i32 NuASin(f32 sin);
+static i16 NuASin(f32 sin);
 // FUNCTION: LEGOBATMAN 0x005fcdf0
 static f32 NuSinApprox(i32 angle);
 // FUNCTION: LEGOBATMAN 0x005fce90
@@ -23,6 +23,9 @@ static f32 NuCosApprox(i32 angle);
 static void NuVec4Copy(f32 *dst, f32 *src);
 // FUNCTION: LEGOBATMAN 0x005fcec0
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
+
+// FUNCTION: LEGOBATMAN 0x005fcdd0
+u16 FUN_005fcdd0(f32 cosine) { return 0x4000 - NuASin(cosine); }
 
 // GLOBAL: LEGOBATMAN 0x00969650
 extern f32 g_unk00969650[8];
@@ -72,6 +75,8 @@ void Unk_InlineUser_005fcc40(f32 *v, f32 a, i32 i) {
 #include "../batman/leveldata_unk.h"
 #include "../batman/worldinfo_unk.h"
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
+#include "area_unk.h"
 #include "gameobject_unk.h"
 #include <stddef.h>
 
@@ -150,11 +155,6 @@ void *GizmoBufferAlloc(VARIPTR *buf, VARIPTR *buf_end, i32 size);
 i32 Unk005c2ed0(i32 a, i32 b, i32 c, i32 d, i32 e, i32 f);
 i16 Unk00573e30(numtx_s *mtx, i32 sfx);
 void Unk00574270(i32 handle);
-void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuMtxSetRotationY(numtx_s *m, i32 a);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
 extern "C" void NewTerrPlatformsOff(void);
 f32 GameShadow(GameObject_s *object, nuvec_s *position, f32 probe_height,
                i32 terrain_mask);
@@ -362,9 +362,7 @@ struct Unk5fead0Tbl {
   char pad0[0x14];
   i32 flag[1];
 };
-struct Unk5fead0Vec {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 struct Unk5fead0Locator {
   char pad0[0x30];
   nuvec_s translation;
@@ -408,11 +406,9 @@ struct Unk5fd7a0World {
   Unk5fd7a0Ent *ents;
   i32 count;
 };
-struct Unk5fd7a0Vec {
-  f32 x, y, z;
-};
-extern "C" f32 NuVecDistSqr(void *a, void *b, void *d);
 extern f64 g_unk00851338;
+
+extern i32 Unk_InlineUser_005fd970(Unk5fd7a0Ent *e);
 
 // FUNCTION: LEGOBATMAN 0x005fd7a0
 Unk5fd7a0Ent *FUN_005fd7a0(Unk5fd7a0World *world, void *pos, f32 radius,
@@ -457,7 +453,7 @@ Unk5fd7a0Ent *FUN_005fd7a0(Unk5fd7a0World *world, void *pos, f32 radius,
     run: {
       i32 k;
       for (k = 0; k < 3; k++) {
-        Unk5fd7a0Vec v;
+        nuvec_s v;
         f32 d;
         if (obj != NULL) {
           if (k == 1) {
@@ -477,7 +473,7 @@ Unk5fd7a0Ent *FUN_005fd7a0(Unk5fd7a0World *world, void *pos, f32 radius,
         }
         v.x = e->pos[k * 3];
         v.z = e->pos[k * 3 + 2];
-        d = NuVecDistSqr(pos, &v, 0);
+        d = NuVecDistSqr((nuvec_s *)pos, &v, 0);
         if (d < best) {
           best = d;
           result = e;
@@ -589,7 +585,7 @@ struct ZipUpMoveObj {
   i16 land_animation; // 0x1642
 };
 
-i32 FUN_005cfd10(char *obj);
+i32 ObjLandReady(char *obj);
 i32 FUN_005cfe60(char *obj, i32 action);
 void FUN_005cf760(char *obj, i32 type, i32 sfx);
 i32 StartBigJump(GameObject_s *object, nuvec_s *destination, i32 mode,
@@ -602,14 +598,11 @@ void NewBuzzFrames(nupad_s *pad, i32 frames, i32);
 i32 RotDiff(u16 current, u16 target);
 i32 SuperWeirdo(GameObject_s *object);
 unsigned __int64 Cheats_CheckFlags(unsigned __int64 flags);
-void Unk_005d52f0(i32 id);
+void Hint_SetComplete(i32 id);
 void SetHeadTarget(GameObject_s *object, nuvec_s *target, i8 flag, f32 a, f32 b,
                    f32 c);
 void FastWeaponOut(GameObject_s *object, i32 force_sound);
 void SetWeaponIn(GameObject_s *object);
-f32 NuVecXZDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, float s);
 f32 *AnimPlaying(void *packet, i32 animation, i32 target, i32 source);
 f32 AnimListFrame(void *model, i32 animation, i32 frame);
 f32 AnimEndFrame(void *model, i32 animation);
@@ -619,6 +612,18 @@ f32 AnimDuration(i32 character_id, i32 animation, f32 start_frame,
 extern f32 FRAMETIME;
 extern nuvec_s v000;
 extern nuvec_s v001;
+// FUNCTION: LEGOBATMAN 0x005fd970
+static __declspec(noinline) i32 Unk_005fd970(Unk5fd7a0Ent *e) {
+  if (e == NULL)
+    return 0;
+  if (!(e->flags & 1))
+    return 1;
+  return ~(e->flags >> 8) & 1;
+}
+
+// Keeps Unk_005fd970 alive and static until its caller is matched.
+i32 Unk_InlineUser_005fd970(Unk5fd7a0Ent *e) { return Unk_005fd970(e); }
+
 // GLOBAL: LEGOBATMAN 0x0096055c
 extern i32 g_unk0096055c; // the zipup special move
 // GLOBAL: LEGOBATMAN 0x00960ddc
@@ -639,11 +644,7 @@ static f32 ZipUpRiderHeight = 0.5f;
 // GLOBAL: LEGOBATMAN 0x00962b68
 static f32 ZipUpSwingDuration = 1.5f;
 
-// The original's NuASin returns i16; the shared header's copy returns i32, so
-// call it through the i16 signature.
-static inline i16 NuACos(f32 cosine) {
-  return 0x4000 - ((i16 (*)(f32))NuASin)(cosine);
-}
+static inline i16 NuACos(f32 cosine) { return 0x4000 - NuASin(cosine); }
 
 static inline i32 ZipUpFree(ZIPUP *zipup) {
   if (zipup == NULL) {
@@ -656,7 +657,7 @@ static inline i32 ZipUpFree(ZIPUP *zipup) {
 }
 
 // saga ZipUp_MoveCode
-// STUB: LEGOBATMAN 0x005fd990
+// FUNCTION: LEGOBATMAN 0x005fd990
 void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
                   u32 jump_pressed) {
   ZipUpMoveObj *object;
@@ -669,6 +670,7 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
   nuvec_s *destination;
   i32 endpoint;
   i32 player_active;
+  f32 fraction;
 
   if (g_unk0096055c == -1) {
     return;
@@ -677,7 +679,6 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
   if (object->character_context == g_unk0096055c) {
     if (object->action_movement_state == 1) {
       f32 *playing;
-      f32 fraction;
 
       playing = NULL;
       if (((void **)object->model->p0c)[object->context_animation] == NULL ||
@@ -813,9 +814,11 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
     }
     if (zipup->config0) {
       if (object->context_timer >= ZipUpSwingDuration) {
+        // Through its address: a plain object->zipup reuses the loaded zipup.
+        ZIPUP **slot = &object->zipup;
         object->context_timer = 0.0f;
         object->character_context = -1;
-        object->zipup->occupant = NULL;
+        (*slot)->occupant = NULL;
         object->on_zipup = 0;
         object->zipup->in_use = 0;
         object->fall_animation_timer = 0.2f;
@@ -834,7 +837,6 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
         u16 end_angle;
         i32 difference;
         u16 half;
-        f32 normalized_time;
         f32 pitch_adjustment;
         i32 swing_pitch;
 
@@ -852,29 +854,26 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
         }
         offset = zipup->rider_start_offset;
         NuVecRotateY(&offset, &offset, (u16)-axis);
-        normalized_time = object->context_timer / ZipUpSwingDuration;
+        fraction = object->context_timer / ZipUpSwingDuration;
         pitch_adjustment = zipup->pitch_adjustment;
         swing_pitch =
             (i32)((1.0f -
-                   (NuCosApprox(-(i32)(normalized_time * -32768.0)) + 1.0f) *
-                       0.5) *
+                   (NuCosApprox(-(i32)(fraction * -32768.0)) + 1.0f) * 0.5) *
                   pitch_adjustment);
         NuVecRotateX(&zipup->rider_target_position, &offset, swing_pitch);
         NuVecRotateY(&zipup->rider_target_position,
                      &zipup->rider_target_position, axis);
         zipup->rider_target_position.y *=
             1.0f - (1.0f - NuSinApprox(0x2000)) *
-                       NuSinApprox((i32)(normalized_time * 32768.0));
+                       NuSinApprox((i32)(fraction * 32768.0));
         NuVecAdd(&zipup->rider_target_position, hook,
                  &zipup->rider_target_position);
       }
       {
-        f32 old_time;
-
-        old_time = object->context_timer;
+        f32 old_time = object->context_timer;
         object->context_timer += FRAMETIME;
-        if (old_time < (f32)(ZipUpSwingDuration * 0.5f - 0.2f) &&
-            object->context_timer >= (f32)(ZipUpSwingDuration * 0.5f - 0.2f)) {
+        fraction = ZipUpSwingDuration * 0.5f - 0.2f;
+        if (old_time < fraction && object->context_timer >= fraction) {
           GameAudio_PlaySfx(0x81, &object->collision_position, 0, 0);
         }
       }
@@ -884,7 +883,7 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
     }
     return;
   }
-  if (!FUN_005cfd10((char *)object) && !FUN_004019ba(object, g_unk0096055c)) {
+  if (!ObjLandReady((char *)object) && !FUN_004019ba(object, g_unk0096055c)) {
     return;
   }
   player_active = object->player_active;
@@ -932,7 +931,7 @@ void FUN_005fd990(GameObject_s *object_, u32 special_pressed,
       return;
     }
     if (object->player_active) {
-      Unk_005d52f0(g_unk00960ddc);
+      Hint_SetComplete(g_unk00960ddc);
     }
     object->character_context = (i8)g_unk0096055c;
     object->zipup = zipup;
@@ -1085,6 +1084,50 @@ void ZipUps_Update(void *world_ptr, void *unused, f32 dt) {
   }
 }
 
+struct HINT_s {
+  u8 pad00[0x16];
+  u8 b16; // 0x16
+};
+// GLOBAL: LEGOBATMAN 0x00ab3960
+extern GameObject_s *Player[8];
+// GLOBAL: LEGOBATMAN 0x00851120
+extern f32 g_unk00851120;
+i32 ActivePlayerInRange(nuvec_s *position, float range_squared,
+                        float *distance_squared);
+
+// FUNCTION: LEGOBATMAN 0x005fec20
+i32 ZipUps_UpdateHint(HINT_s *hint) {
+  if (hint->b16)
+    return 0;
+  WORLDINFO_s *world = WorldInfo_CurrentlyActive();
+  if (world == NULL || world->zipups == NULL)
+    return 0;
+  if (world->area != NULL && (world->area->flags & 0x40))
+    return 0;
+  ZIPUP *zipup = world->zipups;
+  for (i32 i = 0; i < world->zipup_count; i++, zipup++) {
+    if (zipup->config5) {
+      for (i32 j = 0; j < 8; j++) {
+        if (Player[j] != NULL && (Player[j]->flags1fc & 0x80) &&
+            (Player[j]->p54->p24->flags148 & 0x200) &&
+            !(Player[j]->flags1418 & 0x400000)) {
+          if (NuVecDistSqr(&Player[j]->lower_position, &zipup->lower_position,
+                           0) < 0.25f)
+            return 1;
+          if (zipup->has_upper &&
+              NuVecDistSqr(&Player[j]->lower_position, &zipup->upper_position,
+                           0) < 0.25f)
+            return 1;
+        }
+      }
+    } else if ((ZipUp_State->flags & 2) && zipup->active) {
+      if (ActivePlayerInRange(&zipup->lower_position, g_unk00851120, NULL))
+        return 1;
+    }
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x005fed80
 void ZipUp_Release(GameObject_s *obj) {
   if (obj->b9db == g_unk0096055c && obj->techno != NULL) {
@@ -1103,13 +1146,11 @@ struct ZipDrawView {
   u16 rotx[2];
   u16 rotz[2];
 };
-void NuMtxRotateZ(numtx_s *m, i32 a);
-void NuMtxRotateX(numtx_s *m, i32 a);
 i32 NuSpecialDrawAtAlpha(nuhspecial_s *handle, numtx_s *matrix, f32 alpha);
 
 // FUNCTION: LEGOBATMAN 0x005fedc0
-static void ZipUp_DrawPart(ZipDrawView *z, i32 idx, i32 slot, u16 angle,
-                           WORLDINFO_s *world, f32 alpha) {
+static void ZipUp_DrawFloorTarget(ZipDrawView *z, i32 idx, i32 slot, u16 angle,
+                                  WORLDINFO_s *world, f32 alpha) {
   numtx_s mtx;
   nuvec_s v;
   if (slot == -1)
@@ -1133,9 +1174,6 @@ extern f32 g_unk00a96020;
 extern f32 g_unk00a96028;
 
 float NuFmod(float a, float b);
-void NuMtxSetRotationX(numtx_s *m, i32 a);
-void NuMtxRotateY(numtx_s *m, i32 a);
-void NuMtxSetTranslation(numtx_s *m, nuvec_s *v);
 void EnableShadowMapRendering(i32 enable);
 void ResetShadowMapRendering(void);
 i32 NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
@@ -1196,11 +1234,12 @@ void ZipUps_Draw(void *world_ptr, void *unused, f32 dt) {
       }
       st = ZipUp_State;
       if (st->sfx == -1) {
-        ZipUp_DrawPart((ZipDrawView *)zipup, 0, (i16)st->swirl_b, spin, world,
-                       alpha);
+        ZipUp_DrawFloorTarget((ZipDrawView *)zipup, 0, (i16)st->swirl_b, spin,
+                              world, alpha);
         if (zipup->has_upper) {
-          ZipUp_DrawPart((ZipDrawView *)zipup, 2, (i16)(ZipUp_State)->swirl_b,
-                         spin, world, alpha);
+          ZipUp_DrawFloorTarget((ZipDrawView *)zipup, 2,
+                                (i16)(ZipUp_State)->swirl_b, spin, world,
+                                alpha);
         }
       }
       st = ZipUp_State;
@@ -1269,10 +1308,12 @@ void ZipUps_Draw(void *world_ptr, void *unused, f32 dt) {
       }
       if (zipup->config2) {
         i32 slot = (i16)ZipUp_State->swirl_a;
-        ZipUp_DrawPart((ZipDrawView *)zipup, 0, slot, spin, world, alpha);
+        ZipUp_DrawFloorTarget((ZipDrawView *)zipup, 0, slot, spin, world,
+                              alpha);
         if (zipup->has_upper) {
-          ZipUp_DrawPart((ZipDrawView *)zipup, 2, (i16)(ZipUp_State)->swirl_a,
-                         spin, world, alpha);
+          ZipUp_DrawFloorTarget((ZipDrawView *)zipup, 2,
+                                (i16)(ZipUp_State)->swirl_a, spin, world,
+                                alpha);
         }
       }
     }
@@ -1474,7 +1515,7 @@ struct Unk5ff920Mtl {
 extern Unk5ff920Mtl *g_unk00aca5b0;
 Unk5ff920Mtl *NuMtlCreate3D(i32 count);
 void NuMtlUpdate(Unk5ff920Mtl *mtl);
-i32 FUN_006e6060(char *path, VARIPTR *buffer, void *tex);
+i32 NuTexRead(char *path, VARIPTR *buffer, void *tex);
 
 // FUNCTION: LEGOBATMAN 0x005ff920
 void FUN_005ff920(char *name, VARIPTR *buffer, void **tex) {
@@ -1483,7 +1524,7 @@ void FUN_005ff920(char *name, VARIPTR *buffer, void **tex) {
   if (name != 0) {
     NuStrCat(path, name);
     buffer->addr = (buffer->addr + 0xf) & ~0xf;
-    i32 id = FUN_006e6060(path, buffer, *tex);
+    i32 id = NuTexRead(path, buffer, *tex);
     if (id == 0) {
       g_unk00aca5b0 = 0;
       return;
@@ -1514,23 +1555,17 @@ extern f32 g_unk00962ab4;
 extern u32 g_unk00962b70;
 // GLOBAL: LEGOBATMAN 0x00aca634
 extern f32 g_unk00aca634;
-// GLOBAL: LEGOBATMAN 0x0086b110
-extern f32 g_unk0086b110;
-// GLOBAL: LEGOBATMAN 0x0086b114
-extern f32 g_unk0086b114;
 
-f32 NuVecMag(nuvec_s *v);
 void NuRndrTriStrip3dClip(void *vertices, i32 count, void *matrix,
                           void *material);
 
-// STUB: LEGOBATMAN 0x005ffa50
+// FUNCTION: LEGOBATMAN 0x005ffa50
 void FUN_005ffa50(nuvec_s *start, nuvec_s *end, f32 scale, void *mtl, f32 t,
                   f32 g, f32 spacing, f32 width) {
   f32 m[16];
   nuvec_s d;
   u16 ax, az;
   Unk5ffa50Vtx vtx[10];
-  f32 cl;
 
   g_unk00aca634 = g_unk00962ab4 * 4.0;
   g_unk00962b70 = 0xff505050;
@@ -1540,19 +1575,14 @@ void FUN_005ffa50(nuvec_s *start, nuvec_s *end, f32 scale, void *mtl, f32 t,
   if (start == 0 || end == 0) {
     return;
   }
-  cl = scale > 1.0f ? 1.0f : scale;
-  if (!(cl > 0.0)) {
-    scale = 0.0f;
-  }
+  scale = 0.0 > (1.0f < scale ? 1.0f : scale) ? 0.0f
+                                              : (1.0f < scale ? 1.0f : scale);
   d.x = end->x - start->x;
   d.y = end->y - start->y;
   d.z = end->z - start->z;
   f32 len = NuVecMag(&d) * scale;
   f32 h = len / g_unk00aca634;
-  f32 k = g_unk00962ab4;
-  f32 nk = -k;
-  f32 n1 = g_unk0086b114;
-  f32 n0 = g_unk0086b110;
+  f32 nk = -g_unk00962ab4;
   u32 col = g_unk00962b70;
 
   // Square tube: four faces, corner normals on the diagonals, v = 0..4.
@@ -1563,19 +1593,23 @@ void FUN_005ffa50(nuvec_s *start, nuvec_s *end, f32 scale, void *mtl, f32 t,
   vtx[I].nrm[0] = NX;                                                          \
   vtx[I].nrm[1] = 0.0f;                                                        \
   vtx[I].nrm[2] = NZ;                                                          \
-  vtx[I].col = col;                                                            \
   vtx[I].u = TU;                                                               \
-  vtx[I].v = TV;
-  UNK5FFA50_VTX(0, nk, 0.0f, k, n1, n0, 0.0f, 0.0f)
-  UNK5FFA50_VTX(1, nk, len, k, n1, n0, h, 0.0f)
-  UNK5FFA50_VTX(2, k, 0.0f, k, n0, n0, 0.0f, 1.0f)
-  UNK5FFA50_VTX(3, k, len, k, n0, n0, h, 1.0f)
-  UNK5FFA50_VTX(4, k, 0.0f, nk, n0, n1, 0.0f, 2.0f)
-  UNK5FFA50_VTX(5, k, len, nk, n0, n1, h, 2.0f)
-  UNK5FFA50_VTX(6, nk, 0.0f, nk, n1, n1, 0.0f, 3.0f)
-  UNK5FFA50_VTX(7, nk, len, nk, n1, n1, h, 3.0f)
-  UNK5FFA50_VTX(8, nk, 0.0f, k, n1, n0, 0.0f, 4.0f)
-  UNK5FFA50_VTX(9, nk, len, k, n1, n0, h, 4.0f)
+  vtx[I].v = TV;                                                               \
+  vtx[I].col = col;
+#define K g_unk00962ab4
+#define N 0.7071068f
+  UNK5FFA50_VTX(0, nk, 0.0f, K, -N, N, 0.0f, 0.0f)
+  UNK5FFA50_VTX(1, nk, len, K, -N, N, h, 0.0f)
+  UNK5FFA50_VTX(2, K, 0.0f, K, N, N, 0.0f, 1.0f)
+  UNK5FFA50_VTX(3, K, len, K, N, N, h, 1.0f)
+  UNK5FFA50_VTX(4, K, 0.0f, nk, N, -N, 0.0f, 2.0f)
+  UNK5FFA50_VTX(5, K, len, nk, N, -N, h, 2.0f)
+  UNK5FFA50_VTX(6, nk, 0.0f, nk, -N, -N, 0.0f, 3.0f)
+  UNK5FFA50_VTX(7, nk, len, nk, -N, -N, h, 3.0f)
+  UNK5FFA50_VTX(8, nk, 0.0f, K, -N, N, 0.0f, 4.0f)
+  UNK5FFA50_VTX(9, nk, len, K, -N, N, h, 4.0f)
+#undef N
+#undef K
 #undef UNK5FFA50_VTX
   FindAnglesZX(&d, &ax, &az);
   NuMtxSetRotationZInline(m, az);

@@ -89,7 +89,7 @@ struct SHADOWMTL_s {
 extern SHADOWMTL_s *CharShadowMtl;
 
 SHADOWMTL_s *Unk00727dd0(i32 count);
-u16 Unk006e6060(char *name, variptr_u *buffer, variptr_u buffer_end);
+u16 NuTexRead(char *name, variptr_u *buffer, variptr_u buffer_end);
 void NuMtlUpdate(SHADOWMTL_s *mtl);
 
 struct Unk_0062c5b0Entry {
@@ -640,11 +640,10 @@ static char *FUN_0062c5e0(char *obj) {
 }
 
 #include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 PLAYERITEMTYPE_s *PlayerItemType_FindFromIx(i32 ix);
 i32 NewRayCastScaleYMask(nuvec_s *a, nuvec_s *b, f32 x, f32 y, i32 z, u32 mask);
 extern "C" i32 TerrainPlatId(void);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 extern const f64 g_unk00851018;
 
 // FUNCTION: LEGOBATMAN 0x0062c690
@@ -706,6 +705,31 @@ static int FUN_0062c690(int target, int idx, char *obj) {
   if (plat == -1 || TerrainPlatId() != plat)
     return 0;
   return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0062c810
+int FUN_0062c810(Unk0062bf60Obj *o) {
+  if (o->target != 0) {
+    switch (g_unk00964bd4[o->index].v[0]) {
+    case 1:
+      if (FUN_0062bf60(o))
+        return 1;
+      break;
+    case 2:
+      if (FUN_0062bff0((Unk0062bff0Obj *)o))
+        return 1;
+      break;
+    case 3:
+      if (FUN_0062c160((Unk0062c160Obj *)o))
+        return 1;
+      break;
+    case 4:
+      if (FUN_0062c0f0((Unk0062c0f0Obj *)o))
+        return 1;
+      break;
+    }
+  }
+  return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x0062c880
@@ -812,6 +836,8 @@ extern char *g_unk00a95800;
 extern char *txt_UNKNOWN;
 // GLOBAL: LEGOBATMAN 0x00a95fe0
 extern f32 FRAMETIME;
+
+extern void Unk_InlineUser_0062d010(f32 *v, f32 a);
 
 // FUNCTION: LEGOBATMAN 0x0062c8e0
 void FUN_0062c8e0(char *arg) {
@@ -952,6 +978,18 @@ void FUN_0062c8e0(char *arg) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x0062d010
+static __declspec(noinline) void Unk_0062d010(f32 *v, f32 x, f32 y, f32 z,
+                                              f32 w) {
+  v[0] = x;
+  v[1] = y;
+  v[2] = z;
+  v[3] = w;
+}
+
+// Keeps Unk_0062d010 alive and static until its caller is matched.
+void Unk_InlineUser_0062d010(f32 *v, f32 a) { Unk_0062d010(v, a, a, a, a); }
+
 // FUNCTION: LEGOBATMAN 0x0062d030
 void CharShadows_InitMaterial(variptr_u *buffer, variptr_u buffer_end) {
   buffer->addr = (buffer->addr + 3) & ~3;
@@ -966,7 +1004,7 @@ void CharShadows_InitMaterial(variptr_u *buffer, variptr_u buffer_end) {
   CharShadowMtl->attrib20 = 1;
   CharShadowMtl->w76 = 0xff;
   CharShadowMtl->attrib16 = 2;
-  CharShadowMtl->tid = Unk006e6060("stuff\\gradient", buffer, buffer_end);
+  CharShadowMtl->tid = NuTexRead("stuff\\gradient", buffer, buffer_end);
   CharShadowMtl->flags270 |= 0x100000;
   CharShadowMtl->flags270 |= 0x4000;
   NuMtlUpdate(CharShadowMtl);
@@ -1066,11 +1104,6 @@ struct Unk0062d160Obj {
   u8 pad15a6[0x15c1 - 0x15a6];
   u8 model_draw_result; // 0x15c1
   u8 pad15c2[0x1648 - 0x15c2];
-};
-
-struct CHARCONTEXTINFO_s {
-  u8 pad0[8];
-  unsigned __int64 flags; // 0x08
 };
 
 // GLOBAL: LEGOBATMAN 0x00ab3648

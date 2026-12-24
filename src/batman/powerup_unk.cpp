@@ -27,7 +27,6 @@ static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 extern f32 AreaPickupScale;
 
 extern struct nuvec_s g_unk009c59e4;
-void NuVecAdd(struct nuvec_s *out, struct nuvec_s *a, struct nuvec_s *b);
 
 i32 ParticlesPerSecond(f32 particles_per_second, f32 frame_time);
 i32 AddGameDebris(void *system, i32 type, nuvec_s *position);
@@ -61,21 +60,39 @@ struct Unk48b910Msg {
   void *p2c;
   u32 pad2c[9];
 };
-struct Unk48b910Vec {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/numtx_api.h"
+#include "../nu2api/numath/nuvec.h"
 extern Unk48b910Msg AddGameMsg_Default;
 extern f32 g_unk00943814, STATSPOSY;
 extern f32 g_unk00851108, g_unk00851124;
-f32 FUN_00507640(i32 a);
+f32 FUN_004dbdd0(i32 index);
 void *AddGameMsg(Unk48b910Msg *m);
+
+// from saga-pc legogame/gizmopickup.cpp
+// FUNCTION: LEGOBATMAN 0x0048b840
+void Pup_UpdatePowerUp(char *world, char *pickup) {
+  FUN_0048b7b0(world, (nuvec_s *)(pickup + 8));
+  PlaySfx("Grv_GuardWeaponLp", (nuvec_s *)(pickup + 8));
+}
+
+// from saga-pc legogame/gizmopickup.cpp (PowerUp_UpdateMsg)
+// FUNCTION: LEGOBATMAN 0x0048b870
+static void FUN_0048b870(void *message) {
+  *(u16 *)((char *)message + 0xe2) =
+      (u16)(i32)(*(u16 *)((char *)message + 0xe2) + 16384.0 * FRAMETIME);
+  if (*(i8 *)((char *)message + 0x101) == 0 ||
+      *(i8 *)((char *)message + 0x101) == 1) {
+    *(f32 *)((char *)message + 0x8c) =
+        FUN_004dbdd0(*(i8 *)((char *)message + 0x101)) + STATSPOSY;
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x0048b910
 static void FUN_0048b910(i32 flag) {
-  Unk48b910Vec v;
+  nuvec_s v;
   Unk48b910Msg msg;
   v.x = flag ? g_unk00943814 : -g_unk00943814;
-  v.y = FUN_00507640(flag) + STATSPOSY;
+  v.y = FUN_004dbdd0(flag) + STATSPOSY;
   WORLDINFO_s *w = WORLD;
   msg = AddGameMsg_Default;
   v.z = 1.0f;
@@ -111,13 +128,12 @@ struct nupad_s;
 void NewRumble(nupad_s *pad, f32 strength, i32 frames);
 void NewBuzz(nupad_s *pad, f32 duration, i32 mode);
 void Cheat_StartPowerUp(nuvec_s *position, GameObject_s *object);
-void FUN_0048b870(void *);
 static void FUN_0048b9d0(void *);
 
 // from saga-pc legogame/gizmopickup.cpp
 // FUNCTION: LEGOBATMAN 0x0048ba20
-void FUN_0048ba20(char *object, nuvec_s *position, u16 rotation) {
-  Unk48b910Vec target;
+void FUN_0048ba20(char *object, nuvec_s *position, u16 rotation, i32 flags) {
+  nuvec_s target;
   Unk48b910Msg msg;
   u16 panel_rotation;
   if (object == 0 ||
@@ -127,7 +143,7 @@ void FUN_0048ba20(char *object, nuvec_s *position, u16 rotation) {
   if (ONEPLAYERPOWERUPS != 0) {
     panel_rotation = (u16)(rotation - RotDiff(0, FUN_005a28f0(0)));
     target.x = *(i8 *)(object + 0x24c) != 0 ? g_unk00943814 : -g_unk00943814;
-    target.y = FUN_00507640(*(i8 *)(object + 0x24c)) + STATSPOSY;
+    target.y = FUN_004dbdd0(*(i8 *)(object + 0x24c)) + STATSPOSY;
     target.z = 1.0f;
     if (*(f32 *)(object + 0x1278) > 0.0f) {
       FUN_0048b910(*(i8 *)(object + 0x24c));
@@ -157,6 +173,13 @@ void FUN_0048ba20(char *object, nuvec_s *position, u16 rotation) {
   NewBuzz(**(nupad_s ***)(object + 0x112c), 0.2f, 0);
 }
 
+// from saga-pc legogame/gizmopickup.cpp
+// FUNCTION: LEGOBATMAN 0x0048bc20
+void Pup_CollectPowerUp(void *world, char *pickup, i32 type, char *object,
+                        i32 flags) {
+  FUN_0048ba20(object, (nuvec_s *)(pickup + 8), *(u16 *)(pickup + 0x26), flags);
+}
+
 // FUNCTION: LEGOBATMAN 0x0048bc50
 void PowerupTimerTick(char *obj) {
   if (*(f32 *)(obj + 0x1278) > 0.0f) {
@@ -171,12 +194,7 @@ void PowerupTimerTick(char *obj) {
   }
 }
 
-struct Unk0048d210Mtx {
-  f32 m[16];
-};
-struct Unk0048d210Vec {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/numtx.h"
 struct Unk0048d210Obj {
   char pad0[0x100];
   f32 f100;
@@ -187,8 +205,7 @@ struct Unk0048d210Obj {
 };
 extern f32 g_unk0093e5b4;
 extern f32 g_unk0093e5bc;
-void NuMtxPreScale(Unk0048d210Mtx *m, Unk0048d210Vec *s);
-i32 NuSpecialDrawAt(void *sp, Unk0048d210Mtx *mtx);
+i32 NuSpecialDrawAt(void *sp, numtx_s *mtx);
 
 extern WORLDINFO_s *WORLD;
 struct Unk48be60Tbl {
@@ -198,6 +215,68 @@ struct Unk48be60Tbl {
 extern f32 g_unk0093e344;
 void AddVariableShotDebrisEffect(i32 effect, NUVEC *position, i32 count,
                                  i16 z_rotation, i16 y_rotation);
+
+extern f32 g_unk0096681c, g_unk00966820, g_unk00966830, g_unk0096682c;
+extern f32 g_unk00ad10d8;
+extern i32 g_unk00aca434;
+struct Msg48bd00 {
+  char *text;
+  void *position;
+  void *target;
+  f32 scale;
+  f32 target_scale;
+  u32 pad14;
+  u32 w18;
+  f32 delay;
+  u32 pad20;
+  i16 pad24;
+  i16 icon;
+  void *p2c;
+  u32 pad2c[4];
+  void (*tick)(void *);
+  u32 pad40[2];
+  void (*end)(void *);
+  u8 b4c, b4d, b4e, b4f;
+};
+void MiniKit_Tick(void *);
+void MiniKit_End(void *);
+
+// from saga-pc legogame/gizmopickup.cpp (_Pup_CollectCharKit)
+// STUB: LEGOBATMAN 0x0048bd00
+void FUN_0048bd00(void *world, char *pickup, i32 type, char *object) {
+  nuvec_s target;
+  Msg48bd00 msg;
+  LEVEL_OBJECT_RUNTIME_s *objects;
+  NewBuzz(**(nupad_s ***)(object + 0x112c), 0.2f, 0);
+  AddGameDebris(WORLD->p138, 0xc, (nuvec_s *)(pickup + 8));
+  objects = WORLD->lev_objs;
+  if (objects[0xb1].active == 0) {
+    return;
+  }
+  target.x = g_unk0096681c;
+  target.y = g_unk00966820 + g_unk00966830;
+  target.z = 1.0f;
+  msg = *(Msg48bd00 *)&AddGameMsg_Default;
+  msg.position = pickup + 8;
+  msg.target = &target;
+  msg.scale = AreaPickupScale;
+  msg.target_scale = g_unk0096682c;
+  msg.w18 = 0x2112d;
+  msg.delay = 1.0f;
+  msg.icon = 0xb1;
+  msg.p2c = (void *)&objects[0xb1].special;
+  msg.tick = MiniKit_Tick;
+  msg.end = MiniKit_End;
+  msg.b4d = 1;
+  char *queued = (char *)AddGameMsg((Unk48b910Msg *)&msg);
+  if (queued != 0) {
+    *(u8 *)(queued + 0x102) = 6;
+  }
+  g_unk00ad10d8 = 2.0f;
+  if (g_unk00aca434 < 10) {
+    g_unk00aca434++;
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x0048be60
 static void FUN_0048be60(i32 index, nuvec_s *position) {
@@ -224,13 +303,166 @@ void FUN_0048bf10(void *unused, char *obj) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x0048bf40
+void FUN_0048bf40(void *unused, char *obj) {
+  u16 f = *(u16 *)(obj + 0x18);
+  if ((f & 0x10) && (f & 0x20)) {
+    FUN_0048be60(0x17, (nuvec_s *)(obj + 8));
+  }
+}
+
 extern f32 g_unk0093e5b8;
 
 extern f32 g_unk0094381c, g_unk00943820, g_unk00943818, g_unk00851120,
     g_unk009cca80;
 extern i32 g_unkaca420;
 extern u8 *g_unk009c59cc;
-void FUN_0048c8e0(void *);
+extern f32 RedBrickScale;
+extern char *GameCam;
+struct GAMECAMERA_s;
+void GameCam_Judder(GAMECAMERA_s *camera, f32 amount, i32 axis, NUVEC *source);
+void NewRumbleAllPlayers(float strength, float duration, i32 frames, i32);
+
+struct Unk48bf70Msg {
+  char pad0[0xdc];
+  u32 score;
+  char pade0[0xe6 - 0xe0];
+  u16 icon;
+  char pade8[0x101 - 0xe8];
+  i8 player_index;
+};
+struct Unk48bf70Packet {
+  u32 coins;
+  f32 scale;
+  i16 last_coin;
+};
+struct Unk48bf70Obj {
+  char pad0[0xb88];
+  Unk48bf70Packet *packet;
+};
+struct MENU;
+MENU *NewMenuBatte(i32 menu_id, i32 menu_y, i32 unused);
+void IncreaseScore(u32 *total, unsigned __int64 amount, i32 apply_multiplier);
+void SetBonusWinner(i32 player);
+void ClearUnk5d31f0Slots(void);
+void FUN_00648850(i32 player_index, u32 *score, u32 previous_score);
+void PlayRepeatSfx(char *name, i32 sfx_id, f32 initial_delay, char play_count,
+                   f32 interval, nuvec_s *position);
+void PlaySfx(char *name, nuvec_s *position);
+i32 CoinsGoToMainTotal(void);
+// GLOBAL: LEGOBATMAN 0x00aca430
+extern i32 g_unk00aca430;
+// GLOBAL: LEGOBATMAN 0x00965318
+extern i32 g_unk00965318[];
+// GLOBAL: LEGOBATMAN 0x009cca78
+extern f32 CoinTotalScale;
+// GLOBAL: LEGOBATMAN 0x00ab0898
+extern i32 SuperStory;
+// GLOBAL: LEGOBATMAN 0x00ab0858
+extern i32 SuperStoryScore;
+// GLOBAL: LEGOBATMAN 0x00ab0870
+extern i32 g_unk00ab0870;
+// GLOBAL: LEGOBATMAN 0x00ab0880
+extern u32 g_unkab0880;
+// GLOBAL: LEGOBATMAN 0x00ab088c
+extern i32 BonusWinFlag;
+// GLOBAL: LEGOBATMAN 0x00960314
+extern i32 BonusWinner;
+// GLOBAL: LEGOBATMAN 0x00ab3960
+extern char *Player[2];
+// GLOBAL: LEGOBATMAN 0x00ab0854
+extern i32 g_unk00ab0854;
+// GLOBAL: LEGOBATMAN 0x00ab0874
+extern f32 BuildUpScale;
+// GLOBAL: LEGOBATMAN 0x00ad1178
+extern i32 Arcade;
+// GLOBAL: LEGOBATMAN 0x00a96008
+extern f32 DoubleScoreTime;
+
+// from saga-pc legogame/gizmopickup.cpp
+// FUNCTION: LEGOBATMAN 0x0048bf70
+void EndScoreMessage(Unk48bf70Msg *message) {
+  g_unk00aca430++;
+  if (CoinsGoToMainTotal()) {
+    if (message->icon != 0xffff) {
+      i32 icon = (i16)message->icon;
+      if ((u32)(icon - 0x96) <= 3) {
+        icon -= 4;
+      } else if ((u32)(icon - 0x9e) <= 3) {
+        icon -= 4;
+      } else if ((u32)(icon - 0xa6) <= 3) {
+        icon -= 4;
+      } else if ((u32)(icon - 0xb8) <= 3) {
+        icon += 4;
+      }
+      g_unk00965318[message->player_index] = icon;
+    }
+    CoinTotalScale = 1.5f;
+    if (SuperStory != 0) {
+      IncreaseScore((u32 *)&SuperStoryScore, message->score, 0);
+    } else {
+      WORLDINFO_s *world = WorldInfo_CurrentlyActive();
+      if (world->area != NULL && (world->area->flags & 0x100)) {
+        if ((u32)g_unk00ab0870 < g_unkab0880) {
+          IncreaseScore((u32 *)&g_unk00ab0870, message->score, 0);
+          if ((u32)g_unk00ab0870 >= g_unkab0880) {
+            g_unk00ab0870 = g_unkab0880;
+            SetBonusWinner(message->player_index);
+            BonusWinFlag = 0;
+            NewMenuBatte(0x16, -1, -1);
+            GameAudio_PlaySfx(0x39, 0, 0, 0);
+            ClearUnk5d31f0Slots();
+          }
+        }
+      } else {
+        IncreaseScore((u32 *)(g_unk009c59cc + 0x7bd0), message->score, 1);
+      }
+    }
+  } else if (message->player_index == 0 || message->player_index == 1) {
+    Unk48bf70Obj *player = (Unk48bf70Obj *)Player[message->player_index];
+    if (player != NULL && player->packet != NULL) {
+      u32 old_coins = player->packet->coins;
+      if ((i16)message->icon != -1) {
+        player->packet->last_coin = (i16)message->icon;
+      }
+      if (BonusWinner == -1) {
+        IncreaseScore(&player->packet->coins, message->score, 1);
+        player->packet->scale = 1.5f;
+      }
+      if (g_unk00ab0854 == 0) {
+        BuildUpScale = 1.5f;
+      }
+      if (Arcade != 0) {
+        FUN_00648850(message->player_index, &player->packet->coins, old_coins);
+      } else if (BonusArea != 0 && BonusWinner == -1 &&
+                 player->packet->coins >= 1000000u) {
+        player->packet->coins = 1000000;
+        SetBonusWinner(message->player_index);
+        BonusWinFlag = 0;
+        NewMenuBatte(0x15, -1, -1);
+        GameAudio_PlaySfx(0x39, 0, 0, 0);
+        ClearUnk5d31f0Slots();
+      }
+    }
+  }
+  if (DoubleScoreTime > 0.0f) {
+    PlayRepeatSfx("Counter", -1, 0.0f, 2, 0.1f, NULL);
+  } else {
+    PlaySfx("Counter", NULL);
+  }
+}
+
+// from saga-pc legogame/gizmopickup.cpp (EndRedBrickMessage)
+// FUNCTION: LEGOBATMAN 0x0048c8e0
+static void FUN_0048c8e0(void *message) {
+  if (g_unkaca420 != 0) {
+    g_unkaca420 = 2;
+  }
+  RedBrickScale = 2.0f;
+  GameAudio_PlaySfx(0x39, 0, 0, 0);
+  NewRumbleAllPlayers(0.6f, 0.0f, 0, 0);
+  GameCam_Judder((GAMECAMERA_s *)GameCam, -0.2f, 0, 0);
+}
 
 struct CoinMsg {
   char *text;
@@ -238,7 +470,7 @@ struct CoinMsg {
   void *target;
   f32 scale;
   f32 target_scale;
-  u8 col[4];
+  u8 red, green, blue, alpha;
   u32 flags;
   f32 duration;
   u32 pad20;
@@ -251,7 +483,7 @@ struct CoinMsg {
   u32 pad44;
   void *end_fn;
   u8 player_index;
-  u8 pad4d[3];
+  u8 b4d, b4e, b4f;
 };
 struct CoinPickupType {
   i16 first_model_id;
@@ -290,9 +522,8 @@ i32 CoinsGoToMainTotal(void);
 void ScoreMultiplier_IncrementMultiplier(GameObject_s *object, i32 amount,
                                          i32 max, f32 time);
 void GameMsg_DrawAdjustNewPos_CoinToTotal(void *);
-void EndScoreMessage(void *);
 
-// STUB: LEGOBATMAN 0x0048c2e0
+// FUNCTION: LEGOBATMAN 0x0048c2e0
 void GizmoPickup_CollectCoin(WORLDINFO_s *world, nuvec_s *position,
                              i32 type_index, i32 model_variant,
                              GameObject_s *object, i32 ignored) {
@@ -302,11 +533,9 @@ void GizmoPickup_CollectCoin(WORLDINFO_s *world, nuvec_s *position,
   i32 main_total;
   i32 model_id;
   i32 multiplier;
-  Unk48b910Vec target;
+  nuvec_s target;
   f32 target_scale;
   CoinMsg message;
-  char text[8];
-  Unk48b910Vec tp;
   if (object != 0) {
     player_index = ((CoinObjView *)object)->player_index;
   } else {
@@ -362,12 +591,12 @@ void GizmoPickup_CollectCoin(WORLDINFO_s *world, nuvec_s *position,
   if (model_id == -1 || world->lev_objs[model_id].active == 0) {
     return;
   }
+  multiplier = 0;
   message = *(CoinMsg *)&AddGameMsg_Default;
   message.icon = (i16)model_id;
   message.special = &world->lev_objs[message.icon].special;
   message.player_index = (i8)player_index;
   message.score = g_unk0093e358[type_index].score;
-  multiplier = 0;
   if (object != 0 && ((CoinObjView *)object)->packet != 0) {
     i32 req = 0;
     if (g_unk009cca68 & (1 << player_index)) {
@@ -385,7 +614,7 @@ void GizmoPickup_CollectCoin(WORLDINFO_s *world, nuvec_s *position,
     if (req > 0) {
       if (g_unk009c5a04 == 0 && g_unk009c5a00 == 0) {
         multiplier = ((CoinObjView *)object)->packet->multiplier;
-        message.score = multiplier * message.score;
+        message.score *= ((CoinObjView *)object)->packet->multiplier;
         ScoreMultiplier_IncrementMultiplier(object, 1, req, 0.5f);
       } else {
         message.score = message.score + message.score;
@@ -407,6 +636,8 @@ void GizmoPickup_CollectCoin(WORLDINFO_s *world, nuvec_s *position,
   message.end_fn = (void *)EndScoreMessage;
   AddGameMsg((Unk48b910Msg *)&message);
   if (multiplier > 0) {
+    char text[8];
+    nuvec_s tp;
     NuSPrintf(text, "x%i", multiplier);
     message = *(CoinMsg *)&AddGameMsg_Default;
     message.scale = 1.5f;
@@ -419,19 +650,21 @@ void GizmoPickup_CollectCoin(WORLDINFO_s *world, nuvec_s *position,
     message.target = &tp;
     message.flags = 0x8057;
     if (type_index == 3) {
-      message.col[0] = 0xff;
-      message.col[1] = 0x5f;
-      message.col[2] = 0xff;
+      message.red = 0xff;
+      message.green = 0x5f;
+      message.blue = 0xff;
     } else if (type_index == 2) {
-      message.col[0] = 0x5f;
-      message.col[1] = 0x7f;
-      message.col[2] = 0xff;
+      message.red = 0x5f;
+      message.green = 0x7f;
+      message.blue = 0xff;
     } else if (type_index == 1) {
-      message.col[0] = 0xff;
-      message.col[1] = 0xdf;
-      message.col[2] = 0;
+      message.red = 0xff;
+      message.green = 0xdf;
+      message.blue = 0;
     } else {
-      message.col[0] = message.col[1] = message.col[2] = 0xdf;
+      message.red = 0xdf;
+      message.green = 0xdf;
+      message.blue = 0xdf;
     }
     AddGameMsg((Unk48b910Msg *)&message);
   }
@@ -443,7 +676,7 @@ void FUN_0048c970(nuvec_s *pos) {
   GameAudio_PlaySfx(0x38, pos, 3, 0);
   i32 i = *(i32 *)((char *)WORLD + 0x124);
   if (i == -1 || !(g_unk009c59cc[i * 12 + 0x77df] & 1)) {
-    Unk48b910Vec v;
+    nuvec_s v;
     Unk48b910Msg msg;
     v.x = g_unk0094381c;
     v.y = g_unk00943820;
@@ -457,7 +690,7 @@ void FUN_0048c970(nuvec_s *pos) {
     msg.position = pos;
     msg.target = &v;
     *(u32 *)((char *)&msg + 0x3c) = 0x647b60;
-    *(u32 *)((char *)&msg + 0x48) = 0x48c8e0;
+    *(void **)((char *)&msg + 0x48) = (void *)FUN_0048c8e0;
     *(u8 *)((char *)&msg + 0x4d) = 1;
     *(u32 *)((char *)&msg + 0x18) = 0x2112d;
     AddGameMsg(&msg);
@@ -472,20 +705,33 @@ struct Unk48cae0Piece {
   i16 level;
   i16 pad;
 };
-extern f32 g_unk0096681c, g_unk00966820, g_unk00966830, g_unk0096682c;
-extern f32 g_unk00a95ff0, g_unk00ad10d8;
+extern f32 g_unk00a95ff0;
 extern Unk48cae0Piece g_unk00ad10e0[];
 extern i32 g_unk00aca428, g_unk00aca424, g_unk00ab0950;
-extern char *GameCam;
 f32 NuFmod(f32 a, f32 b);
 void Hint_SetHintFromId(i32 id, i32 force, i32 allow_completed);
 i32 RotDiff(u16 current, u16 target);
+
+// GLOBAL: LEGOBATMAN 0x00851bb8
+extern const f64 g_unk00851bb8;
+// GLOBAL: LEGOBATMAN 0x009c8f30
+extern f32 g_unk009c8f30;
+extern i32 g_unk00ab0950;
+
+struct CoinPartViewImpact {
+  char pad0[0x30];
+  nuvec_s position; // 0x30
+  char pad3c[0x80 - 0x3c];
+  nuvec_s velocity; // 0x80
+  char pad8c[0x142 - 0x8c];
+  i16 part_id; // 0x142
+};
 
 // from saga-pc legogame/gizmopickup.cpp
 // FUNCTION: LEGOBATMAN 0x0048cae0
 void FUN_0048cae0(nuvec_s *position, char *name, u16 rotation) {
   Unk48b910Msg msg;
-  Unk48b910Vec target;
+  nuvec_s target;
   i32 area_id;
   if (WORLD->lev_objs[0xad].active == 0) {
     return;
@@ -537,6 +783,82 @@ void FUN_0048cae0(nuvec_s *position, char *name, u16 rotation) {
   GameAudio_PlaySfx(0x38, position, 3, 0);
 }
 
+GameObject_s *FindNearestGameObject(nuvec_s *position, GameObject_s *exclude,
+                                    u32 required_flags, f32 radius,
+                                    f32 extra_radius, i32 animation,
+                                    i32 character_id, i32 player_index,
+                                    f32 *distance_squared, i32 horizontal_only,
+                                    i32 (*filter)(GameObject_s *));
+f32 SeekValF(f32 current, f32 target, f32 rate);
+
+// from saga-pc legogame/gizmopickup.cpp
+// FUNCTION: LEGOBATMAN 0x0048cdc0
+void PartImpact_Coin(PART_s *part) {
+  CoinPartViewImpact *p = (CoinPartViewImpact *)part;
+  if (g_unk009c8f30 <= 0.0f) {
+    f32 speed = NuVecMag(&p->velocity);
+    if (speed > 0.0f) {
+      if (speed > 1.5f) {
+        speed = 1.5f;
+      }
+      speed = NuSinApprox(
+          0x4000 - (i32)((g_unk00851bb8 - speed) / g_unk00851bb8 * -16384.0));
+      if (g_unk00ab0950 != 0) {
+        PlaySfxAndSetVolume("PickupCoin", &p->position, speed);
+        g_unk009c8f30 = 0.1f;
+      } else if (p->part_id >= 0x96 && p->part_id <= 0x99) {
+        PlaySfxAndSetVolume("CoinDropS", &p->position, speed);
+      } else {
+        PlaySfxAndSetVolume("CoinDropG", &p->position, speed);
+      }
+    }
+  }
+  NuVecAdd(&p->velocity, &g_unk009c59e4, &p->velocity);
+}
+
+// FUNCTION: LEGOBATMAN 0x0048cf20
+static void FUN_0048cf20(char *part) {
+  if (*(u32 *)(part + 0x148) & 0x200) {
+    FUN_0048be60(0x16, (nuvec_s *)(part + 0x30));
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0048cf50
+static void FUN_0048cf50(char *part) {
+  if (*(u32 *)(part + 0x148) & 0x200) {
+    FUN_0048be60(0x17, (nuvec_s *)(part + 0x30));
+  }
+}
+
+// from saga-pc legogame/gizmopickup.cpp (PartMove_VehiclePickup)
+// FUNCTION: LEGOBATMAN 0x0048cf80
+static void FUN_0048cf80(PART_s *part, f32 timestep) {
+  f32 gain;
+  if (*(f32 *)((char *)part + 0x104) == 0.0f) {
+    gain = 0.0f;
+  } else {
+    gain = 1.0f - NuFdiv(*(f32 *)((char *)part + 0xfc),
+                         *(f32 *)((char *)part + 0x104));
+  }
+  if (gain <= 0.0f) {
+    part->flags148 |= 2;
+    if (part->stop_callback != NULL) {
+      part->stop_callback(part);
+    }
+    return;
+  }
+  GameObject_s *object = FindNearestGameObject(&part->pos, NULL, 0, 0.0f, 0.0f,
+                                               -1, -1, 99, NULL, 0, NULL);
+  if (object != NULL) {
+    f32 target =
+        (f32)((f64)(*(f32 *)((char *)object + 0x84) - part->pos.y) * 3.0);
+    part->v80.y = SeekValF(part->v80.y, target, 3.0f);
+  }
+  part->pos.x += part->v80.x * gain * FRAMETIME;
+  part->pos.y += part->v80.y * gain * FRAMETIME;
+  part->pos.z += part->v80.z * gain * FRAMETIME;
+}
+
 // FUNCTION: LEGOBATMAN 0x0048d120
 void FUN_0048d120(char *o) {
   char *t = *(char **)(o + 0xd8);
@@ -550,10 +872,10 @@ void FUN_0048d120(char *o) {
 
 // FUNCTION: LEGOBATMAN 0x0048d210
 i32 FUN_0048d210(Unk0048d210Obj *o) {
-  Unk0048d210Vec v;
+  nuvec_s v;
   v.x = (1.0f - o->f100 / g_unk0093e5b4) * g_unk0093e5bc;
   if (v.x > 0.0f) {
-    Unk0048d210Mtx m = *(Unk0048d210Mtx *)o;
+    numtx_s m = *(numtx_s *)o;
     v.z = v.x;
     v.y = v.x;
     NuMtxPreScale(&m, &v);
@@ -646,15 +968,14 @@ void AddOffsetToVec80(char *obj) {
   NuVecAdd(v, &g_unk009c59e4, v);
 }
 
-struct Unk0048d800Mtx;
+struct numtx_s;
 struct PART_s;
 void PartStop_Flickerer(PART_s *part);
 i32 FUN_005f7d00(PART_s *part);
 void FUN_00401a0a(void);
-void FUN_00636080(struct Unk00636080Obj *o);
-void FUN_005f8a00(void);
-void FUN_005f8a10(void);
-void FUN_0048cf80(void);
+void PartUpdate_Heart(struct Unk00636080Obj *o);
+void PartCollide_2D(PART_s *part);
+void PartCollide_3D(PART_s *part);
 i32 FUN_006338d0(void *o);
 extern f32 g_unk0093e488;
 extern f32 g_unk0093e4a8;
@@ -675,11 +996,11 @@ void FUN_0048d480(void *a, void *b, void *c, f32 d, f32 e) {
   p.f28 = 0xaa;
   p.special = &w->lev_objs[0xaa].special;
   p.f98 = e;
-  p.f40 = (void *)FUN_005f8a00;
+  p.f40 = (void *)PartCollide_2D;
   if (VehicleArea == 0) {
-    p.f40 = (void *)FUN_005f8a10;
+    p.f40 = (void *)PartCollide_3D;
   }
-  p.f4c = (u32)FUN_00636080;
+  p.f4c = (u32)PartUpdate_Heart;
   p.f3c = (void *)FUN_00401a0a;
   p.flags = 0x256;
   if (FUN_006338d0(w) != 0 &&
@@ -745,14 +1066,9 @@ struct Unk0048dd90Obj {
 
 extern u8 g_unk0048dd90Tab[];
 
-struct Unk0048d800Mtx {
-  f32 m[16];
-};
-i32 FUN_005f7d00(Unk0048d800Mtx *m);
-i32 NuSpecialDrawAt(void *sp, Unk0048d800Mtx *mtx);
+i32 FUN_005f7d00(numtx_s *m);
+i32 NuSpecialDrawAt(void *sp, numtx_s *mtx);
 
-void NuMtxSetRotationY(void *m, i32 a);
-void NuMtxTranslate(void *m, nuvec_s *v);
 extern f32 g_unk00a96020;
 
 struct Unk0048d720Obj {
@@ -766,18 +1082,18 @@ struct Unk0048d720Obj {
 void FUN_0048d720(Unk0048d720Obj *o) {
   nuvec_s pos = o->pos;
   o->f13e = (u16)(i32)(NuFmod(g_unk00a96020, 4.0f) * 0.25 * 65536.0);
-  NuMtxSetRotationY(o, o->f13e);
-  NuMtxTranslate(o, &pos);
+  NuMtxSetRotationY((numtx_s *)o, o->f13e);
+  NuMtxTranslate((numtx_s *)o, &pos);
   FUN_0048b7b0((char *)WorldInfo_CurrentlyActive(), &pos);
   PlaySfx("Grv_GuardWeaponLp", &pos);
 }
 
 // FUNCTION: LEGOBATMAN 0x0048d800
-i32 FUN_0048d800(Unk0048d800Mtx *m) {
+i32 FUN_0048d800(numtx_s *m) {
   i32 r = FUN_005f7d00(m);
   if (r != 0) {
     if (WORLD->lev_objs[0xb3].active != 0) {
-      Unk0048d800Mtx tmp = *m;
+      numtx_s tmp = *m;
       NuSpecialDrawAt(&WORLD->lev_objs[0xb3].special, &tmp);
     }
   }
@@ -789,7 +1105,7 @@ u32 GizmoBlowups_TotalScore(void *world);
 u32 GizBuildIts_TotalScore(void *world);
 i32 FUN_004028c4(void *world);
 i32 FUN_005b9aa0(void *world);
-i32 TurretSumCounts(void *world);
+i32 GizTurrets_TotalScore(void *world);
 i32 FUN_00401aaf(void);
 
 extern f32 g_unk0093e578;
@@ -850,7 +1166,7 @@ i32 FUN_0048da20(char *world, i32 *o1, i32 *o2, i32 *o3, i32 *o4, i32 *o5,
   total += v;
   if (o5)
     *o5 = v;
-  v = TurretSumCounts(world);
+  v = GizTurrets_TotalScore(world);
   total += v;
   if (o6)
     *o6 = v;
@@ -875,7 +1191,6 @@ struct PowerObjView {
 };
 i32 AddGameDebrisMom(void *system, i32 type, nuvec_s *position, i32 a,
                      nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 void NewBuzz(nupad_s *pad, f32 duration, i32);
 
 // FUNCTION: LEGOBATMAN 0x0048db00
@@ -1018,6 +1333,37 @@ extern "C" i32 IsACoinType(i32 type) {
   return 0;
 }
 
+struct Unk0093e348 {
+  char pad0[0xd];
+  u8 random_model_count;
+  char pade;
+  u8 disabled;
+  i16 first_model_id;
+  u16 score;
+  f32 radius;
+  char pad18[0x34 - 0x18];
+  f32 height;
+  char pad38[0x3c - 0x38];
+};
+extern Unk0093e348 g_unk0093e348[];
+extern unsigned char DAT_0093e5a0[4];
+
+// FUNCTION: LEGOBATMAN 0x0048de90
+void FUN_0048de90(i32 coins, u8 *counts) {
+  i32 i;
+  i32 type;
+  i32 score;
+  if (counts != 0) {
+    for (i = 3; coins > 0; --i) {
+      type = CoinTab[i];
+      while (coins - (score = g_unk0093e348[type].score) >= 0) {
+        ++counts[type];
+        coins -= score;
+      }
+    }
+  }
+}
+
 struct CHEAT_s;
 extern f32 DoubleScoreTime;
 extern i8 *g_unk00936e68;
@@ -1093,19 +1439,6 @@ u32 FUN_0048df00(Unk0048df00Obj *obj, i32 type) {
   return amount;
 }
 
-struct Unk0093e348 {
-  char pad0[0xd];
-  u8 random_model_count;
-  char pade;
-  u8 disabled;
-  i16 first_model_id;
-  u16 score;
-  f32 radius;
-  char pad18[0x34 - 0x18];
-  f32 height;
-  char pad38[0x3c - 0x38];
-};
-extern Unk0093e348 g_unk0093e348[];
 extern i32 ChallengeMode;
 extern i32 g_unk00ab0898;
 i32 Arcade_GetMode(u32 *flags);
@@ -1163,12 +1496,28 @@ void FUN_0048e4a0(void *world, PupPickupView *pickup, int type, void *object,
   NewBuzz(**(nupad_s ***)((char *)object + 0x112c), 0.2f, 0);
 }
 
+// FUNCTION: LEGOBATMAN 0x0048e440
+void FUN_0048e440(void *world, PupPickupView *pickup, int type, void *object,
+                  int flags) {
+  ((void (*)(nuvec_s *, char *, u16, i32))FUN_0048cae0)(
+      (nuvec_s *)&pickup->position, (char *)pickup,
+      *(u16 *)((char *)pickup + 0x26), flags);
+  if (object != 0) {
+    NewBuzz(**(nupad_s ***)((char *)object + 0x112c), 0.2f, 0);
+  }
+}
+
+// from saga-pc legogame/gizmopickup.cpp
+// FUNCTION: LEGOBATMAN 0x0048e4e0
+void Pup_CollectHeart(void *world, PupPickupView *pickup, int type,
+                      void *object, int flags) {
+  ((void (*)(PowerObjView *, nuvec_s *, i32))FUN_0048db00)(
+      (PowerObjView *)object, (nuvec_s *)&pickup->position, flags);
+}
+
 extern unsigned char DAT_0093e5a0[4];
-struct Vec3Tmp {
-  float x, y, z;
-};
-void FUN_005f7f40(Vec3Tmp *out, int a, float f);
-void FUN_00401217(int a, int b, Vec3Tmp *v, float f1, float f2, int c);
+void MakePartVector(nuvec_s *out, int a, float f);
+void FUN_00401217(int a, int b, nuvec_s *v, float f1, float f2, int c);
 
 extern char *Player[2];
 extern "C" void FUN_00401de8(i32 a, void *out);
@@ -1195,6 +1544,70 @@ void FUN_0048e510(char *obj) {
                               *(u8 *)(buf + 0x16), p, 1);
     }
   }
+}
+
+struct CoinRuntimeView {
+  char pad0[8];
+  nuvec_s position; // 0x8
+  char pad14[2];
+  u8 model_variant; // 0x16
+  char pad17;
+  u16 flags; // 0x18
+  char pad1a[2];
+  f32 floor;              // 0x1c
+  u16 shadow_x, shadow_z; // 0x20
+  u8 room;                // 0x24
+  u8 type_index;          // 0x25
+  u16 rotation;           // 0x26
+  f32 timer;              // 0x28
+};
+struct CoinRuntimeSysView {
+  i32 pad0;
+  CoinRuntimeView *temporary; // 0x4
+  i32 pad8;
+  i32 cursor; // 0xc
+};
+struct CoinPartView {
+  char pad0[0x30];
+  nuvec_s position; // 0x30
+  char pad3c[0x142 - 0x3c];
+  i16 part_id; // 0x142
+  char pad144[4];
+  u32 active; // 0x148
+};
+struct nugscn_s;
+i16 NuPortalWhichRoom(nugscn_s *scene, nuvec_s *position);
+
+// from saga-pc legogame/gizmopickup.cpp (PartStop_Coin)
+// FUNCTION: LEGOBATMAN 0x0048e620
+void FUN_0048e620(CoinPartView *part) {
+  if (netclient != 0) {
+    part->active &= ~1;
+    return;
+  }
+  CoinRuntimeSysView *system = *(CoinRuntimeSysView **)((char *)WORLD + 0x5220);
+  CoinRuntimeView *pickup = &system->temporary[system->cursor];
+  ++system->cursor;
+  if ((*(CoinRuntimeSysView **)((char *)WORLD + 0x5220))->cursor >= 64) {
+    (*(CoinRuntimeSysView **)((char *)WORLD + 0x5220))->cursor = 0;
+  }
+  if (pickup->flags & 1) {
+    GizmoPickup_CollectCoin(WORLD, &pickup->position, pickup->type_index,
+                            pickup->model_variant, 0, 1);
+  }
+  FUN_0048dd90(part->part_id, (Unk0048dd90Obj *)pickup);
+  pickup->flags = (pickup->flags & 0xfff7) | 0x17;
+  pickup->position = part->position;
+  pickup->rotation = 0;
+  pickup->room = WORLD->scn140 != 0
+                     ? NuPortalWhichRoom(WORLD->scn140, &pickup->position)
+                     : -1;
+  pickup->floor = 2000000.0f;
+  pickup->timer = 5.0f;
+  pickup->shadow_x = 0;
+  pickup->shadow_z = 0;
+  pickup->flags = (pickup->flags | 0x20) & ~0x40;
+  part->active &= ~1;
 }
 
 // from saga-pc legogame/gizmopickup.cpp
@@ -1224,10 +1637,10 @@ void FUN_0048e780(i32 type_id, void *position, void *velocity, f32 lifetime,
     params.flags = 0x256;
   } else if (params.f28 >= 0xa6 && params.f28 <= 0xa9) {
     params.flags = 0x256;
-    params.f30 = 0x48cf20;
+    params.f30 = (u32)FUN_0048cf20;
   } else if (params.f28 >= 0xb8 && params.f28 <= 0xbb) {
     params.flags = 0x256;
-    params.f30 = 0x48cf50;
+    params.f30 = (u32)FUN_0048cf50;
   } else {
     params.f54 = 0x48e510;
   }
@@ -1270,7 +1683,7 @@ void FUN_0048e9e0(i32 coins, nuvec_s *position, i32 player, f32 unused,
   i32 main_total;
   i32 j;
   u8 counts[10];
-  Unk48b910Vec target;
+  nuvec_s target;
   f32 target_scale;
   Unk0093e348 *pickup;
   Unk48b910Msg message;
@@ -1371,8 +1784,8 @@ void FUN_0048ee10(unsigned char *counts, int a2, int a3, float f4, float f5,
   for (int i = 0; i < 4; i++) {
     int idx = DAT_0093e5a0[i];
     for (int j = 0; j < counts[idx]; j++) {
-      Vec3Tmp v;
-      FUN_005f7f40(&v, a2, f4);
+      nuvec_s v;
+      MakePartVector(&v, a2, f4);
       FUN_00401217(idx, a3, &v, f5, f6, 1);
     }
   }

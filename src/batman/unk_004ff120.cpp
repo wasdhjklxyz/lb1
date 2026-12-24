@@ -1,8 +1,10 @@
 // batman/unk_004ff120.cpp: TU of unknown name, found by its header-static
 // copies (the functions after them are not matched yet).
 
+#include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nutrig_unk.h"
 
 // FUNCTION: LEGOBATMAN 0x004ff120
@@ -10,14 +12,11 @@ static f32 NuFabs(f32 f);
 // FUNCTION: LEGOBATMAN 0x004ff140
 static f32 NuFsign(f32 f);
 // FUNCTION: LEGOBATMAN 0x004ff180
-static i32 NuASin(f32 sin);
+static i16 NuASin(f32 sin);
 
-// saga-pc's NuACos. The original's NuASin returns i16; the shared header's
-// copy returns i32, so call it through the i16 signature.
+// saga-pc's NuACos.
 // FUNCTION: LEGOBATMAN 0x004ff310
-extern "C" i16 FUN_004ff310(f32 cos) {
-  return 0x4000 - ((i16 (*)(f32))NuASin)(cos);
-}
+extern "C" i16 FUN_004ff310(f32 cos) { return 0x4000 - NuASin(cos); }
 
 // FUNCTION: LEGOBATMAN 0x004ff340
 static f32 NuSinApprox(i32 angle);
@@ -117,9 +116,6 @@ struct FzObj {
   nuvec_s v80;
 };
 extern i8 g_unk009ce749;
-extern "C" void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-extern "C" f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-extern "C" int NuSPrintf(char *buf, char *fmt, ...);
 // GLOBAL: LEGOBATMAN 0x0095fd2c
 extern nuvec_s v001;
 // GLOBAL: LEGOBATMAN 0x009451c8
@@ -279,11 +275,6 @@ struct DrawBeamObj {
   char pad8c[0x246 - 0x8c];
   u16 f246;
 };
-extern "C" f32 NuVecDot(nuvec_s *a, nuvec_s *b);
-f32 NuVecMag(nuvec_s *v);
-f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
-void NuMtxSetRotationX(void *m, i32 a);
-void NuMtxRotateY(void *m, i32 a);
 void AddVariableShotDebrisEffectTimed5(i32 effect, nuvec_s *position,
                                        nuvec_s *momentum, nuvec_s *delta,
                                        i32 count, f32 duration, void *emitter,
@@ -304,6 +295,61 @@ extern f32 g_unk00851400;
 extern i8 g_unk009ce749;
 // GLOBAL: LEGOBATMAN 0x009ce74a
 extern i8 g_unk009ce74a;
+
+// GLOBAL: LEGOBATMAN 0x008513fc
+extern f32 g_unk008513fc;
+// GLOBAL: LEGOBATMAN 0x00851120
+extern const f32 g_unk00851120;
+// GLOBAL: LEGOBATMAN 0x00936440
+extern u16 g_unk00936440;
+// GLOBAL: LEGOBATMAN 0x00936454
+extern u16 g_unk00936454;
+// GLOBAL: LEGOBATMAN 0x00ab3960
+extern GameObject_s *Player[8];
+
+struct TdWorld;
+extern "C" TdWorld *WorldInfo_CurrentlyActive(void);
+
+static __forceinline GameObject_s *PlayerOfType_004ffa50(u16 type) {
+  if (Player[0] != 0 && *(u16 *)((char *)Player[0] + 0x15b0) == type) {
+    return Player[0];
+  }
+  if (Player[1] != 0 && *(u16 *)((char *)Player[1] + 0x15b0) == type) {
+    return Player[1];
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x004ffa50
+i32 Unk_004ffa50(u16 *action) {
+  TdWorld *world = WorldInfo_CurrentlyActive();
+  f32 range = g_unk008513fc;
+
+  if (*action == 0x1b7) {
+    GameObject_s *p = PlayerOfType_004ffa50(g_unk00936454);
+    if (p != 0 && (p->b1fc & 0x80) != 0) {
+      Tf450Item *item =
+          FUN_004ff450((FzObj *)p, (Tf450World *)world, &range, g_unk00851120);
+      FzItem *freeze = Transform_FindFreezeObstacleTarget(
+          (FzObj *)p, (FzWorld *)world, &range, g_unk00851120);
+      if ((item != 0 && (item->flags & 0x800000) != 0) ||
+          (freeze != 0 && (freeze->flags & 1) != 0)) {
+        return 1;
+      }
+      return 0;
+    }
+  } else if (*action == 0x1b9) {
+    GameObject_s *p = PlayerOfType_004ffa50(g_unk00936440);
+    if (p != 0 && (p->b1fc & 0x80) != 0) {
+      Tf450Item *item =
+          FUN_004ff450((FzObj *)p, (Tf450World *)world, &range, g_unk00851120);
+      if (item != 0 && (item->flags & 0x800000) != 0) {
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x004ffbf0
 void Transform_DrawBeam(DrawBeamObj *obj, nuvec_s *target) {
@@ -326,14 +372,14 @@ void Transform_DrawBeam(DrawBeamObj *obj, nuvec_s *target) {
     w.y = 0.0f;
     // The original subtracts in 16 bits: its NuASin returns a u16 angle.
     i16 s = 0x4000;
-    s -= ((u16 (*)(f32))NuASin)(
+    s -= (u16)NuASin(
         (f32)((f64)NuVecDot(&w, &v) / ((f64)NuVecMag(&v) * (f64)NuVecMag(&w))));
     ang = s;
     if (v.y > 0.0f) {
       ang = -ang;
     }
-    NuMtxSetRotationX(&m, ang + 0x4000);
-    NuMtxRotateY(&m, obj->f246);
+    NuMtxSetRotationX((numtx_s *)&m, ang + 0x4000);
+    NuMtxRotateY((numtx_s *)&m, obj->f246);
     AddVariableShotDebrisEffectTimed5(WORLD->p138->p8->e870, from, &v, &v, 0x40,
                                       FRAMETIME, &m, 0, 20000, 0);
     AddVariableShotDebrisEffectTimed5(WORLD->p138->p8->e870, from, &v, &v, 0x40,
@@ -378,9 +424,6 @@ struct TdWorld {
 };
 
 extern "C" TdWorld *WorldInfo_CurrentlyActive(void);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
 extern "C" f32 NuFloatRand(void *rand);
 extern "C" void AddVariableShotDebrisEffectTimed1(i32 effect, nuvec_s *pos,
                                                   i32 count, f32 time, i32 a,
@@ -403,7 +446,7 @@ extern f32 g_unk00ab370c;
 extern signed char g_unk009ce749;
 extern signed char g_unk009ce74a;
 
-// STUB: LEGOBATMAN 0x004fff70
+// FUNCTION: LEGOBATMAN 0x004fff70
 void Transform_DrawTarget(i32 type, i32 flag, nuvec_s *pos, f32 a, f32 b) {
   TdWorld *world = WorldInfo_CurrentlyActive();
   f32 d2;
@@ -424,21 +467,22 @@ void Transform_DrawTarget(i32 type, i32 flag, nuvec_s *pos, f32 a, f32 b) {
     if (g_unk00ab3708 > 0.0f) {
       if (flag == 0) {
         AddVariableShotDebrisEffectTimed1(world->inner->effects->snow[5], &p,
-                                          (i32)(FRAMETIME * 60.0), FRAMETIME, 0,
-                                          0, 0);
+                                          (i32)(g_unk00ab3708 * 60.0),
+                                          FRAMETIME, 0, 0, 0);
       } else {
         AddVariableShotDebrisEffectTimed3(world->inner->effects->snow[10], &p,
-                                          0, (i32)(FRAMETIME * 120.0),
+                                          0, (i32)(g_unk00ab3708 * 120.0),
                                           FRAMETIME, GameCam + 0xb8, 0);
       }
     }
     if (world->inner->effects->snow[0] == -1 &&
         world->inner->effects->snow[5] == -1 &&
         world->inner->effects->snow[10] == -1) {
-      p.x = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->x;
-      p.y = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->y;
-      p.z = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->z;
-      AddGameMessage("!!snow!!!", &p, 1.0f, 0, 0.0f, 200, 200, 200, 0x87, 0.0f);
+      nuvec_s q;
+      q.x = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->x;
+      q.y = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->y;
+      q.z = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->z;
+      AddGameMessage("!!snow!!!", &q, 1.0f, 0, 0.0f, 200, 200, 200, 0x87, 0.0f);
     }
   } else if (type == g_unk009ce74a) {
     if (g_unk00ab370c < 1.0f) {
@@ -449,22 +493,45 @@ void Transform_DrawTarget(i32 type, i32 flag, nuvec_s *pos, f32 a, f32 b) {
     if (g_unk00ab370c > 0.0f) {
       if (flag == 0) {
         AddVariableShotDebrisEffectTimed1(world->inner->effects->leaf[5], &p,
-                                          (i32)(FRAMETIME * 9.0), FRAMETIME, 0,
-                                          0, 0);
+                                          (i32)(g_unk00ab370c * 9.0), FRAMETIME,
+                                          0, 0, 0);
       } else {
         AddVariableShotDebrisEffectTimed3(world->inner->effects->leaf[10], &p,
-                                          0, (i32)(FRAMETIME * 120.0),
+                                          0, (i32)(g_unk00ab370c * 120.0),
                                           FRAMETIME, GameCam + 0xb8, 0);
       }
     }
     if (world->inner->effects->leaf[0] == -1 &&
         world->inner->effects->leaf[5] == -1 &&
         world->inner->effects->leaf[10] == -1) {
-      p.x = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->x;
-      p.y = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->y;
-      p.z = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->z;
-      AddGameMessage("!!leaf!!!", &p, 1.0f, 0, 0.0f, 0, 200, 0, 0x87, 0.0f);
+      nuvec_s q;
+      q.x = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->x;
+      q.y = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->y;
+      q.z = (NuFloatRand(GAMERAND) - 0.5) * 0.15f + pos->z;
+      AddGameMessage("!!leaf!!!", &q, 1.0f, 0, 0.0f, 0, 200, 0, 0x87, 0.0f);
     }
+  }
+}
+
+struct GIZMOBLOWUP_s {
+  u8 pad0[0x58];
+  nuvec_s pos58; // 0x58
+  u8 pad64[0xa0 - 0x64];
+  u32 flags; // 0xa0
+  u8 pada4[0xb4 - 0xa4];
+  f32 fb4; // 0xb4
+  u8 padb8[0x122 - 0xb8];
+  u16 f122; // 0x122
+};
+// GLOBAL: LEGOBATMAN 0x008510bc
+extern f32 g_unk008510bc;
+void Transform_DrawTarget(i32 type, i32 flag, nuvec_s *pos, f32 a, f32 b);
+
+// FUNCTION: LEGOBATMAN 0x00500480
+void GizmoBlowup_TransformDraw_Game(GIZMOBLOWUP_s *blowup) {
+  if (!(blowup->flags & 0x80000000) && (blowup->f122 & 6)) {
+    Transform_DrawTarget((blowup->f122 >> 1) & 3, 0, &blowup->pos58,
+                         blowup->fb4 * 1.4f, g_unk008510bc);
   }
 }
 
@@ -513,9 +580,9 @@ void NewRumble(nupad_s *pad, f32 strength, i32 frames);
 void GameCam_Judder(void *camera, f32 amount, i32 axis, void *source);
 i32 GizmoBlowupBlowup(void *blowup, i32 effects, i32 hit_type, i32 damage,
                       void *obj, i32 flag);
-i32 FUN_005cfd10(char *obj);
+i32 ObjLandReady(char *obj);
 i32 NuAtan2D(f32 dx, f32 dy);
-void Unk_005d52f0(i32 id);
+void Hint_SetComplete(i32 id);
 extern "C" void *memset(void *dst, int c, unsigned int n);
 
 struct Tf590Set {
@@ -605,10 +672,6 @@ struct Tf590Obj {
 };
 // GLOBAL: LEGOBATMAN 0x0095f624
 extern void *g_GameCam;
-// GLOBAL: LEGOBATMAN 0x00936454
-extern u16 g_unk00936454;
-// GLOBAL: LEGOBATMAN 0x00936440
-extern u16 g_unk00936440;
 // GLOBAL: LEGOBATMAN 0x00960e9c
 extern i32 g_unk00960e9c;
 // GLOBAL: LEGOBATMAN 0x00960ed4
@@ -736,7 +799,7 @@ void FUN_00500590(FzWorld *world, Tf590Obj *obj, i32 flag, f32 radius) {
   if (obj->f24d == 0) {
     return;
   }
-  if (FUN_005cfd10((char *)obj) == 0 && obj->state != 0xa) {
+  if (ObjLandReady((char *)obj) == 0 && obj->state != 0xa) {
     return;
   }
   if (!((i32 (*)(Unk0062bf50 *, i32))IsUnk0062bf50Clear)((Unk0062bf50 *)obj,
@@ -789,11 +852,11 @@ void FUN_00500590(FzWorld *world, Tf590Obj *obj, i32 flag, f32 radius) {
     dx = ((Tf590Item *)obj->target)->v58.x - obj->x;
     obj->f5a = NuAtan2D(dx, dz);
     if ((u16)obj->id == g_unk00936454) {
-      Unk_005d52f0(g_unk00960e9c);
+      Hint_SetComplete(g_unk00960e9c);
       return;
     }
     if ((u16)obj->id == g_unk00936440) {
-      Unk_005d52f0(g_unk00960ed4);
+      Hint_SetComplete(g_unk00960ed4);
     }
     return;
   }
@@ -826,6 +889,6 @@ void FUN_00500590(FzWorld *world, Tf590Obj *obj, i32 flag, f32 radius) {
     if (obj->duration <= 0.0f) {
       obj->duration = 2.0f;
     }
-    Unk_005d52f0(g_unk00960e9c);
+    Hint_SetComplete(g_unk00960e9c);
   }
 }

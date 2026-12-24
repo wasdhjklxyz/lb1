@@ -44,6 +44,9 @@ static void NuVecMtxTransformInline(f32 *out, f32 *v, f32 *m);
 // FUNCTION: LEGOBATMAN 0x00795bd0
 static void NuMtxSetTransInline(f32 *m, f32 *v);
 
+// FUNCTION: LEGOBATMAN 0x00795bf0
+static __declspec(noinline) f32 *NuMtxGetTransInline(f32 *m) { return m + 12; }
+
 #include "../../nu2api/numath/nuvec.h"
 
 // TCS layout, from saga-pc nu2api/nucore/nuvuvectype.h
@@ -103,6 +106,15 @@ void VuVec::SetUnitZ() {
 // FUNCTION: LEGOBATMAN 0x00795c20
 VuVec &VuVec::operator/=(i32 scale) { return *this *= 1.0f / scale; }
 
+// Array of 16-byte elements at offset 0 of a class of unknown name.
+struct Unk_00795c50_s {
+  u8 entries[1][0x10];
+  u8 *Get(i32 i);
+};
+
+// FUNCTION: LEGOBATMAN 0x00795c50
+u8 *Unk_00795c50_s::Get(i32 i) { return entries[i]; }
+
 // FUNCTION: LEGOBATMAN 0x00795c60
 void Unk_00795c60(void) {}
 
@@ -131,6 +143,7 @@ void Unk_InlineUser_00795900(f32 *v, f32 a, i32 i) {
   NuMtxCopyInline(v + 32, v + 16);
   NuVecMtxTransformInline(v, v + 4, v + 8);
   NuMtxSetTransInline(v + 16, v);
+  v[49] = NuMtxGetTransInline(v + 32)[0];
 }
 
 // Keeps the header-static copies above alive.
@@ -181,12 +194,37 @@ struct Unk_00795d40_s {
 // FUNCTION: LEGOBATMAN 0x00795d40
 i32 Unk_00795d40_s::Get() { return value; }
 
+struct Unk_00795d50_s {
+  i32 unk_00; // 0x0
+  i32 unk_04; // 0x4
+  Unk_00795d50_s();
+};
+
+// FUNCTION: LEGOBATMAN 0x00795d50
+Unk_00795d50_s::Unk_00795d50_s() : unk_00(0), unk_04(0) {}
+
+// Header inline (edtools_types.h); its out-of-line copy is kept alive by
+// Unk_SetUser at the end of this file.
+// FUNCTION: LEGOBATMAN 0x00795d60
+#if 0
+void MemoryBuffer::Set(VARIPTR *begin, VARIPTR *finish);
+#endif
+
 // Header inline (edtools_types.h); its out-of-line copy is kept alive by
 // Unk_AllocateUser at the end of this file.
 // FUNCTION: LEGOBATMAN 0x00795d80
 #if 0
 void *MemoryBuffer::Allocate(u32 size, u32 alignment, i32 clear);
 #endif
+
+// Constructor that clears its only member.
+struct Unk_00795de0_s {
+  i32 value;
+  Unk_00795de0_s();
+};
+
+// FUNCTION: LEGOBATMAN 0x00795de0
+Unk_00795de0_s::Unk_00795de0_s() : value(0) {}
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc editor/edlevelall.cpp
@@ -196,6 +234,20 @@ char *EdString::GetText() {
     return data + 1;
   }
   return NULL;
+}
+
+// First byte of a string that may be missing.
+struct Unk_00795e00_s {
+  u8 *data;
+  i32 Get();
+};
+
+// FUNCTION: LEGOBATMAN 0x00795e00
+i32 Unk_00795e00_s::Get() {
+  if (data != NULL) {
+    return *data;
+  }
+  return 0;
 }
 
 #include <string.h>
@@ -249,6 +301,14 @@ struct Unk_00795e60_s {
 // FUNCTION: LEGOBATMAN 0x00795e60
 void Unk_00795e60_s::Set(i32 v) { value = v; }
 
+// EdStream's destructor body again, for another derived-class destructor.
+struct Unk_EdStreamDtorC : EdStream {
+  ~Unk_EdStreamDtorC();
+};
+
+// FUNCTION: LEGOBATMAN 0x00795e10
+Unk_EdStreamDtorC::~Unk_EdStreamDtorC() {}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x00795e70
@@ -264,6 +324,19 @@ struct Unk_EdStreamDtorA : EdStream {
 struct Unk_EdStreamDtorB : EdStream {
   ~Unk_EdStreamDtorB();
 };
+
+struct Unk_EdStreamDtorD : EdStream {
+  ~Unk_EdStreamDtorD();
+};
+struct Unk_EdStreamDtorE : EdStream {
+  ~Unk_EdStreamDtorE();
+};
+
+// FUNCTION: LEGOBATMAN 0x00795ea0
+Unk_EdStreamDtorD::~Unk_EdStreamDtorD() {}
+
+// FUNCTION: LEGOBATMAN 0x00795eb0
+Unk_EdStreamDtorE::~Unk_EdStreamDtorE() {}
 
 struct Unk_00795ec0_s {
   u8 unk_00[0x19c];
@@ -299,6 +372,15 @@ void Unk_00795f10(void) {}
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x00795f20
 i32 EdStream::HasFlags(i32 mask) { return (flags & mask) != 0; }
+
+struct EdClass {
+  u8 unk_00[0x4];
+  i32 flags; // 0x4
+  i32 HasFlags(i32 mask);
+};
+
+// FUNCTION: LEGOBATMAN 0x00795f30
+i32 EdClass::HasFlags(i32 mask) { return (flags & mask) != 0; }
 
 // The pool allocator (layout as in gameapi_types.h).
 struct ChainNodeB {
@@ -350,6 +432,20 @@ struct Unk_00795f40_s {
 // FUNCTION: LEGOBATMAN 0x00795f40
 i32 Unk_00795f40_s::Get() { return value; }
 
+// Pool news of the editor classes, tagged with the class name.
+// FUNCTION: LEGOBATMAN 0x00795f50
+void *Unk_00795f50(i32 size) {
+  return g_unk02a125cc->Alloc(size, 1, (i32) "EdViewItem", 0);
+}
+
+// FUNCTION: LEGOBATMAN 0x00795f70
+void Unk_00795f70(void *p) { g_unk02a125cc->Free(p, 0x20); }
+
+// FUNCTION: LEGOBATMAN 0x00795fb0
+void *Unk_00795fb0(i32 size) {
+  return g_unk02a125cc->Alloc(size, 1, (i32) "EdView", 0);
+}
+
 // Pool delete of a 0x60-byte class.
 // FUNCTION: LEGOBATMAN 0x00795fd0
 void Unk_00795fd0(void *p) { g_unk02a125cc->Free(p, 0x60); }
@@ -370,6 +466,20 @@ struct Unk_BaseEditorBodies {
   void V12();
 };
 
+struct Unk_00796010_s {
+  u8 unk_00[0x8];
+  char *data; // 0x8
+  char *GetText();
+};
+
+// FUNCTION: LEGOBATMAN 0x00796010
+char *Unk_00796010_s::GetText() {
+  if (data != NULL) {
+    return data + 1;
+  }
+  return NULL;
+}
+
 // FUNCTION: LEGOBATMAN 0x00796020
 i32 Unk_00796020(void) { return 0; }
 
@@ -388,6 +498,19 @@ i32 Unk_00796060(void) { return 0; }
 // FUNCTION: LEGOBATMAN 0x00796070
 i32 Unk_00796070(void) { return 0; }
 
+struct ClassObject {
+  void *ed_class; // 0x00
+  void *object;   // 0x04
+  void ClearObject();
+};
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x00796080
+void ClassObject::ClearObject() {
+  ed_class = NULL;
+  object = NULL;
+}
+
 struct Unk_00796090_s {
   u8 unk_00[0x4];
   i32 value; // 0x4
@@ -397,8 +520,51 @@ struct Unk_00796090_s {
 // FUNCTION: LEGOBATMAN 0x00796090
 i32 Unk_00796090_s::Get() { return value != 0; }
 
+struct Unk_007960a0_s {
+  u32 unk_00;
+  i32 unk_04; // 0x4
+  i32 unk_08; // 0x8
+  i32 IsSame(Unk_007960a0_s &other);
+};
+
+// FUNCTION: LEGOBATMAN 0x007960a0
+i32 Unk_007960a0_s::IsSame(Unk_007960a0_s &other) {
+  if (unk_04 == other.unk_04 && unk_08 == other.unk_08) {
+    return 1;
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x007960d0
 i32 Unk_007960d0(void) { return 0; }
+
+// classes of unknown name (vtables 0x90aca8, 0x90ace0); their scalar deleting
+// destructors are kept alive at the end of this file.
+struct Unk007961a0 {
+  Unk007961a0();
+  virtual ~Unk007961a0() {}
+  virtual void Unk1();
+};
+struct Unk007961e0 {
+  Unk007961e0();
+  virtual ~Unk007961e0() {}
+  virtual void Unk1();
+};
+
+// Their destructor bodies (set the vptr only), as emitted for derived-class
+// destructors.
+struct Unk_007961a0DtorA : Unk007961a0 {
+  ~Unk_007961a0DtorA();
+};
+struct Unk_007961a0DtorB : Unk007961a0 {
+  ~Unk_007961a0DtorB();
+};
+struct Unk_007961e0DtorA : Unk007961e0 {
+  ~Unk_007961e0DtorA();
+};
+
+// FUNCTION: LEGOBATMAN 0x007960e0
+Unk_007961a0DtorA::~Unk_007961a0DtorA() {}
 
 // FUNCTION: LEGOBATMAN 0x007960f0
 const char *Unk_BaseEditorBodies::GetName() { return ""; }
@@ -437,9 +603,13 @@ void Unk_BaseEditorBodies::V12() {}
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc editor/edlevelall.cpp
-// classes of unknown name (vtables 0x90aca8, 0x90ace0); only their scalar
-// deleting destructors are in this TU
 // SYNTHETIC: LEGOBATMAN 0x007961a0 Unk007961a0::`scalar deleting destructor'
+
+// FUNCTION: LEGOBATMAN 0x007961c0
+Unk_007961a0DtorB::~Unk_007961a0DtorB() {}
+
+// FUNCTION: LEGOBATMAN 0x007961d0
+Unk_007961e0DtorA::~Unk_007961e0DtorA() {}
 
 // SYNTHETIC: LEGOBATMAN 0x007961e0 Unk007961e0::`scalar deleting destructor'
 
@@ -461,6 +631,15 @@ struct Unk_00796210_s {
 // FUNCTION: LEGOBATMAN 0x00796210
 void Unk_00796210_s::Set(i32 v) { value = v; }
 
+struct Unk_00796220_s {
+  u8 unk_00[0x8];
+  i32 flags; // 0x8
+  i32 HasFlags(i32 mask);
+};
+
+// FUNCTION: LEGOBATMAN 0x00796220
+i32 Unk_00796220_s::HasFlags(i32 mask) { return (flags & mask) != 0; }
+
 // FUNCTION: LEGOBATMAN 0x00796230
 char *Placeable::GetParams() { return params.data ? params.data + 1 : NULL; }
 
@@ -473,6 +652,15 @@ struct Unk_00796240_s {
 // FUNCTION: LEGOBATMAN 0x00796240
 i32 Unk_00796240_s::Get() { return value; }
 
+struct Unk_00796250_s {
+  u8 unk_00[0x6];
+  i8 value; // 0x6
+  i32 Get();
+};
+
+// FUNCTION: LEGOBATMAN 0x00796250
+i32 Unk_00796250_s::Get() { return value; }
+
 struct Unk_00796260_s {
   u8 unk_00[0x6];
   u8 value; // 0x6
@@ -482,6 +670,32 @@ struct Unk_00796260_s {
 // FUNCTION: LEGOBATMAN 0x00796260
 void Unk_00796260_s::Set(u8 v) { value = v; }
 
+// Common base of the editor's class interfaces: its constructor is inlined
+// into the derived ones (object_class is cleared before their vtable store).
+struct Unk_ObjectInterface {
+  virtual void V0() = 0;
+  void *object_class; // 0x04
+  Unk_ObjectInterface() : object_class(NULL) {}
+};
+
+// from saga-pc editor/edlevelall.cpp
+struct PlaceableInterface : Unk_ObjectInterface {
+  virtual void V1() = 0;
+  virtual void V2() = 0;
+  virtual void V3() = 0;
+  virtual void *GetNextObject(void *object) = 0;
+
+  i32 scene_id; // 0x08
+
+  PlaceableInterface();
+  Placeable *Find(char *name);
+  i32 Find(char *name, Placeable **objects, i32 capacity);
+  i32 DebugOutputObjects();
+};
+
+// FUNCTION: LEGOBATMAN 0x00796270
+PlaceableInterface::PlaceableInterface() : scene_id(-1) {}
+
 struct Unk_00796290_s {
   u8 unk_00[0x8];
   i32 value; // 0x8
@@ -490,6 +704,26 @@ struct Unk_00796290_s {
 
 // FUNCTION: LEGOBATMAN 0x00796290
 i32 Unk_00796290_s::Get() { return value; }
+
+// Base with only a virtual destructor (vtable 0x86805c), and its destructor
+// body as emitted for two derived-class destructors.
+struct EdClassInterface {
+  virtual ~EdClassInterface() {}
+};
+struct Unk_InterfaceDtorA : EdClassInterface {
+  ~Unk_InterfaceDtorA();
+};
+struct Unk_InterfaceDtorB : EdClassInterface {
+  ~Unk_InterfaceDtorB();
+};
+
+// FUNCTION: LEGOBATMAN 0x007962a0
+Unk_InterfaceDtorA::~Unk_InterfaceDtorA() {}
+
+// FUNCTION: LEGOBATMAN 0x007962b0
+void *Unk_007962b0(i32 size) {
+  return g_unk02a125cc->Alloc(size, 1, (i32) "SplinePointBlock", 0);
+}
 
 // Pool delete of a 0x20-byte class.
 // FUNCTION: LEGOBATMAN 0x007962d0
@@ -521,8 +755,50 @@ struct Unk_00796310_s {
 // FUNCTION: LEGOBATMAN 0x00796310
 void Unk_00796310_s::Set(i32 v) { value = v; }
 
+// FUNCTION: LEGOBATMAN 0x00796320
+void *Unk_00796320(i32 size) {
+  return g_unk02a125cc->Alloc(size, 1, (i32) "SplineKnot", 0);
+}
+
+// FUNCTION: LEGOBATMAN 0x00796340
+void Unk_00796340(void *p) { g_unk02a125cc->Free(p, 0x60); }
+
+// FUNCTION: LEGOBATMAN 0x00796380
+void *Unk_00796380(i32 size) {
+  return g_unk02a125cc->Alloc(size, 1, (i32) "SplineObject", 0);
+}
+
+// FUNCTION: LEGOBATMAN 0x007963a0
+void Unk_007963a0(void *p) { g_unk02a125cc->Free(p, 0x60); }
+
+// FUNCTION: LEGOBATMAN 0x007963e0
+Unk_InterfaceDtorB::~Unk_InterfaceDtorB() {}
+
+struct Unk_007963f0_s : Unk_ObjectInterface {
+  Unk_007963f0_s();
+  virtual void V1() = 0;
+};
+
+// FUNCTION: LEGOBATMAN 0x007963f0
+Unk_007963f0_s::Unk_007963f0_s() {}
+
 // FUNCTION: LEGOBATMAN 0x00796400
 void Unk_SubSystemBodies::V0() {}
+
+// EdSubSystem's destructor body, as emitted for a derived-class destructor.
+struct Unk_SubSystemDtor : EdSubSystem {
+  ~Unk_SubSystemDtor();
+};
+// EdClassInterface's, for a third derived class.
+struct Unk_InterfaceDtorC : EdClassInterface {
+  ~Unk_InterfaceDtorC();
+};
+
+// FUNCTION: LEGOBATMAN 0x00796410
+Unk_InterfaceDtorC::~Unk_InterfaceDtorC() {}
+
+// FUNCTION: LEGOBATMAN 0x00796420
+Unk_SubSystemDtor::~Unk_SubSystemDtor() {}
 
 // FUNCTION: LEGOBATMAN 0x00796430
 void Unk_00796430(void) {}
@@ -553,7 +829,17 @@ public:
   void Initialise(void *begin, void *finish, i32 value);
   static void WriteMetaData(i32 file, i32 type, i32 version, i32 count);
   static void WriteBeginBlock(i32 file, i32 type);
+  static void WriteEndBlock(i32 file);
+  void ReadBuffer(void **destination, void *source, i32 size);
 };
+
+// FUNCTION: LEGOBATMAN 0x007964a0
+void *Unk_007964a0(i32 size) {
+  return g_unk02a125cc->Alloc(size, 1, (i32) "SceneObject", 0);
+}
+
+// FUNCTION: LEGOBATMAN 0x007964c0
+void Unk_007964c0(void *p) { g_unk02a125cc->Free(p, 0x40); }
 
 struct Unk_00796500_s {
   u8 unk_00[0x24];
@@ -564,8 +850,46 @@ struct Unk_00796500_s {
 // FUNCTION: LEGOBATMAN 0x00796500
 i32 Unk_00796500_s::Get() { return value; }
 
+// FUNCTION: LEGOBATMAN 0x00796510
+void *Unk_00796510(i32 size) {
+  return g_unk02a125cc->Alloc(size, 1, (i32) "SceneInstance", 0);
+}
+
+// FUNCTION: LEGOBATMAN 0x00796530
+void Unk_00796530(void *p) { g_unk02a125cc->Free(p, 0xe0); }
+
+// A class with two bases (vtables 0x86805c and, at +0xc, 0x90ae1c). It runs
+// both base destructors on a converted `this`, hence the null check.
+struct Unk_00796570_Base {
+  virtual ~Unk_00796570_Base() {}
+  u32 unk_04; // 0x4
+  u32 unk_08; // 0x8
+};
+struct Unk_00796570_Link {
+  virtual ~Unk_00796570_Link() {}
+};
+struct Unk_00796570_s : Unk_00796570_Base, Unk_00796570_Link {
+  void Destroy();
+};
+
+// FUNCTION: LEGOBATMAN 0x00796570
+void Unk_00796570_s::Destroy() {
+  static_cast<Unk_00796570_Link *>(this)
+      ->Unk_00796570_Link::~Unk_00796570_Link();
+  Unk_00796570_Base::~Unk_00796570_Base();
+}
+
 // FUNCTION: LEGOBATMAN 0x007965a0
 i32 Unk_007965a0(void) { return 0; }
+
+struct Unk_007965b0_s {
+  u8 unk_00[0x1648];
+  i32 value; // 0x1648
+  void Set(u8 v);
+};
+
+// FUNCTION: LEGOBATMAN 0x007965b0
+void Unk_007965b0_s::Set(u8 v) { value = v; }
 
 struct Unk_007965c0_s {
   u8 unk_00[0x24];
@@ -634,12 +958,36 @@ void BaseEditor::WriteBeginBlock(i32 file, i32 type) {
   NuFileWriteInt(file, 0);
 }
 
+int NuFileAlign(int file, int mask);
+__int64 NuFileSeek(int file, __int64 offset, int whence);
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x00796670
+void BaseEditor::WriteEndBlock(i32 file) {
+  g_unk02a125b8--;
+  NuFileAlign(file, 15);
+  i32 end = (i32)NuFilePos(file);
+  NuFileSeek(file, g_unk02a12598[g_unk02a125b8] + 4, 0);
+  NuFileWriteInt(file, end - g_unk02a12598[g_unk02a125b8]);
+  NuFileSeek(file, end, 0);
+}
+
 // FUNCTION: LEGOBATMAN 0x007966d0
 void BaseEditor::WriteMetaData(i32 file, i32 type, i32 version, i32 count) {
   NuFileWriteInt(file, 1);
   NuFileWriteInt(file, type);
   NuFileWriteInt(file, version);
   NuFileWriteInt(file, count);
+}
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x00796710
+void BaseEditor::ReadBuffer(void **destination, void *source, i32 size) {
+  if (id != 0) {
+    memcpy(*destination, source, size);
+  } else {
+    *destination = source;
+  }
 }
 
 // LB1 vtable of the per-class object interface (slot = offset / 4); only the
@@ -847,19 +1195,7 @@ i32 Unk796a50(NUVEC *p) {
 }
 
 // from saga-pc nu3d/numtl.h (attribs word at 0x40)
-typedef struct numtl_s {
-  u8 pad0[0x40];
-  u32 alpha_mode : 4;
-  u32 filter_mode : 2;
-  u32 mip_mode : 2;
-  u32 u_address : 2;
-  u32 v_address : 2;
-  u32 cull_mode : 2;
-  u32 z_mode : 2;
-  u32 attrib16 : 2;
-  u32 attrib18 : 1;
-  u32 attrib19 : 13;
-} NUMTL;
+#include "../../nu2api/nu3d/numtl.h"
 
 NUMTL *NuMtlCreate3D(i32 count);
 void NuMtlUpdate(NUMTL *mtl);
@@ -872,15 +1208,28 @@ extern NUMTL *EdDrawMtl[2];
 void Unk796af0(void) {
   if (EdDrawMtl[0] == NULL) {
     EdDrawMtl[0] = NuMtlCreate3D(1);
-    EdDrawMtl[0]->cull_mode = 2;
-    EdDrawMtl[0]->alpha_mode = 1;
+    EdDrawMtl[0]->attribs.cull_mode = 2;
+    EdDrawMtl[0]->attribs.alpha_mode = 1;
     NuMtlUpdate(EdDrawMtl[0]);
     EdDrawMtl[1] = NuMtlCreate3D(1);
-    EdDrawMtl[1]->cull_mode = 2;
-    EdDrawMtl[1]->z_mode = 3;
-    EdDrawMtl[1]->alpha_mode = 1;
+    EdDrawMtl[1]->attribs.cull_mode = 2;
+    EdDrawMtl[1]->attribs.z_mode = 3;
+    EdDrawMtl[1]->attribs.alpha_mode = 1;
     NuMtlUpdate(EdDrawMtl[1]);
   }
+}
+
+#define EDDRAW_PRIM_PENDING 1
+
+// GLOBAL: LEGOBATMAN 0x02a125c4
+extern i32 NewMtl;
+
+// saga EdDrawBegin without the material setup, which is Unk796af0.
+// FUNCTION: LEGOBATMAN 0x00796b90
+void EdDrawBegin(i32 mtl) {
+  Unk796af0();
+  NewPrim = EDDRAW_PRIM_PENDING;
+  NewMtl = mtl;
 }
 
 // from saga-pc editor/edlevelall.cpp
@@ -908,10 +1257,6 @@ struct NUANGVEC {
   i32 z;
 };
 
-#define EDDRAW_PRIM_PENDING 1
-
-// GLOBAL: LEGOBATMAN 0x02a125c4
-extern i32 NewMtl;
 // GLOBAL: LEGOBATMAN 0x02a125c8
 extern NUMTX *NewMtx;
 
@@ -932,6 +1277,24 @@ void NuMtxTranslateNeg(NUMTX *m, nuvec_s *v);
 void Unk00691d10(NUMTX *m, NUANGVEC *angles); // saga NuMtxSetRotateXYZVU0
 void Unk00797cb0(NUMTX *matrix, f32 half_height, f32 radius, f32 top_radius,
                  i32 segments, i32 colour, i32 cap_bottom, i32 cap_top);
+
+void NuPrimFlushCount2(void);
+
+// FUNCTION: LEGOBATMAN 0x00796c30
+void Unk00796c30(NUVEC *a, NUVEC *b, NUVEC *c, i32 *colour) {
+  Unk006f5cc0(0xc, 5, EdDrawMtl[0], NewMtx);
+  u32 vertex_colour = 0xffff0000;
+  if (colour != NULL) {
+    vertex_colour = *colour;
+  }
+  NuPrim2DAddCLR(vertex_colour);
+  NuPrim2DAddXYZInline(a->x, a->y, a->z);
+  NuPrim2DAddCLR(vertex_colour);
+  NuPrim2DAddXYZInline(b->x, b->y, b->z);
+  NuPrim2DAddCLR(vertex_colour);
+  NuPrim2DAddXYZInline(c->x, c->y, c->z);
+  NuPrimFlushCount2();
+}
 
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x00797910
@@ -1059,6 +1422,8 @@ struct LevelEditor {
     void *scene;    // 0xa0
     i32 active : 1; // 0xa4
     i32 editable : 1;
+    i32 flag2 : 1;
+    i32 flag3 : 1;
   } scenes[32]; // 0x34, stride 0xa8
   u32 unk1534[4];
   char save_filename[0x80];   // 0x1544
@@ -1078,6 +1443,10 @@ struct LevelEditor {
   i32 FindSceneId(char *name);
   i32 IsSceneActive(void *scene);
   i32 IsEditable(i32 index);
+  Scene *GetScene(u32 index);
+  void *GetSceneHandle(u32 index);
+  void SetSceneFlag3(u32 index, i32 value);
+  i32 GetSceneFlag3(i32 index);
 };
 
 // GLOBAL: LEGOBATMAN 0x009a9228
@@ -1165,6 +1534,22 @@ void *LevelEditor::FindScene(char *name) {
   return NULL;
 }
 
+// FUNCTION: LEGOBATMAN 0x00798c00
+void *LevelEditor::GetSceneHandle(u32 index) {
+  if (index <= 31) {
+    return scenes[index].scene;
+  }
+  return NULL;
+}
+
+// FUNCTION: LEGOBATMAN 0x00798c20
+LevelEditor::Scene *LevelEditor::GetScene(u32 index) {
+  if (index <= 31) {
+    return &scenes[index];
+  }
+  return NULL;
+}
+
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x00798c40
 i32 LevelEditor::IsSceneActive(void *scene) {
@@ -1184,6 +1569,24 @@ i32 LevelEditor::IsEditable(i32 index) {
   }
   if ((u32)index <= 31 && (scenes[index].editable || !scenes[index].active)) {
     return 1;
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x00798cc0
+void LevelEditor::SetSceneFlag3(u32 index, i32 value) {
+  if (index <= 31) {
+    scenes[index].flag3 = value;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00798cf0
+i32 LevelEditor::GetSceneFlag3(i32 index) {
+  if (index < 0) {
+    return 1;
+  }
+  if (index < 32) {
+    return scenes[index].flag3;
   }
   return 0;
 }
@@ -1276,21 +1679,6 @@ void Unk_MtxSourceView::Unk798ed0(NUVEC *v) {
   NuMtxTranslate(&m, v);
 }
 
-// from saga-pc editor/edlevelall.cpp
-struct PlaceableInterface {
-  virtual void V0() = 0;
-  virtual void V1() = 0;
-  virtual void V2() = 0;
-  virtual void V3() = 0;
-  virtual void *GetNextObject(void *object) = 0;
-
-  void *object_class; // 0x04
-
-  Placeable *Find(char *name);
-  i32 Find(char *name, Placeable **objects, i32 capacity);
-  i32 DebugOutputObjects();
-};
-
 // FUNCTION: LEGOBATMAN 0x00798f00
 Placeable *PlaceableInterface::Find(char *name) {
   for (Placeable *object = static_cast<Placeable *>(GetNextObject(NULL));
@@ -1327,11 +1715,14 @@ i32 PlaceableInterface::DebugOutputObjects() {
   return count;
 }
 
-// from saga-pc editor/edlevelall.cpp
-struct ClassObject {
-  void *ed_class; // 0x00
-  void *object;   // 0x04
+// Another constructor that clears its only member.
+struct Unk_00798ff0_s {
+  i32 value;
+  Unk_00798ff0_s();
 };
+
+// FUNCTION: LEGOBATMAN 0x00798ff0
+Unk_00798ff0_s::Unk_00798ff0_s() : value(0) {}
 
 struct PlaceableHelper {
   struct ObjectType {
@@ -1344,10 +1735,40 @@ struct PlaceableHelper {
   ObjectType object_types[16]; // 0x08
 
   void *GetNextObject(void *object);
+  void *GetNextObject(void *object, i32 (*filter)(void *));
+  Placeable *FindObject(char *name);
   Placeable *Find(char *name);
   i32 Find(char *name, Placeable **objects, i32 capacity);
   i32 IsEditorObject(ClassObject &object);
+  void RegisterObjectType(char *name, PlaceableInterface *object_interface);
 };
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x00799000
+void PlaceableHelper::RegisterObjectType(char *name,
+                                         PlaceableInterface *object_interface) {
+  ObjectType *type = &object_types[object_type_count++];
+  type->name = name;
+  type->object_interface = object_interface;
+  object_interface->scene_id = object_type_count;
+}
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x00799020
+Placeable *PlaceableHelper::FindObject(char *name) {
+  for (i32 index = 0; index < object_type_count; index++) {
+    PlaceableInterface *object_interface = object_types[index].object_interface;
+    for (Placeable *object =
+             static_cast<Placeable *>(object_interface->GetNextObject(NULL));
+         object != NULL; object = static_cast<Placeable *>(
+                             object_interface->GetNextObject(object))) {
+      if (NuStrICmp((char *)object->GetName(), name) == 0) {
+        return object;
+      }
+    }
+  }
+  return NULL;
+}
 
 // FUNCTION: LEGOBATMAN 0x007990a0
 void *PlaceableHelper::GetNextObject(void *object) {
@@ -1367,6 +1788,18 @@ void *PlaceableHelper::GetNextObject(void *object) {
     }
   }
   return next;
+}
+
+// from saga-pc editor/edlevelall.cpp
+// FUNCTION: LEGOBATMAN 0x007990e0
+void *PlaceableHelper::GetNextObject(void *object, i32 (*filter)(void *)) {
+  for (object = GetNextObject(object); object != NULL;
+       object = GetNextObject(object)) {
+    if (filter(object) != 0) {
+      break;
+    }
+  }
+  return object;
 }
 
 // FUNCTION: LEGOBATMAN 0x00799150
@@ -1410,10 +1843,26 @@ i32 PlaceableHelper::IsEditorObject(ClassObject &object) {
 extern i32 g_unk02a125d8; // "Char"
 // GLOBAL: LEGOBATMAN 0x02a125dc
 extern i32 g_unk02a125dc; // "Short"
+extern i32 g_unk02a125e0;
 // GLOBAL: LEGOBATMAN 0x02a125e4
 extern i32 g_unk02a125e4; // "Int64"
 // GLOBAL: LEGOBATMAN 0x02a125e8
 extern i32 g_unk02a125e8; // "Float"
+
+// Stores a 16-bit source value as the given member type.
+// FUNCTION: LEGOBATMAN 0x00799230
+void FUN_00799230(i32 type, void *dst, i32 unused, void *src) {
+  i16 *value = (i16 *)src;
+  if (type == g_unk02a125d8) {
+    *(char *)dst = *(char *)value;
+  } else if (type == g_unk02a125e0) {
+    *(i32 *)dst = *value;
+  } else if (type == g_unk02a125e4) {
+    *(__int64 *)dst = *value;
+  } else if (type == g_unk02a125e8) {
+    *(f32 *)dst = *value;
+  }
+}
 
 // Stores an integer source value as the given member type.
 // FUNCTION: LEGOBATMAN 0x007992a0
@@ -1427,6 +1876,22 @@ void Unk007992a0(i32 type, void *dst, i32 unused, void *src, i32 size) {
   } else if (type == g_unk02a125e8) {
     *(f32 *)dst = (f32) * (i32 *)src;
   }
+}
+
+// Member type writers for the vector types (registered by RegisterBaseTypes).
+// FUNCTION: LEGOBATMAN 0x00799300
+void FUN_00799300(EdStream &stream, void *data, i32) {
+  stream.SerialiseBuffer(data, 4, 3);
+}
+
+// FUNCTION: LEGOBATMAN 0x00799320
+void FUN_00799320(EdStream &stream, void *data, i32) {
+  stream.SerialiseBuffer(data, 4, 3);
+}
+
+// FUNCTION: LEGOBATMAN 0x00799340
+void FUN_00799340(EdStream &stream, void *data, i32) {
+  stream.SerialiseBuffer(data, 4, 16);
 }
 
 void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
@@ -1809,14 +2274,22 @@ void EdDrawPolySector(NUVEC *center, f32 radius, i32 axis, i32 first_angle,
 
 void NuPrimFlushCount2(void);
 
-#define VUSET(d, e)                                                            \
+// d = VuVec(px, py, pz, 1.0f), member by member through a temporary.
+#define VUSET(d, px, py, pz)                                                   \
   {                                                                            \
-    VuVec t_ = e;                                                              \
-    VuVecCopy(d, t_);                                                          \
+    VuVec t_;                                                                  \
+    t_.x = px;                                                                 \
+    t_.y = py;                                                                 \
+    t_.z = pz;                                                                 \
+    t_.w = 1.0f;                                                               \
+    d.x = t_.x;                                                                \
+    d.y = t_.y;                                                                \
+    d.z = t_.z;                                                                \
+    d.w = t_.w;                                                                \
   }
 
 // from saga-pc editor/edlevelall.cpp EdDrawPolyCylinder
-// STUB: LEGOBATMAN 0x00797cb0
+// FUNCTION: LEGOBATMAN 0x00797cb0
 void Unk00797cb0(NUMTX *matrix, f32 half_height, f32 radius, f32 top_radius,
                  i32 segments, u32 colour, i32 cap_bottom, i32 cap_top) {
   VuVec a;
@@ -1833,10 +2306,7 @@ void Unk00797cb0(NUMTX *matrix, f32 half_height, f32 radius, f32 top_radius,
   f32 c1;
   f32 s2;
   f32 c2;
-  f32 top_s;
-  f32 top_c;
   i32 i;
-  i32 count;
 
   if (NewPrim != EDDRAW_PRIM_NONE) {
     if (NewPrim == EDDRAW_PRIM_LINES || NewPrim == EDDRAW_PRIM_TRIANGLES) {
@@ -1856,15 +2326,13 @@ void Unk00797cb0(NUMTX *matrix, f32 half_height, f32 radius, f32 top_radius,
     angle = ((i + 1) << 16) / segments;
     s1 = NuSinApprox(angle) * radius;
     c1 = NuCosApprox(angle) * radius;
-    top_s = s0 * scale;
-    top_c = c0 * scale;
-    VUSET(a, VuVecMake(top_s, top_c, half_height, 1.0f));
-    VUSET(b, VuVecMake(s1 * scale, c1 * scale, half_height, 1.0f));
-    VUSET(c, VuVecMake(s1, c1, -half_height, 1.0f));
+    VUSET(a, s0 * scale, c0 * scale, half_height);
+    VUSET(b, s1 * scale, c1 * scale, half_height);
+    VUSET(c, s1, c1, -half_height);
     EdDrawPolyTri(&a.xyz, &b.xyz, &c.xyz, tri_colour);
-    VUSET(a, VuVecMake(top_s, top_c, half_height, 1.0f));
-    VUSET(b, VuVecMake(s1, c1, -half_height, 1.0f));
-    VUSET(c, VuVecMake(s0, c0, -half_height, 1.0f));
+    VUSET(a, s0 * scale, c0 * scale, half_height);
+    VUSET(b, s1, c1, -half_height);
+    VUSET(c, s0, c0, -half_height);
     EdDrawPolyTri(&a.xyz, &b.xyz, &c.xyz, tri_colour);
     s0 = s1;
     c0 = c1;
@@ -1875,20 +2343,20 @@ void Unk00797cb0(NUMTX *matrix, f32 half_height, f32 radius, f32 top_radius,
     c0 = NuCosApprox(0) * radius;
     s1 = NuSinApprox(angle) * radius;
     c1 = NuCosApprox(angle) * radius;
-    for (count = segments - 2, i = 0x20000; count > 0; count--, i += 0x10000) {
-      angle = i / segments;
+    for (i = 0; i < segments - 2; i++) {
+      angle = ((i + 2) << 16) / segments;
       s2 = NuSinApprox(angle) * radius;
       c2 = NuCosApprox(angle) * radius;
       if (cap_top != 0) {
-        VUSET(a, VuVecMake(s0 * scale, c0 * scale, half_height, 1.0f));
-        VUSET(b, VuVecMake(s2 * scale, c2 * scale, half_height, 1.0f));
-        VUSET(c, VuVecMake(s1 * scale, c1 * scale, half_height, 1.0f));
+        VUSET(a, s0 * scale, c0 * scale, half_height);
+        VUSET(b, s2 * scale, c2 * scale, half_height);
+        VUSET(c, s1 * scale, c1 * scale, half_height);
         EdDrawPolyTri(&a.xyz, &b.xyz, &c.xyz, tri_colour);
       }
       if (cap_bottom != 0) {
-        VUSET(a, VuVecMake(s0, c0, -half_height, 1.0f));
-        VUSET(b, VuVecMake(s1, c1, -half_height, 1.0f));
-        VUSET(c, VuVecMake(s2, c2, -half_height, 1.0f));
+        VUSET(a, s0, c0, -half_height);
+        VUSET(b, s1, c1, -half_height);
+        VUSET(c, s2, c2, -half_height);
         EdDrawPolyTri(&a.xyz, &b.xyz, &c.xyz, tri_colour);
       }
       s1 = s2;
@@ -1906,6 +2374,21 @@ void Unk00797cb0(NUMTX *matrix, f32 half_height, f32 radius, f32 top_radius,
   NewMtl = 0;
   NewMtx = 0;
 }
+
+// Declared here as in unk_0079e2d0.cpp.
+class BaseThing {
+public:
+  virtual ~BaseThing();
+  u32 unknown_04;
+  u32 flags;
+  i32 timed;
+};
+
+// Destructor of a BaseThing with a member of the 0x90ace0 interface.
+struct __declspec(novtable) Unk_007989a0_s : BaseThing {
+  Unk007961e0 member; // 0x10
+  ~Unk_007989a0_s();
+};
 
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x007987b0
@@ -1938,6 +2421,9 @@ void EdDrawPolyAxis(NUMTX *transform, f32 size, i32 opacity) {
                     size * (f64)0.02f, 0.02f, 0.0f);
   }
 }
+
+// FUNCTION: LEGOBATMAN 0x007989a0
+Unk_007989a0_s::~Unk_007989a0_s() {}
 
 // from saga-pc editor/edlevelall.cpp
 // FUNCTION: LEGOBATMAN 0x007981e0
@@ -2015,16 +2501,12 @@ void Unk_StreamUserFn(MemoryBuffer *buffer) {
   delete new Unk_StreamUser(buffer);
 }
 
-struct Unk007961a0 {
-  Unk007961a0();
-  virtual ~Unk007961a0() {}
-  virtual void Unk1();
-};
-struct Unk007961e0 {
-  Unk007961e0();
-  virtual ~Unk007961e0() {}
-  virtual void Unk1();
-};
+// Keeps MemoryBuffer::Set (inline in edtools_types.h) alive as an out-of-line
+// copy in this TU.
+void (MemoryBuffer::*Unk_SetUser())(VARIPTR *, VARIPTR *) {
+  return &MemoryBuffer::Set;
+}
+
 Unk007961a0::Unk007961a0() {}
 Unk007961e0::Unk007961e0() {}
 void Unk_DtorUsers() {

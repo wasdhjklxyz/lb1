@@ -4,6 +4,9 @@ saga-pc's notes on the same compiler: [`control-flow.md`](https://github.com/ope
 
 Loop guards, rotation, unrolling, search loops, and switch/case lowering.
 
+- [confirmed] **A twin's extra guard before a `for`** (`if (first && 0 < count) for (i = 0;
+  i < count; ...)`) can cost a callee-saved register. If only the original saves `ebx`,
+  drop the `0 < count` part (0x46ea00, 57.8% to exact).
 - [confirmed] **A loop guard read straight from memory** (`cmp [count]`) means no explicit
   `count > 0` check before the `for`.
 - [confirmed] **An explicit `argc > 0` check** loads argc into a register first
@@ -16,6 +19,9 @@ Loop guards, rotation, unrolling, search loops, and switch/case lowering.
 - [confirmed] **A constant 8-iteration inner loop is fully unrolled** (`CRC_Init`).
 - [confirmed] **A search whose miss returns directly** is
   `for (...) if (c) goto found; return; found:`.
+- [confirmed] **`mov eax, [x]; sub eax, N; jne` around one body** is a `switch` with a second
+  case that does nothing but isn't empty: `case 5: return;` (0x705460) or a call that inlines
+  to nothing (0x6feed0). One case alone, or `case 5: break;`, gives `cmp [x], N`.
 - [confirmed] **Jump-table switches can match**: write the case bodies in jump-target
   address order.
 - [confirmed] **Progress-bit loops** that matched four times:
@@ -23,6 +29,10 @@ Loop guards, rotation, unrolling, search loops, and switch/case lowering.
   i32 word = i / 32; u32 bit = 1 << (i & 31); ... }`; use `i % 32` where the
   original has `and 0x8000001f; jns`.
 - [confirmed] **`i != n` as a loop condition** gives `jne`.
+- [confirmed] **A saved register popped at the shared exit behind a search loop, ours on the
+  fall-through first**: `i = 0; do { if (..) { ..; break; } i++; } while (i < 10);`, not a `for`,
+  although both test at the bottom. Only with a known start (saga-pc `Stage5_Alt_Update`, exact;
+  its second search starts at an unknown index and is a `for`).
 - [confirmed] **`case 0: return;`** gives the `sub eax, 0; je` chain; an explicit
   `return 0` per case keeps separate tails.
 - [confirmed] **`goto next` at the loop end** reproduces an out-of-line "found" block
@@ -50,3 +60,7 @@ Loop guards, rotation, unrolling, search loops, and switch/case lowering.
   0x612c20, 0x637880, 0x65f0d0).
 - [confirmed] **`(n + 1 < K) ? n + 1 : K` gives `jl`; `(n + 1 > K) ? K : n + 1` gives
   `jle`** (0x58c100).
+- [confirmed] **A trip limit belongs in the loop condition**: `while (t <= end && ++i < 100)`
+  gives the same branches as `while (t <= end) { if (++i >= 100) break; ... }` but another
+  register to a pointer used inside the loop (0x57c890: `edi` for the wrong parameter until
+  the limit moved).

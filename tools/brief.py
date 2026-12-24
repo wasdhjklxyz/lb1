@@ -18,13 +18,14 @@ and logged in.
 
 "Ready" is a heuristic: every function it calls is already matched, so their
 prototypes exist in src/. It says nothing about struct layouts nobody has
-worked out yet; brain/ notes and the `blocked` label do.
+worked out yet; brain/ notes and `struct` issues do.
 """
 import bisect, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import progress  # noqa: E402
+from claims import holders, holdings  # noqa: E402
 
 ROOT = progress.ROOT
 ILT = (0x401005, 0x402996)  # incremental-link jmp thunks: calls go through these
@@ -34,32 +35,35 @@ QUICK, DEEP = 64, 400  # bytes: effort tags (how much thinking a function needs)
 
 
 def thunk_rule(man=None):
-    """(functions that have a jmp thunk, the last of them). The re-link made one per external
+    """(functions that have a jmp thunk, the last of them). The linker made one per external
     function, up to that address, so a function below it without one was `static` (a header
     inline or a library function aside)."""
-    out = {t for a, (_, relocs, _) in (man or manifest()).items() if ILT[0] <= a < ILT[1] for t in relocs}
+    out = {t for a, (_, relocs, _) in (man or manifest()[0]).items() if ILT[0] <= a < ILT[1] for t in relocs}
     return frozenset(out), max(out)
 
 
 def manifest():
-    """{addr: (len, {target}, {value})} from each address's longest entry."""
-    out = {}
+    """{addr: (len, {target}, {value})} from each address's longest entry, and
+    {thunk: function}: one row may run on over several incremental-link thunks."""
+    out, thunks = {}, {}
     for line in open(ROOT / "tools/symbols/manifest.tsv"):
         if line.startswith("#"):
             continue
         a, n, _, r, v = line.rstrip("\n").split("\t")
         a, n = int(a, 16), int(n)
+        if ILT[0] <= a < ILT[1]:
+            thunks.update((a + int(o, 16) - 1, int(t, 16)) for o, t in (x.split(":") for x in r.split(",") if x))
         if a not in out or n > out[a][0]:
             pairs = lambda s: {int(x.split(":")[1], 16) for x in s.split(",") if x}  # noqa: E731
             out[a] = (n, pairs(r), pairs(v))
-    return out
+    return out, thunks
 
 
 class World:
     def __init__(self, claims=None):
         """claims: {addr: (issue, login)} if the caller already has them."""
         self.funcs, self.lib, self.names, self.state = progress.load()
-        self.man = manifest()
+        self.man, self.thunks = manifest()
         self.saga = progress.saga_bodies()
         self.sagapc = progress.saga_pc()
         self.where = {}  # addr -> file, for annotated functions
@@ -72,20 +76,21 @@ class World:
             for a, decl in GLOBAL.findall(text):
                 self.globals.setdefault(int(a, 16), decl.split()[-1].lstrip("*&"))
         self.matched = sorted(a for a, s in self.state.items() if s == progress.MATCHED and a in self.where)
-        if claims is None:
-            c = progress.fetch_claims()  # None: couldn't ask GitHub (no gh, offline)
-            claims = None if c is None else progress.claimed(self.funcs, c)
+        if claims is None:  # stays None when GitHub can't be asked (no gh, offline)
+            claims = holders(holdings(self.funcs, self.state, progress.sources()))
         self.claims = claims
-        self.callers = {}
+        self.callers, self.takers = {}, {}  # who calls it, who has its address as a value (callbacks)
         for a in self.man:
             for c in self.callees(a):
                 self.callers.setdefault(c, set()).add(a)
+            if not ILT[0] <= a < ILT[1]:
+                for v in self.man[a][2]:
+                    if v < DATA_LO and (t := self.resolve(v)) in self.funcs and t != a:
+                        self.takers.setdefault(t, set()).add(a)
 
     def resolve(self, t):
         """Follow an incremental-link thunk to the function it jumps to."""
-        if ILT[0] <= t < ILT[1] and t in self.man and self.man[t][1]:
-            return next(iter(self.man[t][1]))
-        return t
+        return self.thunks.get(t, t)
 
     def callees(self, a):
         if a not in self.man or ILT[0] <= a < ILT[1]:
@@ -184,6 +189,11 @@ def brief(w, a):
         out += [f"    {c:08x} {w.name(c)} [{w.status(c)}]" for c in by[:12]]
         if len(by) > 12:
             out.append(f"    ... {len(by) - 12} more")
+    if takers := sorted(w.takers.get(a, ())):
+        out.append(f"  address taken by ({len(takers)}):")
+        out += [f"    {c:08x} {w.name(c)} [{w.status(c)}]" for c in takers[:12]]
+    if not by and not takers:
+        out.append("  called by: nothing the manifest records (a vtable or a data table may still point at it)")
     data = sorted(v for v in w.man.get(a, (0, set(), set()))[2] if v >= DATA_LO)
     if data:
         out.append("  globals: " + ", ".join(f"{v:#x}" + (f" {w.globals[v]}" if v in w.globals else "") for v in data[:16])

@@ -4,6 +4,7 @@
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nurand.h"
+#include "apiobject_load.h"
 #include "area_unk.h"
 #include "gameapi_types.h"
 #include <stddef.h>
@@ -135,9 +136,7 @@ i32 RedirectAnim(char *directory, ANIMREDIRECT *redirects, ANIMLIST *animation,
 
 typedef struct nugscn_s NUGSCN;
 
-typedef struct nuhspecial_s {
-  u32 pad[3];
-} NUHSPECIAL;
+#include "../nu2api/nu3d/nuhspecial.h"
 
 typedef struct CHARSCENE_s {
   NUGSCN *scene;      // 0x00
@@ -569,9 +568,6 @@ void SetMoveAndAnimateFunctions(u32 model_flag_mask, u32 model_flag_value,
 extern AREADATA *ADataList;
 
 i32 CutScenePlayer_Active(void);
-void APILoadCharacterModels(APICHARACTERMODELLIST_s *list, i32 append,
-                            VARIPTR *buf, VARIPTR buf_end, i32 area_models,
-                            void *a, void *b, i32 c);
 
 // Batman's form of saga legoapi/items/objects/gameobjects.cpp (two more
 // pass-through arguments, an area flag instead of HUB_ADATA); same as the
@@ -898,6 +894,34 @@ i32 FUN_006204d0(u32 mask, u8 *list, i32 flag) {
   if (n > 0) {
     if (n > 1)
       return ids[qrand() / (0xffff / n + 1)];
+    return ids[0];
+  }
+  return -1;
+}
+
+// FUNCTION: LEGOBATMAN 0x00620640
+i32 FUN_00620640(u32 mask, i32 want) {
+  i16 ids[500];
+  i32 n = 0;
+  CHARACTERDATA *c = CDataList;
+  GCDATA *g = GCDataList;
+  for (i32 i = 0; i < CHARCOUNT; i++, c++, g++) {
+    CharPlayerView *value4;
+    value4 = g_unk00acad34;
+    if (value4 != NULL && (i == value4->a || i == value4->b))
+      continue;
+    if ((u32)c->move_fn == 0x401433)
+      continue;
+    if ((g->abilities & mask) == mask && Collection_Got(i) != 0 && n < 500)
+      ids[n++] = (i16)i;
+  }
+  if (n > 0) {
+    if (n > 1) {
+      for (i32 i = 0; i < CHARCOUNT; i++) {
+        if (want == ids[i])
+          return ids[i];
+      }
+    }
     return ids[0];
   }
   return -1;

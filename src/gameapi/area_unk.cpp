@@ -7,8 +7,10 @@
 #include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nurand.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 #include "../nu2api/numusic/numusic_unk.h"
 #include "gameapi_types.h"
 #include <stdio.h>
@@ -45,18 +47,7 @@ extern NUGSCN *area_scene;
 // GLOBAL: LEGOBATMAN 0x00a958c4
 extern NUGSCN *vehicle_scene;
 
-typedef struct LEVELDATA_s {
-  char dir[0x40];  // 0x00
-  char name[0x24]; // 0x40
-  u32 flags;       // 0x64
-  u8 pad68[0xab - 0x68];
-  i8 area_index; // 0xab
-  u8 padac[0xd8 - 0xac];
-  i8 area_level_index; // 0xd8
-  u8 padd9[0x130 - 0xd9];
-  i32 music_tracks[3][2]; // 0x130
-  u8 pad148[0x150 - 0x148];
-} LEVELDATA;
+#include "../batman/leveldata_unk.h"
 
 // GLOBAL: LEGOBATMAN 0x00aca894
 extern LEVELDATA *LDataList;
@@ -267,10 +258,6 @@ static void FUN_005f6eb0(Unk5f6eb0Obj *o) {
 
 extern f32 FRAMETIME;
 
-struct CHARCONTEXTINFO_s {
-  u8 pad0[8];
-  unsigned __int64 flags; // 0x08
-};
 // GLOBAL: LEGOBATMAN 0x0094176c
 extern CHARCONTEXTINFO_s *CInfo;
 // GLOBAL: LEGOBATMAN 0x00ab3648
@@ -324,7 +311,7 @@ void ObjHitShield(GameObject_s *attacker, GameObject_s *target, i32 damage,
 i32 ObjHitObj(GameObject_s *attacker, GameObject_s *target, i32 damage,
               i32 flags, i32 probe, i32 context);
 struct Obj005dfb50;
-i32 FUN_005dfb50(Obj005dfb50 *obj);
+i32 CannotKill(Obj005dfb50 *obj);
 i32 Player_HasInvincibility(GameObject_s *object);
 i32 GizmoBlowUp_Hit(BoltObj_s *owner, nuvec_s *points, i32 count, f32 radius,
                     nuvec_s *minimum, nuvec_s *maximum, bolt_s *bolt_ptr,
@@ -332,7 +319,7 @@ i32 GizmoBlowUp_Hit(BoltObj_s *owner, nuvec_s *points, i32 count, f32 radius,
 BoltPart_s *Bolt_HitParts(BOLT *bolt, nuvec_s *points, nuvec_s *minimum,
                           nuvec_s *maximum, f32 radius, i32 reason);
 
-// STUB: LEGOBATMAN 0x005f6f10
+// FUNCTION: LEGOBATMAN 0x005f6f10
 void UpdateExplosion_Generic(EXPLOSION *explosion) {
   f32 progress;
   f32 radius;
@@ -369,7 +356,8 @@ void UpdateExplosion_Generic(EXPLOSION *explosion) {
       f32 centre_y = explosion->position.y;
       f32 centre_z = explosion->position.z;
       f64 rim_x = radius * NuSinApprox(angle) + centre_x;
-      f64 rim_z = radius * NuSinApprox(angle + 0x4000) + centre_z;
+      f64 rim_z = radius * NuSinApprox(angle + 0x4000);
+      rim_z += centre_z;
       position.x = rim_x;
       position.y = vertical_offset + centre_y;
       position.z = rim_z;
@@ -473,7 +461,7 @@ void UpdateExplosion_Generic(EXPLOSION *explosion) {
           vulnerable = 0;
         }
       }
-      if (vulnerable && !FUN_005dfb50((Obj005dfb50 *)target)) {
+      if (vulnerable && !CannotKill((Obj005dfb50 *)target)) {
         if ((object->b1fc & 0x80) != 0 && Player_HasInvincibility(target)) {
           damage = 0;
         } else if ((explosion->field_0x24 & 0x800) != 0 &&
@@ -647,8 +635,6 @@ extern nuvec_s g_unk009c59e4;
 extern f32 g_unk009622fc;
 extern f32 brickimpactwait;
 extern f32 g_unk008514cc;
-extern "C" f32 NuVecMagSqr(nuvec_s *v);
-extern "C" void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 void KillPart(PART_s *part, i32 reason);
 void GameAudio_PlaySfxAndSetVolume(i32 sfx, nuvec_s *position, f32 volume);
 i32 FUN_0073c990(f32 v);
@@ -733,8 +719,6 @@ i32 FUN_005f7d00(PART_s *part) {
   return result;
 }
 
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 i32 LineIntersectSphere(nuvec_s *origin, nuvec_s *direction, nuvec_s *center,
                         f32 radius_squared, f32 *distance_squared);
 
@@ -789,13 +773,9 @@ extern u16 temp_xrot;
 extern f32 AreaPickupScale;
 extern f32 AreaPickupGravity;
 void FindAnglesZX(nuvec_s *normal, u16 *x_rotation, u16 *z_rotation);
-void NuVecRotateY(nuvec_s *out, nuvec_s *v, i32 angle);
-void NuVecRotateZ(nuvec_s *out, nuvec_s *v, i32 angle);
-void NuVecRotateX(nuvec_s *out, nuvec_s *v, i32 angle);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 
 // FUNCTION: LEGOBATMAN 0x005f7f40
-void FUN_005f7f40(nuvec_s *out, nuvec_s *normal, f32 scale) {
+void MakePartVector(nuvec_s *out, nuvec_s *normal, f32 scale) {
   if (normal != 0) {
     i32 spread;
     u16 z_random;
@@ -824,9 +804,6 @@ void FUN_005f7f40(nuvec_s *out, nuvec_s *normal, f32 scale) {
   }
 }
 
-float NuVecDot(nuvec_s *a, nuvec_s *b);
-float NuVecNorm(nuvec_s *out, nuvec_s *v);
-i32 NuAtan2D(f32 dx, f32 dy);
 extern nuvec_s v001;
 
 struct BoltTypeTargetView {
@@ -1185,6 +1162,14 @@ void FUN_005f83e0(KpObj *obj, i32 animation, i32 excluded, i32 mode,
     }
   }
 }
+void PartCollide(PART_s *part, i32 threeDimensional);
+
+// FUNCTION: LEGOBATMAN 0x005f8a00
+void PartCollide_2D(PART_s *part) { PartCollide(part, 0); }
+
+// FUNCTION: LEGOBATMAN 0x005f8a10
+void PartCollide_3D(PART_s *part) { PartCollide(part, 1); }
+
 // FUNCTION: LEGOBATMAN 0x005fb060
 AREADATA *Area_FindByName(char *name, i32 *indexDest) {
   if (name != 0) {
@@ -1444,7 +1429,7 @@ GIZAIMESSAGE_s *CheckGizAIMessage(GIZAIMESSAGESYS_s *sys, char const *name,
 extern GIZAIMESSAGESYS_s *gizaimessagesys;
 
 struct NuPadUnk006dd5b0;
-void NuPadUnk006dd5b0(struct NuPadUnk006dd5b0 *p);
+void NuFParDestroy(struct NuPadUnk006dd5b0 *p);
 NUFPAR *NuFParCreate(char *filename);
 i32 NuFParGetLine(NUFPAR *parser);
 i32 NuFParGetWord(NUFPAR *parser);
@@ -1776,7 +1761,7 @@ void Area_Configure(i32 area, i32 param, AreaExtraModel *models, i16 *s) {
       AreaList[area].object_scale = NuFParGetFloat(fp);
     }
   }
-  NuPadUnk006dd5b0((struct NuPadUnk006dd5b0 *)fp);
+  NuFParDestroy((struct NuPadUnk006dd5b0 *)fp);
 
   if (Area_PlayerModelCount == 0) {
     i32 player_id;
@@ -2170,8 +2155,8 @@ extern u8 g_unk0099e3d8;
 extern u8 g_unk0099e3d9;
 // GLOBAL: LEGOBATMAN 0x0099e3da
 extern u8 g_unk0099e3da;
-void FUN_006c2fd0(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
-                  u32 alignment, u32 red, u32 green, u32 blue, u8 alpha);
+void Text3DEx(char *text, f32 x, f32 y, f32 z, f32 sx, f32 sy, f32 sz,
+              u32 alignment, u32 red, u32 green, u32 blue, u8 alpha);
 // FUNCTION: LEGOBATMAN 0x005fc730
 static void DrawGoToArea(MENU_s *menu, i32 filtered) {
   char name[0x20];
@@ -2219,8 +2204,8 @@ static void DrawGoToArea(MENU_s *menu, i32 filtered) {
       NuSPrintf(text, "%s[%c%c]", text, mark->b2 != 0 ? 'o' : '-',
                 mark->b3 != 0 ? 's' : '-');
     }
-    FUN_006c2fd0(text, menu->x, menu->y, 1.0f, scale, scale, scale, 0, 255, 255,
-                 0, 128);
+    Text3DEx(text, menu->x, menu->y, 1.0f, scale, scale, scale, 0, 255, 255, 0,
+             128);
     menu->y = (f32)(menu->row_step + menu->y);
     menu->y = menu->y + menu->row_step;
     for (row = 0; row < area->level_count; row++) {
@@ -2252,8 +2237,8 @@ static void DrawGoToArea(MENU_s *menu, i32 filtered) {
         blue = g_unk0099e3d3;
       }
       NuStrCpy(text, (char *)LDataList + area->levels[row] * 0x150 + 0x40);
-      FUN_006c2fd0(text, menu->x, menu->y, 1.0f, scale, scale, scale, 0, red,
-                   green, blue, 128);
+      Text3DEx(text, menu->x, menu->y, 1.0f, scale, scale, scale, 0, red, green,
+               blue, 128);
       menu->y = menu->row_step + menu->y;
     }
     menu->x = menu->col_step + menu->x;

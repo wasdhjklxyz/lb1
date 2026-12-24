@@ -27,6 +27,16 @@ extern i32 saveload_slotcode[6];
 i32 saveload_slotused[6] = {0};
 
 #include <string.h>
+
+// GLOBAL: LEGOBATMAN 0x00ad3450
+extern char g_saveGameName[];
+
+// FUNCTION: LEGOBATMAN 0x0067aed0
+char *slotname(i32 slot) {
+  sprintf(g_saveGameName, "SaveGame%d.%s_SavedGame", slot, g_unk0094d3ac);
+  return g_saveGameName;
+}
+
 extern char g_savePath1[];
 extern char g_savePath2[];
 extern void PcCreateUserFolder(char *path);
@@ -67,6 +77,23 @@ char *FUN_0067afa0(i32 slot) {
   sprintf(g_saveGameName, "SaveGame%d.%s_SavedGame", slot, g_unk0094d3ac);
   strcat(g_savePath3, g_saveGameName);
   return g_savePath3;
+}
+
+// GLOBAL: LEGOBATMAN 0x00ad3850
+extern char g_savePath4[];
+
+// FUNCTION: LEGOBATMAN 0x0067b070
+char *FUN_0067b070(void) {
+  i32 i;
+  PcCreateUserFolder(g_savePath1);
+  strcat(g_savePath1, "Saved Games");
+  i = 0;
+  do {
+    g_savePath4[i] = g_savePath1[i];
+  } while (g_savePath1[i++] != 0);
+  strcat(g_savePath4, "\\");
+  strcat(g_savePath4, "code.bin");
+  return g_savePath4;
 }
 
 // from saga-pc nu2api/socksysall.c
@@ -208,6 +235,11 @@ i32 PCSaveSlot(i32 slot, void *buffer, i32 size, u32 hash) {
   fwrite(&hash, 4, 1, file);
   fclose(file);
   return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0067b4b0
+i32 saveloadSaveSlot(i32 slot, void *buffer, i32 size) {
+  return PCSaveSlot(slot, buffer, size, (u32)-1);
 }
 
 // FUNCTION: LEGOBATMAN 0x0067b4d0

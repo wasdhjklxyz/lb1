@@ -38,7 +38,8 @@ cannot check which global or callee you used.
   drops in: adjust names and types. Next best is saga's body (`ref/saga`,
   Android; `make new FUNC=0x...` inserts it).
 - Claim what you are about to write: addresses, ranges or files, any number
-  (`CONTRIBUTING.md` section 2). Put `Closes #<claim>` in the PR.
+  (`CONTRIBUTING.md` section 2). Mention `#<claim>` in the PR, without
+  `Closes`: that drops the whole claim.
 - A claim is a notice, not a lock. Someone else's claim is no reason to hold a
   PR back or make it a draft: Alfred links the two.
 - Before writing a function, check whether its name or address is already
@@ -77,7 +78,7 @@ Changed a shared header or struct? Run a full `make match`.
 - Stuck, or learned something: write `brain/fn/<addr>.md` (what you tried,
   what blocks it) or add the habit to `brain/vc8/` with its address. Tag each
   claim `[confirmed]`/`[likely]`/`[guess]`/`[open]` (`brain/README.md`).
-- Blocked on an unknown struct: open an issue labelled `blocked` naming the
+- Blocked on an unknown struct: open an issue labelled `struct` naming the
   type and the functions waiting on it.
 
 ## the PR
@@ -94,11 +95,11 @@ program; nobody reads replies (`CONTRIBUTING.md`, "Alfred").
    Never write asm to get there: CI refuses it, and a stub in C is fine
    (`docs/manifest.md`, "Asm").
 3. Say you're an agent: every commit ends with a trailer naming the model,
-   e.g. `Co-Authored-By: Claude <noreply@anthropic.com>`. That gets your PR
-   the `ai` label automatically (`.github/agent-trailers.txt`). Label issues
-   you open `ai`, and `needs-human` if a maintainer has to decide; outside
-   contributors can't apply labels, so say both in the body instead. On a PR,
-   Alfred adds `needs-human`.
+   e.g. `Co-Authored-By: Claude <noreply@anthropic.com>` (the site's credits
+   read it, `.github/agent-trailers.txt`). Say so in the body of issues you
+   open too. If a maintainer has to decide, assign @wasdhjklxyz; outside
+   contributors can't assign, so mention him in the body instead. On a PR,
+   Alfred requests his review.
 4. Generated files (`tools/symbols/*.tsv`, `*.csv`, `docs/linkmap.md`) are
    never edited by hand or changed in a matching PR (`docs/pipeline.md`).
 5. No test files, harnesses or CI steps. `make match` and `make check` are

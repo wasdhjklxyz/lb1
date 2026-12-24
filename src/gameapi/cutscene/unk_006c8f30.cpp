@@ -6,6 +6,7 @@
 #include "../../nu2api/numath/numtx_inline_unk.h"
 #include "../../nu2api/numath/nutrig_unk.h"
 #include "cutscene_types.h"
+#include <float.h>
 #include <string.h>
 
 // FUNCTION: LEGOBATMAN 0x006c8f30
@@ -62,8 +63,8 @@ struct CsVariptr {
 // FUNCTION: LEGOBATMAN 0x006c9030
 void Unk_006c9030(void) {}
 
-struct numtx_s;
-void NuMtxSetIdentity(numtx_s *m);
+#include "../../nu2api/numath/numtx.h"
+#include "../../nu2api/numath/numtx_api.h"
 struct ListNodeView {
   ListNodeView *next;
   ListNodeView *prev;
@@ -86,6 +87,36 @@ void Unk_006c9050(i32 v) {
   NuMtxSetIdentity(&g_unk00ad75f0);
 }
 
+struct Unk006c9ca0Alloc;
+// GLOBAL: LEGOBATMAN 0x00ad7584
+extern Unk006c9ca0Alloc *g_unk00ad7584_6c9ca0;
+
+// FUNCTION: LEGOBATMAN 0x006c9080
+void Unk_006c9080(Unk006c9ca0Alloc *alloc) { g_unk00ad7584_6c9ca0 = alloc; }
+
+// GLOBAL: LEGOBATMAN 0x00ad7520
+extern i32 g_unk00ad7520;
+// GLOBAL: LEGOBATMAN 0x00ad7504
+extern i32 g_unk00ad7504;
+// GLOBAL: LEGOBATMAN 0x00ad750c
+extern i32 g_unk00ad750c;
+// GLOBAL: LEGOBATMAN 0x00ad74fc
+extern i32 g_unk00ad74fc;
+
+// FUNCTION: LEGOBATMAN 0x006c9090
+void Unk_006c9090(i32 a, i32 b, i32 c, i32 d) {
+  g_unk00ad7520 = a;
+  g_unk00ad7504 = b;
+  g_unk00ad750c = c;
+  g_unk00ad74fc = d;
+}
+
+// GLOBAL: LEGOBATMAN 0x00ad7540
+extern i32 g_unk00ad7540;
+
+// FUNCTION: LEGOBATMAN 0x006c90c0
+i32 Unk_006c90c0(void) { return g_unk00ad7540; }
+
 struct FlagNodeView {
   FlagNodeView *next;
   char pad0[0x84];
@@ -104,24 +135,19 @@ i32 AnyNodeFlagged(void) {
   return 0;
 }
 
-// FUNCTION: LEGOBATMAN 0x006c9130
-void CutSceneRemapFocus(CsLoad *scene, CsVariptr *buffer) {
-  CsLocator *locator;
-  i32 i;
-  if ((scene->version & 0xff) < 5 || scene->camera_system == 0 ||
-      scene->camera_system->focus_state_animation == 0 ||
-      scene->locator_system == 0) {
-    return;
-  }
-  locator = scene->locator_system->locators;
-  buffer->addr = (buffer->addr + 1) & ~1;
-  scene->focus_indices = (u16 *)buffer->addr;
-  for (i = 0; i < scene->locator_system->count; ++i, ++locator) {
-    if ((scene->locator_system->types[locator->type_index].flags & 8) != 0) {
-      u16 *index = (u16 *)buffer->addr;
-      buffer->addr += 2;
-      *index = (u16)i;
-    }
+struct Unk006c9110Target {
+  u8 pad0[9];
+  i8 unk9;
+};
+struct Unk006c9110CutScene {
+  u8 pad0[0x9c];
+  Unk006c9110Target *target;
+};
+
+// FUNCTION: LEGOBATMAN 0x006c9110
+void instNuGCutSceneResetCamLock(Unk006c9110CutScene *cs) {
+  if (cs != NULL && cs->target != NULL && cs->target->unk9 >= 0) {
+    g_unk00ad7555 = 0;
   }
 }
 
@@ -142,6 +168,9 @@ void ListMoveAllToFront(void) {
 // FUNCTION: LEGOBATMAN 0x006c91f0
 void Unk_006c91f0(void) { g_listB_ad7534 = 0; }
 
+// FUNCTION: LEGOBATMAN 0x006c9200
+void Unk_006c9200(f32 *src) { NuMtxCopyInline((f32 *)&g_unk00ad75f0, src); }
+
 // FUNCTION: LEGOBATMAN 0x006c9210
 i32 instNuGCutSceneIsFinished(void *cutscene) {
   i32 flags = *(i32 *)((char *)cutscene + 0x88);
@@ -153,7 +182,11 @@ struct CsTimeScene {
   i32 version;
   u8 pad4[4];
   f32 duration;
-  u8 padc[0x42 - 0xc];
+  u8 padc[0x38 - 0xc];
+  u8 flags;
+  u8 pad39[7];
+  u8 last_stream;
+  u8 pad41;
   u16 total_stream_frames;
 };
 struct CsTimeInst {
@@ -167,6 +200,33 @@ struct CsTimeInst {
   u8 pad9c[0xe0 - 0x9c];
   f32 accumulated_duration;
 };
+
+// FUNCTION: LEGOBATMAN 0x006c9230
+f32 instNuGCutSceneTimeLeft(CsTimeInst *instance) {
+  CsTimeScene *scene;
+  f32 frames_left;
+  f32 time_left = 0.0f;
+
+  if (instance != NULL && instance->scene != NULL) {
+    scene = instance->scene;
+    if (scene->version >= 10) {
+      frames_left = scene->total_stream_frames - instance->current_frame;
+    } else {
+      if (scene->version >= 2 && (scene->flags & 1) != 0 &&
+          scene->last_stream != 0) {
+        return FLT_MAX;
+      }
+      frames_left = scene->duration - 1.0 - instance->current_frame;
+    }
+    if (frames_left > time_left) {
+      if (instance->rate == 0.0f) {
+        return FLT_MAX;
+      }
+      return NuFdiv(frames_left, instance->rate);
+    }
+  }
+  return time_left;
+}
 
 // FUNCTION: LEGOBATMAN 0x006c92c0
 f32 instCutSceneTimeElapsed(CsTimeInst *instance) {
@@ -188,6 +248,17 @@ f32 instNuGCutSceneTotalTime(CsTimeInst *instance) {
   }
   return NuFdiv((f32)instance->saved_scene->total_stream_frames,
                 instance->rate);
+}
+
+// GLOBAL: LEGOBATMAN 0x0099f18c
+extern i32 g_unk0099f18c;
+// GLOBAL: LEGOBATMAN 0x0099f190
+extern i32 g_unk0099f190;
+
+// FUNCTION: LEGOBATMAN 0x006c9370
+void FUN_006c9370(i32 a, i32 b) {
+  g_unk0099f18c = a;
+  g_unk0099f190 = b;
 }
 
 struct Unk006c9390CutScene {
@@ -221,6 +292,9 @@ struct Unk006c93b0CutScene {
   f32 f94;
   u8 pad2[0x9c - 0x98];
   Unk006c93b0Aux *aux;
+  u8 pad3[0xb0 - 0xa0];
+  void *chained;      // 0xb0
+  void *end_callback; // 0xb4
 };
 
 // FUNCTION: LEGOBATMAN 0x006c93b0
@@ -231,6 +305,42 @@ void instNuGCutSceneEndButNotSystems(Unk006c93b0CutScene *cs) {
   cs->flags88 = (cs->flags88 & ~2) | 0x1000;
   if (cs->aux && cs->aux->b9 >= 0)
     g_Unk00ad7555 = 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x006c9400
+void instNuGCutSceneResume(Unk006c93b0CutScene *cs) { cs->flags88 &= ~0x800; }
+
+// FUNCTION: LEGOBATMAN 0x006c9410
+void instNuGCutSceneSuspend(Unk006c93b0CutScene *cs) { cs->flags88 |= 0x800; }
+
+struct Unk006c9420CutScene {
+  u8 pad0[0x88];
+  u32 flags0 : 13;
+  u32 repeat_count : 5;
+};
+
+// FUNCTION: LEGOBATMAN 0x006c9420
+void instNuGCutSceneSetRepeatCount(Unk006c9420CutScene *cs, i32 count) {
+  if (count > 0x1f) {
+    count = 0x1f;
+  }
+  cs->repeat_count = count;
+}
+
+// FUNCTION: LEGOBATMAN 0x006c9450
+void FUN_006c9450(Unk006c93b0CutScene *cs, i32 on) {
+  cs->flags8c = (cs->flags8c & ~0x40) | ((on & 1) << 6);
+  cs->flags88 = (cs->flags88 & ~0x20) | ((on & 1) << 5);
+}
+
+// FUNCTION: LEGOBATMAN 0x006c9490
+void instNuGCutSceneSetChained(Unk006c93b0CutScene *cs, void *chained) {
+  cs->chained = chained;
+}
+
+// FUNCTION: LEGOBATMAN 0x006c94a0
+void instNuGCutSceneSetEndCallback(Unk006c93b0CutScene *cs, void *callback) {
+  cs->end_callback = callback;
 }
 
 struct CsCamTarget {
@@ -289,8 +399,6 @@ struct Unk006c9c40CutScene {
   f32 center[3]; // 0x60
 };
 
-void NuVecMtxTransform(f32 *out, f32 *v, f32 *m);
-
 struct CutLoc {
   u8 pad0[0x50];
   void *animation;
@@ -312,7 +420,8 @@ struct CutRigidSys {
   u16 count;
 };
 struct CutChar {
-  u8 pad0[0x44];
+  numtx_s matrix;
+  char *name;
   void *animation;
   void *face_animation;
   void *extra_animation;
@@ -468,6 +577,45 @@ i32 Unk_006c9540(CsUserView *a, CsUserView *b) {
   return a != NULL && b != NULL && a->f8 == b->f8 && a->f4 == b->f4;
 }
 
+struct Unk006c9570Table {
+  u8 pad0[4];
+  u16 count; // 0x4
+};
+
+struct Unk006c9570Scene {
+  u8 pad0[0x14];
+  Unk006c9570Table *table; // 0x14
+};
+
+struct Unk006c9570Entry {
+  u8 pad0[0x10];
+};
+
+struct Unk006c9570Node {
+  Unk006c9570Node *next;
+  u8 pad4[0x58 - 0x4];
+  Unk006c9570Scene *scene; // 0x58
+  u8 pad5c[0xa0 - 0x5c];
+  Unk006c9570Entry **entries; // 0xa0
+};
+
+extern Unk006c9570Node *g_unk00ad7534;
+
+// FUNCTION: LEGOBATMAN 0x006c9570
+Unk006c9570Node *FUN_006c9570(CsUserView *key) {
+  for (Unk006c9570Node *node = g_unk00ad7534; node != NULL; node = node->next) {
+    if (node->scene != NULL && node->scene->table != NULL) {
+      for (i32 i = 0; i < node->scene->table->count; i++) {
+        CsUserView *entry = (CsUserView *)&(*node->entries)[i];
+        if (Unk_006c9540(entry, key)) {
+          return node;
+        }
+      }
+    }
+  }
+  return NULL;
+}
+
 // FUNCTION: LEGOBATMAN 0x006c95d0
 i32 instNuGCutSceneAddCamTgt(CsCamOwner *owner, void *target, f32 start_frame,
                              f32 duration, i8 target_index) {
@@ -503,7 +651,6 @@ struct SwClipInstance {
   f32 radius_squared;
   u32 flags;
 };
-extern f32 numtx_identity[16];
 f32 DistSqrToUnk716a80(f32 *a);
 i32 FUN_006f2490(SwBounds *b, f32 *min, f32 *mtx, f32 r, i32 z);
 
@@ -527,8 +674,8 @@ static void instNuGCutSceneClipTest(SwClipInstance *instance) {
                        0.0f, 0) == 0) {
         instance->flags &= ~0x400;
       }
-    } else if (FUN_006f2490(scene->bounds, scene->bounds->min, numtx_identity,
-                            0.0f, 0) == 0) {
+    } else if (FUN_006f2490(scene->bounds, scene->bounds->min,
+                            &numtx_identity.m00, 0.0f, 0) == 0) {
       instance->flags &= ~0x400;
     }
   }
@@ -732,8 +879,22 @@ struct Unk006c9a80Obj {
   volatile i32 vec;
 };
 
+// FUNCTION: LEGOBATMAN 0x006c9a50
+i32 Unk_006c9a50(void) { return 1; }
+
+extern int g_cutSceneLoadingInstance_ad7578;
+
+// FUNCTION: LEGOBATMAN 0x006c9a60
+i32 instNuGCutScenePreload(i32 inst) {
+  if (g_cutSceneLoadingInstance_ad7578 != 0) {
+    return 0;
+  }
+  g_cutSceneLoadingInstance_ad7578 = inst;
+  return 1;
+}
+
 // FUNCTION: LEGOBATMAN 0x006c9a80
-i32 FUN_006c9a80(Unk006c9a80Obj *o, i32 arg) {
+i32 instNuGCutSceneSwapBuffers(Unk006c9a80Obj *o, i32 arg) {
   if ((o->flags8c & 0x80) != 0 && arg == 0) {
     Unk_006c8d50(o->scene->v2c);
     return 0;
@@ -753,10 +914,31 @@ i32 FUN_006c9a80(Unk006c9a80Obj *o, i32 arg) {
   return 1;
 }
 
+// GLOBAL: LEGOBATMAN 0x0099f194
+extern i32 g_unk0099f194;
+
+// FUNCTION: LEGOBATMAN 0x006c9b10
+void Unk_006c9b10(i32 v) { g_unk0099f194 = v; }
+
 // FUNCTION: LEGOBATMAN 0x006c9b20
 void HoldInst::Hold() {
   current_frame = scene->duration - 1.0f;
   Unk_006c8d40(scene->filename);
+}
+
+// FUNCTION: LEGOBATMAN 0x006c9b40
+i32 instNuGCutSceneCharGetStartMtx(CsTimeInst *owner, char *name,
+                                   numtx_s *out) {
+  CutCharSys *system = ((CUT_SCENE_LOAD *)owner->scene)->character_system;
+  i32 i;
+  for (i = 0; i < system->count; ++i) {
+    CutChar *character = &system->characters[i];
+    if (NuStrICmp(name, character->name) == 0) {
+      *out = character->matrix;
+      return 1;
+    }
+  }
+  return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x006c9c40
@@ -774,7 +956,8 @@ static void NuGCutSceneUpdateMtx(Unk006c9c40CutScene *cs, f32 *mtx) {
     cs->center[2] = 0.0f;
   }
   if (mtx != 0)
-    NuVecMtxTransform(cs->center, cs->center, mtx);
+    NuVecMtxTransform((nuvec_s *)cs->center, (nuvec_s *)cs->center,
+                      (numtx_s *)mtx);
 }
 
 // Keeps the register-convention static above alive until its real callers
@@ -786,8 +969,6 @@ void Unk_InlineUser_006c9c40(Unk006c9c40CutScene *cs, f32 *mtx) {
 struct Unk006c9ca0Alloc {
   void *Alloc(i32 size, i32 flags, const char *file, i32 line);
 };
-// GLOBAL: LEGOBATMAN 0x00ad7584
-extern Unk006c9ca0Alloc *g_unk00ad7584_6c9ca0;
 
 struct Unk006c9ca0Out {
   u32 w0;

@@ -7,6 +7,7 @@
 #include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 // FUNCTION: LEGOBATMAN 0x005f8a20
@@ -154,8 +155,8 @@ void FindAnglesZX(nuvec_s *normal, u16 *x_rotation, u16 *z_rotation);
 
 // from saga-pc legoapi/surfaces.cpp (GetSurfaceInfo)
 // FUNCTION: LEGOBATMAN 0x005f8be0
-void FUN_005f8be0(GameObject_s *game_object, i32 update_fields,
-                  f32 floor_height) {
+void GetSurfaceInfo(GameObject_s *game_object, i32 update_fields,
+                    f32 floor_height) {
   SurfaceObjView *object = (SurfaceObjView *)game_object;
   i32 raw_surface;
   i32 surface_index;
@@ -258,7 +259,7 @@ struct Unk5f8e80View {
 
 extern f64 g_unk008510a8;
 // FUNCTION: LEGOBATMAN 0x005f8e80
-i32 Unk_005f8e80(Unk5f8e80View *o, i32 mode) {
+i32 SetObjOnSurface(Unk5f8e80View *o, i32 mode) {
   i32 r = 0;
   if (o->f21c != 2000000.0) {
     char *w = (char *)WorldInfo_CurrentlyActive();
@@ -345,24 +346,32 @@ struct Unk5f9000View {
   char f24f;
 };
 
-// STUB: LEGOBATMAN 0x005f9000
+// Flag 8 marks a water-like ground layer (saga-pc twin: IntersectWater).
+static inline bool Unk_GroundLayerIsLiquid(char layer) {
+  if (layer < 0) {
+    return false;
+  }
+  if (layer >= 0x11) {
+    return false;
+  }
+  if (g_unk0096274c[layer].flags & 8) {
+    return true;
+  }
+  return false;
+}
+
+// FUNCTION: LEGOBATMAN 0x005f9000
 i32 Unk_005f9000(Unk5f9000View *o) {
-  char s = o->f24f;
-  if (s != 9) {
-    if (s < 0) {
+  if (o->f24f == 9 || Unk_GroundLayerIsLiquid(o->f24f)) {
+    if (o->f188 < o->f220) {
       return 0;
     }
-    if (s >= 0x11) {
+    if (o->f17c > o->f220) {
       return 0;
     }
-    if (!(g_unk0096274c[s].flags & 8)) {
-      return 0;
-    }
+    return 1;
   }
-  if (o->f188 < o->f220 || o->f17c > o->f220) {
-    return 0;
-  }
-  return 1;
+  return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x005f9060
@@ -707,9 +716,8 @@ void FUN_004b63e0(Unk4b63e0View *p);
 struct GameObject_s;
 void Player_ClearContext(GameObject_s *obj, i32 mode);
 
-// STUB: LEGOBATMAN 0x005f9990
+// FUNCTION: LEGOBATMAN 0x005f9990
 i32 FUN_005f9990(char *obj, i32 flag) {
-  i32 ret = 0;
   u32 vx, vy, vz;
   if (g_unk009604f8 == -1) {
     return 0;
@@ -725,11 +733,13 @@ i32 FUN_005f9990(char *obj, i32 flag) {
   f32 base =
       *(f32 *)(obj + 0x1524) * *(f32 *)(obj + 0xa8) + *(f32 *)(obj + 0x60);
   f32 sum = base + lim;
+  i32 ret = 0;
   if ((flag == 0 || (*(u8 *)(obj + 0x24d) & 2)) &&
       ClimbTypeAllowed(*(i8 *)(obj + 0x251), obj)) {
     vx = *(u32 *)(obj + 0x144c);
     vy = *(u32 *)(obj + 0x1450);
     vz = *(u32 *)(obj + 0x1454);
+    ret = 1;
   } else if (*(i8 *)(obj + 0x15c0) != 0 && sum > *(f32 *)(obj + 0x8ac) &&
              ClimbTypeAllowed(*(i8 *)(obj + 0x8c0), obj) &&
              (!((*(u8 *)(obj + 0x24d) & 2) ||
@@ -739,24 +749,24 @@ i32 FUN_005f9990(char *obj, i32 flag) {
     vx = *(u32 *)(obj + 0x8b4);
     vy = *(u32 *)(obj + 0x8b8);
     vz = *(u32 *)(obj + 0x8bc);
-  } else {
-    return ret;
+    ret = 1;
   }
-  ret = 1;
-  FUN_004b63e0((Unk4b63e0View *)obj);
-  Player_ClearContext((GameObject_s *)obj, 0);
-  *(u8 *)(obj + 0x9db) = (u8)g_unk009604f8;
-  i16 s = g_unk00961ad4;
-  if (s == -1 ||
-      *(i32 *)(*(char **)(*(char **)(obj + 0x50) + 0xc) + s * 4) == 0) {
-    s = g_unk009618d0;
+  if (ret) {
+    FUN_004b63e0((Unk4b63e0View *)obj);
+    Player_ClearContext((GameObject_s *)obj, 0);
+    *(u8 *)(obj + 0x9db) = (u8)g_unk009604f8;
+    i16 s = g_unk00961ad4;
+    if (s == -1 ||
+        *(i32 *)(*(char **)(*(char **)(obj + 0x50) + 0xc) + s * 4) == 0) {
+      s = g_unk009618d0;
+    }
+    *(u32 *)(obj + 0x94c) = vx;
+    *(f32 *)(obj + 0x998) = 0.25f;
+    *(u32 *)(obj + 0x950) = vy;
+    *(i16 *)(obj + 0x9d0) = s;
+    *(u32 *)(obj + 0x954) = vz;
+    *(u8 *)(obj + 0x131c) = 0;
   }
-  *(u32 *)(obj + 0x94c) = vx;
-  *(f32 *)(obj + 0x998) = 0.25f;
-  *(u32 *)(obj + 0x950) = vy;
-  *(i16 *)(obj + 0x9d0) = s;
-  *(u32 *)(obj + 0x954) = vz;
-  *(u8 *)(obj + 0x131c) = 0;
   return ret;
 }
 
@@ -800,7 +810,6 @@ void FUN_005f9b90(char *obj) {
 
 struct GameObject_s;
 i32 GameObjectNearFloor(GameObject_s *object, f32 height, f32 *distance);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 
 struct Obj005f9ce0 {
   char pad0[0x5a];
@@ -870,8 +879,8 @@ void FUN_005f9e70(char *obj, f32 *vec) {
 f32 GameShadow(GameObject_s *object, nuvec_s *position, f32 probe_height,
                i32 flags);
 f32 FindReflectionNoPlatforms(nuvec_s *position);
-void FUN_005f8be0(GameObject_s *game_object, i32 update_fields,
-                  f32 floor_height);
+void GetSurfaceInfo(GameObject_s *game_object, i32 update_fields,
+                    f32 floor_height);
 extern f32 g_unk009ca98c;
 
 // GLOBAL: LEGOBATMAN 0x00aca208
@@ -882,20 +891,20 @@ i32 Unk_005f9f10(void) { return g_unk00aca208 != 0; }
 
 // from saga-pc legoapi/surfaces.cpp (InitSurfaceInfo)
 // FUNCTION: LEGOBATMAN 0x005f9f20
-void FUN_005f9f20(GameObject_s *game_object) {
+void InitSurfaceInfo(GameObject_s *game_object) {
   SurfaceObjView *object = (SurfaceObjView *)game_object;
 
   object->floor_height =
       GameShadow(game_object, &object->position, g_unk009ca98c, -1);
   if (object->floor_height != 2000000.0) {
-    FUN_005f8be0(game_object, 1, object->floor_height);
+    GetSurfaceInfo(game_object, 1, object->floor_height);
     FindAnglesZX(&object->surface_normal, 0, 0);
     object->surface_pitch = g_unk00aa0560;
     object->shadow_pitch = g_unk00aa0560;
     object->surface_roll = temp_zrot;
     object->shadow_roll = temp_zrot;
   } else {
-    FUN_005f8be0(game_object, 0, object->floor_height);
+    GetSurfaceInfo(game_object, 0, object->floor_height);
     object->jump_animation_state = 0;
     object->raw_surface_id = 0;
     object->surface_normal = g_unk0095fd20;
@@ -909,7 +918,7 @@ void FUN_005f9f20(GameObject_s *game_object) {
   object->roof_height = 2000000.0f;
   object->ground_layer = -1;
   object->roof_surface_id = -1;
-  FUN_005f8be0(game_object, 1, object->floor_height);
+  GetSurfaceInfo(game_object, 1, object->floor_height);
 
   if ((*(u32 *)(*(char **)(object->character_data + 0x24) + 0x13c) & 0x8000) ==
           0 &&

@@ -92,6 +92,20 @@ struct Unk_005329b0_s {
   u8 Get();
 };
 
+struct Unk_00532990_s {
+  u8 unk_00[0x456];
+  u8 a; // 0x456
+  u8 b; // 0x457
+  i32 Get();
+};
+
+// FUNCTION: LEGOBATMAN 0x00532990
+i32 Unk_00532990_s::Get() {
+  if (b && a)
+    return 1;
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x005329b0
 u8 Unk_005329b0_s::Get() { return value; }
 
@@ -159,6 +173,41 @@ struct Unk_00532a20_s {
 
 // FUNCTION: LEGOBATMAN 0x00532a20
 void Unk_00532a20_s::Set(i32 v) { value = v; }
+
+struct NUTIME_ {
+  u32 low;
+  i32 high;
+};
+// GLOBAL: LEGOBATMAN 0x009d6d0c
+extern NUTIME_ g_unk009d6d0c;
+void NuTimeGet(NUTIME_ *t);
+void NuTimeSub(NUTIME_ *t, NUTIME_ *a, NUTIME_ *b);
+f32 NuTimeSeconds(NUTIME_ *t);
+// GLOBAL: LEGOBATMAN 0x0094c0cc
+extern i32 g_unk0094c0cc;
+extern "C" void oaStartBenchmark();
+extern "C" void oaEndBenchmark();
+
+// FUNCTION: LEGOBATMAN 0x00532a30
+void FUN_00532a30() {
+  NuTimeGet(&g_unk009d6d0c);
+  oaStartBenchmark();
+}
+
+// FUNCTION: LEGOBATMAN 0x00532a50
+void FUN_00532a50() {
+  oaEndBenchmark();
+  g_unk0094c0cc = 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x00532a60
+f32 FUN_00532a60() {
+  NUTIME_ now;
+  NUTIME_ diff;
+  NuTimeGet(&now);
+  NuTimeSub(&diff, &now, &g_unk009d6d0c);
+  return NuTimeSeconds(&diff);
+}
 
 // FUNCTION: LEGOBATMAN 0x00532a90
 void FUN_00532a90(void) {
@@ -336,7 +385,7 @@ struct Unk532ee0Message {
 };
 struct Unk532ee0Core {
   void SetNextDisplayMode(u32 width, u32 height, u32 depth);
-  char FUN_0052be50();
+  char HaveVideoChangesPending();
   void BuildDeviceFromResolution(i32 flag);
 };
 struct Unk532ee0Settings {
@@ -417,7 +466,7 @@ void SetOptions() {
       g_unk0094c09a = opt->value.i == 1;
     }
   }
-  if (g_unk009d08d0.FUN_0052be50()) {
+  if (g_unk009d08d0.HaveVideoChangesPending()) {
     Unk532ee0Message msg;
     oaInitMessage(&msg);
     msg.type = 2;
@@ -441,17 +490,103 @@ void SetOptions() {
 }
 } // namespace OpenAutomate
 
-struct NUTIME_ {
-  u32 low;
-  i32 high;
-};
-extern NUTIME_ g_unk009d6d0c;
-void NuTimeGet(NUTIME_ *t);
-void NuTimeSub(NUTIME_ *t, NUTIME_ *a, NUTIME_ *b);
-f32 NuTimeSeconds(NUTIME_ *t);
 extern "C" void oaDisplayFrame(double t);
+extern "C" void oaAddBenchmark(const char *name);
+
+// FUNCTION: LEGOBATMAN 0x005332b0
+void FUN_005332b0() { oaAddBenchmark("Test1"); }
+
+// FUNCTION: LEGOBATMAN 0x005332c0
+void FUN_005332c0(const char *name) {
+  g_unk0094c0cc = NuStrICmp(name, "Test1") == 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x005332e0
+void FUN_005332e0() {
+  NuTimeGet(&g_unk009d6d0c);
+  oaStartBenchmark();
+}
+
+// FUNCTION: LEGOBATMAN 0x00533300
+void FUN_00533300() {
+  oaEndBenchmark();
+  g_unk0094c0cc = 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x00533310
+f32 FUN_00533310() {
+  NUTIME_ now;
+  NUTIME_ diff;
+  NuTimeGet(&now);
+  NuTimeSub(&diff, &now, &g_unk009d6d0c);
+  return NuTimeSeconds(&diff);
+}
+
+// The command loop's buffer.
+struct oaCommand {
+  i32 type;
+  const char *name;
+};
+extern "C" int oaGetNextCommand(struct oaCommand *command);
+// GLOBAL: LEGOBATMAN 0x0094c0c8
+extern u8 g_unk0094c0c8;
+
+// FUNCTION: LEGOBATMAN 0x00533340
+namespace OpenAutomate {
+void RunCommandLoop() {
+  if (g_unk0094c0c8) {
+    for (;;) {
+      oaCommand command;
+      switch (oaGetNextCommand(&command)) {
+      case 0:
+        PcQuitToWindows();
+        break;
+      case 2:
+        FUN_00532a90();
+        break;
+      case 3:
+        FUN_00532cb0();
+        break;
+      case 4:
+        SetOptions();
+        break;
+      case 5:
+        oaAddBenchmark("Test1");
+        break;
+      case 1: {
+        Unk532ee0Message message;
+        oaInitMessage(&message);
+        message.type = 1;
+        message.text =
+            "The OA_CMD_RUN is only partially supported. You'll be able to run "
+            "the game normally,but when you quit the game will actually exit "
+            "(instead of returning the OA message loop).This is because I "
+            "can't "
+            "guarantee a complete cleanup of the app's resources without "
+            "quitting.";
+        oaSendSignal(1, &message);
+        return;
+      }
+      case 6:
+        g_unk0094c0cc = NuStrICmp(command.name, "Test1") == 0;
+        return;
+      }
+    }
+  }
+}
+} // namespace OpenAutomate
+
 // FUNCTION: LEGOBATMAN 0x00533400
 void FUN_00533400() {
+  NUTIME_ now;
+  NUTIME_ diff;
+  NuTimeGet(&now);
+  NuTimeSub(&diff, &now, &g_unk009d6d0c);
+  oaDisplayFrame(NuTimeSeconds(&diff));
+}
+
+// FUNCTION: LEGOBATMAN 0x00533450
+void FUN_00533450() {
   NUTIME_ now;
   NUTIME_ diff;
   NuTimeGet(&now);

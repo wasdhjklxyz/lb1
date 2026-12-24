@@ -3,6 +3,7 @@
 // the PC NuDeferredFilterGen.
 
 #include "../nucore/common.h"
+#include "../numath/nuvec4_state.h"
 #include "nucamera.h"
 #include <stdexcept>
 #include <xutility>
@@ -212,8 +213,6 @@ struct Unk00737dc0Scene {
 
 // GLOBAL: LEGOBATMAN 0x009a2344
 extern f32 g_unk009a2344;
-// GLOBAL: LEGOBATMAN 0x0085caec
-extern const f32 g_unk0085caec;
 // GLOBAL: LEGOBATMAN 0x029e3dc0
 extern Unk00737dc0Scene g_unk029e3dc0[];
 // GLOBAL: LEGOBATMAN 0x029df988
@@ -327,8 +326,8 @@ void Unk_007207b0(void);
 void Unk_007207c0(void);
 void FUN_007216d0(void);
 void FUN_007177b0(i32 a, i32 b);
-void BeginUnk009d58f4Section(void);
-void EndUnk009d58f4Section(void);
+void NudxFw_D3DBeginCriticalSection(void);
+void NudxFw_D3DEndCriticalSection(void);
 void FUN_0052fef0();
 void FUN_00530350();
 i32 FUN_00531520(Unk_VtObj *o);
@@ -343,7 +342,6 @@ extern "C" void PCDeviceSetTransform(i32 state, const void *matrix);
 extern "C" void NuVpSubmit(const void *viewport);
 NUMTX *NuCameraGetViewportMtx(void);
 NUMTX *NuCameraGetScissorMtx(void);
-void FUN_00692d10(i32 a, i32 b);
 void FUN_00692d50(i32 a, i32 b, i32 c, i32 d);
 struct ShaderPair;
 void FUN_006930d0(ShaderPair *s);
@@ -369,7 +367,7 @@ static void FUN_006f9820(Unk00737dc0Scene *obj, char skip_post) {
   if (obj->filter3c[6] == 0) {
     f32 d = v - 1.0;
     *(u32 *)&d &= 0x7fffffff;
-    if (g_unk0085caec > d) {
+    if (0.001f > d) {
       return;
     }
   }
@@ -399,7 +397,7 @@ static void FUN_006f9820(Unk00737dc0Scene *obj, char skip_post) {
 }
 
 static __inline u32 Argb006fa950(u8 a, u8 r, u8 g, u8 b) {
-  return (((a << 24) | (r << 16)) | (g << 8)) + b;
+  return (((a << 24) | (r << 16)) + (g << 8)) + b;
 }
 
 // STUB: LEGOBATMAN 0x006fa950
@@ -452,7 +450,7 @@ i32 NuRndrSwapScreen(i32 mode) {
   if ((capture || g_unk029dcc12) && last == -1)
     last = 0;
 
-  BeginUnk009d58f4Section();
+  NudxFw_D3DBeginCriticalSection();
   FUN_0052fef0();
   PCDeviceSetTexture(0, 0);
   PCDeviceSetTexture(1, 0);
@@ -468,9 +466,9 @@ i32 NuRndrSwapScreen(i32 mode) {
   g_nutex_029dcbec = 0;
   g_nutex_029dcbf0 = 0;
   if (g_unk029d1040) {
-    BeginUnk009d58f4Section();
+    NudxFw_D3DBeginCriticalSection();
     FUN_00531520((Unk_VtObj *)g_unk029d106c);
-    EndUnk009d58f4Section();
+    NudxFw_D3DEndCriticalSection();
     g_unk029d1040 = 0;
   }
   i32 n = nuspecial_vertex_noffsets;
@@ -479,7 +477,7 @@ i32 NuRndrSwapScreen(i32 mode) {
       n = 8;
     FUN_00692d50(0x4d, 0, n, nuspecial_vertex_offsets);
   }
-  FUN_00692d10(0x3e, (i32)&g_unk029de408);
+  FUN_00692d10(0x3e, &g_unk029de408);
   PCDeviceResetSamplerDefaults();
 
   for (i = 0; i < g_unk029df988; i++) {
@@ -557,8 +555,7 @@ i32 NuRndrSwapScreen(i32 mode) {
       break;
     default:
       Unk_006e40d0();
-      width = 0;
-      height = 0;
+      width = height = 0;
       break;
     }
     f32 v[4];
@@ -568,7 +565,7 @@ i32 NuRndrSwapScreen(i32 mode) {
     v[1] = h;
     v[2] = 1.0f / w;
     v[3] = 1.0f / h;
-    FUN_00692d10(0x3d, (i32)v);
+    FUN_00692d10(0x3d, v);
 
     u32 clear = s->clear_flags;
     if (clear) {
@@ -657,7 +654,7 @@ i32 NuRndrSwapScreen(i32 mode) {
   FUN_00530350();
   PcInputEndFrame();
   ((CD3DCorePresent *)&g_d3dCoreGrab)->FUN_0052e170(0, 0, 0, 0);
-  EndUnk009d58f4Section();
+  NudxFw_D3DEndCriticalSection();
   Unk_0051fd20();
   NuTimeBarSlotEnd(-1, 4);
   g_unk029df988 = 0;
@@ -729,14 +726,14 @@ struct ParticleChunk {
 struct Unk_VtObj2;
 struct PartPacket_s;
 
-void BeginUnk009d58f4Section(void);
-void EndUnk009d58f4Section(void);
+void NudxFw_D3DBeginCriticalSection(void);
+void NudxFw_D3DEndCriticalSection(void);
 void FUN_005314f0(i32 a, i32 b, i32 c, i32 d, Unk_VtObj2 *o);
 void AddParticleGroupToDisplayList(PartPacket_s *group);
-void FUN_006f9d80(DebrisPartHeader *header, DebrisChunk *chunk,
-                  DebrisMaterial *material, f32 time, NUMTX *matrix,
-                  i32 particle_type, f32 unused_a, f32 unused_b, f32 unused_c,
-                  f32 near_clip);
+void BuildDebrisVerts(DebrisPartHeader *header, DebrisChunk *chunk,
+                      DebrisMaterial *material, f32 time, NUMTX *matrix,
+                      i32 particle_type, f32 unused_a, f32 unused_b,
+                      f32 unused_c, f32 near_clip);
 
 // GLOBAL: LEGOBATMAN 0x00b097c8
 extern NUMTX NuRndr_DebrisMtx;
@@ -744,18 +741,22 @@ extern NUMTX NuRndr_DebrisMtx;
 extern DebrisPlane NuRndr_DebrisPlane;
 // GLOBAL: LEGOBATMAN 0x029dcd0c
 extern NUMTX *g_unk_029dcd0c; // NuRndr_DebrisRotMtxPtr
+// These four are also defined static in unk_006f3b70.cpp, whose
+// BuildDebrisVerts shares them: one unit in the original. Static is needed for
+// the match, and with both functions in one file the last three arguments load
+// in another order.
 // GLOBAL: LEGOBATMAN 0x029dcd10
-extern u32 NuDebrisCurrentBufferIndex;
+static u32 NuDebrisCurrentBufferIndex;
 // GLOBAL: LEGOBATMAN 0x029dcd14
-extern i32 NuDebrisUseSystemMemory;
+static i32 NuDebrisUseSystemMemory = 0;
 // GLOBAL: LEGOBATMAN 0x029dcd18
-extern u32 NuDebrisCurrentVertexCount;
+static u32 NuDebrisCurrentVertexCount = 0;
 // GLOBAL: LEGOBATMAN 0x029dcd1c
 extern i32 NuDebrisVertexBufferSize;
 // GLOBAL: LEGOBATMAN 0x029dcd24
 extern DebrisVertex *NuDebrisVertexData;
 // GLOBAL: LEGOBATMAN 0x029dcd28
-extern DebrisPacket *NuDebrisCurrentPacket;
+static DebrisPacket *NuDebrisCurrentPacket = 0;
 // GLOBAL: LEGOBATMAN 0x029dcd2c
 extern DebrisPartHeader *NuDebrisLastHeader;
 // GLOBAL: LEGOBATMAN 0x02996158
@@ -764,7 +765,7 @@ extern Unk_VtObj2 *NuDebrisVertexBuffers[];
 extern VARIPTR *g_unk029f3d18;
 
 // from saga-pc nu2api/nu3d_pc_includes.cpp (NuRndrParticleGroup)
-// STUB: LEGOBATMAN 0x006fb1e0
+// FUNCTION: LEGOBATMAN 0x006fb1e0
 void FUN_006fb1e0(void *chunks, void *header_p, DdMaterial *material, f32 time,
                   NUMTX *matrix, i32 particle_type, f32 a, f32 b, f32 c,
                   f32 near_clip) {
@@ -785,7 +786,6 @@ void FUN_006fb1e0(void *chunks, void *header_p, DdMaterial *material, f32 time,
   if (header != NuDebrisLastHeader) {
     NUCAMERA camera;
     VARIPTR *buffer;
-    DebrisPacket *packet;
     if (material->lighting != 2 || material->vertex_colour == 0) {
       material->lighting = 2;
       material->vertex_colour = 1;
@@ -806,19 +806,18 @@ void FUN_006fb1e0(void *chunks, void *header_p, DdMaterial *material, f32 time,
     header->last_render_time = time;
     g_unk029f3d18->addr = (g_unk029f3d18->addr + 15) & ~15;
     buffer = g_unk029f3d18;
-    packet = (DebrisPacket *)buffer->void_ptr;
-    buffer->addr = (u32)(packet + 1);
-    packet->use_system_memory = NuDebrisUseSystemMemory;
-    packet->buffer_index = NuDebrisCurrentBufferIndex;
-    packet->first_vertex = (i32)NuDebrisCurrentVertexCount;
-    packet->material = material;
-    packet->vertex_count = 0;
-    NuDebrisCurrentPacket = packet;
+    NuDebrisCurrentPacket = (DebrisPacket *)buffer->void_ptr;
+    buffer->addr += sizeof(DebrisPacket);
+    NuDebrisCurrentPacket->use_system_memory = NuDebrisUseSystemMemory;
+    NuDebrisCurrentPacket->buffer_index = NuDebrisCurrentBufferIndex;
+    NuDebrisCurrentPacket->first_vertex = (i32)NuDebrisCurrentVertexCount;
+    NuDebrisCurrentPacket->material = material;
+    NuDebrisCurrentPacket->vertex_count = 0;
     if (NuDebrisVertexData == NULL) {
-      BeginUnk009d58f4Section();
+      NudxFw_D3DBeginCriticalSection();
       FUN_005314f0(0, NuDebrisVertexBufferSize, (i32)&NuDebrisVertexData,
                    0x2000, NuDebrisVertexBuffers[NuDebrisUseSystemMemory]);
-      EndUnk009d58f4Section();
+      NudxFw_D3DEndCriticalSection();
     }
     AddParticleGroupToDisplayList((PartPacket_s *)NuDebrisCurrentPacket);
     NuDebrisLastHeader = header;
@@ -833,15 +832,16 @@ void FUN_006fb1e0(void *chunks, void *header_p, DdMaterial *material, f32 time,
     switch (command) {
     case 0x4e:
       if (next != NULL) {
-        FUN_006f9d80(header, (DebrisChunk *)data, (DebrisMaterial *)material,
-                     time, matrix, particle_type, a, b, c, near_clip);
+        BuildDebrisVerts(header, (DebrisChunk *)data,
+                         (DebrisMaterial *)material, time, matrix,
+                         particle_type, a, b, c, near_clip);
         data = next;
         chunk = next;
       }
       break;
     case 0x52:
-      FUN_006f9d80(header, (DebrisChunk *)data, (DebrisMaterial *)material,
-                   time, matrix, particle_type, a, b, c, near_clip);
+      BuildDebrisVerts(header, (DebrisChunk *)data, (DebrisMaterial *)material,
+                       time, matrix, particle_type, a, b, c, near_clip);
       done = 1;
       break;
     }
@@ -971,6 +971,45 @@ Elem8_006fb5d0 *MoveBackward8(Elem8_006fb5d0 *first, Elem8_006fb5d0 *last,
   return stdext::_Unchecked_move_backward(first, last, dest_end);
 }
 
+struct Unk006fb800Tag {
+  char c;
+};
+u32 *CopyPairs(u32 *first, u32 *last, u32 *dest, void *self, Unk006fbCat cat,
+               Unk006fb800Tag t);
+u32 *CopyPairs2(u32 *first, u32 *last, u32 *dest, void *self, Unk006fbCat cat,
+                Unk006fb800Tag t);
+
+// VC8 <memory>: _Unchecked_uninitialized_move passes _Move_cat(dest) and a tag
+// to _Uninit_move, which drops both for unchecked_uninitialized_copy.
+static inline Unk006fbCat Unk006fbMoveCat(u32 *const &) {
+  Unk006fbCat cat;
+  return cat;
+}
+static inline u32 *Unk006fbCopyCat(u32 *first, u32 *last, u32 *dest, void *al,
+                                   Unk006fbCat cat) {
+  Unk006fb800Tag t;
+  t.c = 0;
+  return CopyPairs(first, last, dest, al, cat, t);
+}
+static inline u32 *Unk006fbCopyCat2(u32 *first, u32 *last, u32 *dest, void *al,
+                                    Unk006fbCat cat) {
+  Unk006fb800Tag t;
+  t.c = 0;
+  return CopyPairs2(first, last, dest, al, cat, t);
+}
+
+// FUNCTION: LEGOBATMAN 0x006fb660
+u32 *FUN_006fb660(u32 *first, u32 *last, u32 *dest, void *al, Unk006fbCat,
+                  Unk006fb800Tag) {
+  return Unk006fbCopyCat(first, last, dest, al, Unk006fbMoveCat(dest));
+}
+
+// FUNCTION: LEGOBATMAN 0x006fb680
+u32 *FUN_006fb680(u32 *first, u32 *last, u32 *dest, void *al, Unk006fbCat,
+                  Unk006fb800Tag) {
+  return Unk006fbCopyCat2(first, last, dest, al, Unk006fbMoveCat(dest));
+}
+
 struct Unk006fb6a0Obj {
   __declspec(noinline) u32 *Run(u32 *a, u32 b, u32 *c);
 };
@@ -1009,20 +1048,6 @@ void __stdcall Unk_006fb720(i32 a, i32 b) {}
 // FUNCTION: LEGOBATMAN 0x006fb730
 void __stdcall Unk_006fb730(i32 a, i32 b) {}
 
-struct Unk006fb800Tag {
-  char c;
-};
-u32 *CopyPairs(u32 *first, u32 *last, u32 *dest, void *self, Unk006fbCat cat,
-               Unk006fb800Tag t);
-u32 *CopyPairs2(u32 *first, u32 *last, u32 *dest, void *self, Unk006fbCat cat,
-                Unk006fb800Tag t);
-
-// VC8 <memory>: _Unchecked_uninitialized_move passes _Move_cat(dest) and a tag
-// to _Uninit_move, which drops both for unchecked_uninitialized_copy.
-static inline Unk006fbCat Unk006fbMoveCat(u32 *const &) {
-  Unk006fbCat cat;
-  return cat;
-}
 static inline u32 *Unk006fbUninitCopy(u32 *first, u32 *last, u32 *dest,
                                       void *al) {
   Unk006fb800Tag t;

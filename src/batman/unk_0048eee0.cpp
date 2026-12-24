@@ -5,6 +5,7 @@
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "../nu2api/numusic/sfx_id.h"
 
 // FUNCTION: LEGOBATMAN 0x0048eee0
 static f32 NuSinApprox(i32 angle);
@@ -21,6 +22,8 @@ void Unk_InlineUser_0048eee0(f32 *v, f32 a, i32 i) {
 // The rest of this TU is the Mac's GizPanel file (GizPanel_Load ..
 // GizPanel_MoveCode); callbacks named by their GizPanel_RegisterGizmo slot.
 
+#include "../gameapi/area_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nuvec.h"
 #include "leveldata_unk.h"
 #include "worldinfo_unk.h"
@@ -49,11 +52,13 @@ typedef struct GIZPANEL_s {
   nuvec_s target_offset; // 0x70
   u16 arm_pitch;         // 0x7c
   u16 arm_roll;          // 0x7e
-  u8 pad80[0x86 - 0x80];
-  i16 platform_id;     // 0x86
-  f32 activation_time; // 0x88
-  f32 target_scale;    // 0x8c
-  f32 anim_time;       // 0x90
+  u16 arm_x_rotation;    // 0x80
+  u16 target_pitch;      // 0x82
+  u16 target_roll;       // 0x84
+  i16 platform_id;       // 0x86
+  f32 activation_time;   // 0x88
+  f32 target_scale;      // 0x8c
+  f32 anim_time;         // 0x90
 } GIZPANEL;
 
 typedef struct GIZPANELSYS_s {
@@ -105,6 +110,22 @@ void FUN_0048f030(Unk0048f030World *w) {
       }
     }
   }
+}
+
+struct Unk0048f100Obj {
+  char pad0[0x50];
+  nuvec_s pos; // 0x50
+};
+
+// FUNCTION: LEGOBATMAN 0x0048f100
+static __declspec(noinline) void Unk_0048f100(Unk0048f100Obj *obj,
+                                              nuvec_s *out) {
+  *out = obj->pos;
+}
+
+// Keeps Unk_0048f100 alive and static: it has no direct caller in the exe.
+void Unk_InlineUser_0048f100(nuvec_s *out, Unk0048f100Obj *obj) {
+  Unk_0048f100(obj, out);
 }
 
 // FUNCTION: LEGOBATMAN 0x0048f120
@@ -241,8 +262,6 @@ struct HATMACHINE {       // size 0xa0
   u8 reserved_9c[4];     // 0x9c
 };
 
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-
 // from saga-pc legogame/hatmachine.cpp
 // FUNCTION: LEGOBATMAN 0x0048f490
 extern "C" void Hat_GetAbsTargetPos(HATMACHINE *machine, NUVEC *position) {
@@ -293,10 +312,24 @@ struct GizPanelModelInfo {
   char *sfx;     // 0x30
   u8 pad34[0x3c - 0x34];
 };
+struct GizPanelPlayerData {
+  u8 pad0[0x22b];
+  u8 b22b; // 0x22b
+};
+struct GizPanelPlayerChar {
+  u8 pad0[0x24];
+  GizPanelPlayerData *data; // 0x24
+};
 struct GizPanelPlayer {
-  u8 pad0[0x80];
+  u8 pad0[0x54];
+  GizPanelPlayerChar *character; // 0x54
+  u8 pad58[0x5c - 0x58];
+  nuvec_s position; // 0x5c
+  u8 pad68[0x80 - 0x68];
   nuvec_s coll_pos; // 0x80
-  u8 pad8c[0x1fc - 0x8c];
+  u8 pad8c[0x1dc - 0x8c];
+  f32 f1dc; // 0x1dc
+  u8 pad1e0[0x1fc - 0x1e0];
   u32 flags; // 0x1fc
   u8 pad200[0x257 - 0x200];
   u8 dead; // 0x257
@@ -316,19 +349,21 @@ extern i32 g_unk00960e90;
 extern f32 FRAMETIME;
 nuinstanim_s *NuSpecialGetInstAnim(nuhspecial_s *special);
 f32 NuGScnInstanceAnimEndFrame(nugscn_s *scene, nuinstanim_s *anim);
-void Unk005d52f0(i32 id);
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+void Hint_SetComplete(i32 id);
 void FindAnglesXY(nuvec_s *direction, u16 *x_rotation, u16 *y_rotation);
 u16 SeekRot(u16 current, u16 target, f32 rate);
 void PlaySfx(char *name, nuvec_s *position);
 
 struct HatFindPanel {
   char pad0[0x40];
-  char name[0x22]; // 0x40
-  u8 flags;
+  char name[0x21]; // 0x40
+  u8 f61;          // 0x61
+  u8 flags;        // 0x62
   char pad63[5];
   f32 f68;
-  char pad6c[0x94 - 0x6c];
+  char pad6c[0x8c - 0x6c];
+  f32 f8c; // 0x8c
+  char pad90[0x94 - 0x90];
 };
 struct HatFindSys {
   i32 count;
@@ -428,7 +463,7 @@ void GizPanel_Update(void *world_pointer, void *unused, f32 delta_time) {
             if (end < t) {
               panel->anim_time = 1.0f;
             }
-            Unk005d52f0(g_unk00960e90);
+            Hint_SetComplete(g_unk00960e90);
           }
         }
       }
@@ -503,6 +538,204 @@ void GizPanel_Update(void *world_pointer, void *unused, f32 delta_time) {
       }
     }
   }
+}
+
+struct GizPanelDrawInfo {
+  i32 base;       // 0x00
+  i32 i4;         // 0x04
+  i32 lid;        // 0x08
+  i32 handle;     // 0x0c
+  i32 animated;   // 0x10
+  i32 i14;        // 0x14
+  i32 transition; // 0x18
+  i32 state_on;   // 0x1c
+  i32 state_off;  // 0x20
+  i32 target;     // 0x24
+  i32 arm;        // 0x28
+  f32 arm_y;      // 0x2c
+  f32 arm_z;      // 0x30
+  u8 pad34[0x3c - 0x34];
+};
+// GLOBAL: LEGOBATMAN 0x0093e714
+extern GizPanelDrawInfo g_unk0093e714[];
+// GLOBAL: LEGOBATMAN 0x0093e704
+extern f32 g_unk0093e704;
+// GLOBAL: LEGOBATMAN 0x0093e708
+extern f32 g_unk0093e708;
+// GLOBAL: LEGOBATMAN 0x00a96020
+extern f32 g_unk00a96020;
+// GLOBAL: LEGOBATMAN 0x00a96028
+extern f32 g_unk00a96028;
+// GLOBAL: LEGOBATMAN 0x009cabf4
+extern i32 g_unk009cabf4;
+
+void EnableShadowMapRendering(i32 mode);
+void ResetShadowMapRendering(void);
+int NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
+i32 NuSpecialDrawAtAlpha(nuhspecial_s *handle, numtx_s *matrix, f32 alpha);
+void EvalAnim(nuhspecial_s *special, float frame, numtx_s *matrix,
+              i32 include_instance_translation);
+
+// FUNCTION: LEGOBATMAN 0x0048fc30
+void GizPanels_Draw(void *world_pointer, void *unused, f32 unused_time) {
+  WORLDINFO_s *world = (WORLDINFO_s *)world_pointer;
+  if (world == NULL) {
+    return;
+  }
+  GIZPANELSYS *system = world->gizpanel_sys;
+  if (system == NULL || system->count == 0) {
+    return;
+  }
+  u16 target_spin = (u16)((f64)NuFmod(g_unk00a96020, 5.0f) / 5.0 * 65536.0);
+  f32 target_alpha = (f64)NuSinApprox((i32)((f64)NuFmod(g_unk00a96028, 0.5f) *
+                                            2.0 * 65536.0)) *
+                         (f64)0.2f +
+                     (f64)0.8f;
+  numtx_s base_matrix;
+  for (i32 i = 0; i < system->count; i++) {
+    GIZPANEL *panel = &system->panels[i];
+    GizPanelDrawInfo *info = &g_unk0093e714[panel->model_variant];
+    if (!panel->b62_2 && g_unk009cabf4 == 0) {
+      continue;
+    }
+    if (!panel->no_shadow_reset) {
+      EnableShadowMapRendering(0);
+    } else {
+      ResetShadowMapRendering();
+    }
+    NuMtxSetRotationY(&base_matrix, panel->y_rotation);
+    NuMtxTranslate(&base_matrix, &panel->position);
+    if (!panel->hide_base && info->base != -1 &&
+        world->lev_objs[info->base].active) {
+      NuSpecialDrawAt(&world->lev_objs[info->base].special, &base_matrix);
+    }
+    if (!panel->hide_base) {
+      i32 state = panel->output ? info->state_on : info->state_off;
+      if (state != -1 && world->lev_objs[state].active) {
+        NuSpecialDrawAt(&world->lev_objs[state].special, &base_matrix);
+      }
+    }
+    if (!panel->hide_base &&
+        (panel->activation_time > 0.0f || g_unk009cabf4 != 0) &&
+        info->animated != -1 && world->lev_objs[info->animated].active) {
+      nuvec_s picture_offset;
+      nuvec_s transition_offset;
+      numtx_s transition_base;
+      numtx_s animated_matrix;
+      f32 frame;
+      picture_offset.x = 0.0f;
+      picture_offset.y = g_unk0093e708;
+      picture_offset.z = g_unk0093e704;
+      transition_offset.x = 0.0f;
+      transition_offset.y = g_unk0093e708;
+      transition_offset.z = (f64)g_unk0093e704 - (f64)0.0005f;
+      NuVecRotateY(&picture_offset, &picture_offset, panel->y_rotation);
+      NuVecRotateY(&transition_offset, &transition_offset, panel->y_rotation);
+      transition_base = base_matrix;
+      NuMtxTranslate(&base_matrix, &picture_offset);
+      NuMtxTranslate(&transition_base, &transition_offset);
+      if (panel->activation_time < 1.2f && g_unk009cabf4 == 0 &&
+          info->transition != -1 && world->lev_objs[info->transition].active) {
+        f32 progress = panel->activation_time / 1.2f;
+        frame = panel->activation_time / 1.2f * 23.0 + 1.0;
+        EvalAnim(&world->lev_objs[info->transition].special, frame,
+                 &animated_matrix, 0);
+        animated_matrix.m32 = 0.0f;
+        animated_matrix.m31 = 0.0f;
+        animated_matrix.m30 = 0.0f;
+        NuMtxMulVU0(&animated_matrix, &animated_matrix, &transition_base);
+        f32 alpha = 1.0f - progress;
+        NuSpecialDrawAtAlpha(&world->lev_objs[info->transition].special,
+                             &animated_matrix, alpha);
+        frame = (f64)panel->activation_time / (f64)0.8f * 24.0 + 1.0;
+        EvalAnim(&world->lev_objs[info->animated].special, frame,
+                 &animated_matrix, 0);
+        animated_matrix.m32 = 0.0f;
+        animated_matrix.m31 = 0.0f;
+        animated_matrix.m30 = 0.0f;
+        NuMtxMulVU0(&animated_matrix, &animated_matrix, &base_matrix);
+        NuSpecialDrawAtAlpha(&world->lev_objs[info->animated].special,
+                             &animated_matrix, 1.0f);
+      } else {
+        frame = (f64)panel->activation_time / (f64)0.8f * 24.0 + 1.0;
+        EvalAnim(&world->lev_objs[info->animated].special, frame,
+                 &animated_matrix, 0);
+        animated_matrix.m32 = 0.0f;
+        animated_matrix.m31 = 0.0f;
+        animated_matrix.m30 = 0.0f;
+        NuMtxMulVU0(&animated_matrix, &animated_matrix, &base_matrix);
+        NuSpecialDrawAtAlpha(&world->lev_objs[info->animated].special,
+                             &animated_matrix, 1.0f);
+      }
+    }
+    if (!panel->hide_target && panel->b62_3 &&
+        panel->target_offset.y != (f64)2000000.0f && info->target != -1 &&
+        world->lev_objs[info->target].active) {
+      nuvec_s target_position;
+      ((void (*)(HATMACHINE *, nuvec_s *, i32))Hat_GetAbsTargetPos)(
+          (HATMACHINE *)panel, &target_position, 0);
+      NuMtxSetRotationY(&base_matrix, target_spin);
+      if (panel->target_roll != 0) {
+        NuMtxRotateZ(&base_matrix, panel->target_roll);
+      }
+      if (panel->target_pitch != 0) {
+        NuMtxRotateX(&base_matrix, panel->target_pitch);
+      }
+      NuMtxTranslate(&base_matrix, &target_position);
+      NuMtxPreScaleU(&base_matrix, panel->target_scale);
+      NuSpecialDrawAtAlpha(&world->lev_objs[info->target].special, &base_matrix,
+                           panel->b62_0 ? 0.0f : target_alpha);
+    }
+    if (!panel->hide_base && info->arm != -1 &&
+        world->lev_objs[info->arm].active) {
+      nuvec_s arm_offset;
+      arm_offset.x = 0.0f;
+      arm_offset.y = info->arm_y;
+      arm_offset.z = info->arm_z;
+      NuVecRotateX(&arm_offset, &arm_offset, panel->arm_x_rotation);
+      NuVecRotateY(&arm_offset, &arm_offset, panel->y_rotation);
+      NuMtxSetRotationX(&base_matrix, panel->arm_x_rotation);
+      NuMtxRotateY(&base_matrix, panel->y_rotation);
+      NuMtxPreRotateX(&base_matrix, panel->arm_pitch);
+      NuMtxRotateY(&base_matrix, panel->arm_roll);
+      NuMtxTranslate(&base_matrix, &panel->position);
+      NuMtxTranslate(&base_matrix, &arm_offset);
+      NuSpecialDrawAt(&world->lev_objs[info->arm].special, &base_matrix);
+    }
+    if (!panel->hide_base && info->lid != -1 &&
+        world->lev_objs[info->lid].active) {
+      nuvec_s offset;
+      offset.x = 0.0f;
+      offset.y = 0.1448f;
+      offset.z = -0.2819f;
+      if (NuSpecialGetInstAnim(&world->lev_objs[info->lid].special) != NULL) {
+        EvalAnim(&world->lev_objs[info->lid].special, panel->anim_time,
+                 &base_matrix, 0);
+        NuMtxTranslate(&base_matrix, &offset);
+        NuMtxRotateY(&base_matrix, panel->y_rotation);
+        NuMtxTranslate(&base_matrix, &panel->position);
+        NuSpecialDrawAt(&world->lev_objs[info->lid].special, &base_matrix);
+        NuMtxPreRotateZ(&base_matrix, 0x1555);
+        NuVecNeg(&offset, &offset);
+        NuMtxPreTranslate(&base_matrix, &offset);
+      }
+    }
+    if (!panel->hide_base && info->handle != -1 &&
+        world->lev_objs[info->handle].active) {
+      nuvec_s offset;
+      offset.x = -0.0381f;
+      offset.y = 0.2438f;
+      offset.z = 0.0f;
+      NuSpecialGetInstAnim(&world->lev_objs[info->handle].special);
+      EvalAnim(&world->lev_objs[info->handle].special, panel->anim_time,
+               &base_matrix, 0);
+      NuMtxTranslate(&base_matrix, &offset);
+      NuMtxRotateY(&base_matrix, panel->y_rotation);
+      NuMtxTranslate(&base_matrix, &panel->position);
+      NuSpecialDrawAt(&world->lev_objs[info->handle].special, &base_matrix);
+    }
+  }
+  ResetShadowMapRendering();
 }
 
 // FUNCTION: LEGOBATMAN 0x004906d0
@@ -678,8 +911,6 @@ void PlaySfxById(i32 sfx_id, nuvec_s *position);
 
 extern NUVEC nusound_special_positions[5];
 
-i32 GetSfxId(const char *name);
-
 // from saga-pc legogame/gizpanel.cpp
 // FUNCTION: LEGOBATMAN 0x004909b0
 extern "C" void GizPanel_PlaySfx(char *name, NUVEC *position, i32 player_bits) {
@@ -732,7 +963,6 @@ extern "C" f32 *AnimPlaying(ANIMPACKET_s *packet, i32 animation, i32 target,
 extern "C" f32 AnimDuration(i32 character_id, i32 animation, f32 start_frame,
                             f32 end_frame, i32 subtract_blend_out);
 extern "C" i32 qrand(void);
-extern "C" f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
 extern "C" void NuLgtLaser(i32 type, f32 width, f32 segment_length,
                            f32 width_wobble, NUVEC *start, NUVEC *delta,
                            u32 colour, f32 end_width, f32 length);
@@ -931,9 +1161,30 @@ extern nuvec_s ShadNorm;
 f32 GameShadow(GameObject_s *object, nuvec_s *position, f32 probe_height,
                i32 terrain_mask);
 void FindAnglesZX(nuvec_s *normal, u16 *x_rotation, u16 *z_rotation);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuMtxSetRotationY(void *m, i32 a);
-void NuMtxTranslate(void *m, nuvec_s *v);
+
+// FUNCTION: LEGOBATMAN 0x004910e0
+i32 FUN_004910e0(i16 *arg) {
+  if (g_unk00960894->area && (g_unk00960894->area->flags & 0x40)) {
+    return 0;
+  }
+  for (i32 i = 0; i < 8; i++) {
+    GizPanelPlayer *p = Player[i];
+    if (p && (p->flags & 0x80) && p->character->data->b22b == 0xb) {
+      f32 dist;
+      HatFindPanel *panel = FUN_0048f5f0((HatFindWorld *)g_unk00960894,
+                                         &p->position, p, &dist, 0);
+      if (panel && (panel->flags & 8) && !(panel->flags & 3)) {
+        f32 range = (Player[i]->f1dc + 1.0) * panel->f8c;
+        f32 temp3;
+        temp3 = range * range;
+        if (dist < temp3 && panel->f61 == 0) {
+          return *arg == 0x1b3;
+        }
+      }
+    }
+  }
+  return 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x00491200
 void FUN_00491200(char *o) {
@@ -963,8 +1214,8 @@ void FUN_00491200(char *o) {
   *(u16 *)(o + 0x80) = 0;
   *(f32 *)(o + 0x88) = 0.0f;
   *(f32 *)(o + 0x90) = 1.0f;
-  NuMtxSetRotationY(o, *(u16 *)(o + 0x5c));
-  NuMtxTranslate(o, (nuvec_s *)(o + 0x50));
+  NuMtxSetRotationY((numtx_s *)o, *(u16 *)(o + 0x5c));
+  NuMtxTranslate((numtx_s *)o, (nuvec_s *)(o + 0x50));
 }
 
 // FUNCTION: LEGOBATMAN 0x004913b0

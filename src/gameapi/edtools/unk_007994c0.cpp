@@ -2,6 +2,7 @@
 // edtoolsall.cpp), between edstring.cpp and edspecial.cpp.
 
 #include "../../nu2api/nucore/common.h"
+#include "../../nu2api/nucore/numem.h"
 #include "edref_unk.h"
 
 #include <string.h>
@@ -123,8 +124,16 @@ struct EdRegistry {
       return &((EdClass *)table_1c)[id];
     return 0;
   }
+  EdClass *Unk_00799b70(i32 id);
   void ClassIFaceRender(i32 class_id, void *object, i32 flags);
   void Unk_00799c00(i32 class_id, void *object, i32 flags);
+  void Unk_00799bd0(EdClass *object_class, void *object, i32 flags);
+  void Unk_00799c40(EdClass *object_class, void *object, i32 flags);
+  i32 AddTable18Entry(u32 a, u32 b, u32 c, u32 d);
+  u8 *GetTable14Entry(i32 index);
+  u8 *GetTable18Entry(i32 index);
+  i32 GetClassIndex(EdClass *object_class);
+  void AddNotifier(EdObjectNotifier *notifier);
 };
 
 // TCS layout, from saga-pc editor/edlevelall.h
@@ -133,6 +142,51 @@ struct EdRegistry {
 // FUNCTION: LEGOBATMAN 0x00799360
 void SerialiseString(EdStream &stream, void *data, i32 count) {
   stream.SerialiseString(static_cast<char *>(data), count);
+}
+
+// FUNCTION: LEGOBATMAN 0x00799380
+void Unk_00799380(EdStream &stream, void *data, i32) {
+  stream.SerialiseBuffer(data, 4, 3);
+}
+
+i32 NuSpecialFind(nugscn_s *scene, nuhspecial_s *dest, char *name, i32 flags);
+char *NuSpecialGetName(nuhspecial_s *sp);
+
+struct Unk_007993a0_SceneSlot {
+  nugscn_s *scene; // 0x00
+  u8 unknown_04[0xa4];
+};
+
+// GLOBAL: LEGOBATMAN 0x02a126d8
+extern i32 g_unk02a126d8;
+// GLOBAL: LEGOBATMAN 0x02a1277c
+extern Unk_007993a0_SceneSlot g_unk02a1277c[32];
+
+static inline nugscn_s *Unk_007993a0_GetScene(i32 index) {
+  if ((u32)index <= 31) {
+    return g_unk02a1277c[index].scene;
+  }
+  return NULL;
+}
+
+// saga: SerialiseNuHSpecial
+// FUNCTION: LEGOBATMAN 0x007993a0
+void Unk_007993a0(EdStream &stream, void *data, i32) {
+  nuhspecial_s *special = static_cast<nuhspecial_s *>(data);
+  if (stream.mode == 2) {
+    char *name = NuSpecialGetName(special);
+    stream.SerialiseString(name, 0);
+  }
+  if (stream.mode == 1) {
+    char name[128];
+    stream.SerialiseString(name, 128);
+    NuSpecialFind(NULL, special, name, 0);
+    for (i32 index = 0; index < g_unk02a126d8; index++) {
+      if (NuSpecialFind(Unk_007993a0_GetScene(index), special, name, 0)) {
+        break;
+      }
+    }
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x00799470
@@ -225,6 +279,55 @@ void EdRegistry::Initialise(VARIPTR &buffer, VARIPTR &, i32 table_1c_capacity,
   initialised = 1;
 }
 
+struct Unk_00799780_s {
+  u8 unk_00[0x38];
+  i32 unk_38; // 0x38
+  i32 unk_3c; // 0x3c
+  i32 unk_40; // 0x40
+  i32 unk_44; // 0x44
+  i32 unk_48; // 0x48
+  void Unk_00799780();
+};
+
+// FUNCTION: LEGOBATMAN 0x00799780
+void Unk_00799780_s::Unk_00799780() {
+  unk_38 = 0;
+  unk_40 = 0;
+  unk_48 = 0;
+}
+
+// The class record as the stream filter below reads it.
+struct EdStreamClassView {
+  u32 unknown_00;
+  i32 flags;      // 0x4
+  i32 unknown_08; // 0x8
+};
+
+// The stream fields the same filter reads.
+struct EdStreamIncludeView {
+  u8 unknown_00[0x14];
+  i32 unknown_14; // 0x14
+  u8 unknown_18[8];
+  i32 flags; // 0x20
+};
+
+// saga: EdStreamIncludesClass
+// FUNCTION: LEGOBATMAN 0x00799790
+i32 __fastcall EdStreamIncludesClass(EdStreamClassView *object_class,
+                                     EdStreamIncludeView *stream) {
+  i32 result = 1;
+  if (stream->flags & 0x400000) {
+    if (object_class->flags & 0x400000)
+      result = 0;
+  } else {
+    if (object_class->flags & 0x10000000)
+      result = 0;
+    if (object_class->unknown_08 != stream->unknown_14)
+      result = 0;
+  }
+  return result;
+}
+
 // FUNCTION: LEGOBATMAN 0x007997c0
 i32 EdRegistry::AddTable14Name(char *name) {
   if (name == 0)
@@ -241,6 +344,17 @@ i32 EdRegistry::AddTable14Name(char *name) {
   return index;
 }
 
+// FUNCTION: LEGOBATMAN 0x00799830
+i32 EdRegistry::AddTable18Entry(u32 a, u32 b, u32 c, u32 d) {
+  i32 index = table_18_count++;
+  u32 *entry = (u32 *)(table_18 + index * 0x10);
+  entry[0] = a;
+  entry[1] = b;
+  entry[2] = c;
+  entry[3] = d;
+  return index;
+}
+
 // FUNCTION: LEGOBATMAN 0x00799860
 u32 *EdRegistry::AddTable1cEntry(u32 a, u32 *prev, u32 b, char *name) {
   i32 slot = table_1c_count;
@@ -253,6 +367,27 @@ u32 *EdRegistry::AddTable1cEntry(u32 a, u32 *prev, u32 b, char *name) {
   if (prev != 0)
     prev[1] = (u32)entry;
   return entry;
+}
+
+struct Unk_007998b0_Pair {
+  u32 first;
+  u32 second;
+};
+
+struct Unk_007998b0_s {
+  u8 unk_00[0x20];
+  Unk_007998b0_Pair *items; // 0x20
+  u8 unk_24[0x24];
+  i32 count; // 0x48
+  i32 Add(u32 first, u32 second);
+};
+
+// FUNCTION: LEGOBATMAN 0x007998b0
+i32 Unk_007998b0_s::Add(u32 first, u32 second) {
+  Unk_007998b0_Pair *item = &items[count++];
+  item->first = first;
+  item->second = second;
+  return 1;
 }
 
 // FUNCTION: LEGOBATMAN 0x007998e0
@@ -285,6 +420,13 @@ u8 *EdRegistry::FindTable14Entry(char *name) {
   return NULL;
 }
 
+// FUNCTION: LEGOBATMAN 0x007999d0
+u8 *EdRegistry::GetTable14Entry(i32 index) {
+  if (index >= 0 && index < table_14_count)
+    return table_14 + index * 0x20;
+  return NULL;
+}
+
 // FUNCTION: LEGOBATMAN 0x007999f0
 i32 EdRegistry::FindTable18Index(char *name) {
   for (i32 index = 0; index < table_18_count; index++) {
@@ -305,6 +447,13 @@ u8 *EdRegistry::FindTable18Entry(char *name) {
   return NULL;
 }
 
+// FUNCTION: LEGOBATMAN 0x00799a90
+u8 *EdRegistry::GetTable18Entry(i32 index) {
+  if (index >= 0 && index < table_18_count)
+    return table_18 + index * 0x10;
+  return NULL;
+}
+
 // FUNCTION: LEGOBATMAN 0x00799ab0
 i32 EdRegistry::FindTable1cIndex(char *name) {
   for (i32 index = 0; index < table_1c_count; index++) {
@@ -313,6 +462,11 @@ i32 EdRegistry::FindTable1cIndex(char *name) {
     }
   }
   return -1;
+}
+
+// FUNCTION: LEGOBATMAN 0x00799b00
+i32 EdRegistry::GetClassIndex(EdClass *object_class) {
+  return object_class - (EdClass *)table_1c;
 }
 
 // FUNCTION: LEGOBATMAN 0x00799b20
@@ -325,10 +479,21 @@ u8 *EdRegistry::FindTable1cEntry(char *name) {
   return NULL;
 }
 
+// FUNCTION: LEGOBATMAN 0x00799b70
+EdClass *EdRegistry::Unk_00799b70(i32 id) { return GetClass(id); }
+
 // saga: EdRegistry::ClassIFaceRender
 // FUNCTION: LEGOBATMAN 0x00799b90
 void EdRegistry::ClassIFaceRender(i32 class_id, void *object, i32 flags) {
   EdClass *object_class = GetClass(class_id);
+  if (object_class != NULL && object_class->object_interface != NULL) {
+    ((EdClassRenderSlots *)object_class->object_interface)
+        ->Render(object, flags);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00799bd0
+void EdRegistry::Unk_00799bd0(EdClass *object_class, void *object, i32 flags) {
   if (object_class != NULL && object_class->object_interface != NULL) {
     ((EdClassRenderSlots *)object_class->object_interface)
         ->Render(object, flags);
@@ -341,6 +506,22 @@ void EdRegistry::Unk_00799c00(i32 class_id, void *object, i32 flags) {
   if (object_class != NULL && object_class->object_interface != NULL) {
     ((EdClassRenderSlots *)object_class->object_interface)
         ->Unk_Slot14(object, flags);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00799c40
+void EdRegistry::Unk_00799c40(EdClass *object_class, void *object, i32 flags) {
+  if (object_class != NULL && object_class->object_interface != NULL) {
+    ((EdClassRenderSlots *)object_class->object_interface)
+        ->Unk_Slot14(object, flags);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00799c70
+void EdRegistry::AddNotifier(EdObjectNotifier *notifier) {
+  if (notifier_count < notifier_cap) {
+    notifiers[notifier_count] = notifier;
+    notifier_count++;
   }
 }
 
@@ -429,15 +610,9 @@ struct EdRefAttribute : EdRef {
                        void *data, i32 data_size);
 };
 
-void NuMemCpy(void *destination, const void *source, u32 count);
-
 // saga: EdType_VuMtx
 // GLOBAL: LEGOBATMAN 0x02a12604
 extern i32 g_unk02a12604;
-
-struct EdMatrixValue {
-  f32 m[16];
-};
 
 // FUNCTION: LEGOBATMAN 0x007994f0
 i32 EdRefAttribute::GetAttributeData(void *object, i32 attribute,
@@ -445,9 +620,9 @@ i32 EdRefAttribute::GetAttributeData(void *object, i32 attribute,
                                      i32 data_size) {
   if (attributes & attribute) {
     if ((attribute & 8) && type_id == g_unk02a12604) {
-      __declspec(align(16)) EdMatrixValue matrix;
+      __declspec(align(16)) numtx_s matrix;
       GetMemberData(object, g_unk02a12604, &matrix, 0);
-      NuMemCpy(data, &matrix.m[12], 0x10);
+      NuMemCpy(data, &matrix.m30, 0x10);
       return 1;
     }
     GetMemberData(object, requested_type, data, data_size);
@@ -463,9 +638,9 @@ i32 EdRefAttribute::SetAttributeData(void *object, i32 attribute,
                                      i32 data_size) {
   if (attributes & attribute) {
     if ((attribute & 8) && type_id == g_unk02a12604) {
-      __declspec(align(16)) EdMatrixValue matrix;
+      __declspec(align(16)) numtx_s matrix;
       GetMemberData(object, g_unk02a12604, &matrix, 0);
-      NuMemCpy(&matrix.m[12], data, 0x10);
+      NuMemCpy(&matrix.m30, data, 0x10);
       SetMemberData(object, g_unk02a12604, &matrix, 0, 0);
       return 1;
     }
@@ -740,6 +915,18 @@ void SceneInstance::Unk_0079a220(i32, i32) {}
 // FUNCTION: LEGOBATMAN 0x0079a230
 void Unk0079a230View::Unk_0079a230(i32 a) { v58(a); }
 
+struct Unk0079a240View {
+  u8 unknown_00[0x128];
+  char name[1]; // 0x128
+  void Unk_0079a240(const char *text);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079a240
+void Unk0079a240View::Unk_0079a240(const char *text) {
+  if (text != NULL)
+    NuStrCpy(name, text);
+}
+
 // FUNCTION: LEGOBATMAN 0x0079a110
 void SceneInstance::SetInitialPosition(const EdVec4 &position) {
   EdCopyVec4(current_transform.translation, position);
@@ -956,6 +1143,28 @@ void Unk_0079b0a0(void) {}
 // FUNCTION: LEGOBATMAN 0x0079b0b0
 void Unk_0079b0b0(void) {}
 
+// GLOBAL: LEGOBATMAN 0x02a125cc
+extern ChainOwnerB *g_unk02a125cc;
+
+// GLOBAL: LEGOBATMAN 0x0090ae98
+extern char g_unk0090ae98[];
+
+struct Unk_0079b0c0_s {
+  const void *vtable; // 0x0
+  u32 unk_04[2];
+  i32 capacity; // 0xc
+  u32 unk_10;
+  ChainNodeB *data; // 0x14
+  void Destroy();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079b0c0
+void Unk_0079b0c0_s::Destroy() {
+  vtable = g_unk0090ae98;
+  if (data != NULL)
+    g_unk02a125cc->Release(data, capacity << 4, 0);
+}
+
 // FUNCTION: LEGOBATMAN 0x0079b0f0
 void Unk_0079b0f0(void) {}
 
@@ -970,6 +1179,44 @@ void EdInputStream::Unk_0079b120(i32, i32) {}
 
 // FUNCTION: LEGOBATMAN 0x0079b130
 i32 EdInputStream::Unk_0079b130(i32, i32, i32) { return 0; }
+
+// GLOBAL: LEGOBATMAN 0x0090ac70
+extern char g_unk0090ac70[];
+
+struct Unk_0079b140_s {
+  const void *vtable; // 0x0
+  i32 version;        // 0x4
+  i32 field_08;
+  i32 field_0c;
+  u32 unk_10[2];
+  i32 field_18;
+  i32 field_1c;
+  i32 field_20;
+  Unk_0079b140_s();
+  Unk_0079b140_s(i32 buffer);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079b140
+Unk_0079b140_s::Unk_0079b140_s() {
+  vtable = g_unk0090ac70;
+  field_18 = 0;
+  field_1c = 0;
+  version = 6;
+  field_08 = 0;
+  field_0c = 0;
+  field_20 = 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x0079b170
+Unk_0079b140_s::Unk_0079b140_s(i32 buffer) {
+  vtable = g_unk0090ac70;
+  field_18 = buffer;
+  field_1c = 0;
+  version = 6;
+  field_08 = 0;
+  field_0c = 0;
+  field_20 = 0;
+}
 
 // LB1's stream is 4 bytes larger than the shared EdStream: version at 0x4 and
 // the buffers at 0x18/0x1c.
@@ -1060,12 +1307,15 @@ struct EdFileBlockUnk { // size 0xc
 struct EdFileBlockStackUnk {
   EdFileBlockUnk items[8]; // 0x0
   i32 count;               // 0x60
-  EdFileBlockStackUnk() {
-    EdFileBlockStackUnk *stack = this;
-    if (stack != NULL) {
-      stack->count = 0;
-    }
-  }
+  EdFileBlockStackUnk();
+};
+
+struct Unk_0079bbc0_Stack {
+  i32 items[8]; // 0x0
+  i32 count;    // 0x20
+  Unk_0079bbc0_Stack();
+  void Push(i32 item);
+  i32 Pop();
 };
 
 class EdFileInputStream : public EdInputStreamUnk {
@@ -1370,6 +1620,14 @@ Unk0079c9b0Obj *Unk0079c9b0Make() { return new Unk0079c9b0Obj; }
 Unk0079cde0Obj *Unk0079cde0Make() { return new Unk0079cde0Obj; }
 Unk0079ce60Obj *Unk0079ce60Make() { return new Unk0079ce60Obj; }
 
+// FUNCTION: LEGOBATMAN 0x0079bb00
+EdFileBlockStackUnk::EdFileBlockStackUnk() {
+  EdFileBlockStackUnk *stack = this;
+  if (stack != NULL) {
+    stack->count = 0;
+  }
+}
+
 struct Unk_0079bb10_s {
   u8 unk_00[0x60];
   i32 value; // 0x60
@@ -1389,6 +1647,8 @@ struct Unk_0079bb20_s {
   Unk_0079bb20_Block items[8]; // 0x0
   i32 count;                   // 0x60
   void Push(Unk_0079bb20_Block item);
+  Unk_0079bb20_Block Pop();
+  Unk_0079bb20_Block *Top();
 };
 
 // FUNCTION: LEGOBATMAN 0x0079bb20
@@ -1398,6 +1658,30 @@ void Unk_0079bb20_s::Push(Unk_0079bb20_Block item) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x0079bb50
+Unk_0079bb20_Block Unk_0079bb20_s::Pop() { return items[--count]; }
+
+// FUNCTION: LEGOBATMAN 0x0079bb80
+Unk_0079bb20_Block *Unk_0079bb20_s::Top() { return &items[count - 1]; }
+
+// FUNCTION: LEGOBATMAN 0x0079bb90
+Unk_0079bbc0_Stack::Unk_0079bbc0_Stack() {
+  Unk_0079bbc0_Stack *stack = this;
+  if (stack != NULL) {
+    stack->count = 0;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0079bba0
+void Unk_0079bbc0_Stack::Push(i32 item) {
+  if (count < 8) {
+    items[count++] = item;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0079bbc0
+i32 Unk_0079bbc0_Stack::Pop() { return items[--count]; }
+
 struct Unk_0079bbd0_s {
   i32 value; // 0x0
   i32 Get();
@@ -1405,6 +1689,64 @@ struct Unk_0079bbd0_s {
 
 // FUNCTION: LEGOBATMAN 0x0079bbd0
 i32 Unk_0079bbd0_s::Get() { return value; }
+
+struct Unk_0079bbe0_Link {
+  i32 unk_00;                  // 0x0
+  Unk_0079bbe0_Link *next;     // 0x4
+  Unk_0079bbe0_Link *previous; // 0x8
+};
+
+struct Unk_0079bbe0_List {
+  Unk_0079bbe0_Link *first; // 0x0
+  Unk_0079bbe0_Link *last;  // 0x4
+  i32 count;                // 0x8
+  void InsertAfter(Unk_0079bbe0_Link *entry, Unk_0079bbe0_Link *position);
+};
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079bbe0
+void Unk_0079bbe0_List::InsertAfter(Unk_0079bbe0_Link *entry,
+                                    Unk_0079bbe0_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
+
+// Clears a list link's pointers; the original keeps a null check on `this`.
+struct Unk_0079bc50_Link {
+  Unk_0079bc50_Link *next;     // 0x0
+  Unk_0079bc50_Link *previous; // 0x4
+  Unk_0079bc50_Link *Construct();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079bc50
+Unk_0079bc50_Link *Unk_0079bc50_Link::Construct() {
+  Unk_0079bc50_Link *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+  return link;
+}
 
 struct Unk_0079bc70_s {
   i32 value; // 0x0
@@ -1421,6 +1763,62 @@ struct Unk_0079bc80_s {
 
 // FUNCTION: LEGOBATMAN 0x0079bc80
 i32 Unk_0079bc80_s::Get() { return value; }
+
+struct Unk_0079bc90_Link {
+  Unk_0079bc90_Link *next;     // 0x0
+  Unk_0079bc90_Link *previous; // 0x4
+};
+
+struct Unk_0079bc90_List {
+  Unk_0079bc90_Link *first; // 0x0
+  Unk_0079bc90_Link *last;  // 0x4
+  i32 count;                // 0x8
+  void InsertAfter(Unk_0079bc90_Link *entry, Unk_0079bc90_Link *position);
+};
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079bc90
+void Unk_0079bc90_List::InsertAfter(Unk_0079bc90_Link *entry,
+                                    Unk_0079bc90_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
+
+struct Unk_0079bcf0_Link {
+  Unk_0079bcf0_Link *next;     // 0x0
+  Unk_0079bcf0_Link *previous; // 0x4
+  Unk_0079bcf0_Link *Construct();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079bcf0
+Unk_0079bcf0_Link *Unk_0079bcf0_Link::Construct() {
+  Unk_0079bcf0_Link *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+  return link;
+}
 
 struct Unk_0079bd10_s {
   i32 field_00; // 0x0
@@ -1453,8 +1851,37 @@ struct Unk_0079bd90_List {
   Unk_0079bd90_Link *first; // 0x0
   Unk_0079bd90_Link *last;  // 0x4
   i32 count;                // 0x8
+  void InsertAfter(Unk_0079bd90_Link *entry, Unk_0079bd90_Link *position);
   void Remove(Unk_0079bd90_Link *entry);
 };
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079bd30
+void Unk_0079bd90_List::InsertAfter(Unk_0079bd90_Link *entry,
+                                    Unk_0079bd90_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 // saga: CSList<T>::Remove
 // FUNCTION: LEGOBATMAN 0x0079bd90
@@ -1474,6 +1901,22 @@ void Unk_0079bd90_List::Remove(Unk_0079bd90_Link *entry) {
   count--;
 }
 
+struct Unk_0079bdd0_Link {
+  Unk_0079bdd0_Link *next;     // 0x0
+  Unk_0079bdd0_Link *previous; // 0x4
+  Unk_0079bdd0_Link *Construct();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079bdd0
+Unk_0079bdd0_Link *Unk_0079bdd0_Link::Construct() {
+  Unk_0079bdd0_Link *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+  return link;
+}
+
 struct Unk_0079bdf0_s {
   i32 field_00; // 0x0
   i32 field_04; // 0x4
@@ -1488,6 +1931,62 @@ Unk_0079bdf0_s::Unk_0079bdf0_s() {
   field_08 = 0;
 }
 
+struct Unk_0079be00_Link {
+  Unk_0079be00_Link *next;     // 0x0
+  Unk_0079be00_Link *previous; // 0x4
+};
+
+struct Unk_0079be00_List {
+  Unk_0079be00_Link *first; // 0x0
+  Unk_0079be00_Link *last;  // 0x4
+  i32 count;                // 0x8
+  void InsertAfter(Unk_0079be00_Link *entry, Unk_0079be00_Link *position);
+};
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079be00
+void Unk_0079be00_List::InsertAfter(Unk_0079be00_Link *entry,
+                                    Unk_0079be00_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
+
+struct Unk_0079be60_Link {
+  Unk_0079be60_Link *next;     // 0x0
+  Unk_0079be60_Link *previous; // 0x4
+  Unk_0079be60_Link *Construct();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079be60
+Unk_0079be60_Link *Unk_0079be60_Link::Construct() {
+  Unk_0079be60_Link *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+  return link;
+}
+
 struct Unk_0079be80_s {
   i32 value; // 0x0
   i32 Get();
@@ -1495,6 +1994,37 @@ struct Unk_0079be80_s {
 
 // FUNCTION: LEGOBATMAN 0x0079be80
 i32 Unk_0079be80_s::Get() { return value; }
+
+struct Unk_0079bec0_Stack {
+  i32 items[16]; // 0x0
+  i32 count;     // 0x40
+  Unk_0079bec0_Stack();
+  void Push(i32 value);
+  i32 Pop();
+  i32 *Top();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079be90
+Unk_0079bec0_Stack::Unk_0079bec0_Stack() {
+  Unk_0079bec0_Stack *stack = this;
+  if (stack != NULL) {
+    stack->count = 0;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0079bea0
+void Unk_0079bec0_Stack::Push(i32 value) {
+  if (count < 16) {
+    items[count] = value;
+    count++;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0079bec0
+i32 Unk_0079bec0_Stack::Pop() { return items[--count]; }
+
+// FUNCTION: LEGOBATMAN 0x0079bed0
+i32 *Unk_0079bec0_Stack::Top() { return &items[count - 1]; }
 
 struct Unk_0079bee0_s {
   i32 value; // 0x0
@@ -1534,6 +2064,47 @@ struct Unk_0079bf10_s {
 // FUNCTION: LEGOBATMAN 0x0079bf10
 i32 Unk_0079bf10_s::Get() { return value; }
 
+struct Unk_0079bf20_Link {
+  i32 unk_00;                  // 0x0
+  Unk_0079bf20_Link *next;     // 0x4
+  Unk_0079bf20_Link *previous; // 0x8
+};
+
+struct Unk_0079bf20_List {
+  Unk_0079bf20_Link *first; // 0x0
+  Unk_0079bf20_Link *last;  // 0x4
+  i32 count;                // 0x8
+  void InsertAfter(Unk_0079bf20_Link *entry, Unk_0079bf20_Link *position);
+};
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079bf20
+void Unk_0079bf20_List::InsertAfter(Unk_0079bf20_Link *entry,
+                                    Unk_0079bf20_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
+
 struct Unk_0079bf90_s {
   u8 unk_00[0x8];
   i32 value; // 0x8
@@ -1543,6 +2114,22 @@ struct Unk_0079bf90_s {
 // FUNCTION: LEGOBATMAN 0x0079bf90
 i32 Unk_0079bf90_s::Get() { return value; }
 
+struct Unk_0079bfa0_s {
+  Unk_0079bfa0_s *next;     // 0x0
+  Unk_0079bfa0_s *previous; // 0x4
+  Unk_0079bfa0_s();
+};
+
+// saga: CSListLink<T>::CSListLink
+// FUNCTION: LEGOBATMAN 0x0079bfa0
+Unk_0079bfa0_s::Unk_0079bfa0_s() {
+  Unk_0079bfa0_s *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+}
+
 struct Unk_0079bfc0_s {
   i32 value; // 0x0
   i32 Get();
@@ -1550,6 +2137,22 @@ struct Unk_0079bfc0_s {
 
 // FUNCTION: LEGOBATMAN 0x0079bfc0
 i32 Unk_0079bfc0_s::Get() { return value; }
+
+struct Unk_0079bfd0_s {
+  Unk_0079bfd0_s *next;     // 0x0
+  Unk_0079bfd0_s *previous; // 0x4
+  Unk_0079bfd0_s();
+};
+
+// saga: CSListLink<T>::CSListLink
+// FUNCTION: LEGOBATMAN 0x0079bfd0
+Unk_0079bfd0_s::Unk_0079bfd0_s() {
+  Unk_0079bfd0_s *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+}
 
 struct Unk_0079bff0_s {
   i32 value; // 0x0
@@ -1581,6 +2184,12 @@ struct Unk_0079c010_s {
 // FUNCTION: LEGOBATMAN 0x0079c010
 i32 Unk_0079c010_s::Get() { return value; }
 
+struct Unk_0079c0e0_s {
+  Unk_0079c0e0_s *next;     // 0x0
+  Unk_0079c0e0_s *previous; // 0x4
+  Unk_0079c0e0_s();
+};
+
 struct Unk_0079c100_s {
   i32 value; // 0x0
   i32 Get();
@@ -1596,8 +2205,37 @@ struct Unk_0079c090_List {
   Unk_0079c090_Link *first; // 0x0
   Unk_0079c090_Link *last;  // 0x4
   i32 count;                // 0x8
+  void InsertAfter(Unk_0079c090_Link *entry, Unk_0079c090_Link *position);
   void Remove(Unk_0079c090_Link *entry);
 };
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079c020
+void Unk_0079c090_List::InsertAfter(Unk_0079c090_Link *entry,
+                                    Unk_0079c090_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 // saga: CSList<T>::Remove
 // FUNCTION: LEGOBATMAN 0x0079c090
@@ -1615,6 +2253,16 @@ void Unk_0079c090_List::Remove(Unk_0079c090_Link *entry) {
   entry->next = NULL;
   entry->previous = NULL;
   count--;
+}
+
+// saga: CSListLink<T>::CSListLink
+// FUNCTION: LEGOBATMAN 0x0079c0e0
+Unk_0079c0e0_s::Unk_0079c0e0_s() {
+  Unk_0079c0e0_s *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x0079c100
@@ -1675,8 +2323,45 @@ struct Unk_0079c1c0_List {
   Unk_0079c1c0_Link *first; // 0x0
   Unk_0079c1c0_Link *last;  // 0x4
   i32 count;                // 0x8
+  void InsertAfter(Unk_0079c1c0_Link *entry, Unk_0079c1c0_Link *position);
   void Remove(Unk_0079c1c0_Link *entry);
+  void Clear();
 };
+
+// FUNCTION: LEGOBATMAN 0x0079c150
+void Unk_0079c1c0_List::Clear() {
+  last = NULL;
+  first = NULL;
+  count = 0;
+}
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079c160
+void Unk_0079c1c0_List::InsertAfter(Unk_0079c1c0_Link *entry,
+                                    Unk_0079c1c0_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 // saga: CSList<T>::Remove
 // FUNCTION: LEGOBATMAN 0x0079c1c0
@@ -1737,8 +2422,45 @@ struct Unk_0079c2b0_List {
   Unk_0079c2b0_Link *first; // 0x0
   Unk_0079c2b0_Link *last;  // 0x4
   i32 count;                // 0x8
+  void InsertAfter(Unk_0079c2b0_Link *entry, Unk_0079c2b0_Link *position);
   void Remove(Unk_0079c2b0_Link *entry);
+  void Clear();
 };
+
+// FUNCTION: LEGOBATMAN 0x0079c230
+void Unk_0079c2b0_List::Clear() {
+  last = NULL;
+  first = NULL;
+  count = 0;
+}
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079c240
+void Unk_0079c2b0_List::InsertAfter(Unk_0079c2b0_Link *entry,
+                                    Unk_0079c2b0_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 // saga: CSList<T>::Remove
 // FUNCTION: LEGOBATMAN 0x0079c2b0
@@ -1760,6 +2482,22 @@ void Unk_0079c2b0_List::Remove(Unk_0079c2b0_Link *entry) {
 
 // FUNCTION: LEGOBATMAN 0x0079c300
 i32 Unk_0079c300_s::Get() { return value; }
+
+struct Unk_0079c310_s {
+  Unk_0079c310_s *next;     // 0x0
+  Unk_0079c310_s *previous; // 0x4
+  Unk_0079c310_s();
+};
+
+// saga: CSListLink<T>::CSListLink
+// FUNCTION: LEGOBATMAN 0x0079c310
+Unk_0079c310_s::Unk_0079c310_s() {
+  Unk_0079c310_s *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+}
 
 struct Unk_0079c330_s {
   i32 value; // 0x0
@@ -1791,10 +2529,67 @@ struct Unk_0079c350_s {
 // FUNCTION: LEGOBATMAN 0x0079c350
 i32 Unk_0079c350_s::Get() { return value; }
 
+struct Unk_0079c360_Link {
+  i32 unk_00;                  // 0x0
+  Unk_0079c360_Link *next;     // 0x4
+  Unk_0079c360_Link *previous; // 0x8
+};
+
+struct Unk_0079c360_List {
+  Unk_0079c360_Link *first; // 0x0
+  Unk_0079c360_Link *last;  // 0x4
+  i32 count;                // 0x8
+  void InsertAfter(Unk_0079c360_Link *entry, Unk_0079c360_Link *position);
+};
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079c360
+void Unk_0079c360_List::InsertAfter(Unk_0079c360_Link *entry,
+                                    Unk_0079c360_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
+
 struct Unk_0079c3f0_s {
   i32 value; // 0x0
   i32 Get();
 };
+
+struct Unk_0079c3d0_s {
+  Unk_0079c3d0_s *next;     // 0x0
+  Unk_0079c3d0_s *previous; // 0x4
+  Unk_0079c3d0_s();
+};
+
+// saga: CSListLink<T>::CSListLink
+// FUNCTION: LEGOBATMAN 0x0079c3d0
+Unk_0079c3d0_s::Unk_0079c3d0_s() {
+  Unk_0079c3d0_s *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x0079c3f0
 i32 Unk_0079c3f0_s::Get() { return value; }
@@ -1831,8 +2626,45 @@ struct Unk_0079c4a0_List {
   Unk_0079c4a0_Link *first; // 0x0
   Unk_0079c4a0_Link *last;  // 0x4
   i32 count;                // 0x8
+  void InsertAfter(Unk_0079c4a0_Link *entry, Unk_0079c4a0_Link *position);
   void Remove(Unk_0079c4a0_Link *entry);
+  void Clear();
 };
+
+// FUNCTION: LEGOBATMAN 0x0079c420
+void Unk_0079c4a0_List::Clear() {
+  last = NULL;
+  first = NULL;
+  count = 0;
+}
+
+// saga: CSList<T>::InsertAfter
+// FUNCTION: LEGOBATMAN 0x0079c430
+void Unk_0079c4a0_List::InsertAfter(Unk_0079c4a0_Link *entry,
+                                    Unk_0079c4a0_Link *position) {
+  if (position != NULL) {
+    entry->previous = position;
+    entry->next = position->next;
+    if (position->next != NULL) {
+      position->next->previous = entry;
+    } else {
+      last = entry;
+    }
+    position->next = entry;
+    count++;
+  } else {
+    entry->next = NULL;
+    entry->previous = last;
+    if (last != NULL) {
+      last->next = entry;
+    }
+    last = entry;
+    if (first == NULL) {
+      first = entry;
+    }
+    count++;
+  }
+}
 
 // saga: CSList<T>::Remove
 // FUNCTION: LEGOBATMAN 0x0079c4a0
@@ -1861,6 +2693,22 @@ struct Unk_0079c4f0_s {
 // FUNCTION: LEGOBATMAN 0x0079c4f0
 i32 Unk_0079c4f0_s::Get() { return value; }
 
+struct Unk_0079c500_s {
+  Unk_0079c500_s *next;     // 0x0
+  Unk_0079c500_s *previous; // 0x4
+  Unk_0079c500_s();
+};
+
+// saga: CSListLink<T>::CSListLink
+// FUNCTION: LEGOBATMAN 0x0079c500
+Unk_0079c500_s::Unk_0079c500_s() {
+  Unk_0079c500_s *link = this;
+  if (link != NULL) {
+    link->next = NULL;
+    link->previous = NULL;
+  }
+}
+
 struct Unk_0079c520_s {
   i32 value; // 0x0
   i32 Get();
@@ -1868,6 +2716,55 @@ struct Unk_0079c520_s {
 
 // FUNCTION: LEGOBATMAN 0x0079c520
 i32 Unk_0079c520_s::Get() { return value; }
+
+// Fixed-size serialisers: each passes one value's size to SerialiseBuffer.
+class EdStreamValueView : public EdStream {
+public:
+  void Unk_0079c530(void *value);
+  void Unk_0079c550(void *value);
+  void Unk_0079c570(void *value);
+  void Unk_0079c590(void *value);
+  void Unk_0079c5b0(void *value);
+  void Unk_0079c5d0(void *value);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c530
+void EdStreamValueView::Unk_0079c530(void *value) {
+  SerialiseBuffer(value, 4, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079c550
+void EdStreamValueView::Unk_0079c550(void *value) {
+  SerialiseBuffer(value, 1, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079c570
+void EdStreamValueView::Unk_0079c570(void *value) {
+  SerialiseBuffer(value, 2, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079c590
+void EdStreamValueView::Unk_0079c590(void *value) {
+  SerialiseBuffer(value, 8, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079c5b0
+void EdStreamValueView::Unk_0079c5b0(void *value) {
+  SerialiseBuffer(value, 4, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079c5d0
+void EdStreamValueView::Unk_0079c5d0(void *value) {
+  SerialiseBuffer(value, 1, 1);
+}
+
+struct Unk_0079c5f0_Mtx {
+  f32 m[16]; // 0x0
+  void SetIdentity();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c5f0
+void Unk_0079c5f0_Mtx::SetIdentity() { NuMtxCopyInline(m, g_unk00969630); }
 
 // FUNCTION: LEGOBATMAN 0x0079c600
 EdInputStreamUnk::EdInputStreamUnk(MemoryBuffer *buffer,
@@ -1877,6 +2774,32 @@ EdInputStreamUnk::EdInputStreamUnk(MemoryBuffer *buffer,
 }
 
 // SYNTHETIC: LEGOBATMAN 0x0079c630 Unk0079c630Obj::`scalar deleting destructor'
+
+// GLOBAL: LEGOBATMAN 0x0090aec8
+extern char g_unk0090aec8[];
+
+struct Unk_0079c650_s {
+  const void *vtable; // 0x0
+  i32 version;        // 0x4
+  i32 mode;           // 0x8
+  i32 field_0c;
+  u32 unk_10[2];
+  i32 field_18;
+  i32 field_1c;
+  i32 field_20;
+  Unk_0079c650_s();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c650
+Unk_0079c650_s::Unk_0079c650_s() {
+  field_18 = 0;
+  field_1c = 0;
+  version = 6;
+  field_0c = 0;
+  field_20 = 0;
+  vtable = g_unk0090aec8;
+  mode = 2;
+}
 
 // SYNTHETIC: LEGOBATMAN 0x0079c680 Unk0079c680Obj::`scalar deleting destructor'
 
@@ -1897,21 +2820,10 @@ public:
   virtual ~EdOutputStreamUnk() {}
 };
 
-struct EdBlockStackUnk {
-  i32 items[8]; // 0x0
-  i32 count;    // 0x20
-  EdBlockStackUnk() {
-    EdBlockStackUnk *stack = this;
-    if (stack != NULL) {
-      stack->count = 0;
-    }
-  }
-};
-
 class EdFileOutputStreamUnk : public EdOutputStreamUnk {
 public:
-  EdBlockStackUnk block_positions; // 0x24
-  i32 file;                        // 0x48
+  Unk_0079bbc0_Stack block_positions; // 0x24
+  i32 file;                           // 0x48
   EdFileOutputStreamUnk();
   virtual ~EdFileOutputStreamUnk() {}
 };
@@ -1920,6 +2832,90 @@ public:
 EdFileOutputStreamUnk::EdFileOutputStreamUnk() { file = 0; }
 
 // SYNTHETIC: LEGOBATMAN 0x0079c750 Unk0079c750Obj::`scalar deleting destructor'
+
+struct EdPlaceableLink {
+  EdPlaceableLink *next;
+  EdPlaceableLink *previous;
+  EdPlaceableLink() {
+    EdPlaceableLink *link = this;
+    if (link != NULL) {
+      link->next = NULL;
+      link->previous = NULL;
+    }
+  }
+};
+
+// GLOBAL: LEGOBATMAN 0x0090af34
+extern char g_unk0090af34[];
+
+struct Unk_0079c770_s {
+  const void *vtable;   // 0x0
+  EdPlaceableLink link; // 0x4
+  Unk_0079c770_s();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c770
+Unk_0079c770_s::Unk_0079c770_s() { vtable = g_unk0090af34; }
+
+struct Unk_0079c790_s {
+  void *object;                  // 0x0
+  EdRefAttribute *attribute_ref; // 0x4
+  i32 GetAttributeData(i32 attribute, i32 requested_type, void *data,
+                       i32 data_size);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c790
+i32 Unk_0079c790_s::GetAttributeData(i32 attribute, i32 requested_type,
+                                     void *data, i32 data_size) {
+  return attribute_ref->GetAttributeData(object, attribute, requested_type,
+                                         data, data_size);
+}
+
+struct Unk_0079c7c0_s {
+  u32 unknown_00[2];
+  EdString name; // 0x8
+  void SetName(const char *value);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c7c0
+void Unk_0079c7c0_s::SetName(const char *value) { name.Set(value); }
+
+// GLOBAL: LEGOBATMAN 0x0090aca8
+extern char g_unk0090aca8[];
+
+struct Unk_0079c7d0_s {
+  const void *vtable;   // 0x0
+  EdPlaceableLink link; // 0x4
+  Unk_0079c7d0_s();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c7d0
+Unk_0079c7d0_s::Unk_0079c7d0_s() { vtable = g_unk0090aca8; }
+
+// GLOBAL: LEGOBATMAN 0x02a125bf
+extern u8 g_Placeable_CurrentLedFile;
+
+// GLOBAL: LEGOBATMAN 0x0090af44
+extern char g_unk0090af44[];
+
+struct Unk_0079c7f0_s {
+  const void *vtable; // 0x0
+  u16 unk_04;         // 0x4
+  u8 led_file;        // 0x6
+  i32 unk_08[4];      // 0x8
+  Unk_0079c7f0_s();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079c7f0
+Unk_0079c7f0_s::Unk_0079c7f0_s() {
+  vtable = g_unk0090af44;
+  unk_04 = 0;
+  led_file = g_Placeable_CurrentLedFile;
+  unk_08[0] = 0;
+  unk_08[1] = 0;
+  unk_08[2] = 0;
+  unk_08[3] = 0;
+}
 
 // TCS layout, from saga-pc editor/edlevelall.h
 
@@ -1960,9 +2956,6 @@ void PlaceableInlineView::Unk_0079c880(const void *) {}
 
 // FUNCTION: LEGOBATMAN 0x0079c890
 void PlaceableInlineView::Unk_0079c890(const void *) const {}
-
-// GLOBAL: LEGOBATMAN 0x02a125cc
-extern ChainOwnerB *g_unk02a125cc;
 
 // Placeable destructor body: the string members release themselves.
 struct DtorString {
@@ -2111,6 +3104,16 @@ struct SplineKnotList {
   ~SplineKnotList();
 };
 
+struct Unk_0079ca40_s {
+  EdPlaceableLink link; // 0x0
+  u32 unk_08[15];
+  i16 led_file; // 0x44
+  Unk_0079ca40_s();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079ca40
+Unk_0079ca40_s::Unk_0079ca40_s() { led_file = (i8)g_Placeable_CurrentLedFile; }
+
 struct Unk_0079ca60_s {
   i32 field_00; // 0x0
   i32 field_04; // 0x4
@@ -2134,21 +3137,6 @@ SplineKnotList::~SplineKnotList() {
     delete knot;
   }
 }
-
-// GLOBAL: LEGOBATMAN 0x02a125bf
-extern u8 g_Placeable_CurrentLedFile;
-
-struct EdPlaceableLink {
-  EdPlaceableLink *next;
-  EdPlaceableLink *previous;
-  EdPlaceableLink() {
-    EdPlaceableLink *link = this;
-    if (link != NULL) {
-      link->next = NULL;
-      link->previous = NULL;
-    }
-  }
-};
 
 // Placeable-shaped base (saga Placeable); LB1's led_file is one byte.
 struct EdPlaceableBase {
@@ -2209,6 +3197,24 @@ static void EdTranslationMatrix(f32 *m, nuvec_s *position) {
 
 void EdTranslationMatrixUse(f32 *m, nuvec_s *position) {
   EdTranslationMatrix(m, position);
+}
+
+struct Unk_0079cba0_Mtx {
+  f32 m[16]; // 0x0
+  void SetTranslation(nuvec_s *position);
+};
+
+// FUNCTION: LEGOBATMAN 0x0079cba0
+void Unk_0079cba0_Mtx::SetTranslation(nuvec_s *position) {
+  EdRow(m, 1.0f, 0.0f, 0.0f, 0.0f);
+  EdRow(m + 4, 0.0f, 1.0f, 0.0f, 0.0f);
+  EdRow(m + 8, 0.0f, 0.0f, 1.0f, 0.0f);
+  f32 y = position->y;
+  f32 z = position->z;
+  m[12] = position->x;
+  m[13] = y;
+  m[14] = z;
+  m[15] = 1.0f;
 }
 
 // Two virtual transform getters of an editor placeable-like class: the
@@ -2313,6 +3319,18 @@ Unk_0079cdd0_s::Unk_0079cdd0_s() {
 
 // SYNTHETIC: LEGOBATMAN 0x0079cde0 Unk0079cde0Obj::`scalar deleting destructor'
 
+// GLOBAL: LEGOBATMAN 0x0090ae1c
+extern char g_unk0090ae1c[];
+
+struct Unk_0079ce00_s {
+  const void *vtable;   // 0x0
+  EdPlaceableLink link; // 0x4
+  Unk_0079ce00_s();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079ce00
+Unk_0079ce00_s::Unk_0079ce00_s() { vtable = g_unk0090ae1c; }
+
 struct Unk0079ce50Obj {
   const char *Unk_0079ce50();
 };
@@ -2330,6 +3348,18 @@ Unk_0079ce20_s::Unk_0079ce20_s() {
   field_04 = 0;
   field_08 = 0;
 }
+
+// GLOBAL: LEGOBATMAN 0x0090afcc
+extern char g_unk0090afcc[];
+
+struct Unk_0079ce30_s {
+  const void *vtable;   // 0x0
+  EdPlaceableLink link; // 0x4
+  Unk_0079ce30_s();
+};
+
+// FUNCTION: LEGOBATMAN 0x0079ce30
+Unk_0079ce30_s::Unk_0079ce30_s() { vtable = g_unk0090afcc; }
 
 // FUNCTION: LEGOBATMAN 0x0079ce50
 const char *Unk0079ce50Obj::Unk_0079ce50() { return "Class Editor"; }
@@ -2415,6 +3445,7 @@ struct ViewListItem : ViewLink {
   u32 unknown_0c;
   u32 unknown_10;
   ViewItemList list; // 0x14
+  ViewListItem();
   static void *operator new(size_t size) {
     return g_unk02a125cc->Alloc(size, 1, (i32) "EdViewItem", 0);
   }
@@ -2427,7 +3458,12 @@ struct ViewStackOwner {
   ViewListItem *items[16]; // 0x10: items[count - 1] is the current item
   i32 count;               // 0x50
   void AddItem(char *text);
+  void PopItem();
+  void Unk_0079cfe0(u32 a, u32 b);
 };
+
+// FUNCTION: LEGOBATMAN 0x0079cf20
+ViewListItem::ViewListItem() {}
 
 // FUNCTION: LEGOBATMAN 0x0079cf40
 void ViewStackOwner::AddItem(char *text) {
@@ -2444,6 +3480,25 @@ void ViewStackOwner::AddItem(char *text) {
   list->count++;
   if (count < 16)
     items[count++] = item;
+}
+
+// FUNCTION: LEGOBATMAN 0x0079cfd0
+void ViewStackOwner::PopItem() { count--; }
+
+// FUNCTION: LEGOBATMAN 0x0079cfe0
+void ViewStackOwner::Unk_0079cfe0(u32 a, u32 b) {
+  ViewListItem *item = new ViewListItem;
+  item->unknown_0c = a;
+  item->unknown_10 = b;
+  ViewItemList *list = &items[count - 1]->list;
+  item->next = NULL;
+  item->previous = (ViewLink *)list->last;
+  if (list->last != NULL)
+    list->last->next = item;
+  list->last = item;
+  if (list->first == NULL)
+    list->first = item;
+  list->count++;
 }
 
 struct BaseEditor {
@@ -2557,6 +3612,15 @@ void SerialiseChar(EdStream &stream, void *data, i32) {
   stream.SerialiseBuffer(data, 1, 1);
 }
 
+// saga: SerialiseShort
+// FUNCTION: LEGOBATMAN 0x0079d260
+void SerialiseShort(EdStream &stream, void *data, i32) {
+  if (stream.version < 5)
+    stream.SerialiseBuffer(data, 4, 1);
+  else
+    stream.SerialiseBuffer(data, 2, 1);
+}
+
 // GLOBAL: LEGOBATMAN 0x02a125e0
 extern i32 g_unk02a125e0;
 void Unk007992a0(i32 type, void *dst, i32 unused, void *src, i32 size);
@@ -2569,6 +3633,16 @@ void SerialiseConvertedInt(EdStream &stream, void *data, i32 unused, i32 type) {
     Unk007992a0(original, data, unused, &type, 4);
     return;
   }
+  stream.SerialiseBuffer(data, 4, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079d2f0
+void Unk_0079d2f0(EdStream &stream, void *data, i32) {
+  stream.SerialiseBuffer(data, 8, 1);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079d310
+void Unk_0079d310(EdStream &stream, void *data, i32) {
   stream.SerialiseBuffer(data, 4, 1);
 }
 

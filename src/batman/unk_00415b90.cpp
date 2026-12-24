@@ -3,6 +3,7 @@
 
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include <stddef.h>
 
 // FUNCTION: LEGOBATMAN 0x00415b90
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
@@ -31,12 +32,12 @@ struct Unk415bc0Obj {
   char pad0[0x54];
   Unk415bc0Sub *sub;
 };
-Unk415bc0Mid *PlayerItems_GetMidIfSet(Unk415bc0Obj *p);
+Unk415bc0Mid *PlayerItems_CurrentItem(Unk415bc0Obj *p);
 
 // FUNCTION: LEGOBATMAN 0x00415bc0
 i32 PlayerItems_GetSlotValue(Unk415bc0Obj *obj, i32 fallback) {
   if (obj != 0) {
-    Unk415bc0Mid *mid = PlayerItems_GetMidIfSet(obj);
+    Unk415bc0Mid *mid = PlayerItems_CurrentItem(obj);
     if (mid != 0) {
       signed char v = mid->info->value;
       if (v != -1) {
@@ -81,6 +82,65 @@ i32 qrand(void);
 EXPLOSION *AddExplosion(nuvec_s *position, float radius, float strength,
                         GameObject_s *object, i32 effect, i32 flags, i32 b);
 
+struct NUVEC;
+void AddVariableShotDebrisEffect(i32 effect, NUVEC *position, i32 count,
+                                 i16 z_rotation, i16 y_rotation);
+struct CHEAT_s;
+i32 Cheat_IsOn(CHEAT_s *cheat);
+extern CHEAT_s g_unk009370a0;
+extern f32 g_unk0085158c;
+f64 ceil(f64);
+
+struct Unk415c20Set {
+  char pad0[0x17c];
+  i32 effect; // 0x17c
+};
+struct Unk415c20Debris {
+  char pad0[8];
+  Unk415c20Set *set; // 0x8
+};
+
+// FUNCTION: LEGOBATMAN 0x00415c20
+static void FUN_00415c20(char *part) {
+  AddVariableShotDebrisEffect(
+      ((Unk415c20Debris *)g_unk00960894->debris)->set->effect,
+      (NUVEC *)(part + 0x88), 2, 0, 0);
+}
+
+// Keeps FUN_00415c20 alive and static until its address-taking user is in this
+// file.
+void *Unk_InlineUser_00415c20(void) { return (void *)FUN_00415c20; }
+
+// GLOBAL: LEGOBATMAN 0x009364c4
+extern u16 g_unk009364c4;
+// GLOBAL: LEGOBATMAN 0x009364c8
+extern u16 g_unk009364c8;
+// GLOBAL: LEGOBATMAN 0x009364fc
+extern u16 g_unk009364fc;
+
+// FUNCTION: LEGOBATMAN 0x00415c60
+static i32 FUN_00415c60(char *object, i32 kind) {
+  u16 id = *(u16 *)(object + 0x15b0);
+  if (id == g_unk009364c4) {
+    if ((*(u8 *)(object + 0x1323) == 0 && (kind == 0 || kind == 2)) ||
+        (*(u8 *)(object + 0x1323) == 1 && (kind == 1 || kind == 3)))
+      return 0;
+  } else if (id == g_unk009364c8) {
+    if ((*(u8 *)(object + 0x1323) == 0 && (kind == 0 || kind == 1)) ||
+        (*(u8 *)(object + 0x1323) == 1 && (kind == 2 || kind == 3)))
+      return 0;
+  } else if (id == g_unk009364fc) {
+    if ((*(u8 *)(object + 0x1323) == 0 && (kind == 0 || kind == 1)) ||
+        (*(u8 *)(object + 0x1323) == 1 && (kind == 2 || kind == 3)))
+      return 0;
+  }
+  return 1;
+}
+
+// Keeps FUN_00415c60 alive and static until its address-taking user is in this
+// file.
+void *Unk_InlineUser_00415c60(void) { return (void *)FUN_00415c60; }
+
 // FUNCTION: LEGOBATMAN 0x00415d00
 EXPLOSION *FUN_00415d00(nuvec_s *position, i32 flags, f32 radius) {
   AddGameDebris(g_unk00960894->debris, 0x26, position);
@@ -105,3 +165,34 @@ EXPLOSION *FUN_00415d00(nuvec_s *position, i32 flags, f32 radius) {
                         -1);
   return 0;
 }
+
+// FUNCTION: LEGOBATMAN 0x00415ef0
+static void FUN_00415ef0(u8 *part) {
+  u8 *owner = *(u8 **)(part + 4);
+  i32 flags = 0x227;
+  if (owner != NULL && (owner[0x1fc] & 0x80) && Cheat_IsOn(&g_unk009370a0)) {
+    flags = 0x1227;
+  }
+  u8 *explosion =
+      (u8 *)FUN_00415d00((nuvec_s *)(part + 0x88), flags, g_unk0085158c);
+  if (explosion != NULL) {
+    u8 *who = *(u8 **)(part + 4);
+    if (who != NULL) {
+      u8 slot = who[0x24c];
+      if (slot == 0 || slot == 1) {
+        explosion[0x33] = slot;
+      }
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00415f80
+static f32 Unk_00415f80(f32 x) { return (f32)ceil((f64)x); }
+
+// FUNCTION: LEGOBATMAN 0x00415fb0
+static f32 Unk_00415fb0(f32 x) { return (f32)ceil((f64)x); }
+
+// Keeps the functions above alive and static until their users are in this
+// file.
+void *Unk_InlineUser_00415ef0(void) { return (void *)FUN_00415ef0; }
+f32 Unk_InlineUser_00415f80(f32 x) { return Unk_00415f80(x) + Unk_00415fb0(x); }

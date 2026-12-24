@@ -36,6 +36,7 @@ void Unk_InlineUser_unk_00637650(f32 *v, f32 a, i32 i) {
 #include "gameobject_unk.h"
 
 #include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 
 // TCS layout, from saga-pc legoapi/actions/character/tagging.h
 typedef struct tag_transfer_s { // size 0x38
@@ -55,7 +56,7 @@ extern i32 g_unk00965484;
 extern f32 g_unk00ace06c;
 
 // FUNCTION: LEGOBATMAN 0x00637680
-void SetUnk00637680(i32 mode, f32 a, i32 b) {
+void Tag_SetMode(i32 mode, f32 a, i32 b) {
   g_unk00965484 = mode;
   if (mode == 2) {
     g_unk00ace06c = a;
@@ -69,7 +70,7 @@ void SetUnk00637680(i32 mode, f32 a, i32 b) {
 i32 GetUnk00ace070() { return g_unk00ace070; }
 
 // FUNCTION: LEGOBATMAN 0x006376c0
-void Unk006376c0(char *obj) {
+void Tag_SetDone(char *obj) {
   if (*(u32 *)(obj + 0x1fc) & 0x80) {
     if (g_unk009c9f54 == 0) {
       g_unk009c9f54 = 1;
@@ -106,7 +107,6 @@ extern i32 g_unk00ace068;
 extern TagWorld00637c00 *WORLD;
 
 i32 Collection_Got(i32 id);
-f32 NuVecDistSqr(NUVEC *a, NUVEC *b, NUVEC *d);
 struct Unk637a70Info {
   i32 pad0[2];
   u64 f8;
@@ -123,7 +123,6 @@ extern char *g_unk00ab364c;
 extern f32 g_unk00965488;
 extern const f32 g_unk0086e0c8;
 extern char *Player[];
-void NuVecRotateY(NUVEC *v, NUVEC *v0, i32 a);
 
 // GLOBAL: LEGOBATMAN 0x00960544
 extern i32 g_unk00960544;
@@ -132,7 +131,7 @@ extern i32 g_unk00960544;
 // Returns the cached target slot in obj+0x9ef (and clears it), otherwise scans
 // the object table round-robin from obj+0x259 for the next valid target and
 // returns its obj+0x24c; -1 when none qualifies.
-i32 FUN_00637710(char *obj) {
+i32 Tag_FindGameObject_TOGGLE(char *obj) {
   i32 n = g_unk00ab3648 - 1;
   i32 idx = *(u8 *)(obj + 0x259);
   if (*(i8 *)(obj + 0x9ef) != -1) {
@@ -175,7 +174,7 @@ i32 FUN_00637710(char *obj) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00637880
-char *FUN_00637880(char *me) {
+char *Tag_FindGameObject_TRANSFER(char *me) {
   f32 dist2;
   if (g_unk0096058c != -1 && *(i8 *)(me + 0x9db) == g_unk0096058c) {
     dist2 = g_unk0086e0c8;
@@ -227,7 +226,7 @@ char *FUN_00637880(char *me) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00637a70
-char *FUN_00637a70(char *src) {
+char *Tag_FindGameObject_HUBTOGGLE(char *src) {
   char *best = 0;
   i32 n = HIGHGAMEOBJECT;
   for (i32 i = 0; i < n; i++) {
@@ -260,7 +259,7 @@ void ClearTakeOverObjectSys(void) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00637c00
-void FUN_00637c00(char *obj) {
+void RegisterTakeOverObject(char *obj) {
   if (!(*(u8 *)(*(char **)(*(char **)(obj + 0x54) + 0x24) + 0x13c) & 0x80) &&
       (*(u32 *)(obj + 0x1f8) & 0x4000) && !(WORLD->p12c->f64 & 0x100000)) {
     i32 v = WORLD->p12c->b_d8;
@@ -531,6 +530,10 @@ static inline void TagGetPoint(char *obj, NUVEC *out, f32 fraction) {
   out->y = (*(f32 *)(obj + 0x188) - bottom) * fraction + bottom;
 }
 
+static inline f32 Tag_Advance(f32 &timer, f32 dt) {
+  return timer = (f32)(timer + dt);
+}
+
 // from saga-pc legoapi/tagging.cpp Tag_UpdateTransfers
 // STUB: LEGOBATMAN 0x006381c0
 void FUN_006381c0(i32 effect0, i32 effect1, i32 count) {
@@ -542,7 +545,7 @@ void FUN_006381c0(i32 effect0, i32 effect1, i32 count) {
     }
     if (!(transfer->elapsed < Tag_TransferResetTimer))
       continue;
-    f32 elapsed = transfer->elapsed += FRAMETIME;
+    f32 elapsed = Tag_Advance(transfer->elapsed, FRAMETIME);
     if (elapsed > Tag_TransferResetTimer) {
       transfer->elapsed = Tag_TransferResetTimer;
       continue;
@@ -666,7 +669,7 @@ extern f32 FRAMETIME;
 extern i32 g_unk00960e4c;
 extern char *Player[];
 void FUN_0040215d(char *obj, i32 a);
-void Unk_005d52f0(i32 id);
+void Hint_SetComplete(i32 id);
 
 // FUNCTION: LEGOBATMAN 0x006386f0
 void FUN_006386f0(char *obj, i32 flag) {
@@ -700,13 +703,40 @@ void FUN_006386f0(char *obj, i32 flag) {
           *(f32 *)(pl + 0x70) =
               NuSinApprox(a + 0x4000) * *(f32 *)(*(char **)(q + 0x24) + 0xb0);
           *(f32 *)(pl + 0x133c) = 0.0f;
-          Unk_005d52f0(g_unk00960e4c);
+          Hint_SetComplete(g_unk00960e4c);
         }
       }
     }
   } else if (*(u8 *)(obj + 0x9db) == 0xff && flag != 0) {
     FUN_00638620(obj, *(char **)(obj + 0x1158));
   }
+}
+
+extern i32 g_unk00960e44;
+extern i32 g_unk00960e48;
+
+// Whether a player on a takeover can use the sound effect *sfx.
+// FUNCTION: LEGOBATMAN 0x00638860
+i32 FUN_00638860(i16 *sfx) {
+  for (i32 i = 0; i < 8; i++) {
+    char *obj = Player[i];
+    if (obj != 0 && (*(u8 *)(obj + 0x1fc) & 0x80) &&
+        *(i32 *)(obj + 0x1158) != 0) {
+      char *info = *(char **)(obj + 0x54);
+      if (*(u32 *)(info + 4) & 0x40000000) {
+        char *data = *(char **)(info + 0x24);
+        if ((*(u32 *)(data + 0x144) & 0x20000000) && *sfx == g_unk00960e4c) {
+          return 1;
+        }
+        if ((*(u32 *)(data + 0x148) & 0x1000) &&
+            (*sfx == g_unk00960e44 ||
+             (*sfx == g_unk00960e48 && (*(u32 *)(data + 0x13c) & 0x4000000)))) {
+          return 1;
+        }
+      }
+    }
+  }
+  return 0;
 }
 
 struct Unk638900Msg {

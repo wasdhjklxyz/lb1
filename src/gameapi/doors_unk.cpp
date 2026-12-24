@@ -6,6 +6,7 @@
 #include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 #include "gameapi_types.h"
 #include "gizmo_unk.h"
 #include <stddef.h>
@@ -85,11 +86,6 @@ typedef struct WORLDINFO_s {
 // GLOBAL: LEGOBATMAN 0x00acb080
 DOOR_s *setlastdoor_last;
 
-void NuVecAdd(NUVEC *v, NUVEC *v0, NUVEC *v1);
-void NuVecScale(NUVEC *v, NUVEC *v0, f32 k);
-f32 NuVecDist(NUVEC *v0, NUVEC *v1, NUVEC *d);
-void NuVecSurfaceNormal(NUVEC *v, NUVEC *v0, NUVEC *v1, NUVEC *v2);
-void NuVecSub(NUVEC *v, NUVEC *v0, NUVEC *v1);
 void NuPlnEqn(NUPLANE *out, NUVEC *pnt0, NUVEC *pnt1, NUVEC *pnt2);
 
 // from saga-pc legoapi/doors.cpp
@@ -141,6 +137,62 @@ void Doors_Init(WORLDINFO_s *world) {
         door->spline->length >= 6) {
       world->start_door = door;
     }
+  }
+}
+
+// Partial view of a menu; only the fields this file touches.
+struct MENU_s {
+  u8 pad0[0xa];
+  i16 selected_row; // 0x0a
+  u8 pad0c[2];
+  i16 first_row; // 0x0e
+  u8 pad10[2];
+  i16 last_row; // 0x12
+  u8 pad14[0x64 - 0x14];
+  i32 confirm; // 0x64
+  i32 cancel;  // 0x68
+  u8 pad6c[0x90 - 0x6c];
+  f32 scale; // 0x90
+  u8 pad94[4];
+  f32 y; // 0x98
+  u8 pad9c[0xa4 - 0x9c];
+  f32 row_step; // 0xa4
+};
+
+struct GameObject_s;
+// GLOBAL: LEGOBATMAN 0x00ab3960
+extern struct GameObject_s *Players[8];
+// GLOBAL: LEGOBATMAN 0x00960894
+extern WORLDINFO_s *WORLD;
+// GLOBAL: LEGOBATMAN 0x00ab093c
+extern i32 g_unk00ab093c;
+// GLOBAL: LEGOBATMAN 0x00960308
+extern i32 pause_i_pad;
+void FUN_006158f0(WORLDINFO_s *world, DOOR_s *door, struct GameObject_s *object,
+                  i32 mode);
+void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
+void MenuReset(void);
+void BackupMenu(void);
+void ResumeGame(i32 play_sound);
+
+// FUNCTION: LEGOBATMAN 0x006161c0
+void FUN_006161c0(MENU_s *menu) {
+  if (menu->confirm != 0) {
+    DOOR_s *door = &WORLD->doors[menu->selected_row - menu->first_row];
+    if (door->flags & 0x20) {
+      if (g_unk00ab093c != 0 && pause_i_pad != -1 &&
+          Players[pause_i_pad] != NULL) {
+        FUN_006158f0(WORLD, door, Players[pause_i_pad], 1);
+        MenuReset();
+        ResumeGame(0);
+      } else {
+        GameAudio_PlaySfx(0x45, NULL, 0, 0);
+      }
+    } else {
+      FUN_006158f0(WORLD, door, NULL, 1);
+    }
+  } else if (menu->cancel != 0) {
+    BackupMenu();
   }
 }
 
@@ -311,25 +363,12 @@ void Door_SetCutCam(DOOR_s *door) {
 // GLOBAL: LEGOBATMAN 0x00ab3710
 extern PLAYERSTARTENTRY PlayerStart[8];
 
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-
-typedef struct LEVELDATA_s {
-  u8 pad00[0x64];
-  u32 flags; // 0x64
-  u8 pad68[0xab - 0x68];
-  i8 area_index; // 0xab
-  u8 padac[0xd8 - 0xac];
-  i8 area_level_index; // 0xd8
-  u8 padd9[0x113 - 0xd9];
-  u8 max_doors; // 0x113
-  u8 pad114[0x150 - 0x114];
-} LEVELDATA;
+#include "../batman/leveldata_unk.h"
 
 // GLOBAL: LEGOBATMAN 0x00aca894
 extern LEVELDATA *LDataList;
 
 extern f32 g_unk0085cae0;
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 // FUNCTION: LEGOBATMAN 0x00615490
 u8 *FindDoorEntry_00615490(u8 *ctx, i32 level, i32 id, nuvec_s *pos) {
@@ -545,18 +584,46 @@ extern void *g_unk00acb7a8;
 #include "../nu2api/numath/nurand.h"
 void Player_ClearContext(GameObject_s *object, i32 mode);
 void Player_ResetContexts(GameObject_s *object);
-i32 Unk_005f8e80(Unk5f8e80View *o, i32 mode);
+i32 SetObjOnSurface(Unk5f8e80View *o, i32 mode);
 void GameCam_Blend(GAMECAMERA_s *camera, f32 duration, f32 curve, i32 mode);
-void FUN_006b6c40(AISYS_s *system, void *object, void *packet, i32 checks,
-                  i32 ground);
-void *CutScene_QueueRequest(void *info, void *system, char *name, i32 extra);
+void AISysGetCharacterPathPos(AISYS_s *system, void *object, void *packet,
+                              i32 checks, i32 ground);
+void *NewCutScene(void *info, void *system, char *name, i32 extra);
 WORLDINFO_s *WorldInfo_CurrentlyActive(void);
 HIDOORLEVEL_s *Area_FindStatusLevel(AREADATA_s *area, i32 *index);
 void Hub_ActivateDoorMenu(WORLDINFO_s *world, DOOR_s *door,
                           HIDOORLEVEL_s **level);
 void NewGameMode(void);
 
-// STUB: LEGOBATMAN 0x006158f0
+// GLOBAL: LEGOBATMAN 0x009630d0
+extern f32 g_unk009630d0;
+// GLOBAL: LEGOBATMAN 0x0099e3cc
+extern f32 g_unk0099e3cc;
+// GLOBAL: LEGOBATMAN 0x0099e3e0
+extern f32 dme_sy;
+void GameDrawMenuEntry(MENU_s *menu, char *text);
+
+// FUNCTION: LEGOBATMAN 0x00615790
+void MenuDrawGotoDoor(MENU_s *menu) {
+  char text[0x80];
+  i32 i;
+  menu->scale = g_unk009630d0;
+  menu->row_step =
+      (menu->last_row - menu->first_row) * g_unk0099e3cc * menu->scale * 0.5;
+  menu->y = -menu->selected_row * g_unk0099e3cc * menu->scale;
+  for (i = 0; i < WORLD->door_count; i++) {
+    dme_sy = menu->scale;
+    NuStrCpy(text, WORLD->doors[i].name);
+    if ((u16)WORLD->doors[i].level != 0xffff &&
+        WORLD->doors[i].level != WORLD->level_idx) {
+      NuStrCat(text, "~2 >>> ~0");
+      NuStrCat(text, LDataList[WORLD->doors[i].level].name);
+    }
+    GameDrawMenuEntry(menu, text);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x006158f0
 void FUN_006158f0(WORLDINFO_s *world, DOOR_s *door, GameObject_s *object,
                   i32 mode) {
   HIDOORLEVEL_s *level;
@@ -577,16 +644,16 @@ void FUN_006158f0(WORLDINFO_s *world, DOOR_s *door, GameObject_s *object,
     if (object != NULL && door->level == world->level_idx &&
         (door->flags & 0x20) && door->spline->length >= 6) {
       nuvec_s *pts = door->spline->pts;
-      object->pos = pts[4];
+      object->pos = door->spline->pts[4];
       object->vel_z = object->vel_x = 0.0f;
       object->pos3dc = object->pos;
-      FUN_006b6c40(WORLD->aisys, object, object->packet, 0xff, 1);
+      AISysGetCharacterPathPos(WORLD->aisys, object, object->packet, 0xff, 1);
       if (door->teleport_out == 1) {
         object->angle5a = object->angle58 = object->angle246 =
             NuAtan2D(pts[5].x - pts[4].x, pts[5].z - pts[4].z);
         Player_ClearContext(object, 1);
         Player_ResetContexts(object);
-        Unk_005f8e80((Unk5f8e80View *)object, 0);
+        SetObjOnSurface((Unk5f8e80View *)object, 0);
       } else {
         object->angle5a = object->angle58 = object->angle246 = qrand();
         object->vel_y = 0.0f;
@@ -596,13 +663,16 @@ void FUN_006158f0(WORLDINFO_s *world, DOOR_s *door, GameObject_s *object,
       return;
     }
     NuStrCpy(Door_ExitName, door->name);
-    cutscene = door->cutscene;
-    if (cutscene == NULL || FUN_0061b460((i32 *)cutscene) != 0) {
+    cutscene = NULL;
+    if (door->cutscene != NULL && FUN_0061b460((i32 *)door->cutscene) == 0) {
+      cutscene = door->cutscene;
+    } else {
       g_unk00acafcc = 0;
-    } else if ((cutscene = door->cutscene) != NULL) {
+    }
+    if (cutscene != NULL) {
       if (g_unk00acafcc != 0) {
-        CutScene_QueueRequest(
-            cutscene, WorldInfo_CurrentlyActive()->cutscene_sys, NULL, 0);
+        NewCutScene(cutscene, WorldInfo_CurrentlyActive()->cutscene_sys, NULL,
+                    0);
       } else {
         g_unk00acb7a8 = cutscene;
         StartDoorPositions();
@@ -657,8 +727,6 @@ void FUN_006158f0(WORLDINFO_s *world, DOOR_s *door, GameObject_s *object,
 typedef struct MISSIONSYS_s MISSIONSYS;
 typedef struct MISSIONDATA_s MISSIONDATA;
 MISSIONDATA *Mission_Active(MISSIONSYS *ms);
-float NuVecDot(nuvec_s *a, nuvec_s *b);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 i32 NuPtInPoly(NUVEC *pnt, NUVEC *t0, NUVEC *t1, NUVEC *t2, NUPLANE *plane);
 
 typedef i32 (*DoorCheckCallback)(WORLDINFO_s *world, DOOR_s *door,
@@ -1337,8 +1405,6 @@ void Minicam_AddCommand(i32 type, f32 duration, i32 argument, void *target,
 
 void FindAnglesXY(nuvec_s *direction, u16 *x_rotation, u16 *y_rotation);
 
-f32 NuVecDist(nuvec_s *v0, nuvec_s *v1, nuvec_s *d);
-
 extern "C" void SmartTextEx(char *text, f32 x, f32 y, f32 z, f32 x_scale,
                             f32 y_scale, f32 z_scale, u32 alignment, u8 red,
                             u8 green, u8 blue, f32 max_width, i32 max_lines,
@@ -1494,13 +1560,10 @@ void Minicam_ResetForNextCommand(void) {
   MiniCam.delta_time = 0.0f;
 }
 
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+// FUNCTION: LEGOBATMAN 0x00617010
+void FUN_00617010(void) { memset(&MiniCam, 0, sizeof(MiniCam)); }
 
 extern i16 ObstacleCamRotZ;
-
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-
-void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 
 // from saga-pc legoapi/minicamcut.cpp
 // FUNCTION: LEGOBATMAN 0x00617030
@@ -1626,8 +1689,10 @@ void Minicam_Update(void) {
   f32 command_duration = 0.0f;
   NUVEC *focus = MiniCam.focus;
   i32 type;
+  i32 done = 0;
 
-  while (MiniCam.current_command < MiniCam.command_count) {
+  for (; MiniCam.current_command < MiniCam.command_count;
+       ++MiniCam.current_command) {
     switch (MiniCam.commands[MiniCam.current_command].type) {
     case 0:
       return;
@@ -1635,26 +1700,28 @@ void Minicam_Update(void) {
     case 3:
     case 4:
       command_duration = MiniCam.commands[MiniCam.current_command].duration;
-      goto apply;
+      done = 1;
+      break;
     case 2:
-      goto apply;
+      done = 1;
+      break;
     case 5:
       command_duration = MiniCam.commands[MiniCam.current_command].duration;
       Minicam_ClearDeltas();
-      goto apply;
+      done = 1;
+      break;
     case 6: {
       i32 target_pitch;
       i32 old_yaw;
       i32 old_roll;
       f32 old_distance;
       MiniCam_ChangeMode(MiniCam.commands[MiniCam.current_command].argument);
-      target_pitch =
-          pitch_rate == 0 ? (u16)pitch : (u16)(i32)(pitch_rate * 0.0);
+      MiniCam.target_pitch = pitch_rate == 0 ? pitch : (i32)(pitch_rate * 0.0);
+      MiniCam.start_pitch = MiniCam.pitch;
       old_yaw = MiniCam.target_yaw;
       old_roll = MiniCam.target_roll;
       old_distance = MiniCam.target_distance;
-      MiniCam.target_pitch = target_pitch;
-      MiniCam.start_pitch = MiniCam.pitch;
+      target_pitch = MiniCam.target_pitch;
       Minicam_ClearDeltas();
       if (target_pitch == pitch) {
         pitch = MiniCam.target_pitch;
@@ -1708,10 +1775,11 @@ void Minicam_Update(void) {
       ++MiniCam.current_command;
       return;
     }
-    ++MiniCam.current_command;
+    if (done) {
+      break;
+    }
   }
 
-apply:
   MiniCam.elapsed_time += g_unk00a95fe0;
   if (MiniCam.duration != 0.0f && MiniCam.elapsed_time > MiniCam.duration) {
     Minicam_AddDeltas(command_duration);
@@ -1820,11 +1888,12 @@ apply:
 
 // TCS GameCameraMakeMiniCut3.
 // FUNCTION: LEGOBATMAN 0x00617a60
-void FUN_00617a60(i32 flags, f32 distance, i32 pitch, i32 yaw, i32 roll,
-                  nuvec_s *focus, i32 target_guid, nuvec_s *position,
-                  f32 start_time, f32 blend_in_time, f32 end_time,
-                  f32 blend_out_time, f32 blend_time, f32 hold_time,
-                  f32 max_time, i32 borders, i32 spline, i8 mode, i8 easing) {
+void GameCameraMakeMiniCut3(i32 flags, f32 distance, i32 pitch, i32 yaw,
+                            i32 roll, nuvec_s *focus, i32 target_guid,
+                            nuvec_s *position, f32 start_time,
+                            f32 blend_in_time, f32 end_time, f32 blend_out_time,
+                            f32 blend_time, f32 hold_time, f32 max_time,
+                            i32 borders, i32 spline, i8 mode, i8 easing) {
   f32 remaining;
   GameCam->f1bc = GameCam->f1c0;
   MiniCam.borders = borders;

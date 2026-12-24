@@ -22,6 +22,11 @@ extern i32 g_nuInstSurfGeomUnk009a2464;
 // FUNCTION: LEGOBATMAN 0x00709dc0
 i32 NuInstSurfGeom_GetUnk009a2464(void) { return g_nuInstSurfGeomUnk009a2464; }
 
+i32 FUN_006f3f00(void);
+
+// FUNCTION: LEGOBATMAN 0x00709dd0
+void Unk_00709dd0(void) { g_nuInstSurfGeomUnk029f3ebc = FUN_006f3f00(); }
+
 // FUNCTION: LEGOBATMAN 0x00709de0
 i32 NuInstSurfGeom::Destroy() {
   if (g_nuInstSurfGeomUnk029f3ed0 != NULL)
@@ -35,6 +40,178 @@ i32 NuInstSurfGeom::Destroy() {
   DestroyPS();
   g_nuInstSurfGeomUnk029f3ebc = 0;
   return 1;
+}
+
+struct InstSurfEntry44 {
+  void *key;
+  i32 x4; // element count
+  i32 x8;
+  void *xc;
+  void *x10;
+  void *x14;
+  char pad18[0x24 - 0x18];
+  i32 x24;
+  char pad28[0x2c - 0x28];
+};
+// GLOBAL: LEGOBATMAN 0x029f3ec0
+extern i32 g_unk029f3ec0;
+// GLOBAL: LEGOBATMAN 0x029f3ec4
+extern InstSurfEntry44 *g_unk029f3ec4;
+
+struct RelHolder;
+i32 FUN_006e92a0(RelHolder *h);
+extern "C" void *NuMemAllocFn(int size, const char *file, int line);
+
+struct IsgMesh {
+  u32 skin_id;
+  u32 element_count;
+  char pad8[0x14 - 8];
+  u8 f14;
+  char pad15[0x78 - 0x15];
+};
+struct IsgSurf {
+  u32 skin_id;
+  i32 record_count;
+  char pad8[0x1c - 8];
+};
+struct IsgKey {
+  u32 kind;
+  u32 record_count;
+  u32 skin_ref_count;
+  IsgMesh *records;
+  IsgSurf *skin_refs;
+};
+
+struct GeomStrip;
+i32 PcGeometryBackendAvailable(void);
+i32 FUN_006e90b0(GeomStrip *g, i32 count);
+
+// GLOBAL: LEGOBATMAN 0x029f3ec8
+extern i32 g_unk029f3ec8;
+// GLOBAL: LEGOBATMAN 0x029f3ed4
+extern i32 g_unk029f3ed4;
+
+// NuInstSurfGeom::Add(NUINSTSURFGEOM_s*)
+// FUNCTION: LEGOBATMAN 0x00709e50
+i32 NuInstSurfGeom_Add(IsgKey *format) {
+  if (!PcGeometryBackendAvailable()) {
+    return 0;
+  }
+  if (format == NULL) {
+    return 0;
+  }
+  if (format->kind != 2) {
+    return 0;
+  }
+  if (format->record_count == 0) {
+    return 0;
+  }
+  g_nuInstSurfGeomUnk029f3ebc = FUN_006f3f00();
+  if (g_nuInstSurfGeomUnk029f3ebc == 0) {
+    return 0;
+  }
+  u32 total = 0;
+  for (u32 i = 0; i < format->record_count; i++) {
+    total += format->records[i].element_count;
+  }
+  i32 count = total;
+  if (count == 0) {
+    return 0;
+  }
+
+  InstSurfEntry44 *old = g_unk029f3ec4;
+  g_unk029f3ec4 = (InstSurfEntry44 *)NuMemAllocFn(
+      (g_unk029f3ec0 + 1) * sizeof(InstSurfEntry44), __FILE__, 0xbc);
+  for (i32 i = 0; i < g_unk029f3ec0; i++) {
+    g_unk029f3ec4[i] = old[i];
+  }
+  if (old != NULL) {
+    NuMemFreeFn(old, __FILE__, 0xc1);
+  }
+  g_unk029f3ec0++;
+  InstSurfEntry44 *record = &g_unk029f3ec4[g_unk029f3ec0 - 1];
+  record->key = format;
+  record->x4 = count;
+  record->x24 = 0;
+  record->x8 = 0;
+  record->x14 = 0;
+  record->xc = 0;
+  record->x10 = 0;
+  if (!FUN_006e90b0((GeomStrip *)record, count)) {
+    return 0;
+  }
+  void *items = NuMemAllocFn(count * 12 + 0x10, __FILE__, 0xd3);
+  record->x10 = items;
+  record->xc = (char *)items - (i32)items % 16 + 16;
+  for (i32 i = 0; i < count; i++) {
+    *(i32 *)((char *)record->xc + i * 12) = i;
+  }
+
+  i32 maximum = 0;
+  for (u32 i = 0; i < format->skin_ref_count; i++) {
+    if (format->skin_refs[i].record_count > maximum) {
+      maximum = format->skin_refs[i].record_count;
+    }
+  }
+  if (g_unk029f3ec8 < maximum || g_nuInstSurfGeomUnk029f3ecc == 0) {
+    g_unk029f3ec8 = maximum;
+    g_nuInstSurfGeomUnk029f3ed0 =
+        NuMemAllocFn((maximum + 2) * 64, __FILE__, 0xe0);
+    g_nuInstSurfGeomUnk029f3ecc =
+        ((i32)g_nuInstSurfGeomUnk029f3ed0 + 0x7f) & 0xffffff00;
+    if (g_nuInstSurfGeomUnk029f3ecc == 0) {
+      g_unk029f3ec8 = -1;
+    }
+  }
+  if (g_unk029f3ed4 <= count || g_nuInstSurfGeomUnk029f3ed8 == 0) {
+    if (g_nuInstSurfGeomUnk029f3edc != NULL) {
+      NuMemFreeFn(g_nuInstSurfGeomUnk029f3edc, __FILE__, 0xed);
+    }
+    g_unk029f3ed4 = count;
+    g_nuInstSurfGeomUnk029f3edc =
+        NuMemAllocFn(count * 0x50 + 0x80, __FILE__, 0xf1);
+    g_nuInstSurfGeomUnk029f3ed8 =
+        ((i32)g_nuInstSurfGeomUnk029f3edc + 0x7f) & 0xffffff00;
+    if (g_nuInstSurfGeomUnk029f3ed8 == 0) {
+      g_unk029f3ed4 = -1;
+    }
+  }
+  return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0070a0a0
+i32 Unk_0070a0a0(void *key) {
+  for (i32 i = 0; i < g_unk029f3ec0; i++) {
+    if (key == g_unk029f3ec4[i].key) {
+      FUN_006e92a0((RelHolder *)&g_unk029f3ec4[i]);
+      if (g_unk029f3ec0 == 1) {
+        NuMemFreeFn(g_unk029f3ec4, __FILE__, 0x10b);
+        g_unk029f3ec4 = NULL;
+        g_unk029f3ec0 = 0;
+      } else {
+        InstSurfEntry44 *old = g_unk029f3ec4;
+        g_unk029f3ec4 = (InstSurfEntry44 *)NuMemAllocFn(
+            (g_unk029f3ec0 - 1) * sizeof(InstSurfEntry44), __FILE__, 0x113);
+        i32 n = 0;
+        for (i32 j = 0; j < g_unk029f3ec0; j++) {
+          if (key != old[j].key)
+            g_unk029f3ec4[n++] = old[j];
+        }
+        if (old != NULL) {
+          if (old->x10 != NULL)
+            NuMemFreeFn(old->x10, __FILE__, 0x124);
+          if (old->x14 != NULL)
+            NuMemFreeFn(old->x14, __FILE__, 0x126);
+          NuMemFreeFn(old, __FILE__, 0x128);
+        }
+        g_unk029f3ec0--;
+        return 1;
+      }
+    }
+  }
+  if (g_unk029f3ec0 == 0)
+    NuInstSurfGeom::Destroy();
+  return 0;
 }
 
 extern i32 NuAnimDataBitCountInitialized;
@@ -51,12 +228,6 @@ struct InstSurfSlot {
   i32 owner;
 };
 
-struct InstSurfEntry44 {
-  void *key;
-  char pad[0x28];
-};
-extern i32 g_unk029f3ec0;
-extern InstSurfEntry44 *g_unk029f3ec4;
 // FUNCTION: LEGOBATMAN 0x0070a1e0
 InstSurfEntry44 *FUN_0070a1e0(void *key) {
   for (i32 i = 0; i < g_unk029f3ec0; i++) {
@@ -66,23 +237,6 @@ InstSurfEntry44 *FUN_0070a1e0(void *key) {
   return 0;
 }
 
-struct IsgMesh {
-  u32 skin_id;
-  char pad4[0x14 - 4];
-  u8 f14;
-  char pad15[0x78 - 0x15];
-};
-struct IsgSurf {
-  u32 skin_id;
-  char pad[0x18];
-};
-struct IsgKey {
-  u32 kind;
-  u32 record_count;
-  u32 skin_ref_count;
-  IsgMesh *records;
-  IsgSurf *skin_refs;
-};
 struct IsgEntry {
   IsgKey *format;
   i32 f4;
@@ -293,6 +447,7 @@ f32 NuAnimCurveCalcVal2(NUANIM_LEGACY_CURVE *curve, NUANIM_TIME2 *time) {
 }
 
 #include "../numath/numtx.h"
+#include "../numath/numtx_api.h"
 
 #define ANI3_NODE_SCALE 0x8
 
@@ -314,11 +469,7 @@ static void Nu3dIncludesMtxFlipZ(NUMTX *matrix) {
   matrix->m32 = -matrix->m32;
 }
 
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
-
 void NuMtxPreScaleVU0(NUMTX *matrix, NUVEC *scale);
-
-void NuMtxSetIdentity(numtx_s *m);
 
 void NuMtxSetRotateXYZVU0(NUMTX *matrix, struct NUANGVEC *angles);
 

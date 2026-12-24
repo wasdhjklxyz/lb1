@@ -3,7 +3,9 @@
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numusic/numusic_types.h"
+#include "../nu2api/numusic/sfx_id.h"
 #include "gameapi_types.h"
 #include <stdio.h>
 #include <string.h>
@@ -15,7 +17,9 @@ typedef struct WORLDINFO_s {
   variptr_u bufEnd108;    // 0x108
   unsigned char pad10c[0x140 - 0x10c];
   struct nugscn_s *scn140; // 0x140
-  unsigned char pad144[0x52fc - 0x144];
+  unsigned char pad144[0x2af4 - 0x144];
+  void *rtl_set; // 0x2af4
+  unsigned char pad2af8[0x52fc - 0x2af8];
   struct PUZZLE_s *puzzle; // 0x52fc
 } WORLDINFO;
 
@@ -488,7 +492,7 @@ CopyMtl *NuMtlCreateEx3D(i32 count, u32 plane);
 void NuMtlUpdate(CopyMtl *mtl);
 CopyMtl *CreateCopyMat(CopyMtl *source, i32 enable_uv_mode, i32 alpha_mode,
                        i32 depth_mode, i32 filter_mode);
-i32 FUN_006e6060(char *path, variptr_u *buf, variptr_u buf_end);
+i32 NuTexRead(char *path, variptr_u *buf, variptr_u buf_end);
 
 // The copy of CreateCopyMat (0x55cd50) that is inlined into DebrisSetup2.
 static __forceinline CopyMtl *
@@ -524,7 +528,7 @@ static __forceinline CopyMtl *
 CreateAlphaBlendTexture(variptr_u *buffer, variptr_u buffer_end, char *name,
                         i32 disable_depth_write, i32 alpha_mode,
                         i32 sort_priority, i32 depth_mode) {
-  i32 texture_id = FUN_006e6060(name, buffer, buffer_end);
+  i32 texture_id = NuTexRead(name, buffer, buffer_end);
   buffer->addr = (buffer->addr + 15) & ~15;
   CopyMtl *material = NuMtlCreate3D(1);
   material->dx = 1.0f;
@@ -1159,6 +1163,12 @@ void DebFreeInstantly(i32 *handle) {
   *handle = -1;
 }
 
+// FUNCTION: LEGOBATMAN 0x0057bf70
+void DebrisKeyFree(DEBRISKEY *key) {
+  i32 handle = key->allocation_index;
+  DebFree(&handle);
+}
+
 // FUNCTION: LEGOBATMAN 0x0057bf90
 void DebFreeAllCreatedEffects(void) {
   i32 i;
@@ -1167,6 +1177,19 @@ void DebFreeAllCreatedEffects(void) {
     if (key->f182 != 0 && key->f2f9 != 0) {
       i32 handle = i;
       DebFreeInstantly(&handle);
+    }
+  }
+}
+
+// from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0057bff0
+void DebFreeAllPanelEffects(void) {
+  i32 j;
+  for (j = 0; j < maxdebkeys; ++j) {
+    if (debkeydata[j].effect_index != 0 &&
+        debtab[debkeydata[j].effect_index]->time_group == 4) {
+      i32 key = j;
+      DebFreeInstantly(&key);
     }
   }
 }
@@ -1440,7 +1463,7 @@ extern DEBRISMOMENTUMADJUSTER g_gencodetab_95df20[];
     return;                                                                    \
   }
 
-// STUB: LEGOBATMAN 0x0057c890
+// FUNCTION: LEGOBATMAN 0x0057c890
 void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
                                        NUVEC *momentum, NUVEC *position_delta,
                                        i32 count, f32 duration,
@@ -1450,28 +1473,29 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
   DEBRIS_INFO *effect;
   f32 distance = 1.0f;
   f32 thinning;
-  f32 fcount;
-  f32 rate;
   f32 emission_interval;
+  f32 rate;
   f32 now;
   f32 end_time;
-  f32 emission_epoch;
   f32 emission_time;
-  f32 next_emission_time;
+  f64 first_emission_time;
+  f32 emission_epoch;
   i32 panel_time;
   i32 emission_count;
-  i32 particle_count;
-  i32 particle_key_slot;
   i32 i;
   i32 j;
+  i32 particle;
+  i32 particle_count;
+  i32 particle_key_slot;
   DEBRISKEY *key;
-  i32 required_particles;
   i32 required_chunks;
   i32 new_chunk_count;
+  i32 new_key_index;
   DEBRISPARTICLE *generated;
   i32 chunk_index;
-  debris_particle_chunk_s *last_chunk;
   DEBRIS_CHUNK_CONTROL *control;
+  DEBRIS_CHUNK_CONTROL **stack;
+  debris_particle_chunk_s *last_chunk;
 
   if (debris_suspended != 0 || update_debris_enabled == 0 ||
       effect_index == -1 || effect_index == 0 ||
@@ -1491,21 +1515,19 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
   }
   if (effect->time_group != 4) {
     distance = CameraEmitterDistance(position);
-    if (effect->cut_on > distance ||
-        (effect->clip_extent > 0.0f && !(effect->clip_extent > distance))) {
+    if (distance < effect->cut_on ||
+        (effect->clip_extent > 0.0f && effect->clip_extent <= distance)) {
       DEB5_RETURN();
     }
   }
-  thinning = debris_thinning_level;
-  if (forced_debris_thinning == 0) {
-    thinning = NuFmin(effect->thinning, thinning);
-  }
-  fcount = (f32)count;
-  rate = NuFdiv(fcount, thinning);
+  thinning = forced_debris_thinning != 0
+                 ? debris_thinning_level
+                 : NuFmin(effect->thinning, debris_thinning_level);
+  rate = NuFdiv((f32)count, thinning);
   if (rate < 4.0f) {
-    thinning = NuFmax(1.0f, NuFdiv(fcount, 4.0f));
+    thinning = NuFmax(1.0f, NuFdiv((f32)count, 4.0f));
   }
-  rate = NuFdiv(fcount, thinning);
+  rate = NuFdiv((f32)count, thinning);
   emission_interval = NuFdiv(1.0f, rate);
   if (emitter_orientation == NULL) {
     emitter_orientation = &g_mtx_identity_9696f0;
@@ -1521,24 +1543,21 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
     panel_time = 0;
   }
   end_time = now + duration;
-  emission_epoch = (f32)(i32)NuFdiv(now, emission_interval) * emission_interval;
-  emission_time = emission_epoch + emission_interval;
+  emission_epoch = (i32)NuFdiv(now, emission_interval) * emission_interval;
+  first_emission_time = emission_epoch + emission_interval;
   emission_count = 0;
-  next_emission_time = emission_time;
+  emission_time = first_emission_time;
   i = 0;
-  while (next_emission_time <= end_time) {
-    if (++i >= 100) {
-      break;
-    }
+  while (emission_time <= end_time && ++i < 100) {
     ++emission_count;
-    next_emission_time += emission_interval;
+    emission_time += emission_interval;
   }
   if (emission_count == 0) {
     DEB5_RETURN();
   }
   particle_count = emission_count * (effect->trail_count + 1);
-  particle_key_slot = -1;
   key = NULL;
+  particle_key_slot = -1;
   for (i = 0; i < 8; ++i) {
     if (effect->particle_keys[i] != -1) {
       key = &debkeydata[effect->particle_keys[i]];
@@ -1552,8 +1571,9 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
         break;
       }
     } else if (freedebkeyptr < maxdebkeys) {
-      effect->particle_keys[i] = (i16)DebAlloc();
-      key = &debkeydata[effect->particle_keys[i]];
+      new_key_index = DebAlloc();
+      effect->particle_keys[i] = (i16)new_key_index;
+      key = &debkeydata[(i16)new_key_index];
       key->effect_index = (i16)effect_index;
       key->finite_count = 0;
       key->generator = g_gensorttab_95deec[effect->generator_type];
@@ -1574,27 +1594,30 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
     DEB5_RETURN();
   }
   key->cutoff_distance = distance;
-  required_particles = particle_count + key->particle_count;
   if (effect->particle_type == 7) {
-    if (required_particles > key->allocated_chunk_count * 12) {
+    if (particle_count + key->particle_count >
+        key->allocated_chunk_count * 12) {
       if (key->allocated_chunk_count < 0) {
         key->allocated_chunk_count = 0;
       }
-      required_chunks = (required_particles + 11) / 12;
+      required_chunks = (particle_count + key->particle_count + 11) / 12;
       new_chunk_count = required_chunks - key->allocated_chunk_count;
-      if (freedebchkptrg + new_chunk_count >= debrischunksglass ||
-          required_chunks > 32) {
+      if (freedebchkptrg + new_chunk_count >= debrischunksglass) {
+        DEB5_RETURN();
+      }
+      if (required_chunks > 32) {
         DEB5_RETURN();
       }
       for (i = 0; i < new_chunk_count; ++i) {
         key->particle_chunks[key->allocated_chunk_count] =
-            freedebchunksglass[freedebchkptrg++];
-        for (j = 0; j < 12; ++j) {
+            freedebchunksglass[freedebchkptrg];
+        ++freedebchkptrg;
+        for (particle = 0; particle < 12; ++particle) {
           key->particle_chunks[key->allocated_chunk_count]
-              ->particles[j]
+              ->particles[particle]
               .start_time = 0.0f;
           key->particle_chunks[key->allocated_chunk_count]
-              ->particles[j]
+              ->particles[particle]
               .inverse_lifetime = 32768.0f;
         }
         ++key->allocated_chunk_count;
@@ -1603,7 +1626,7 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
       LinkDmaParticalSets(key->particle_chunks, required_chunks);
       if (required_chunks == new_chunk_count) {
         for (j = 0; j < debrischunks + debrischunksglass; ++j) {
-          if (ParticleChunkToRender[j].particle_chunk == NULL) {
+          if (NULL == ParticleChunkToRender[j].particle_chunk) {
             ParticleChunkToRender[j].particle_chunk = key->particle_chunks[0];
             ParticleChunkToRender[j].effect = effect;
             ParticleChunkToRender[j].key = key;
@@ -1616,25 +1639,29 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
       }
     }
   } else {
-    if (required_particles > key->allocated_chunk_count * 32) {
+    if (particle_count + key->particle_count >
+        key->allocated_chunk_count * 32) {
       if (key->allocated_chunk_count < 0) {
         key->allocated_chunk_count = 0;
       }
-      required_chunks = (required_particles + 31) / 32;
+      required_chunks = (particle_count + key->particle_count + 31) / 32;
       new_chunk_count = required_chunks - key->allocated_chunk_count;
-      if (freedebchkptr + new_chunk_count >= debrischunks ||
-          required_chunks > 32) {
+      if (freedebchkptr + new_chunk_count >= debrischunks) {
+        DEB5_RETURN();
+      }
+      if (required_chunks > 32) {
         DEB5_RETURN();
       }
       for (i = 0; i < new_chunk_count; ++i) {
         key->particle_chunks[key->allocated_chunk_count] =
-            freedebchunks[freedebchkptr++];
-        for (j = 0; j < 32; ++j) {
+            freedebchunks[freedebchkptr];
+        ++freedebchkptr;
+        for (particle = 0; particle < 32; ++particle) {
           key->particle_chunks[key->allocated_chunk_count]
-              ->particles[j]
+              ->particles[particle]
               .start_time = 0.0f;
           key->particle_chunks[key->allocated_chunk_count]
-              ->particles[j]
+              ->particles[particle]
               .inverse_lifetime = 32768.0f;
         }
         ++key->allocated_chunk_count;
@@ -1642,8 +1669,8 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
       key->allocated_chunk_count = (i16)required_chunks;
       LinkDmaParticalSets(key->particle_chunks, required_chunks);
       if (required_chunks == new_chunk_count) {
-        for (j = 0; j < debrischunks + debrischunksglass; ++j) {
-          if (ParticleChunkToRender[j].particle_chunk == NULL) {
+        for (j = 0; j < debrischunksglass + debrischunks; ++j) {
+          if (NULL == ParticleChunkToRender[j].particle_chunk) {
             ParticleChunkToRender[j].particle_chunk = key->particle_chunks[0];
             ParticleChunkToRender[j].effect = effect;
             ParticleChunkToRender[j].key = key;
@@ -1670,10 +1697,8 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
                               emitter_orientation);
   key->emission_epoch = emission_epoch;
   i = 0;
-  while (emission_time <= end_time) {
-    if (++i >= 100) {
-      break;
-    }
+  emission_time = first_emission_time;
+  while (emission_time <= end_time && ++i < 100) {
     if (position_delta != NULL) {
       NuVecAddScale(&key->emission_position, position, position_delta,
                     emission_time - end_time);
@@ -1709,25 +1734,25 @@ void AddVariableShotDebrisEffectTimed5(i32 effect_index, NUVEC *position,
     }
   }
   if (key->controlled_chunk_count == key->allocated_chunk_count) {
-    control = debris_chunk_control_stack[panel_time];
+    stack = &debris_chunk_control_stack[panel_time];
+    control = *stack;
     if (control != NULL) {
-      last_chunk = key->particle_chunks[key->controlled_chunk_count - 1];
-      for (; control != NULL; control = control->next) {
+      last_chunk = key->particle_chunks[key->allocated_chunk_count - 1];
+      do {
         if (control->particle_chunk == last_chunk) {
-          RemoveChunkControlFromStack(control,
-                                      &debris_chunk_control_stack[panel_time]);
+          RemoveChunkControlFromStack(control, stack);
           control->expiry_time = now + effect->particle_lifetime +
                                  (f32)effect->trail_count * effect->trail_time;
-          AddChunkControlToStack(control,
-                                 &debris_chunk_control_stack[panel_time]);
+          AddChunkControlToStack(control, stack);
           break;
         }
-      }
+        control = control->next;
+      } while (control != NULL);
     }
   }
+  g_unk00a28c74 = 0;
   key->previous_particle_count = key->particle_count;
   key->previous_allocated_chunk_count = key->allocated_chunk_count;
-  g_unk00a28c74 = 0;
   DEB5_RETURN();
 }
 
@@ -2103,10 +2128,14 @@ public:
   virtual ~SfxThingManager();
 };
 
+// GLOBAL: LEGOBATMAN 0x00ad2a50
 extern SfxThingManager *g_sfxThingManager;
 
 // FUNCTION: LEGOBATMAN 0x00674bf0
 SfxThingManager::SfxThingManager() { g_sfxThingManager = this; }
+
+// FUNCTION: LEGOBATMAN 0x00674c10
+SfxThingManager::~SfxThingManager() { g_sfxThingManager = 0; }
 
 // FUNCTION: LEGOBATMAN 0x00674c30
 void Unk_00674c30(void) {}
@@ -2118,7 +2147,9 @@ void Unk_00674c40(void) {}
 void SfxThingManager_Create(void) { g_sfxThingManager = new SfxThingManager(); }
 
 // SYNTHETIC: LEGOBATMAN 0x00674cd0 SfxThingManager::`scalar deleting destructor'
-SfxThingManager::~SfxThingManager() { g_sfxThingManager = 0; }
+
+// FUNCTION: LEGOBATMAN 0x00674d00
+void Unk_00674d00(void) {}
 
 struct Unk675ab0B {
   char pad0[0x24];
@@ -2203,8 +2234,8 @@ i32 NewRayCastScaleYMask(NUVEC *position, NUVEC *movement, f32 radius,
                          f32 scale_y, i32 scan_flags, u32 terrain_mask);
 extern "C" void PlatOnOff(i32 index, i32 enabled);
 void FUN_00643e20(char *obj, f32 *out, f32 *add);
-void FUN_005c1d80(NUVEC *pos, f32 a, i32 b, i32 c, i32 d, i32 e, i32 f, f32 g,
-                  i32 h);
+void PushAway(NUVEC *pos, f32 a, i32 b, i32 c, i32 d, i32 e, i32 f, f32 g,
+              i32 h);
 
 // Vehicle/beast/cannon contact pass: gathers up to 8 contact points (the held
 // object, the grabbed item, the linked object's hit points) and pushes the
@@ -2301,7 +2332,7 @@ int FUN_00675b60(char *obj, i32 a2, i32 a3, i32 a4) {
       if (s != -1 && tab[s + 0] != 0)
         mode = 0x21;
     }
-    FUN_005c1d80((NUVEC *)p, vals[i], 0, 0, 0, (i32)list2, count2, 2.0f, mode);
+    PushAway((NUVEC *)p, vals[i], 0, 0, 0, (i32)list2, count2, 2.0f, mode);
     if (flags[i] == 0)
       continue;
     if (!(*(u8 *)(obj + 0x1fc) & 0x80) && !(*(u32 *)(obj + 0x1414) & 0x400) &&
@@ -2345,7 +2376,7 @@ int FUN_00675b60(char *obj, i32 a2, i32 a3, i32 a4) {
       char *who = obj;
       if (*(i32 *)(obj + 0x1164) == 2 && *(char **)(obj + 0x1160) != 0)
         who = *(char **)(obj + 0x1160);
-      FUN_005c1d80(&hit, 10.0f, 0, 0, (i32)who, 0, 0, t, 0x41);
+      PushAway(&hit, 10.0f, 0, 0, (i32)who, 0, 0, t, 0x41);
     }
     plat = *(u16 *)(obj + 0x15bc);
     if (plat != 0xffff)
@@ -2386,8 +2417,6 @@ void PlaySfxByIdAndSetVolumeAndPitch(i32 sfx_id, nuvec_s *position, f32 volume,
                                      f32 pitch) {
   PlaySfxByIdEx(sfx_id, position, volume, pitch);
 }
-
-i32 GetSfxId(const char *name);
 
 // from saga legoapi/audio/sfx.cpp
 // FUNCTION: LEGOBATMAN 0x005798a0
@@ -2593,12 +2622,7 @@ void CharPivot_Init(char *file, VARIPTR *buf) {
   }
 }
 
-struct nugscn_s;
-struct nuhspecial_s {
-  nugscn_s *scene;
-  void *special;
-  void *display_special;
-};
+#include "../nu2api/nu3d/nuhspecial.h"
 
 extern "C" i32 NuMtlSetCurrentRenderPlane(i32 render_plane);
 nugscn_s *NuGScnRead(variptr_u *buf, variptr_u buf_end, char *path);
@@ -2723,6 +2747,14 @@ struct Unk6764f0Obj {
   u8 b62[9];
 };
 
+// FUNCTION: LEGOBATMAN 0x006764d0
+void Unk_006764d0(void *unused, Unk6764f0Obj *o) {
+  if (o != NULL) {
+    for (i32 i = 0; i < 9; i++)
+      o->b62[i] = (u8)i;
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x006764f0
 void Unk_006764f0(void *unused, Unk6764f0Obj *o) {
   if (o != NULL) {
@@ -2782,7 +2814,9 @@ static void Unk_FindGridEight(Unk676520Obj *o) {
 void Unk_InlineUser_00676520(Unk676520Obj *o) { Unk_FindGridEight(o); }
 
 struct PuzzleItemView0094 {
-  char pad0[0x34];
+  char pad0[0x10];
+  nuvec_s pos10;
+  char pad1c[0x34 - 0x1c];
   nuvec_s pos34;
   char pad40[0x54 - 0x40];
   u16 flags54;
@@ -2807,10 +2841,39 @@ struct PuzzleObjView {
 extern PuzzleWorldView *WORLD;
 WORLDINFO *WorldInfo_CurrentlyActive(void);
 float NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+float NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
-// STUB: LEGOBATMAN 0x00676650
-PuzzleItemView0094 *FUN_00676650(char *obj) {
-  i32 found = -1;
+// GLOBAL: LEGOBATMAN 0x00851344
+extern const f32 g_unk00851344;
+
+// FUNCTION: LEGOBATMAN 0x00676580
+PuzzleItemView0094 *FUN_00676580(PuzzleWorldInfoView *info, nuvec_s *pos,
+                                 f32 *dist_out, nuvec_s *pos_out) {
+  f32 best = g_unk00851344;
+  PuzzleItemView0094 *found = 0;
+  if (info->puzzle == 0 || info->puzzle->items == 0) {
+    return 0;
+  }
+  PuzzleItemView0094 *item = info->puzzle->items;
+  for (i32 i = 0; i < info->puzzle->count; i++, item++) {
+    f32 d = NuVecDistSqr(pos, &item->pos10, 0);
+    if (d < best) {
+      best = d;
+      found = item;
+    }
+  }
+  if (dist_out != 0) {
+    *dist_out = best;
+  }
+  if (pos_out != 0 && found != 0) {
+    NuVecDistSqr(pos, &found->pos10, 0);
+    *pos_out = found->pos10;
+  }
+  return found;
+}
+
+// FUNCTION: LEGOBATMAN 0x00676650
+static PuzzleItemView0094 *FUN_00676650(char *obj) {
   PuzzleWorldInfoView *info =
       (PuzzleWorldInfoView *)WorldInfo_CurrentlyActive();
   if (info == 0 || info->puzzle == 0 || info->puzzle->items == 0) {
@@ -2822,6 +2885,7 @@ PuzzleItemView0094 *FUN_00676650(char *obj) {
   }
   f32 best = *(f32 *)(obj + 0xac) * 2.5;
   i32 i;
+  i32 found = -1;
   best = best * best;
   for (i = 0; i < WORLD->puzzle->count; i++) {
     if (!(it->flags54 & 4) && (it->flags54 & 1) && (it->flags54 & 2)) {
@@ -2838,6 +2902,12 @@ PuzzleItemView0094 *FUN_00676650(char *obj) {
   }
   return 0;
 }
+
+// FUNCTION: LEGOBATMAN 0x00676740
+static void Unk_00676740(PuzzleItemView0094 *item) { item->flags54 |= 4; }
+
+// Keeps Unk_00676740 alive until its callers are in this file.
+void Unk_InlineUser_00676740(PuzzleItemView0094 *item) { Unk_00676740(item); }
 
 // FUNCTION: LEGOBATMAN 0x00676750
 i32 Unk676750Obj::Check() {
@@ -2873,7 +2943,7 @@ extern i32 g_unk00968a7c; // declared with its GLOBAL note further down
 // Moves the cursor of the sliding puzzle one step (dir 0..3) and swaps the
 // piece under it with the picked one. The original takes obj in eax, dir in
 // esi (/GL register convention); the same-file caller is Unk_PuzzleShuffle.
-// STUB: LEGOBATMAN 0x00676780
+// FUNCTION: LEGOBATMAN 0x00676780
 static void Unk_PuzzleStep(Unk676780Obj *o, i32 dir) {
   if (o == NULL) {
     return;
@@ -2882,31 +2952,36 @@ static void Unk_PuzzleStep(Unk676780Obj *o, i32 dir) {
   signed char oldb = o->f8d;
   if (g_unk00968a7c != 0) {
     if (dir == 0) {
-    dec_c:
       o->f8c = o->f8c - 1 > 0 ? o->f8c - 1 : 0;
-    } else if (dir == 1) {
-      o->f8c = o->f8c + 1 < 2 ? o->f8c + 1 : 2;
-    } else if (dir == 2) {
-      goto dec_d;
-    } else if (dir == 3) {
-      o->f8d = o->f8d + 1 < 2 ? o->f8d + 1 : 2;
-    } else {
-      return;
+      goto moved;
     }
+    if (dir == 1) {
+      o->f8c = o->f8c + 1 < 2 ? o->f8c + 1 : 2;
+      goto moved;
+    }
+    if (dir == 2) {
+      o->f8d = o->f8d - 1 > 0 ? o->f8d - 1 : 0;
+      goto moved;
+    }
+    if (dir == 3) {
+      o->f8d = o->f8d + 1 < 2 ? o->f8d + 1 : 2;
+      goto moved;
+    }
+    return;
   } else {
     if (dir == 0) {
       o->f8c = o->f8c + 1 < 2 ? o->f8c + 1 : 2;
     } else if (dir == 1) {
-      goto dec_c;
+      o->f8c = o->f8c - 1 > 0 ? o->f8c - 1 : 0;
     } else if (dir == 2) {
       o->f8d = o->f8d + 1 < 2 ? o->f8d + 1 : 2;
     } else if (dir == 3) {
-    dec_d:
       o->f8d = o->f8d - 1 > 0 ? o->f8d - 1 : 0;
     } else {
       return;
     }
   }
+moved:
   if (o->f8c == oldc && o->f8d == oldb) {
     return;
   }
@@ -3002,7 +3077,6 @@ static void Unk_PuzzleShuffle(Unk676780Obj *o, i32 count) {
 
 struct GAMECAMERA_s;
 struct GameObject_s;
-i32 NuAtan2D(f32 dx, f32 dy);
 unsigned __int64 PlayerItems_GetAllCarriedItemFlags(GameObject_s *obj);
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
 struct Unk0062bf50;
@@ -3013,8 +3087,8 @@ bool IsUnk0062bf50Clear(Unk0062bf50 *p);
 Unk0062c450Target *FUN_0062c450(Unk0062c450Obj *o);
 __int64 GetUnk5f10f0(Unk5f10f0View *p);
 u8 *Unk_005f40d0(u8 *obj, u64 need, u64 excl, i32 c, i32 b);
-void Unk_005d52f0(i32 id);
-i32 FUN_005cfd10(char *obj);
+void Hint_SetComplete(i32 id);
+i32 ObjLandReady(char *obj);
 void FUN_0062c880(char *obj, i32 item, i32 flag);
 void GameCam_Blend(GAMECAMERA_s *camera, f32 duration, f32 curve, i32 mode);
 extern GAMECAMERA_s *GameCam;
@@ -3086,11 +3160,16 @@ static void FUN_00676a00(char *obj, char *part) {
   if (left && right) {
     left = 0;
     right = 0;
+    up = ((SF_AT(pad, 0x10, u32) & g_unk0095f740) ||
+          (SF_AT(pad, 8, u32) & g_unk0095f740))
+             ? 1
+             : 0;
+  } else {
+    up = ((SF_AT(pad, 0x10, u32) & g_unk0095f740) ||
+          (SF_AT(pad, 8, u32) & g_unk0095f740))
+             ? 1
+             : 0;
   }
-  up = ((SF_AT(pad, 0x10, u32) & g_unk0095f740) ||
-        (SF_AT(pad, 8, u32) & g_unk0095f740))
-           ? 1
-           : 0;
   down = ((SF_AT(pad, 0x10, u32) & g_unk0095f744) ||
           (SF_AT(pad, 8, u32) & g_unk0095f744))
              ? 1
@@ -3264,6 +3343,29 @@ static void FUN_00676a00(char *obj, char *part) {
   }
 }
 
+struct Unk676fc0Part {
+  char pad0[0x10];
+  nuvec_s pos; // 0x10
+  char pad1c[0x34];
+  f32 f50;       // 0x50
+  u16 b0 : 1;    // 0x54
+  u16 b1 : 1;    // 0x54 bit 1
+  u16 b2 : 1;    // 0x54 bit 2
+  u16 b3 : 1;    // 0x54 bit 3
+  u16 b4 : 1;    // 0x54 bit 4
+  u16 b5 : 1;    // 0x54 bit 5
+  u16 state : 4; // 0x54 bits 6-9
+  u16 count : 4; // 0x54 bits 10-13
+  u16 b14 : 2;   // 0x54 bits 14-15
+  u16 f56;       // 0x56
+  u16 f58;       // 0x58
+  char pad5a[0x2c];
+  i8 cells[5]; // 0x86
+  i8 step;     // 0x8b
+  i8 x;        // 0x8c
+  i8 y;        // 0x8d
+};
+
 // Sliding-puzzle player state machine: grabs the puzzle (the character that
 // matches g_unk00960564 is the one currently at it), steps its pieces and
 // lets go again.
@@ -3271,101 +3373,98 @@ static void FUN_00676a00(char *obj, char *part) {
 void FUN_00676fc0(char *obj, i32 hold) {
   nuvec_s vec = v000;
   WORLDINFO *world;
-  u32 a;
+  bool a;
   u32 b;
   u32 had;
   world = WorldInfo_CurrentlyActive();
   if (obj == NULL || world == NULL || g_unk00960564 == -1) {
     return;
   }
-  a = SF_AT(SF_AT(obj, 0x112c, char *), 8, u32) & g_unk0095f728;
   b = SF_AT(SF_AT(obj, 0x112c, char *), 8, u32) & g_unk0095f72c;
+  a = SF_AT(SF_AT(obj, 0x112c, char *), 8, u32) & g_unk0095f728;
   had = (SF_AT(obj, 0x1418, u32) >> 0x14) & 1;
   SF_AT(obj, 0x1418, u32) &= 0xffefffff;
   if (SF_AT(obj, 0x9db, i8) == g_unk00960564) {
-    char *part;
-    if ((PlayerItems_GetAllCarriedItemFlags((GameObject_s *)obj) & 0x100000) ==
+    Unk676fc0Part *part;
+    if ((PlayerItems_GetAllCarriedItemFlags((GameObject_s *)obj) & 0x100000) !=
         0) {
-      SF_AT(obj, 0x9db, u8) = 0xff;
-      GameCam_Blend(GameCam, 1.0f, 0.0f, 1);
-      return;
-    }
-    if (Unk_005f40d0((u8 *)obj, 0x100000, 0, 1, 0) == NULL) {
-      SF_AT(obj, 0x9db, u8) = 0xff;
-      GameCam_Blend(GameCam, 1.0f, 0.0f, 1);
-      return;
-    }
-    {
-      i32 slot = SF_AT(obj, 0x9d0, i16);
+      i32 slot;
+      if (Unk_005f40d0((u8 *)obj, 0x100000, 0, 1, 0) == NULL) {
+        SF_AT(obj, 0x9db, u8) = 0xff;
+        GameCam_Blend(GameCam, 1.0f, 0.0f, 1);
+        return;
+      }
+      slot = SF_AT(obj, 0x9d0, i16);
       if (SF_AT(SF_AT(SF_AT(obj, 0x50, char *), 0xc, char *), slot * 4, i32) !=
               0 &&
           AnimPlaying((ANIMPACKET_s *)(obj + 8), slot, 1, 0) == NULL) {
         return;
       }
-    }
-    SF_AT(obj, 0x98c, f32) += FRAMETIME;
-    part = SF_AT(obj, 0x9bc, char *);
-    if (part == NULL ||
-        ((SF_AT(part, 0x54, u16) & 4) && !(SF_AT(part, 0x54, u16) & 1)) ||
-        (SF_AT(SF_AT(obj, 0x112c, char *), 8, u32) & g_unk0095f734)) {
-      SF_AT(obj, 0x9ed, u8) |= 1;
-      SF_AT(obj, 0x9db, u8) = 0xff;
-      if (part != NULL) {
-        SF_AT(part, 0x54, u16) = (SF_AT(part, 0x54, u16) & 0xffef) | 0x20;
-        SF_AT(part, 0x58, u16) = 0;
-        SF_AT(part, 0x56, u16) = 0;
-        SF_AT(part, 0x8b, u8) = 0xff;
-        g_unk00ad2a70 = 0;
-        SF_AT(part, 0x50, f32) = g_unk00968a74;
-      }
-    } else if (hold == 0 && b == 0 && a == 0) {
-      FUN_00676a00(obj, part);
-    } else {
-      u16 flags = SF_AT(part, 0x54, u16);
-      switch ((flags >> 6) & 0xf) {
-      case 0:
-        if ((u8)(flags & 0x20) < 0x60) {
-          Unk_CopySlot((Unk6768e0Obj *)part, 2 - ((flags >> 5) & 1));
-          SF_AT(SF_AT(obj, 0x9bc, char *), 0x54, u16) ^= 0x20;
+      SF_AT(obj, 0x98c, f32) += FRAMETIME;
+      part = SF_AT(obj, 0x9bc, Unk676fc0Part *);
+      if (part != NULL && (!part->b2 || part->b0) &&
+          (SF_AT(SF_AT(obj, 0x112c, char *), 8, u32) & g_unk0095f734) == 0) {
+        if (hold == 0 && b == 0 && a == 0) {
+          FUN_00676a00(obj, (char *)part);
         } else {
-          Unk_006764f0(world, (Unk6764f0Obj *)part);
-        }
-        break;
-      case 1:
-        if (hold != 0 || a != 0 || b != 0) {
-          if (SF_AT(part, 0x50, f32) == 0.0f) {
-            i32 cell = SF_AT(part, 0x8d, i8) * 3 + SF_AT(part, 0x8c, i8);
-            i8 sel = SF_AT(part, 0x8b, i8);
-            if (cell == SF_AT(part, 0x86 + sel, i8)) {
-              SF_AT(part, 0x50, f32) = g_unk00968a74;
-              SF_AT(part, 0x56, u16) |= 1 << cell;
-              if (sel == (((SF_AT(part, 0x54, u16) >> 10) & 0xf) - 1)) {
-                SF_AT(part, 0x54, u16) |= 8;
-                GameAudio_PlaySfx(0xa5, (nuvec_s *)(part + 0x10), 0, 0);
-              } else {
-                GameAudio_PlaySfx(0xa3, (nuvec_s *)(part + 0x10), 1, 0);
-                SF_AT(part, 0x8b, u8) += 1;
-              }
+          switch (part->state) {
+          case 0:
+            if (part->b5 < 3) {
+              Unk_CopySlot((Unk6768e0Obj *)part, 2 - part->b5);
+              SF_AT(obj, 0x9bc, Unk676fc0Part *)->b5 -= 1;
             } else {
-              SF_AT(part, 0x54, u16) |= 0x10;
-              GameAudio_PlaySfx(0xa4, (nuvec_s *)(part + 0x10), 0, 0);
-              SF_AT(part, 0x50, f32) = g_unk00968a70;
+              Unk_006764f0(world, (Unk6764f0Obj *)part);
             }
+            break;
+          case 1:
+            if ((hold != 0 || a != 0 || b != 0) && part->f50 == 0.0f) {
+              i32 cell = part->y * 3 + part->x;
+              if (cell == part->cells[part->step]) {
+                part->f50 = g_unk00968a74;
+                part->f56 |= 1 << cell;
+                if (part->step == (i8)(part->count - 1)) {
+                  part->b3 = 1;
+                  GameAudio_PlaySfx(0xa5, &part->pos, 0, 0);
+                } else {
+                  GameAudio_PlaySfx(0xa3, &part->pos, 1, 0);
+                  part->step += 1;
+                }
+              } else {
+                part->b4 = 1;
+                GameAudio_PlaySfx(0xa4, &part->pos, 0, 0);
+                part->f50 = g_unk00968a70;
+              }
+            }
+            break;
           }
         }
-        break;
+      } else {
+        SF_AT(obj, 0x9ed, u8) |= 1;
+        SF_AT(obj, 0x9db, u8) = 0xff;
+        if (part != NULL) {
+          part->b4 = 0;
+          part->b5 = 1;
+          part->f58 = 0;
+          part->f56 = 0;
+          part->step = -1;
+          g_unk00ad2a70 = 0;
+          part->f50 = g_unk00968a74;
+        }
       }
+      part = SF_AT(obj, 0x9bc, Unk676fc0Part *);
+      if (part != NULL && part->b2) {
+        Hint_SetComplete(g_unk00960e28);
+      }
+      if (SF_AT(obj, 0x9db, i8) == -1) {
+        GameCam_Blend(GameCam, 1.0f, 0.0f, 1);
+      }
+      return;
     }
-    part = SF_AT(obj, 0x9bc, char *);
-    if (part != NULL && (SF_AT(part, 0x54, u8) & 4)) {
-      Unk_005d52f0(g_unk00960e28);
-    }
-    if (SF_AT(obj, 0x9db, i8) == -1) {
-      GameCam_Blend(GameCam, 1.0f, 0.0f, 1);
-    }
+    SF_AT(obj, 0x9db, u8) = 0xff;
+    GameCam_Blend(GameCam, 1.0f, 0.0f, 1);
     return;
   }
-  if (IsUnk0062bf50Clear((Unk0062bf50 *)obj)) {
+  if (((i32 (*)(char *, i32))IsUnk0062bf50Clear)(obj, 0x1f) != 0) {
     PuzzleItemView0094 *item = FUN_00676650(obj);
     if (item != NULL) {
       FUN_0062c880(obj, (i32)item, 0x1f);
@@ -3378,25 +3477,355 @@ void FUN_00676fc0(char *obj, i32 hold) {
       if (had == 0) {
         Unk_005f40d0((u8 *)obj, 0x100000, 0, 1, 0);
       }
-      if (a != 0 && SF_AT(obj, 0x24d, u8) != 0 && FUN_005cfd10(obj) != 0 &&
+      if (a != 0 && SF_AT(obj, 0x24d, u8) != 0 && ObjLandReady(obj) != 0 &&
           (PlayerItems_GetAllCarriedItemFlags((GameObject_s *)obj) &
            0x100000) != 0) {
         if ((GetUnk5f10f0((Unk5f10f0View *)obj) & 0x100000) == 0) {
           Unk_005f40d0((u8 *)obj, 0x100000, 0, 1, 1);
           return;
         }
-        SF_AT(obj, 0x9bc, char *) = target;
-        SF_AT(obj, 0x98c, f32) = 0.0f;
         SF_AT(obj, 0x9db, u8) = (u8)g_unk00960564;
+        SF_AT(obj, 0x9bc, char *) = target;
         SF_AT(obj, 0x9d0, i16) = g_unk00961ac8;
+        SF_AT(obj, 0x98c, f32) = 0.0f;
         NuVecSub((NUVEC *)&vec, (NUVEC *)(target + 0x10),
                  (NUVEC *)(obj + 0x80));
         SF_AT(obj, 0x5a, u16) = (u16)NuAtan2D(vec.x, vec.z);
-        Unk_005d52f0(g_unk00960e20);
-        Unk_005d52f0(g_unk00960e24);
+        Hint_SetComplete(g_unk00960e20);
+        Hint_SetComplete(g_unk00960e24);
         GameCam_Blend(GameCam, 1.0f, 0.0f, 1);
       } else {
         SF_AT(obj, 0x1310, u32) |= 0x100;
+      }
+    }
+  }
+}
+
+struct PuzzleItem {
+  char pad0[0x10];
+  nuvec_s pos; // 0x10
+  char pad1c[0x34 - 0x1c];
+  nuvec_s target; // 0x34
+  char pad40[0x50 - 0x40];
+  f32 timer;       // 0x50
+  u16 active : 1;  // 0x54
+  u16 visible : 1; // 0x54 bit 1
+  u16 solved : 1;  // 0x54 bit 2
+  u16 b3 : 1;      // 0x54 bit 3
+  u16 failed : 1;  // 0x54 bit 4
+  u16 showing : 1; // 0x54 bit 5
+  u16 type : 4;    // 0x54 bits 6-9
+  u16 length : 4;  // 0x54 bits 10-13
+  u16 fade_in : 1; // 0x54 bit 14
+  u16 finish : 1;  // 0x54 bit 15
+  u16 pressed;     // 0x56, one bit per cell
+  u16 lit;         // 0x58, one bit per cell
+  u16 x_rotation;  // 0x5a
+  u16 y_rotation;  // 0x5c
+  u16 target_xrot; // 0x5e
+  u16 target_zrot; // 0x60
+  i8 grid[9];      // 0x62
+  char pad6b[0x86 - 0x6b];
+  i8 sequence[4];  // 0x86
+  i8 empty_cell;   // 0x8a
+  i8 step;         // 0x8b
+  i8 column;       // 0x8c
+  i8 row;          // 0x8d
+  i8 old_column;   // 0x8e
+  i8 old_row;      // 0x8f
+  i8 old_cell;     // 0x90
+  i8 moving_piece; // 0x91
+  char pad92[2];
+};
+struct PuzzleSys {
+  PuzzleItem *items;
+  i32 count;
+  nuhspecial_s pieces[9]; // 0x08
+};
+
+extern nuvec_s v001;
+extern f32 g_unk00a96020;
+void NuMtxSetRotationX(numtx_s *m, i32 a);
+void NuMtxRotateY(numtx_s *m, i32 a);
+void NuMtxTranslate(numtx_s *m, nuvec_s *v);
+void NuMtxPreTranslate(numtx_s *m, nuvec_s *t);
+void FUN_00691da0(numtx_s *m, nuvec_s *s);
+void NuMtxPreScaleU(numtx_s *m, f32 s);
+extern "C" void NuSpecialGetBounds(nuhspecial_s *special, nuvec_s *min,
+                                   nuvec_s *max);
+int NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
+i32 NuSpecialDrawAtAlpha(nuhspecial_s *handle, numtx_s *matrix, f32 alpha);
+void NuRndrBoundingBox(NUVEC *minimum, NUVEC *maximum, NUMTX *matrix,
+                       u32 colour);
+void SetLevelLights(void *set, f32 scale);
+void FloorTarget_Draw(WORLDINFO_s *world, nuvec_s *position, u16 x_rotation,
+                      u16 z_rotation, f32 alpha, f32 scale, i32 object0,
+                      i32 object1);
+
+// Draws the puzzles: type 1 is the "repeat the sequence" board (cells glow),
+// the others are the sliding puzzle (the empty cell is outlined).
+// FUNCTION: LEGOBATMAN 0x006774c0
+void Puzzles_Draw(void *world_ptr, void *unused, f32 dt) {
+  WORLDINFO *world = (WORLDINFO *)world_ptr;
+  nuvec_s min = v000;
+  nuvec_s max = v000;
+  nuvec_s pos = v000;
+  nuvec_s piece_pos = v000;
+  nuvec_s dest_pos = v000;
+  nuvec_s offset = v000;
+  nuvec_s scale = v001;
+  PuzzleSys *sys = (PuzzleSys *)world->puzzle;
+  PuzzleItem *item = sys->items;
+  numtx_s mtx;
+  numtx_s box_mtx;
+  numtx_s glow_mtx;
+  nuhspecial_s *special;
+  f32 width;
+  f32 height;
+  f32 left;
+  f32 drop;
+  f32 size;
+  f32 blend;
+  f32 pulse;
+  f32 alpha;
+  i16 cell;
+  i32 row;
+  i32 column;
+  i32 i;
+  NuFmod(g_unk00a96020, 5.0f);
+  for (i = 0; i < sys->count; i++, item++) {
+    if (item->visible) {
+      NuSpecialGetBounds(sys->pieces, &min, &max);
+      width = max.x - min.x;
+      height = max.y - min.y;
+      pos = v000;
+      left = 0.0f - width;
+      pos.y += height;
+      size = width * 6.56168f;
+      switch (item->type) {
+      default:
+        cell = 0;
+        offset.x = width;
+        drop = -height;
+        offset.y = drop;
+        for (row = 0; row < 3; row++) {
+          pos.x = left;
+          for (column = 0; column < 3; column++) {
+            special = &sys->pieces[item->grid[cell]];
+            if (item->moving_piece != -1 &&
+                item->grid[cell] == item->moving_piece) {
+              piece_pos.x = (item->old_column - 1) * width;
+              piece_pos.y = item->old_row * drop + height;
+              blend = 1.0 -
+                      (NuCosApprox(-(
+                           i32)((1.0f - item->timer * (1.0f / g_unk00968a6c)) *
+                                -32768.0)) +
+                       1.0) *
+                          0.5;
+              NuVecSub(&piece_pos, &piece_pos, &pos);
+              dest_pos = piece_pos;
+              NuVecScale(&piece_pos, &piece_pos, blend);
+              NuVecSub(&dest_pos, &dest_pos, &piece_pos);
+              NuVecAdd(&piece_pos, &piece_pos, &pos);
+              NuVecAdd(&dest_pos, &dest_pos, &pos);
+            } else {
+              dest_pos = pos;
+              piece_pos = pos;
+            }
+            NuMtxSetRotationX(&mtx, item->x_rotation);
+            NuMtxRotateY(&mtx, item->y_rotation);
+            NuMtxTranslate(&mtx, &item->pos);
+            if (item->moving_piece != -1) {
+              if (item->grid[cell] == item->moving_piece) {
+                if (!item->solved && item->active) {
+                  box_mtx = mtx;
+                  NuMtxPreTranslate(&box_mtx, &dest_pos);
+                  NuRndrBoundingBox(&min, &max, &box_mtx, 0xff10cfcf);
+                }
+                box_mtx = mtx;
+                NuMtxPreTranslate(&mtx, &piece_pos);
+                NuSpecialDrawAt(special, &mtx);
+              } else if (cell != item->empty_cell) {
+                box_mtx = mtx;
+                NuMtxPreTranslate(&mtx, &piece_pos);
+                NuSpecialDrawAt(special, &mtx);
+              }
+            } else if (cell == item->empty_cell) {
+              if (!item->solved && item->active) {
+                box_mtx = mtx;
+                NuMtxPreTranslate(&box_mtx, &dest_pos);
+                NuRndrBoundingBox(&min, &max, &box_mtx, 0xff10cfcf);
+              }
+            } else {
+              NuMtxPreTranslate(&mtx, &piece_pos);
+              NuSpecialDrawAt(special, &mtx);
+            }
+            if (cell == 8) {
+              special = &sys->pieces[8];
+              NuMtxSetRotationX(&mtx, item->x_rotation);
+              NuMtxRotateY(&mtx, item->y_rotation);
+              NuMtxTranslate(&mtx, &item->pos);
+              if (item->solved && item->active) {
+                blend =
+                    1.0 -
+                    (NuCosApprox(-(i32)(item->timer * (1.0f / g_unk00968a6c) *
+                                        -32768.0)) +
+                     1.0) *
+                        0.5;
+                offset.z = (max.z - min.z) * blend + 0.0;
+              } else if (item->solved && !item->active) {
+                offset.z = 0.0f;
+              } else {
+                offset.z += (max.z - min.z) * 0.5;
+              }
+              NuMtxPreTranslate(&mtx, &offset);
+              NuSpecialDrawAt(special, &mtx);
+            }
+            pos.x += width;
+            cell++;
+          }
+          pos.y -= height;
+        }
+        break;
+      case 1:
+        cell = 0;
+        for (row = 0; row < 3; row++) {
+          pos.x = left;
+          for (column = 0; column < 3; column++) {
+            special = &sys->pieces[cell];
+            NuMtxSetRotationX(&mtx, item->x_rotation);
+            NuMtxRotateY(&mtx, item->y_rotation);
+            NuMtxTranslate(&mtx, &item->pos);
+            NuMtxPreTranslate(&mtx, &pos);
+            alpha = 0.0f;
+            if (item->showing) {
+              if (item->step != -1 && cell == item->sequence[item->step]) {
+                f32 magnitude;
+                alpha = NuCosApprox(
+                    -(i32)(item->timer * (1.0f / g_unk00968a78) * -32768.0));
+                *(i32 *)&magnitude = *(i32 *)&alpha & 0x7fffffff; // NuFabs
+                alpha = (1.0f - magnitude) * 0.75 + 0.0;
+              }
+            } else if (item->pressed & (1 << cell)) {
+              if (item->failed) {
+                if (item->timer > 0.0f) {
+                  f32 magnitude;
+                  alpha = NuCosApprox(
+                      -(i32)(item->timer * (1.0f / g_unk00968a70) * -32768.0));
+                  *(i32 *)&magnitude = *(i32 *)&alpha & 0x7fffffff; // NuFabs
+                  alpha = 1.0f - (1.0f - magnitude);
+                }
+              } else if (item->lit & (1 << cell)) {
+                if (item->finish) {
+                  if (item->timer > 0.0f) {
+                    alpha = (1.0 - (NuCosApprox(-(i32)(item->timer *
+                                                       (1.0f / g_unk00968a70) *
+                                                       -32768.0)) +
+                                    1.0) *
+                                       0.5) *
+                                0.75 +
+                            0.0;
+                  }
+                } else {
+                  alpha += 0.75;
+                }
+              } else if (item->timer > 0.0f) {
+                alpha =
+                    (1.0 - (1.0 - (NuCosApprox(-(i32)(item->timer *
+                                                      (1.0f / g_unk00968a74) *
+                                                      -32768.0)) +
+                                   1.0) *
+                                      0.5)) *
+                        0.75 +
+                    0.0;
+              } else {
+                alpha += 0.75;
+                item->lit |= 1 << cell;
+              }
+            } else if (item->failed) {
+              if (item->timer > 0.0f) {
+                f32 magnitude;
+                alpha = NuCosApprox(
+                    -(i32)(item->timer * (1.0f / g_unk00968a70) * -32768.0));
+                *(i32 *)&magnitude = *(i32 *)&alpha & 0x7fffffff; // NuFabs
+                alpha = 1.0f - (1.0f - magnitude);
+              }
+            }
+            if (item->failed) {
+              SetLevelLights(world->rtl_set, alpha);
+            }
+            NuSpecialDrawAt(special, &mtx);
+            if (alpha != 0.0f) {
+              scale.y = scale.x = scale.z = size;
+              glow_mtx = mtx;
+              FUN_00691da0(&glow_mtx, &scale);
+              scale.x = scale.y = 0.0f;
+              scale.z = -0.0005f;
+              NuMtxPreTranslate(&glow_mtx, &scale);
+              if (item->failed) {
+                if ((item->pressed & (1 << cell)) &&
+                    item->timer >= g_unk00968a70 * 0.5) {
+                  alpha *= 0.75;
+                  NuSpecialDrawAtAlpha(&g_puzzleGlow, &glow_mtx, alpha);
+                }
+              } else {
+                NuSpecialDrawAtAlpha(&g_puzzleGlow, &glow_mtx, alpha);
+              }
+            }
+            pos.x += width;
+            cell++;
+          }
+          pos.y -= height;
+        }
+        SetLevelLights(world->rtl_set, 1.0f);
+        if (item->active) {
+          pos = v000;
+          pos.x -= width;
+          pos.y += height;
+          pos.x += item->column * width;
+          pos.y -= item->row * height;
+          NuMtxSetRotationX(&mtx, item->x_rotation);
+          NuMtxRotateY(&mtx, item->y_rotation);
+          NuMtxTranslate(&mtx, &item->pos);
+          NuMtxPreTranslate(&mtx, &pos);
+          NuMtxPreScaleU(&mtx, size);
+          if (item->finish) {
+            if (item->timer > 0.0f) {
+              pulse = 1.0 -
+                      (NuCosApprox(-(i32)(item->timer * (1.0f / g_unk00968a70) *
+                                          -32768.0)) +
+                       1.0) *
+                          0.5;
+            } else {
+              pulse = 0.0f;
+            }
+          } else if (item->showing && !item->fade_in) {
+            pulse = 0.0f;
+          } else if (item->fade_in) {
+            pulse =
+                1.0 -
+                (NuCosApprox((i32)(item->timer * (1.0 / (g_unk00968a70 * 0.5)) *
+                                       16384.0 +
+                                   32768.0)) +
+                 1.0);
+          } else if (item->failed) {
+            pulse = NuCosApprox(
+                        (i32)(item->timer * (1.0f / g_unk00968a70) * 16384.0 +
+                              32768.0)) +
+                    1.0;
+          } else {
+            pulse = 1.0f;
+          }
+          if (NuSpecialExistsFn(&g_puzzleTarget)) {
+            NuMtxPreScaleU(&mtx, pulse);
+            NuSpecialDrawAt(&g_puzzleTarget, &mtx);
+          }
+        }
+        break;
+      }
+      if (item->active && !item->solved) {
+        FloorTarget_Draw(world, &item->target, item->target_xrot,
+                         item->target_zrot, 1.0f, 1.0f, -1, -1);
       }
     }
   }

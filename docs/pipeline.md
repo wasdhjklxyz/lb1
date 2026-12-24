@@ -18,7 +18,7 @@ The rest are closer or faster looks at the same question:
 | run | what it adds | needs |
 |---|---|---|
 | `make match FUNC=0x...` | the diff against the real bytes, instruction by instruction, and wrong globals and callees | VC8, exe |
-| `tools/reloccheck.py` | what each relocation points at, read from the exe | VC8, exe |
+| `tools/reloccheck.py` | what each relocation points at, and the initial value of every variable of ours it points at (by the type the compiler recorded), read from the exe. `make check` has no exe and does not check values | VC8, exe |
 | the pre-commit hook | both of those and `make check`, on the files you staged (every file when a header is staged) | VC8, exe |
 
 A function in `src/` is in one of two states: `// FUNCTION:` (byte-exact,
@@ -66,7 +66,7 @@ It needs the exe, so the maintainer runs it on main and commits what changed.
 | file | made from | by |
 |---|---|---|
 | `tools/symbols/functions.tsv` | Ghidra's stats dump: its rows inside the game code (`GAME` in `tools/progress.py`) | `tools/progress.py --functions` (skipped without the Ghidra project) |
-| `tools/symbols/pc-names.csv` | exe, Mac binary, `mac-1.0.1.nm`, Ghidra's stats dump, `confirmed.txt`, `rejected.txt` | `tools/macnames.py` (skipped without the Mac binary or the Ghidra project) |
+| `tools/symbols/pc-names.csv` | exe, Mac binary, `mac-1.0.1.nm`, `functions.tsv`, `confirmed.txt`, `rejected.txt` | `tools/macnames.py` (skipped without the Mac binary) |
 | `tools/symbols/manifest.tsv`, `consts.tsv` | exe, `functions.tsv`, `starts.txt` | `tools/manifest.py generate` |
 | `tools/symbols/sagapc-names.csv` | the manifest, `ref/saga-pc`, the names above, `src/` | `tools/sagapc_match.py --names` |
 | `docs/linkmap.md` | exe, Ghidra's stats dump | `tools/linkmap.py` (skipped without the Ghidra project) |
@@ -90,9 +90,10 @@ What pins the inputs that are not in the repo:
   `make ghidra-import`, `make ghidra-sync` and `make fid`): nothing. It depends
   on the Ghidra version, its analysis options and `src/` at import. What is
   tracked is what comes out of it,
-  `functions.tsv`, `pc-names.csv` and `docs/linkmap.md`, so a different
+  `functions.tsv` (and `pc-names.csv` through it) and `docs/linkmap.md`, so a different
   analysis shows up as a diff after `make refresh`, to be read before it is
-  committed.
+  committed. A dump that lacks a function `functions.tsv` lists and `src/`
+  annotates comes from an older project: `make refresh` refuses it.
 
 Three of them fall behind as `src/` moves. None can make a wrong match pass;
 they feed the site and `make next`:

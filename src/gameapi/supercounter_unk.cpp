@@ -164,7 +164,7 @@ struct SCArea {
 extern SCArea *ADataList;
 
 // FUNCTION: LEGOBATMAN 0x00652620
-void SC_ClearAreaElems(i32 area) {
+void SuperCounters_Reset(i32 area) {
   i32 i;
   if (area != -1 && ADataList[area].elems != 0) {
     for (i = 0; i < ADataList[area].count; i++) {
@@ -206,7 +206,7 @@ struct SCInitWorld {
 };
 
 // FUNCTION: LEGOBATMAN 0x00652680
-void SuperCounter_InitItems_00652680(u8 *wp) {
+void SuperCounters_FixUpGizmos(u8 *wp) {
   SCInitWorld *world = (SCInitWorld *)wp;
   if (world->area == NULL || world->area->counters == NULL) {
     return;
@@ -231,9 +231,8 @@ void SuperCounter_InitItems_00652680(u8 *wp) {
   }
 }
 
-struct SCVec3 {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 struct SCPickupView {
   u8 pad0[4];
   void *position_gizmo;
@@ -241,7 +240,7 @@ struct SCPickupView {
 };
 struct SCGizmoPickup {
   u8 pad0[8];
-  SCVec3 position;
+  nuvec_s position;
   u8 pad14[4];
   u16 flags;
 };
@@ -253,7 +252,7 @@ struct SCCounterView {
 };
 struct SCCamView {
   u8 pad0[0x11c];
-  SCVec3 position;
+  nuvec_s position;
 };
 struct SCWorldView {
   u8 pad0[0x2b0c];
@@ -261,19 +260,18 @@ struct SCWorldView {
 };
 extern SCCamView *GameCam;
 extern SCWorldView *WORLD;
-int Players_AveragePos(SCVec3 *position, void *socket_position);
+int Players_AveragePos(nuvec_s *position, void *socket_position);
 SCCounterView *SuperCounters_FindPickup(SCWorldView *world, void *gizmo,
-                                        SCVec3 *position,
+                                        nuvec_s *position,
                                         SCPickupView **pickup);
 void *GizmoGetPos(void *gizmo_sys, void *gizmo);
 int NuSpecialExistsFn(void *sp);
-SCVec3 *NuSpecialGetDrawPos(void *sp);
-void AddGameMsgCount(SCVec3 *position, i32 count, i32 total, u8 red, u8 green,
+nuvec_s *NuSpecialGetDrawPos(void *sp);
+void AddGameMsgCount(nuvec_s *position, i32 count, i32 total, u8 red, u8 green,
                      u8 blue, f32 scale);
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
 
 extern const f32 g_unk00851344;
-f32 NuVecDistSqr(void *a, void *b, void *d);
 struct SCFPickup {
   void *gizmo;
   void *position_gizmo;
@@ -301,8 +299,7 @@ struct SCFWorld {
 };
 
 // FUNCTION: LEGOBATMAN 0x00652780
-u8 *SuperCounters_FindNearestPickup(u8 *world, void *gizmo, void *position,
-                                    u8 **out) {
+u8 *SuperCounters_FindPickup(u8 *world, void *gizmo, void *position, u8 **out) {
   SCFArea *area = *(SCFArea **)(world + 0x130);
   u8 *counter;
   if (area == 0 || (counter = area->counters) == 0) {
@@ -328,7 +325,7 @@ u8 *SuperCounters_FindNearestPickup(u8 *world, void *gizmo, void *position,
         }
         void *pos = GizmoGetPos(*(void **)(world + 0x2b0c), target);
         if (pos) {
-          f32 d = NuVecDistSqr(position, pos, 0);
+          f32 d = NuVecDistSqr((nuvec_s *)position, (nuvec_s *)pos, 0);
           if (d < best) {
             best = d;
             best_counter = counter;
@@ -349,7 +346,7 @@ u8 *SuperCounters_FindNearestPickup(u8 *world, void *gizmo, void *position,
 // FUNCTION: LEGOBATMAN 0x006528c0
 extern "C" void SuperCounter_ActivateGizmoPickup(void *gizmo,
                                                  SCGizmoPickup *gizmo_pickup) {
-  SCVec3 position;
+  nuvec_s position;
   if (Players_AveragePos(&position, NULL) == 0) {
     position = GameCam->position;
   }
@@ -363,11 +360,11 @@ extern "C" void SuperCounter_ActivateGizmoPickup(void *gizmo,
       if (counter->collected_count == counter->pickup_count) {
         gizmo_pickup->flags |= 6;
       }
-      SCVec3 *message_position;
+      nuvec_s *message_position;
       void *special;
       if (pickup->position_gizmo != NULL) {
         message_position =
-            (SCVec3 *)GizmoGetPos(WORLD->gizmo_sys, pickup->position_gizmo);
+            (nuvec_s *)GizmoGetPos(WORLD->gizmo_sys, pickup->position_gizmo);
       } else if (special = &pickup->position_special,
                  NuSpecialExistsFn(special) != 0) {
         message_position = NuSpecialGetDrawPos(special);
@@ -457,7 +454,7 @@ struct Owner00652b90 {
 };
 
 // FUNCTION: LEGOBATMAN 0x00652b90
-void Counter_ClearFlag_00652b90(Owner00652b90 *o) {
+void SuperCounters_ResetProcessed(Owner00652b90 *o) {
   int i;
   if (o->counter && o->counter->items) {
     for (i = 0; i < o->counter->count; i++) {
@@ -478,7 +475,7 @@ struct Unk00653000Obj {
 };
 
 // FUNCTION: LEGOBATMAN 0x00652bf0
-void FUN_00652bf0(char *obj, u16 *mask, i32 n) {
+void SuperCounters_SetFromSave(char *obj, u16 *mask, i32 n) {
   if (obj != NULL && mask != NULL && n >= 1 && n > 0) {
     u16 *p = (u16 *)(obj + 0x516);
     i32 r = n;
@@ -519,7 +516,7 @@ struct Obj00652d00 {
 extern Obj00652d00 *Obj;
 
 // FUNCTION: LEGOBATMAN 0x00652d00
-void FUN_00652d00(char *base, u16 *mask, i32 count) {
+void SuperCounters_TurnOffChars(char *base, u16 *mask, i32 count) {
   if (base == NULL || mask == NULL || count < 1) {
     return;
   }
@@ -542,7 +539,7 @@ void FUN_00652d00(char *base, u16 *mask, i32 count) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00652e50
-i32 SuperCounter_CharCheck(i32 id1, SCVec3 *pos, i32 id3, char *base,
+i32 SuperCounter_CharCheck(i32 id1, nuvec_s *pos, i32 id3, char *base,
                            char *mask, i32 count) {
   if (pos == NULL || id1 == -1 || id3 == -1 || base == NULL || mask == NULL ||
       count < 1) {
@@ -575,7 +572,7 @@ i32 SuperCounter_CharCheck(i32 id1, SCVec3 *pos, i32 id3, char *base,
 }
 
 // FUNCTION: LEGOBATMAN 0x00653000
-i32 FUN_00653000(i32 id, Unk00653000Obj *obj, u16 *mask) {
+i32 SuperCounter_AreaStatus(i32 id, Unk00653000Obj *obj, u16 *mask) {
   if (id != -1 && obj != NULL) {
     Unk00653000Entry *e = (Unk00653000Entry *)obj;
     for (i32 i = 0; i < (i32)obj->count; i++, e++) {
@@ -591,7 +588,8 @@ i32 FUN_00653000(i32 id, Unk00653000Obj *obj, u16 *mask) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00653080
-i32 FUN_00653080(SCVec3 *pos, i32 id, char *base, char *mask, i32 count) {
+i32 SuperCounter_AreaCheck(nuvec_s *pos, i32 id, char *base, char *mask,
+                           i32 count) {
   if (pos == NULL || id == -1 || base == NULL || mask == NULL || count < 1) {
     return 0;
   }
@@ -622,6 +620,23 @@ i32 FUN_00653080(SCVec3 *pos, i32 id, char *base, char *mask, i32 count) {
     }
   }
   return 0;
+}
+
+struct SUPERCOUNTERSAVE {
+  u16 data[3];
+};
+
+// FUNCTION: LEGOBATMAN 0x00653200
+void SuperCounters_CompleteAll(SUPERCOUNTER *counters, SUPERCOUNTERSAVE *save,
+                               i32 count) {
+  if (counters == NULL || save == NULL || count < 1) {
+    return;
+  }
+  for (i32 i = 0; i < count; i++, counters++, save++) {
+    counters->collected = counters->count;
+    *(u8 *)&save->data[2] |= 1;
+    *(i32 *)save->data = -1;
+  }
 }
 
 struct SCMsg {

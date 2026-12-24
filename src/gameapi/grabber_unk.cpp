@@ -3,6 +3,9 @@
 
 #include "../batman/worldinfo_unk.h"
 #include "../nu2api/nucore/common.h"
+#include "../nu2api/nucore/numem.h"
+#include "../nu2api/numath/nutrig.h"
+#include "../nu2api/numusic/sfx_id.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 // FUNCTION: LEGOBATMAN 0x00600790
@@ -226,8 +229,6 @@ void Grab_grabsoundeffect(NUFPAR *parser) {
     NuStrCpy(Grab_grabber->grab_sound_effect, parser->word_buf);
 }
 
-i32 GetSfxId(char *name);
-
 // FUNCTION: LEGOBATMAN 0x00600d30
 void Grab_sfx(NUFPAR *parser) {
   i16 *sfx = 0;
@@ -267,10 +268,9 @@ void NuFParDestroy(NUFPAR *parser);
 APICHARACTERMODEL *APICharacterLoaded(i32 character_id);
 extern "C" void NuSpecialSetVisibility(void *special_ptr, int visible);
 numtx_s *NuSpecialGetDrawMtx(nuhspecial_s *sp);
-void NuMemCpy(void *destination, const void *source, u32 count);
 i32 GameAudio_GetSfxId(i32 sfx);
 
-// STUB: LEGOBATMAN 0x00600e90
+// FUNCTION: LEGOBATMAN 0x00600e90
 void Grabber_Configure(WORLDINFO_s *world, char *config) {
   nuhspecial_s special;
   NUFPAR *parser;
@@ -363,9 +363,6 @@ void Unk_InlineUser_Hs_00600910(f32 *v, i32 i) {
   NuMtxRotateXInline(v + 16, i);
 }
 
-struct GRVVec {
-  f32 x, y, z;
-};
 struct GRVVicModel {
   char pad0[0xc];
   void **anims;
@@ -377,7 +374,7 @@ struct GRVVictim {
   f32 x, y, z;
   nuvec_s velocity; // 0x68
   char pad74[0x8c - 0x74];
-  GRVVec start_pos; // 0x8c
+  nuvec_s start_pos; // 0x8c
   char pad98[0x1e0 - 0x98];
   f32 half_h;
   char pad1e4[0x1fc - 0x1e4];
@@ -389,7 +386,7 @@ struct GRVVictim {
   char pad24e[0x257 - 0x24e];
   u8 dead; // 0x257
   char pad258[0x94c - 0x258];
-  GRVVec ext;
+  nuvec_s ext;
   char pad958[0x98c - 0x958];
   f32 ctx_timer;
   char pad990[0x998 - 0x990];
@@ -403,13 +400,13 @@ struct GRVVictim {
   char pad9dc[0x1410 - 0x9dc];
   u32 flags_1410;
   char pad1414[0x1608 - 0x1414];
-  GRVVec ai_pos;
+  nuvec_s ai_pos;
 };
 
 struct GameObject_s;
 void Player_ClearContext(GameObject_s *object, i32 mode);
 void NewRumbleAllPlayers(f32 strength, f32 duration, i32 frames, i32 a);
-void Unk_005d52f0(i32 id);
+void Hint_SetComplete(i32 id);
 extern i16 LEGOACT_FALL;
 // GLOBAL: LEGOBATMAN 0x0096054c
 extern u8 g_unk0096054c;
@@ -430,7 +427,7 @@ static void Grabber_GrabVictim(GRVVictim *victim) {
   victim->ctx_duration = 0.75f;
   victim->ext = victim->start_pos;
   victim->ctx_phase = 0;
-  Unk_005d52f0(g_unk00960dd8);
+  Hint_SetComplete(g_unk00960dd8);
 }
 
 struct Unk00601460Mtx {
@@ -546,18 +543,15 @@ void GizmoBlowup_SetVisibility(void *blowup, i32 visible);
 extern i32 blowup_gizmotype_id;
 extern const char g_unk0086b268[];
 
-struct Unk6014c0Mtx {
-  f32 m[16];
-};
 struct Unk6014c0Blow {
-  Unk6014c0Mtx mtx;
+  numtx_s mtx;
   char pad40[0x60];
   u32 flags;
   char pad04[0xb0 - 0xa4];
   char *pb0;
 };
 struct Unk6014c0Part {
-  Unk6014c0Mtx mtx;
+  numtx_s mtx;
   char pad40[0xa4 - 0x40];
   f32 x, y, z;
   char pad0b0[0x21a - 0xb0];
@@ -585,7 +579,7 @@ void PartStop_Grabber(Unk6014c0Part *part) {
   Unk6014c0Blow *blowup = part->blowup;
   if (blowup != 0) {
     u32 f = part->flags21a & 1;
-    Unk6014c0Mtx mtx = part->mtx;
+    numtx_s mtx = part->mtx;
     if (f) {
       char name[32] = "";
       NuStrCpy(name, blowup->pb0 + 0xdc);
@@ -597,9 +591,9 @@ void PartStop_Grabber(Unk6014c0Part *part) {
         GizmoActivate(world->gizmo_sys, gizmo, 1, 0);
         GizmoBlowupBlowup(blowup, 0, -1, -1, 0, 1);
         GizmoBlowup_SetVisibility(blowup, 0);
-        mtx.m[12] = part->x;
-        mtx.m[13] = part->y;
-        mtx.m[14] = part->z;
+        mtx.m30 = part->x;
+        mtx.m31 = part->y;
+        mtx.m32 = part->z;
         blowup = nb;
       }
     }
@@ -611,6 +605,62 @@ void PartStop_Grabber(Unk6014c0Part *part) {
     }
     GizmoBlowup_SetVisibility(blowup, 1);
   }
+}
+
+struct GrabberBlowupType {
+  u8 pad0[0xa4];
+  i16 particle_types[7]; // 0xa4
+};
+struct GrabberCarriedBlowup {
+  u8 pad0[0xb0];
+  GrabberBlowupType *type; // 0xb0
+};
+struct GrabberPart {
+  u8 pad0[0x30];
+  nuvec_s position; // 0x30
+  u8 pad3c[0x220 - 0x3c];
+  GrabberCarriedBlowup *carried_blowup; // 0x220
+};
+
+struct GAMECAMERA_s;
+struct APIDEBRISSYS_s;
+struct GameObject_s;
+struct EXPLOSION;
+extern GAMECAMERA_s *GameCam;
+void PlaySfx(char *name, nuvec_s *pos);
+void GameCam_Judder(GAMECAMERA_s *camera, f32 amount, i32 axis,
+                    nuvec_s *source);
+i32 AddGameDebris(APIDEBRISSYS_s *system, i32 type, nuvec_s *position);
+i32 AddFiniteShotPART(i32 effect, nuvec_s *position, i32 count);
+EXPLOSION *AddExplosion(nuvec_s *position, float radius, float strength,
+                        GameObject_s *object, i32 effect, i32 flags, i32 b);
+void GameCam_NewShake(GAMECAMERA_s *camera, float amount, float duration,
+                      float speed);
+void NewRumbleAllPlayers(f32 strength, f32 duration, i32 frames, i32 a);
+extern WORLDINFO_s *g_unk00960894;
+
+// FUNCTION: LEGOBATMAN 0x00601630
+void PartKill_Grabber(PART_s *part_in, i32 unused) {
+  GrabberPart *part = (GrabberPart *)part_in;
+  GrabberCarriedBlowup *blowup = part->carried_blowup;
+  nuvec_s *position = &part->position;
+  i32 i;
+  PlaySfx("Explode2", position);
+  GameCam_Judder(GameCam, 0.5f, 0, position);
+  for (i = 4; i < 7; ++i) {
+    if (blowup->type->particle_types[i] != -1) {
+      AddGameDebris((APIDEBRISSYS_s *)g_unk00960894->p138,
+                    blowup->type->particle_types[i], position);
+    }
+  }
+  for (i = 0; i < 2; ++i) {
+    if (blowup->type->particle_types[i] != -1) {
+      AddFiniteShotPART(blowup->type->particle_types[i], position, 1);
+    }
+  }
+  AddExplosion(position, 0.6f, 0.3f, 0, -1, 0x27, -1);
+  GameCam_NewShake(GameCam, 0.5f, 0.5f, 1.0f);
+  NewRumbleAllPlayers(0.7f, 0.0f, 0, 0);
 }
 
 struct Unk601750Hit {
@@ -635,14 +685,14 @@ extern f32 g_unk008510bc;
 extern f32 g_unk0085d328;
 extern f32 g_unk00962c44;
 static f32 g_unk00962db0 = 0.5f;
-void FUN_005c1d80(nuvec_s *pos, f32 a, i32 b, i32 c, i32 d, i32 e, i32 f, f32 g,
-                  i32 h);
-Unk601750Hit *FUN_0066e8b0(void *list, nuvec_s *pos, f32 *out_dist, i32 filter,
-                           u32 mask, void *only);
+void PushAway(nuvec_s *pos, f32 a, i32 b, i32 c, i32 d, i32 e, i32 f, f32 g,
+              i32 h);
+Unk601750Hit *Plug_FindNearest(void *list, nuvec_s *pos, f32 *out_dist,
+                               i32 filter, u32 mask, void *only);
 extern "C++" void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 
 // FUNCTION: LEGOBATMAN 0x00601750
-void FUN_00601750(Unk601750Obj *obj, f32 dt) {
+void PartMove_Grabber(Unk601750Obj *obj, f32 dt) {
   char *info = obj->p220;
   nuvec_s *pos = &obj->pos;
   WORLDINFO_s *world = WorldInfo_CurrentlyActive();
@@ -654,12 +704,12 @@ void FUN_00601750(Unk601750Obj *obj, f32 dt) {
   temp3 = probe.y;
   temp = temp3 - (f64)0.4f;
   probe.y = temp;
-  FUN_005c1d80(&probe, g_unk008510bc, 0, 0, 0, 0, 0, g_unk0085d328, 1);
+  PushAway(&probe, g_unk008510bc, 0, 0, 0, 0, 0, g_unk0085d328, 1);
   f32 ground = GameShadow(0, pos, 1.0f, 0);
   nuvec_s probe2 = *pos;
   probe2.y = ground;
-  Unk601750Hit *hit = FUN_0066e8b0(world->plug_sys, &probe2, &dist, 1,
-                                   *(u16 *)(info + 0xaa), 0);
+  Unk601750Hit *hit = Plug_FindNearest(world->plug_sys, &probe2, &dist, 1,
+                                       *(u16 *)(info + 0xaa), 0);
   if (hit != 0) {
     if (dist < hit->f40 * hit->f40 * g_unk00962c44) {
       obj->vel.x += (hit->x10 - pos->x) * g_unk00962db0 * dt;
@@ -673,8 +723,62 @@ void FUN_00601750(Unk601750Obj *obj, f32 dt) {
   obj->pos.z += obj->vel.z * dt;
 }
 
+struct GrabberImpactBlowup {
+  u8 pad0[0xa0];
+  u32 flags; // 0xa0
+  u8 pada4[0xaa - 0xa4];
+  u16 plug_mask; // 0xaa
+  u8 padac[0x122 - 0xac];
+  u16 flags122; // 0x122
+  u8 pad124[0x12c - 0x124];
+};
+struct PART_s;
+struct Unk66ebf0;
+struct GameObject_s;
+struct GIZMOBLOWUP_s;
+i32 Plug_Plug(Unk66ebf0 *p, i32 a, i32 b);
+void KillPart(PART_s *part, i32 reason);
+void GizmoBlowupAddDefaultExplosionDebris(nuvec_s *position);
+void GizmoBlowUp_AddEffects(nuvec_s *position, GIZMOBLOWUP_s *blowup, i32 count,
+                            i32 flags, GameObject_s *object);
+
+// FUNCTION: LEGOBATMAN 0x006018d0
+void PartImpact_Grabber(PART_s *part) {
+  GrabberImpactBlowup *blowup =
+      (GrabberImpactBlowup *)((GrabberPart *)part)->carried_blowup;
+  WORLDINFO_s *world = WorldInfo_CurrentlyActive();
+  nuvec_s *position = &((GrabberPart *)part)->position;
+  f32 dist;
+  Unk601750Hit *hit = Plug_FindNearest(world->plug_sys, position, &dist, 1,
+                                       blowup->plug_mask, 0);
+  if (hit != 0 && dist < hit->f40 * hit->f40 * g_unk00962c44) {
+    Plug_Plug((Unk66ebf0 *)hit, 0, blowup->plug_mask);
+    *(i32 *)((u8 *)hit + 0x28) =
+        blowup - (GrabberImpactBlowup *)world->gizmo_blowups;
+    blowup->flags |= 0x10000000;
+    if (blowup->flags & 0x800000)
+      GizmoBlowup_SetVisibility(blowup, 1);
+    GizmoBlowupBlowup(blowup, 0, -1, -1, 0, 1);
+    blowup->flags122 &= ~0x20;
+    KillPart(part, 0);
+  }
+  NewTerrPlatformsOff();
+  if (GameShadow(0, (nuvec_s *)((u8 *)part + 0xa4), g_unk009ca98c, -1) !=
+      2000000.0) {
+    i32 surface = ShadowInfo();
+    if (surface == 0xe || surface == 1) {
+      if (blowup->flags & 0x800000)
+        GizmoBlowup_SetVisibility(blowup, 1);
+      GizmoBlowupBlowup(blowup, 0, -1, -1, 0, 1);
+      blowup->flags122 |= 0x20;
+      GizmoBlowupAddDefaultExplosionDebris(position);
+      GizmoBlowUp_AddEffects(position, (GIZMOBLOWUP_s *)blowup, 1, 3, 0);
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00601a40
-Unk601a40Obj *Unk_FindGrabbed(void) {
+Unk601a40Obj *Grabber_FindControllerObj(void) {
   Unk601a40Obj *o;
   i32 i;
   if (g_unk009ca220 != 0) {
@@ -692,6 +796,25 @@ Unk601a40Obj *Unk_FindGrabbed(void) {
     }
   }
   return 0;
+}
+
+struct Unk601ac0GameChar {
+  char pad0[0x13c];
+  u32 b0_14 : 15;
+  u32 ghost : 1;
+};
+struct Unk601ac0CharData {
+  char pad0[0x24];
+  Unk601ac0GameChar *game_character;
+};
+struct Unk601ac0Obj {
+  char pad0[0x54];
+  Unk601ac0CharData *character_data;
+};
+
+// FUNCTION: LEGOBATMAN 0x00601ac0
+i32 IsGrabbable(GameObject_s *object) {
+  return !((Unk601ac0Obj *)object)->character_data->game_character->ghost;
 }
 
 #ifndef NULL
@@ -872,16 +995,16 @@ extern "C" i32 FindPlatInst(i32 instance);
 
 void PlaySfxById(i32 sfx_id, nuvec_s *position);
 
-static __forceinline GRVVec *Grabber_GetGrabPos(GRV *g) {
+static __forceinline nuvec_s *Grabber_GetGrabPos(GRV *g) {
   if (g->model != NULL && (g->flags & 1) != 0 && g->model->poi != NULL) {
-    return (GRVVec *)&g->grab_matrix.m30;
+    return (nuvec_s *)&g->grab_matrix.m30;
   }
-  return (GRVVec *)&g->gx;
+  return (nuvec_s *)&g->gx;
 }
 
-void FUN_0058bf70(char *o, i32 flag);
+void rtlResetEx(char *o, i32 flag);
 void FUN_0058c440(char *obj);
-void FUN_0058dce0(void *a, void *b, void *c, i32 d, i32 e, f32 f, i32 g);
+void rtlApplySetScale(void *a, void *b, void *c, i32 d, i32 e, f32 f, i32 g);
 void EnableShadowMapRendering(i32 enable);
 void ResetShadowMapRendering(void);
 i32 FUN_0059b990(void *model, void *character_data, void *animation,
@@ -928,9 +1051,9 @@ void Grabber_Draw(WORLDINFO_s *world) {
   }
   if (g->model != 0) {
     grab_position = (nuvec_s *)Grabber_GetGrabPos(g);
-    FUN_0058bf70((char *)&lights, 1);
-    FUN_0058dce0(g_unk00960894->rtl_set, &lights, grab_position, 0, -1, 1.0f,
-                 0);
+    rtlResetEx((char *)&lights, 1);
+    rtlApplySetScale(g_unk00960894->rtl_set, &lights, grab_position, 0, -1,
+                     1.0f, 0);
     FUN_0058c440((char *)&lights);
   } else if (!NuSpecialGetVisibilityFn(&g->special)) {
     return;
@@ -940,7 +1063,7 @@ void Grabber_Draw(WORLDINFO_s *world) {
     if ((g->flags & 0x20) &&
         (g->model == 0 || g->model->hierarchy->shadow_groups == 0)) {
       Unk601a40Obj *grabbed;
-      if ((g->flags & 0x200) && (grabbed = Unk_FindGrabbed()) != 0) {
+      if ((g->flags & 0x200) && (grabbed = Grabber_FindControllerObj()) != 0) {
         position.x = grabbed->xc08;
         position.y = g->floor_h + 0.005f;
         position.z = grabbed->zc08;
@@ -976,7 +1099,7 @@ void Grabber_Draw(WORLDINFO_s *world) {
       ResetShadowMapRendering();
     }
     Unk601a40Obj *grabbed;
-    if ((g->flags & 0x200) && (grabbed = Unk_FindGrabbed()) != 0) {
+    if ((g->flags & 0x200) && (grabbed = Grabber_FindControllerObj()) != 0) {
       matrix.m30 = grabbed->xc08;
       matrix.m31 = grabbed->yc08;
       matrix.m32 = grabbed->zc08;
@@ -1025,11 +1148,11 @@ void Unk00601f70(char *a, char *b) {
   }
 }
 
-// STUB: LEGOBATMAN 0x00601fe0
+// FUNCTION: LEGOBATMAN 0x00601fe0
 static void Grabber_SetVictimPos(GRV *g) {
   GRVVictim *victim;
-  GRVVec position;
-  GRVVec start;
+  nuvec_s position;
+  nuvec_s start;
   f32 fraction;
 
   victim = g->victim;
@@ -1046,26 +1169,25 @@ static void Grabber_SetVictimPos(GRV *g) {
     g->victim->x = start.x + (position.x - start.x) * fraction;
     g->victim->y = start.y + (position.y - start.y) * fraction;
     g->victim->z = start.z + (position.z - start.z) * fraction;
-    victim = g->victim;
-    victim->x -= NuSinApprox(victim->angle) * victim->half_h * fraction;
-    victim = g->victim;
-    victim->z -=
-        NuSinApprox(victim->angle + 0x4000) * victim->half_h * fraction;
+    g->victim->x -=
+        NuSinApprox(g->victim->angle) * g->victim->half_h * fraction;
+    g->victim->z -=
+        NuCosApprox(g->victim->angle) * g->victim->half_h * fraction;
     if (g->victim->ctx_phase == 0 && fraction == 1.0f) {
       PlaySfxById(g->sfx[6], (nuvec_s *)&position);
       g->victim->ctx_phase = 1;
     }
   } else if (victim->ctx_anim == LEGOACT_FALL) {
-    victim->x = position.x - NuSinApprox(victim->angle) * victim->half_h;
+    g->victim->x = position.x - NuSinApprox(victim->angle) * g->victim->half_h;
     g->victim->y = position.y;
     victim = g->victim;
-    victim->z =
-        position.z - NuSinApprox(victim->angle + 0x4000) * victim->half_h;
+    g->victim->z =
+        position.z - NuSinApprox(victim->angle + 0x4000) * g->victim->half_h;
   } else {
-    *(GRVVec *)&victim->x = position;
+    *(nuvec_s *)&victim->x = position;
   }
   g->victim->flags_1410 &= ~0x20000000;
-  g->victim->ai_pos = *(GRVVec *)&g->victim->x;
+  g->victim->ai_pos = *(nuvec_s *)&g->victim->x;
 }
 
 #define GRV_PAD(slot, name)                                                    \
@@ -1308,7 +1430,7 @@ void Grabber_Drop(GRD *grabber, nuvec_s *previous) {
       }
     }
     if ((grabber->flags & 0x80)) {
-      params.fn34 = (void *)FUN_00601750;
+      params.fn34 = (void *)PartMove_Grabber;
       params.fn3c = (void *)FUN_006018d0;
     }
     params.time_step = FRAMETIME;
@@ -1358,7 +1480,6 @@ struct GRVAntinode {
 
 struct ANIMPACKET_s;
 struct CHARACTERMODEL_s;
-i32 NuAtan2D(f32 dx, f32 dy);
 u16 SeekRot(u16 current, u16 target, f32 rate);
 f32 SeekValF(f32 current, f32 target, f32 rate);
 u16 GamePad_InputAngle(GameObject_s *object, struct GAMEPAD_s *pad);
@@ -1379,8 +1500,8 @@ void UpdateAnimPacket(void *model, ANIMPACKET_s *packet, f32 frame_step,
                       f32 movement_speed, f32 blend_step,
                       f32 backwards_multiplier);
 GRVPickupSys *GetGizmoPickupSys();
-GRVPickup *FUN_00635180(void *area, i32 player, f32 *centre, f32 *half);
-i32 FUN_00601ac0(GameObject_s *object);
+GRVPickup *GizmoPickup_InBox(void *area, i32 player, f32 *centre, f32 *half);
+i32 IsGrabbable(GameObject_s *object);
 GameObject_s *FindNearestGameObject(nuvec_s *position, GameObject_s *exclude,
                                     u32 required_flags, f32 radius,
                                     f32 extra_radius, i32 animation,
@@ -1476,7 +1597,7 @@ void Grabber_Update(GRVWorld *world) {
   grabber->tx = grabber->ty = grabber->tz = 0.0f;
   previous = *(nuvec_s *)&grabber->gx;
   moved = 0;
-  control = (GameObject_s *)Unk_FindGrabbed();
+  control = (GameObject_s *)Grabber_FindControllerObj();
   if (control != NULL) {
     pad = (GRVPad *)control->p112c;
     if (grabber->bits.driven && grabber->b692 == 0) {
@@ -1578,7 +1699,7 @@ void Grabber_Update(GRVWorld *world) {
     }
   }
   if (grabber->bits.driven) {
-    Unk601a40Obj *grabbed = Unk_FindGrabbed();
+    Unk601a40Obj *grabbed = Grabber_FindControllerObj();
     if (grabbed != NULL) {
       Grabber_Terrain((GrabberTerrainView *)grabber, (nuvec_s *)&grabbed->xc08,
                       1);
@@ -1634,7 +1755,8 @@ void Grabber_Update(GRVWorld *world) {
     high.y = position->y + 0.5f;
     low.z = position->z - 0.5f;
     high.z = position->z + 0.5f;
-    pickup = FUN_00635180(world, GetGizmoPickupSys()->type, &low.x, &high.x);
+    pickup =
+        GizmoPickup_InBox(world, GetGizmoPickupSys()->type, &low.x, &high.x);
     if (pickup != NULL) {
       pickup->flags = (pickup->flags & 0xfff9) | 8;
       if ((pickup->flags & 0x40) != 0) {
@@ -1646,10 +1768,10 @@ void Grabber_Update(GRVWorld *world) {
         GetGizmoPickupSys()->types[type].collect(world, pickup, -1, control, 1);
       }
       NewRumbleAllPlayers(0.0f, 0.1f, 0, 0);
-      Unk_005d52f0(g_unk00960dd8);
+      Hint_SetComplete(g_unk00960dd8);
     } else {
       grabber->victim = (GRVVictim *)FindNearestGameObject(
-          position, NULL, 0, 0.5f, 0.0f, -1, -1, -1, NULL, 0, FUN_00601ac0);
+          position, NULL, 0, 0.5f, 0.0f, -1, -1, -1, NULL, 0, IsGrabbable);
       if (grabber->victim != NULL) {
         Grabber_GrabVictim(grabber->victim);
       } else {
@@ -1664,7 +1786,7 @@ void Grabber_Update(GRVWorld *world) {
           grabber->carried_height_offset =
               grabber->blowup->matrix.m31 - grabber->blowup->mid_position.y;
           NewRumbleAllPlayers(0.0f, 0.1f, 0, 0);
-          Unk_005d52f0(g_unk00960dd8);
+          Hint_SetComplete(g_unk00960dd8);
         } else if (moved == 0) {
           goto lifted;
         }
@@ -1791,7 +1913,7 @@ void Grabber_Update(GRVWorld *world) {
       } else if (grabber->bits.magnet) {
         grabber->victim = (GRVVictim *)FindNearestGameObject(
             (nuvec_s *)Grabber_GetGrabPos(grabber), NULL, 0x10, 0.5f, 0.0f, -1,
-            -1, -1, NULL, 1, FUN_00601ac0);
+            -1, -1, NULL, 1, IsGrabbable);
         if (grabber->victim != NULL) {
           Grabber_GrabVictim(grabber->victim);
           grabber->stuck_timer = 0.0f;

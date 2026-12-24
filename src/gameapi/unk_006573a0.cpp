@@ -3,6 +3,8 @@
 
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "../nu2api/numath/nuvec_api.h"
+#include "../nu2api/numusic/sfx_id.h"
 
 // FUNCTION: LEGOBATMAN 0x006573a0
 static f32 NuFabs(f32 f);
@@ -91,7 +93,6 @@ struct PulseWorld {
 };
 
 struct APIDEBRISSYS_s;
-i32 GetSfxId(const char *name);
 i32 FindGameDebris(APIDEBRISSYS_s *debris_sys, char *name);
 int NuStrCpy(char *dst, const char *src);
 int NuStrLen(const char *s);
@@ -101,7 +102,7 @@ int NuFParGetLine(NUFPAR *parser);
 f32 NuFParGetFloat(NUFPAR *parser);
 NUFPAR *NuFParCreateMem(char *name, char *buffer, i32 bufferSize);
 struct NuPadUnk006dd5b0;
-void NuPadUnk006dd5b0(NuPadUnk006dd5b0 *p);
+void NuFParDestroy(NuPadUnk006dd5b0 *p);
 i32 NuSpecialFind(nugscn_s *scene, nuhspecial_s *out, char *name, i32 flag);
 i32 NuSpecialExistsFn(nuhspecial_s *sp);
 
@@ -218,7 +219,7 @@ void Pulses_Configure(WORLDINFO_s *info, char *config) {
     }
   }
 
-  NuPadUnk006dd5b0((struct NuPadUnk006dd5b0 *)parser);
+  NuFParDestroy((struct NuPadUnk006dd5b0 *)parser);
   if (pulse_sys.pulse_count <= 0) {
     return;
   }
@@ -277,14 +278,11 @@ struct PulsePlayer {
 i32 GizmoGetVisibility(GIZMOSYS_s *gizmo_sys, GIZMO_s *gizmo);
 nuvec_s *NuSpecialGetDrawPos(nuhspecial_s *sp);
 void GameAudio_PlaySfxById(i32 sfx_id, nuvec_s *position, i32 flags, i32);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-float NuVecNorm(nuvec_s *out, nuvec_s *v);
 struct GameObject_s;
 i32 ObjHitObj(GameObject_s *attacker, GameObject_s *target, int damage, int a,
               int b, int c);
-void PlayerRumblePulseMedium(GameObject_s *object);
-void FUN_005a2fb0(GameObject_s *object);
+void KillRumble(GameObject_s *object);
+void TakeHitRumble(GameObject_s *object);
 void AddFiniteShotDebrisEffect(i32 *handle, i32 effect, nuvec_s *position,
                                i32 count);
 
@@ -403,10 +401,10 @@ void Pulses_Update(LEVEL_SFX_PULSE *system) {
       GameAudio_PlaySfxById(system->sfx_hit_player, &player->collision_position,
                             0, 0);
       if (ObjHitObj(NULL, (GameObject_s *)player, 1, 0, 0, 1) == 2) {
-        PlayerRumblePulseMedium((GameObject_s *)player);
+        KillRumble((GameObject_s *)player);
         continue;
       }
-      FUN_005a2fb0((GameObject_s *)player);
+      TakeHitRumble((GameObject_s *)player);
       player->hit_side = distance < 0.0f ? 3 : 4;
       player->velocity_x = 0.0f;
       player->velocity_z = 0.0f;

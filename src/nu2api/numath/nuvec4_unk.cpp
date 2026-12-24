@@ -7,6 +7,7 @@
 #include "numath.h"
 #include "numath_types.h"
 #include "nuvec4.h"
+#include "nuvec4_state.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 // FUNCTION: LEGOBATMAN 0x00691c20
@@ -87,6 +88,18 @@ void NuVec4MtxRotateVU0(NUVEC4 *out, NUVEC4 *input, NUMTX *matrix) {
 // FUNCTION: LEGOBATMAN 0x00691ed0
 void NuMtxMulVU0(NUMTX *result, NUMTX *left, NUMTX *right) {
   D3DXMatrixMultiply(result, left, right);
+}
+
+#include <stdarg.h>
+
+void NuMtxMul(numtx_s *m, numtx_s *m0, numtx_s *m1);
+
+// FUNCTION: LEGOBATMAN 0x00691ef0
+void FUN_00691ef0(numtx_s *m, numtx_s *m0, ...) {
+  va_list args;
+  va_start(args, m0);
+  NuMtxMul(m, m0, *va_arg(args, numtx_s **));
+  va_end(args);
 }
 
 // name is a pairing hint (saga-pc-guess): verify
@@ -286,6 +299,7 @@ u32 NuVecToRGBA(NUVEC *v, f32 alpha) {
 void NuMtxInv(numtx_s *m, numtx_s *m0);
 
 #include <math.h>
+#include <string.h>
 
 static __forceinline f32 FsqrtInl(f32 f) {
   f32 r = (f32)sqrt((double)f);
@@ -405,6 +419,88 @@ NUMTX *NuMtxMulH(NUMTX *dst, const NUMTX *a, const NUMTX *b) {
   return Unk_0076a176(dst, a, b);
 }
 
+// Nothing in the exe calls this one; its callers build the filter in place.
+struct Unk692960Filter : ShaderMtlDescFilter {
+  Unk692960Filter(nushadermtldesc_s const *desc, numtl_s const *mtl, i32 a,
+                  i32 b);
+};
+
+// FUNCTION: LEGOBATMAN 0x00692960
+Unk692960Filter::Unk692960Filter(nushadermtldesc_s const *desc,
+                                 numtl_s const *mtl, i32 a, i32 b)
+    : ShaderMtlDescFilter(desc, mtl, a, b) {}
+
+// FUNCTION: LEGOBATMAN 0x00692990
+static __declspec(noinline) void Unk_00692990(i32 *p) { *p = 0; }
+
+// Keeps Unk_00692990 alive and static: it has no direct caller in the exe.
+void Unk_InlineUser_00692990(i32 *p) { Unk_00692990(p); }
+
+// FUNCTION: LEGOBATMAN 0x006929a0
+static __declspec(noinline) i32 Unk_006929a0(i32 *a, i32 *b) {
+  return *a == *b;
+}
+
+// Keeps Unk_006929a0 alive and static: it has no direct caller in the exe.
+i32 Unk_InlineUser_006929a0(i32 *a, i32 *b) { return Unk_006929a0(a, b); }
+
+void FUN_00693c70(u32 *key, ShaderMtlDescFilter *filter, i32 c);
+
+class ShaderObjectKey {
+public:
+  u32 key; // 0x0
+
+  ShaderObjectKey(ShaderMtlDescFilter *filter, bool flag);
+  bool operator==(const ShaderObjectKey &other) const;
+};
+
+// FUNCTION: LEGOBATMAN 0x006929b0
+ShaderObjectKey::ShaderObjectKey(ShaderMtlDescFilter *filter, bool flag) {
+  key = 0;
+  FUN_00693c70(&key, filter, flag != 0);
+}
+
+// FUNCTION: LEGOBATMAN 0x006929e0
+bool ShaderObjectKey::operator==(const ShaderObjectKey &other) const {
+  return key == other.key;
+}
+
+class VirtualStackAllocator {
+public:
+  i32 base;    // 0x0
+  i32 current; // 0x4
+  i32 end;     // 0x8
+  i32 start;   // 0xc
+
+  i32 GetUsed2() const;
+  i32 Alloc(i32 size, i32 align);
+};
+
+// FUNCTION: LEGOBATMAN 0x00692a00
+i32 VirtualStackAllocator::Alloc(i32 size, i32 align) {
+  if (align <= 0) {
+    align = size;
+    if (size >= 0x10) {
+      align = 0x10;
+    }
+  }
+  i32 result = (current + align - 1) & ~(align - 1);
+  current = result + size;
+  return result;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692a40
+i32 VirtualStackAllocator::GetUsed2() const { return current - start; }
+
+// FUNCTION: LEGOBATMAN 0x00692a50
+void *Unk_00692a50(i32 size, VirtualStackAllocator *allocator, i32 align) {
+  if (align <= 0)
+    align = size < 0x10 ? size : 0x10;
+  i32 result = (allocator->current + align - 1) & ~(align - 1);
+  allocator->current = result + size;
+  return (void *)result;
+}
+
 // FUNCTION: LEGOBATMAN 0x00692a90
 void Unk_00692a90(void) {}
 
@@ -426,6 +522,34 @@ struct Unk_00692aa0_s {
 // FUNCTION: LEGOBATMAN 0x00692aa0
 i32 Unk_00692aa0_s::Get() { return value >= 0; }
 
+// Handle accessors (the value and the payload after the header). Static and
+// noinline: the original takes the pointer in eax.
+struct Unk_00692ad0_s {
+  i32 marker;    // 0x0
+  i32 ref_count; // 0x4
+  u8 data[4];    // 0x8
+};
+
+// FUNCTION: LEGOBATMAN 0x00692ab0
+static __declspec(noinline) void Unk_00692ab0(Unk_00692ad0_s *p) {
+  p->ref_count++;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692ac0
+static __declspec(noinline) void Unk_00692ac0(Unk_00692ad0_s *p) {
+  p->ref_count--;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692ad0
+static __declspec(noinline) i32 Unk_00692ad0(Unk_00692ad0_s *p) {
+  return p->ref_count;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692ae0
+static __declspec(noinline) u8 *Unk_00692ae0(Unk_00692ad0_s *p) {
+  return p->data;
+}
+
 struct Unk_00692af0_s {
   i32 value; // 0x0
   i32 Get();
@@ -440,6 +564,26 @@ void Unk_00692b00(void) {}
 // FUNCTION: LEGOBATMAN 0x00692b10
 void Unk_00692b10(void) {}
 
+// FUNCTION: LEGOBATMAN 0x00692b20
+static __declspec(noinline) void Unk_00692b20(Unk_00692ad0_s *p) {
+  p->ref_count++;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692b30
+static __declspec(noinline) void Unk_00692b30(Unk_00692ad0_s *p) {
+  p->ref_count--;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692b40
+static __declspec(noinline) i32 Unk_00692b40(Unk_00692ad0_s *p) {
+  return p->ref_count;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692b50
+static __declspec(noinline) u8 *Unk_00692b50(Unk_00692ad0_s *p) {
+  return p->data;
+}
+
 struct Unk_00692b60_s {
   i32 value; // 0x0
   i32 Get();
@@ -448,16 +592,71 @@ struct Unk_00692b60_s {
 // FUNCTION: LEGOBATMAN 0x00692b60
 i32 Unk_00692b60_s::Get() { return value >= 0; }
 
+// FUNCTION: LEGOBATMAN 0x00692b70
+static __declspec(noinline) void Unk_00692b70(Unk00692c00Obj *s) {
+  PCDeviceSetVertexShader(s->vertex_shader);
+  PCDeviceSetPixelShader(s->pixel_shader);
+}
+
+// Keeps Unk_00692b70 alive and static: it has no direct caller in the exe.
+void Unk_InlineUser_00692b70(Unk00692c00Obj *s) {
+  Unk_00692b70(s);
+  Unk_00692b70(s);
+}
+
 // FUNCTION: LEGOBATMAN 0x00692b90
 void Unk_00692b90(void) {}
+
+// FUNCTION: LEGOBATMAN 0x00692ba0
+static __declspec(noinline) void Unk_00692ba0(Unk_00692ad0_s *p) {
+  p->ref_count++;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692bb0
+static __declspec(noinline) void Unk_00692bb0(Unk_00692ad0_s *p) {
+  p->ref_count--;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692bc0
+static __declspec(noinline) u8 *Unk_00692bc0(Unk_00692ad0_s *p) {
+  return p->data;
+}
+
+// FUNCTION: LEGOBATMAN 0x00692bd0
+static __declspec(noinline) i32 Unk_00692bd0(Unk_00692ad0_s *p) {
+  return p->ref_count;
+}
 
 struct Unk_00692bf0_s {
   i32 value; // 0x0
   i32 Get();
 };
 
+struct Obj00694660;
+void FUN_00694660(Obj00694660 *o);
+
+// FUNCTION: LEGOBATMAN 0x00692be0
+void __fastcall Unk_00692be0(Obj00694660 *o) { FUN_00694660(o); }
+
 // FUNCTION: LEGOBATMAN 0x00692bf0
 i32 Unk_00692bf0_s::Get() { return value >= 0; }
+
+// Keeps the accessors above alive and static until their callers are in this
+// file.
+void Unk_InlineUser_00692ad0(Unk_00692ad0_s **p, i32 *v, u8 **d) {
+  v[0] = Unk_00692ad0(p[0]);
+  d[0] = Unk_00692ae0(p[1]);
+  v[1] = Unk_00692b40(p[2]);
+  d[1] = Unk_00692b50(p[3]);
+  d[2] = Unk_00692bc0(p[4]);
+  v[2] = Unk_00692bd0(p[5]);
+  Unk_00692ab0(p[6]);
+  Unk_00692ac0(p[7]);
+  Unk_00692b20(p[8]);
+  Unk_00692b30(p[9]);
+  Unk_00692ba0(p[10]);
+  Unk_00692bb0(p[11]);
+}
 
 // FUNCTION: LEGOBATMAN 0x00692c00
 void Unk00692c00Obj::Unk00692c00() {
@@ -487,6 +686,8 @@ struct Unk00692f20Mgr {
   void DestroyShaders();
   void BindShader(Unk00692f20Slot *slot);
   Unk00692f20Slot *FindShader(const u32 *key);
+  void DestroyShader(u32 index);
+  Unk00692f20Slot *GetShader(u32 index);
 };
 
 struct NuPadUnk006d7400 {
@@ -521,6 +722,19 @@ struct Unk_00692c50_s {
   i32 value; // 0x4
   i32 Get();
 };
+
+struct NuShaderObject {
+  i32 marker;    // 0x0
+  i32 ref_count; // 0x4
+  void IncRefCount();
+  void DecRefCount();
+};
+
+// FUNCTION: LEGOBATMAN 0x00692c30
+void NuShaderObject::IncRefCount() { ref_count++; }
+
+// FUNCTION: LEGOBATMAN 0x00692c40
+void NuShaderObject::DecRefCount() { ref_count--; }
 
 // FUNCTION: LEGOBATMAN 0x00692c50
 i32 Unk_00692c50_s::Get() { return value; }
@@ -557,13 +771,32 @@ extern "C" void NuShaderManagerBuildPrecompiledShader(i32 flags, i32 selector,
       flags, selector, vertex_text, vertex_length, pixel_text, pixel_length);
 }
 
+// GLOBAL: LEGOBATMAN 0x00969d60
+extern char g_unk00969d60[];
+
+// FUNCTION: LEGOBATMAN 0x00692da0
+void Unk_00692da0(const char *src) { strcpy(g_unk00969d60, src); }
+
 // FUNCTION: LEGOBATMAN 0x00692dc0
 void __stdcall Unk_00692dc0(i32 a, i32 b, i32 c) {}
+
+// FUNCTION: LEGOBATMAN 0x00692dd0
+void __stdcall ReleaseShader(Unk00693010Shader *shader) { --shader->ref_count; }
 
 // FUNCTION: LEGOBATMAN 0x00692de0
 void Unk00692f20Mgr::DestroyShaders() {
   Unk00692f20Slot *slot = slots;
   for (i32 i = 0; i < 1000; ++i, ++slot) {
+    if (slot->marker >= 0) {
+      FUN_00694660((Obj00694660 *)slot);
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00692e10
+void Unk00692f20Mgr::DestroyShader(u32 index) {
+  if (index <= 999) {
+    Unk00692f20Slot *slot = &slots[index];
     if (slot->marker >= 0) {
       FUN_00694660((Obj00694660 *)slot);
     }
@@ -587,6 +820,14 @@ struct Unk_00692e50_s {
 
 // FUNCTION: LEGOBATMAN 0x00692e50
 i32 Unk_00692e50_s::Get() { return value; }
+
+// FUNCTION: LEGOBATMAN 0x00692e60
+Unk00692f20Slot *Unk00692f20Mgr::GetShader(u32 index) {
+  if (index <= 1000) {
+    return &slots[index];
+  }
+  return 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x00692e80
 void Unk00692f20Mgr::BindShader(Unk00692f20Slot *slot) {
@@ -641,6 +882,21 @@ Obj00694660 *Unk00692f20Mgr::Alloc(int *out_index) {
   return 0;
 }
 
+// FUNCTION: LEGOBATMAN 0x00692fa0
+static __declspec(noinline) void Unk_00692fa0(NUVEC4 *out, f32 x, f32 y, f32 z,
+                                              f32 w) {
+  out->x = x;
+  out->y = y;
+  out->z = z;
+  out->w = w;
+}
+
+// Keeps Unk_00692fa0 alive and static: it has no direct caller in the exe.
+void Unk_InlineUser_00692fa0(NUVEC4 *out, f32 *v) {
+  Unk_00692fa0(out, v[0], v[1], v[2], v[3]);
+  Unk_00692fa0(out + 1, v[4], v[5], v[6], v[7]);
+}
+
 // FUNCTION: LEGOBATMAN 0x00692fc0
 void FUN_00692fc0(void) {
   ((Unk00692f20Mgr *)g_unk00ad3c1c_sm)->DestroyShaders();
@@ -655,42 +911,40 @@ void NuShaderManagerReleaseShader(Unk00693010Shader *shader) {
   --shader->ref_count;
 }
 
+extern char *g_unk00ad3c1c;
+
+// FUNCTION: LEGOBATMAN 0x00693050
+void FUN_00693050(u32 index) {
+  if (index <= 999) {
+    i32 *slot = (i32 *)(g_unk00ad3c1c + index * 0x5b0 + 4);
+    if (*slot >= 0)
+      FUN_00694660((Obj00694660 *)slot);
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00693020
 void FUN_00693020(void) {
   ((Unk00692f20Mgr *)g_unk00ad3c1c_sm)->DestroyShaders();
 }
 
-struct PC_SHADER_MATERIAL_DESC {
-  u8 pad0[0x44];
-  u8 layer_index[3]; // 0x44, 0xff = layer absent
-  u8 pad47[0x13c - 0x47];
-  u32 flags; // 0x13c
-  u8 pad140[0x1b8 - 0x140];
-  u32 layer_flags; // 0x1b8, bit 0x40 << layer - 1
-};
-
-class PC_SHADER_MATERIAL_FILTER {
-public:
-  PC_SHADER_MATERIAL_DESC *desc;
-
-  bool HasVertexSkin();
-  bool HasVertexSkinAlt();
-  bool UnfilteredHasLayer(i32 layer);
-};
+// FUNCTION: LEGOBATMAN 0x00693080
+void FUN_00693080(i32 value) {
+  *(i32 *)((char *)g_unk00ad3c1c_sm + 0x163788) = value;
+}
 
 extern f32 g_nuvec4Unk00969f00;
 
 extern char *g_unk00ad3c1c;
 // FUNCTION: LEGOBATMAN 0x006930a0
-i32 FUN_006930a0(void) { return *(i32 *)(g_unk00ad3c1c + 0x163788); }
+char *FUN_006930a0(void) { return *(char **)(g_unk00ad3c1c + 0x163788); }
 
 struct Unk006954e0Obj {
   void FUN_006954e0(i32 a, i32 b);
 };
 
 // FUNCTION: LEGOBATMAN 0x00692d10
-void FUN_00692d10(i32 a, i32 b) {
-  ((Unk006954e0Obj *)g_unk00ad3c1c)->FUN_006954e0(a, b);
+void FUN_00692d10(i32 id, void *data) {
+  ((Unk006954e0Obj *)g_unk00ad3c1c)->FUN_006954e0(id, (i32)data);
 }
 
 struct Unk00695610Obj {
@@ -719,6 +973,9 @@ struct Unk00695920Obj {
 void FUN_00692d70(i32 a, i32 b, i32 c, i32 d) {
   ((Unk00695920Obj *)g_unk00ad3c1c)->FUN_00695920(a, b, c, d);
 }
+
+// FUNCTION: LEGOBATMAN 0x00692d90
+char *FUN_00692d90(void) { return g_unk00ad3c1c; }
 
 // FUNCTION: LEGOBATMAN 0x006930b0
 char *Unk_006930b0(u32 index) {
@@ -825,185 +1082,4 @@ extern "C" void *NuShaderManagerRetrieveShaderVariant(const void *desc,
                                                       const void *material,
                                                       i32 variant) {
   return PCShaderSlots->Retrieve(desc, material, variant, 0, false);
-}
-
-// FUNCTION: LEGOBATMAN 0x00693250
-bool PC_SHADER_MATERIAL_FILTER::HasVertexSkin() {
-  u32 f = desc->flags;
-  return (f & 0x30000) != 0 && (f & 0x400000) == 0;
-}
-
-// FUNCTION: LEGOBATMAN 0x00693270
-bool PC_SHADER_MATERIAL_FILTER::HasVertexSkinAlt() {
-  u32 f = desc->flags;
-  return (f & 0x30000) != 0 && (f & 0x400000) != 0;
-}
-
-extern i32 g_unk009d10c4;
-struct Unk693340Desc {
-  char pad0[0x13c];
-  u32 vf;
-};
-static inline u8 Sh18(Unk693340Desc *d) { return d->vf >> 0x12; }
-struct Unk693340Mtl;
-// Layout of ShaderMtlDescFilter (0x20 B); the shared header only models it as
-// eight words.
-struct Unk693340Filter {
-  Unk693340Desc *desc; // 0x00
-  Unk693340Mtl *mtl;   // 0x04
-  i32 f8;              // 0x08
-  i32 a;               // 0x0c
-  u8 b10, b11, b12, b13, b14, b15, b16, b17, b18;
-  u8 pad19[3];
-  i32 b; // 0x1c
-  void Init(nushadermtldesc_s const *desc_, numtl_s const *mtl_, i32 a, i32 b);
-};
-struct Unk693340Mtl {
-  char pad0[0x40];
-  u32 word;
-  char pad44[0x26e - 0x44];
-  u8 f26e;
-};
-
-// The body of both functions below.
-static __forceinline void FilterInit(Unk693340Filter *f,
-                                     nushadermtldesc_s const *desc_,
-                                     numtl_s const *mtl_, i32 a, i32 b) {
-  Unk693340Desc *desc = (Unk693340Desc *)desc_;
-  Unk693340Mtl *mtl = (Unk693340Mtl *)mtl_;
-  f->desc = desc;
-  f->mtl = mtl;
-  f->f8 = g_unk009d10c4;
-  f->b = b;
-  f->a = a;
-  u8 b10;
-  if ((Sh18(desc) & 1) == 0 && (a & 1) != 0) {
-    b10 = 1;
-  } else {
-    b10 = 0;
-  }
-  f->b10 = b10;
-  u8 b15;
-  u32 m;
-  if ((Sh18(desc) & 1) == 0 && b10 == 0 &&
-      ((m = mtl->word >> 0xe & 3) == 0 || m == 2) && (a & 0x10) != 0) {
-    b15 = 1;
-  } else {
-    b15 = 0;
-  }
-  f->b15 = b15;
-  f->b16 = 0;
-  if (b15) {
-    f->b11 = 1;
-    f->b12 = 1;
-    f->b13 = 0;
-    f->b14 = 1;
-  } else {
-    f->b11 = 0;
-    u8 b12;
-    if ((Sh18(desc) & 1) == 0 && b10 == 0 &&
-        ((m = mtl->word >> 0xe & 3) == 0 || m == 2) && (a & 0x10) != 0) {
-      b12 = 1;
-    } else {
-      b12 = 0;
-    }
-    f->b12 = b12;
-    u8 b13;
-    if ((Sh18(desc) & 1) == 0 && b10 == 0 &&
-        ((m = mtl->word >> 0xe & 3) == 0 || m == 2) && (a & 0x20) != 0) {
-      b13 = 1;
-    } else {
-      b13 = 0;
-    }
-    f->b14 = b12;
-    f->b13 = b13;
-  }
-  f->b17 = (mtl->word & 0xf) != 0 && (mtl->f26e & 1) == 0;
-  f->b18 = b10 == 0;
-  if (f->b12) {
-    f->b18++;
-  }
-  if (f->b11) {
-    f->b18++;
-  }
-  if (f->b14) {
-    f->b18++;
-  }
-  if (f->b13) {
-    f->b18++;
-  }
-  if (b10) {
-    f->b18 = 1;
-  }
-}
-
-// The original at 0x00693340 is a plain `this` method: it returns nothing.
-// FUNCTION: LEGOBATMAN 0x00693340
-void Unk693340Filter::Init(nushadermtldesc_s const *desc_, numtl_s const *mtl_,
-                           i32 a, i32 b) {
-  FilterInit(this, desc_, mtl_, a, b);
-}
-
-// The class constructor the other files call (the header only declares it that
-// way).
-ShaderMtlDescFilter::ShaderMtlDescFilter(nushadermtldesc_s const *desc_,
-                                         numtl_s const *mtl_, i32 a, i32 b) {
-  FilterInit((Unk693340Filter *)this, desc_, mtl_, a, b);
-}
-
-// from saga-pc nu2api/nushadermanager_gen.cpp
-// FUNCTION: LEGOBATMAN 0x006934a0
-bool PC_SHADER_MATERIAL_FILTER::UnfilteredHasLayer(i32 layer) {
-  switch (layer) {
-  case 0:
-    return true;
-  case 1:
-    return (desc->layer_flags & 0x40) != 0 && desc->layer_index[0] != 0xff;
-  case 2:
-    return (desc->layer_flags & 0x80) != 0 && desc->layer_index[1] != 0xff;
-  case 3:
-    return (desc->layer_flags & 0x100) != 0 && desc->layer_index[2] != 0xff;
-  default:
-    return false;
-  }
-}
-
-struct LayerOwnerView {
-  char pad0[4];
-  i32 f4, f8, fc, f10;
-  char pad14[0x1b4 - 0x14];
-  u8 flags1b4;
-};
-struct LayerOtherView {
-  char pad0[0x74];
-  i16 s74;
-};
-struct LayerCheck {
-  LayerOwnerView *owner;
-  LayerOtherView *other;
-  i32 f8;
-  char padc[4];
-  u8 b10;
-  char pad11[0x1c - 0x11];
-  i32 f1c;
-  bool Check(i32 idx);
-};
-
-// FUNCTION: LEGOBATMAN 0x00693520
-bool LayerCheck::Check(i32 idx) {
-  if (idx == 0 || f8 > 1) {
-    if (b10 == 0 || (owner->flags1b4 & 0xf) != 0) {
-      switch (idx) {
-      case 0:
-        return owner->f4 > f1c || (other != 0 && other->s74 > f1c);
-      case 1:
-        return owner->f8 > f1c;
-      case 2:
-        return owner->fc > f1c;
-      case 3:
-        return owner->f10 > f1c;
-      }
-    }
-  }
-  return false;
 }

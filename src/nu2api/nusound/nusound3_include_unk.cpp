@@ -6,6 +6,7 @@
 #include "../nucore/nustring.h"
 #include "../numath/nurand.h"
 #include "../numusic/numusic_unk.h"
+#include "../numusic/sfx_id.h"
 #include "nusound_types.h"
 
 typedef struct nusound_filename_info_s nusound_filename_info_s;
@@ -66,6 +67,7 @@ nusound_filename_info_s *ConfigureMusic(char *file, VARIPTR *bufferStart,
 }
 
 #include "../numath/nuvec.h"
+#include "../numath/nuvec_api.h"
 
 struct GAMECAMERA_s {
   u8 pad0[0x11c];
@@ -100,12 +102,7 @@ struct GAMECAMERA_s {
   u8 previous_camera_mode; // 0x216
 };
 
-struct LEVELDATA_s {
-  u8 pad0[0x64];
-  u32 flags; // 0x64
-  u8 pad68[0xdd - 0x68];
-  u8 camera_judder_distance;
-};
+#include "../../batman/leveldata_unk.h"
 
 #include "../../batman/worldinfo_unk.h"
 
@@ -115,8 +112,6 @@ extern i32 VehicleArea;
 extern GAMECAMERA_s *GameCam;
 // GLOBAL: LEGOBATMAN 0x00960894
 extern WORLDINFO_s *WORLD;
-
-f32 NuVecDist(NUVEC *v0, NUVEC *v1, NUVEC *d);
 
 static inline f32 NuFabs(f32 f) {
   *(u32 *)&f &= 0x7fffffff;
@@ -409,8 +404,7 @@ NuFParView005a0e40 *NuFParCreate(char *filename);
 i32 NuFParGetLine(NuFParView005a0e40 *p);
 i32 NuFParGetWord(NuFParView005a0e40 *p);
 void NuFParDestroy(NuFParView005a0e40 *p);
-i32 GetSfxId(char *name);
-void SetUnk006bf590(i32 a, i32 b, i32 c, i32 d);
+void MenuRegisterSoundFX(i32 a, i32 b, i32 c, i32 d);
 
 // FUNCTION: LEGOBATMAN 0x005a0e40
 void LoadGameAudioSfx(char *filename, i32 a, i32 b) {
@@ -440,8 +434,8 @@ void LoadGameAudioSfx(char *filename, i32 a, i32 b) {
     }
     NuFParDestroy(p);
   }
-  SetUnk006bf590(GameAudio->sfx[66], GameAudio->sfx[67], GameAudio->sfx[68],
-                 GameAudio->sfx[69]);
+  MenuRegisterSoundFX(GameAudio->sfx[66], GameAudio->sfx[67],
+                      GameAudio->sfx[68], GameAudio->sfx[69]);
 }
 
 // FUNCTION: LEGOBATMAN 0x005a21e0
@@ -453,8 +447,7 @@ void GameCam_Judder(GAMECAMERA_s *camera, f32 amount, i32 axis, NUVEC *source) {
     return;
   if (source != 0) {
     f32 distance = NuVecDist(&camera->pos, source, 0);
-    f32 maximum_distance =
-        (f32)(u8)WORLD->current_level->camera_judder_distance;
+    f32 maximum_distance = (f32)(u8)WORLD->current_level->reflect_range;
     if (distance < maximum_distance) {
       f32 attenuated_amount =
           ((maximum_distance - distance) / maximum_distance) * absolute_amount;
@@ -490,17 +483,14 @@ void GameCam_HitJudder(void) {
 struct SceNumtx {
   f32 m[4][4];
 };
-struct SceNuvec {
-  f32 x, y, z;
-};
 // GLOBAL: LEGOBATMAN 0x029f3d20
 extern SceNumtx g_camera_mtx_029f3d20;
 void NuMtxInvR(SceNumtx *m, SceNumtx *m0);
-void NuMtxScale(SceNumtx *m, SceNuvec *s);
+void NuMtxScale(SceNumtx *m, nuvec_s *s);
 i32 NuRndrSetFxMtx_006ecb20(SceNumtx *m);
 
 // FUNCTION: LEGOBATMAN 0x005a23d0
-void GameCam_RandomJudder(void) {
+void GameCam_HitRoll(void) {
   f32 amount = qrand() < 0x8000 ? -0.25f : 0.25f;
   GameCam_Judder(GameCam, amount, 2, 0);
 }
@@ -508,7 +498,7 @@ void GameCam_RandomJudder(void) {
 // FUNCTION: LEGOBATMAN 0x005a2460
 void SetCameraEffectMatrix(void) {
   SceNumtx effect_matrix;
-  SceNuvec scale;
+  nuvec_s scale;
   scale.x = 0.5f;
   scale.y = 0.5f;
   scale.z = 0.5f;
@@ -687,7 +677,7 @@ extern void FUN_005a1720(CamResetView *cam);
 extern void FUN_00616390(void);
 
 // FUNCTION: LEGOBATMAN 0x005a26f0
-void FUN_005a26f0(CamResetView *cam) {
+void GameCam_Reset(CamResetView *cam) {
   if (cam == 0) {
     cam = (CamResetView *)GameCam;
   }

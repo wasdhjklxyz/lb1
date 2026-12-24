@@ -13,17 +13,44 @@ static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 // matched.
 void Unk_InlineUser_00699f00(f32 *v, f32 a, i32 i) { NuVec4Set(v, a, a, a, a); }
 
+#include "shader_alloc_unk.h"
 #include <string.h>
 
 struct Unk_0069a240 {
+  u32 FUN_0069a0b0();
+  u32 FUN_0069a0d0();
+  u32 FUN_0069a0f0();
+  u32 FUN_0069a110();
+  u32 FUN_0069a160();
   u32 FUN_0069a240();
+  u32 FUN_0069a260();
+  u32 FUN_0069a280();
+  u32 FUN_0069a2a0();
+  u32 FUN_0069a360();
+  u32 FUN_0069a380();
+  u32 FUN_0069a3a0();
+  u32 FUN_0069a3c0();
+  u32 FUN_0069a440();
+  u32 FUN_0069a4a0();
+  u32 FUN_0069a4c0();
+  u32 FUN_0069a080();
+  u32 FUN_0069a2d0();
+  u32 FUN_0069a3e0();
+  u32 FUN_0069a410();
   char *p;
-  char pad[0xc];
-  u8 flag;
+  char pad[4];
+  i32 f8;   // 0x8
+  u8 flags; // 0xc
+  char pad2[3];
+  u8 flag; // 0x10
 };
 
 struct Unk_0069a060 {
   u32 FUN_0069a060();
+  u32 FUN_0069a1d0();
+  u32 FUN_0069a200();
+  u32 FUN_0069a220();
+  u32 FUN_0069a470();
   char *p;
   char pad[0xc];
   u8 flag;
@@ -48,6 +75,25 @@ void Unk_00699f50::FUN_00699f50(i32 v) {
   AppendBytes(buf, strlen(buf));
 }
 
+// FUNCTION: LEGOBATMAN 0x00699fb0
+void ShaderCompilerBufferAllocator::SetLength(i32 n) {
+  if (capacity < n) {
+    Resize(n);
+  }
+  length = n;
+}
+
+struct Unk_00699fd0 {
+  u8 unk_00[4];
+  i32 f4; // 0x4
+  u8 unk_08[4];
+  i32 fc; // 0xc
+  void FUN_00699fd0();
+};
+
+// FUNCTION: LEGOBATMAN 0x00699fd0
+void Unk_00699fd0::FUN_00699fd0() { f4 = fc; }
+
 struct Unk_00699fe0_s {
   u8 unk_00[0xa6c];
   i32 value; // 0xa6c
@@ -56,6 +102,22 @@ struct Unk_00699fe0_s {
 
 // FUNCTION: LEGOBATMAN 0x00699fe0
 void Unk_00699fe0_s::Set(i32 v) { value = v; }
+
+struct Unk_00699ff0 {
+  u8 unk_00[0x578];
+  i32 f578; // 0x578
+  u8 unk_57c[0xa38 - 0x57c];
+  i32 fa38; // 0xa38
+  u8 unk_a3c[4];
+  i32 fa40; // 0xa40
+  void FUN_00699ff0();
+};
+
+// FUNCTION: LEGOBATMAN 0x00699ff0
+void Unk_00699ff0::FUN_00699ff0() {
+  fa38 = fa40;
+  f578 = 0;
+}
 
 struct Unk_0069a010_def {
   u8 unk_00[0x20];
@@ -75,12 +137,66 @@ void Unk_0069a010::ResetDefinitionExpansion() {
   }
 }
 
+struct Unk_0069a040 {
+  u32 FUN_0069a040();
+  u8 unk_00[4];
+  char *p; // 0x4
+};
+
+// FUNCTION: LEGOBATMAN 0x0069a040
+u32 Unk_0069a040::FUN_0069a040() { return (*(u32 *)(p + 0x40) & 0xf) != 0; }
+
+struct Unk_0069a050 {
+  i32 FUN_0069a050();
+  u8 unk_00[0x18];
+  signed char f18; // 0x18
+};
+
+// FUNCTION: LEGOBATMAN 0x0069a050
+i32 Unk_0069a050::FUN_0069a050() { return f18; }
+
 // FUNCTION: LEGOBATMAN 0x0069a060
 u32 Unk_0069a060::FUN_0069a060() {
   if (flag == 0 && flag2 == 0) {
     return (*(u32 *)(p + 0x1b8) >> 25) & 1;
   }
   return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a080
+u32 Unk_0069a240::FUN_0069a080() {
+  if (flag == 0 && (*(u8 *)(p + 0x1b8) & 4)) {
+    return *(f32 *)(p + 0x90) < 1.0f;
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a0b0
+u32 Unk_0069a240::FUN_0069a0b0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1bc) >> 9) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a0d0
+u32 Unk_0069a240::FUN_0069a0d0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1bc) >> 12) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a0f0
+u32 Unk_0069a240::FUN_0069a0f0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1bc) >> 10) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a110
+u32 Unk_0069a240::FUN_0069a110() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1b8) >> 5) & 1;
 }
 
 struct Unk_0069a130 {
@@ -101,6 +217,13 @@ u32 Unk_0069a130::FUN_0069a130() {
   return 0;
 }
 
+// FUNCTION: LEGOBATMAN 0x0069a160
+u32 Unk_0069a240::FUN_0069a160() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1b8) >> 15) & 1;
+}
+
 struct Unk_0069a180 {
   u32 FUN_0069a180();
   char *p;
@@ -117,6 +240,14 @@ u32 Unk_0069a180::FUN_0069a180() {
   }
   return 0;
 }
+
+struct Unk_0069a1a0 {
+  u32 FUN_0069a1a0();
+  char *p;
+};
+
+// FUNCTION: LEGOBATMAN 0x0069a1a0
+u32 Unk_0069a1a0::FUN_0069a1a0() { return (*(u32 *)(p + 0x13c) >> 28) & 1; }
 
 struct Unk_0069a1b0 {
   u32 FUN_0069a1b0();
@@ -135,14 +266,59 @@ u32 Unk_0069a1b0::FUN_0069a1b0() {
   return 0;
 }
 
+// FUNCTION: LEGOBATMAN 0x0069a1d0
+u32 Unk_0069a060::FUN_0069a1d0() {
+  if (flag == 0 && flag2 == 0) {
+    return (*(u32 *)(p + 0x1b8) >> 4) & 1;
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x0069a1f0
 u8 Unk_0069a1f0(void) { return 0; }
+
+// FUNCTION: LEGOBATMAN 0x0069a200
+u32 Unk_0069a060::FUN_0069a200() {
+  if (flag == 0 && flag2 == 0) {
+    return (*(u32 *)(p + 0x1b8) >> 17) & 1;
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a220
+u32 Unk_0069a060::FUN_0069a220() {
+  if (flag == 0 && flag2 == 0) {
+    return (*(u32 *)(p + 0x1b8) >> 19) & 1;
+  }
+  return 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x0069a240
 u32 Unk_0069a240::FUN_0069a240() {
   if (flag)
     return 0;
   return (*(u32 *)(p + 0x1bc) >> 3) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a260
+u32 Unk_0069a240::FUN_0069a260() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1bc) >> 4) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a280
+u32 Unk_0069a240::FUN_0069a280() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1bc) >> 5) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a2a0
+u32 Unk_0069a240::FUN_0069a2a0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1bc) >> 6) & 1;
 }
 
 extern "C" int Unk_0073cd6b(char *buf, const char *fmt, double v);
@@ -159,6 +335,15 @@ struct Unk_0069a310 {
 // FUNCTION: LEGOBATMAN 0x0069a2c0
 u8 Unk_0069a2c0(void) { return 0; }
 
+// FUNCTION: LEGOBATMAN 0x0069a2d0
+u32 Unk_0069a240::FUN_0069a2d0() {
+  if (flag == 0 && (*(u32 *)(p + 0x1b8) & 0x4000000) &&
+      ((*(u8 *)(p + 0x1bc) & 4) || (flags & 0x40)) && *(u8 *)(p + 0xa8) > 0) {
+    return 1;
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x0069a310
 u32 Unk_0069a310::FUN_0069a310() {
   if (flag == 0 && (*(u32 *)(p + 0x1b8) & 0x4000000) &&
@@ -168,21 +353,117 @@ u32 Unk_0069a310::FUN_0069a310() {
   return 0;
 }
 
+struct Unk_0069a350 {
+  u32 FUN_0069a350();
+  u8 unk_00[0x15];
+  u8 f15; // 0x15
+};
+
+// FUNCTION: LEGOBATMAN 0x0069a350
+u32 Unk_0069a350::FUN_0069a350() { return f15 != 0; }
+
+// FUNCTION: LEGOBATMAN 0x0069a360
+u32 Unk_0069a240::FUN_0069a360() { return ~(*(u32 *)(p + 0x1bc) >> 8) & 1; }
+
+// FUNCTION: LEGOBATMAN 0x0069a380
+u32 Unk_0069a240::FUN_0069a380() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1b8) >> 18) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a3a0
+u32 Unk_0069a240::FUN_0069a3a0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1b8) >> 30) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a3c0
+u32 Unk_0069a240::FUN_0069a3c0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1b8) >> 9) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a3e0
+u32 Unk_0069a240::FUN_0069a3e0() {
+  if (flag == 0 && (*(u32 *)(p + 0x1b8) & 0x20000000) && f8 > 1) {
+    return 1;
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a410
+u32 Unk_0069a240::FUN_0069a410() {
+  if (flag == 0 && (*(u32 *)(p + 0x1b8) & 0x20000000) && f8 == 1) {
+    return 1;
+  }
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a440
+u32 Unk_0069a240::FUN_0069a440() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1bc) >> 17) & 1;
+}
+
+class PC_SHADER_MATERIAL_FILTER {
+public:
+  u32 HasUnfilteredLayerFlag22() const;
+  u32 HasSelector0() const;
+  u32 HasSelector1() const;
+  char *descriptor;
+};
+
+// name is a pairing hint (saga-pc-guess): verify
+// FUNCTION: LEGOBATMAN 0x0069a460
+u32 PC_SHADER_MATERIAL_FILTER::HasUnfilteredLayerFlag22() const {
+  return (*(u32 *)(descriptor + 0x1b8) >> 22) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a470
+u32 Unk_0069a060::FUN_0069a470() {
+  if (flag == 0 && flag2 == 0 && !(*(u32 *)(p + 0x1b8) & 0x1000)) {
+    return 0;
+  }
+  return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a4a0
+u32 Unk_0069a240::FUN_0069a4a0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1b8) >> 28) & 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0069a4c0
+u32 Unk_0069a240::FUN_0069a4c0() {
+  if (flag)
+    return 0;
+  return (*(u32 *)(p + 0x1bc) >> 7) & 1;
+}
+
+// name is a pairing hint (saga-pc-guess): verify
+// FUNCTION: LEGOBATMAN 0x0069a4e0
+u32 PC_SHADER_MATERIAL_FILTER::HasSelector0() const {
+  return *(u32 *)(descriptor + 0x1bc) & 1;
+}
+
+// name is a pairing hint (saga-pc-guess): verify
+// FUNCTION: LEGOBATMAN 0x0069a4f0
+u32 PC_SHADER_MATERIAL_FILTER::HasSelector1() const {
+  return (*(u32 *)(descriptor + 0x1bc) >> 1) & 1;
+}
+
 // FUNCTION: LEGOBATMAN 0x0069a500
 static void FUN_0069a500(char *buf, f32 v) { Unk_0073cd6b(buf, "%f", v); }
-
-// Keeps FUN_0069a500 alive and static until its callers (0x69aa50...) are in
-// this file.
-void Unk_InlineUser_0069a500(char *buf, f32 v) { FUN_0069a500(buf, v); }
 
 // FUNCTION: LEGOBATMAN 0x0069a520
 static void FormatFloat2(char *buf, const f32 *v) {
   Unk_0073cd6b2(buf, "float2(%f, %f)", v[0], v[1]);
 }
-
-// Keeps FormatFloat2 alive and static until its callers (0x69aa50...) are in
-// this file.
-void Unk_InlineUser_0069a520(char *buf, const f32 *v) { FormatFloat2(buf, v); }
 
 extern "C" int Unk_0073cd6b4(char *buf, const char *fmt, double a, double b,
                              double c, double d);
@@ -192,24 +473,12 @@ static void FormatFloat4(char *buf, f32 x, f32 y, f32 z, f32 w) {
   Unk_0073cd6b4(buf, "float4(%f, %f, %f, %f)", x, y, z, w);
 }
 
-// Keeps FormatFloat4 alive and static until its callers (0x69aa50...) are in
-// this file.
-void Unk_InlineUser_0069a550(char *buf, f32 x, f32 y, f32 z, f32 w) {
-  FormatFloat4(buf, x, y, z, w);
-}
-
 // FUNCTION: LEGOBATMAN 0x0069a590
 static void FormatColour4(u32 colour, char *buf) {
   Unk_0073cd6b4(buf, "float4(%f, %f, %f, %f)", (f32)(colour & 0xff) / 255.0f,
                 (f32)((colour >> 8) & 0xff) / 255.0f,
                 (f32)((colour >> 16) & 0xff) / 255.0f,
                 (f32)((colour >> 24) & 0xff) / 255.0f);
-}
-
-// Keeps FormatColour4 alive and static until its caller (0x69aa50) is in this
-// file.
-void Unk_InlineUser_0069a590(u32 colour, char *buf) {
-  FormatColour4(colour, buf);
 }
 
 class Unk69a610VSA;
@@ -332,15 +601,14 @@ struct Unk69a6b0Obj {
   SCPNode *Run(const char *src, i32 len, SCPAlloc *buf, i32 off, SCPArena *mem);
 };
 
-// STUB: LEGOBATMAN 0x0069a6b0
+// FUNCTION: LEGOBATMAN 0x0069a6b0
 SCPNode *Unk69a6b0Obj::Run(const char *src, i32 len, SCPAlloc *buf, i32 off,
                            SCPArena *mem) {
-  if (len < 0) {
-    len = (i32)strlen(src);
-  }
+  i32 length = len < 0 ? (i32)strlen(src) : len;
+  i32 size = off + length;
   buf->Clear();
-  buf->SetLength(off + len);
-  strncpy(buf->GetData() + off, src, len);
+  buf->SetLength(size);
+  strncpy(buf->GetData() + off, src, length);
   memset(buf->GetData(), 0x20, off);
   for (i32 i = 0; i < off; i += 100) {
     buf->GetData()[i] = 10;
@@ -407,6 +675,31 @@ void BSGObj::buildShaderCode(const void *filter, BSGBuf *vs, BSGBuf *ps) {
 // FUNCTION: LEGOBATMAN 0x0069a950
 void Unk_0069a950(void) {}
 
+extern "C" int sprintf(char *, const char *, ...);
+int NuFileOpen(char *path, int mode);
+int NuFileWrite(int file, void *data, int size);
+void NuFileClose(int file);
+
+class ShaderBuilderGen {
+public:
+  void printFile(char *suffix, const char *name, const char *data, i32 size);
+
+  char pad0[4];
+  char save_dir[0x100]; // 0x4
+};
+
+// FUNCTION: LEGOBATMAN 0x0069a960
+void ShaderBuilderGen::printFile(char *suffix, const char *name,
+                                 const char *data, i32 size) {
+  char path[0x100];
+  sprintf(path, "%s\\%s%s", save_dir, name, suffix);
+  i32 file = NuFileOpen(path, 1);
+  if (file != 0) {
+    NuFileWrite(file, (void *)data, size);
+    NuFileClose(file);
+  }
+}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc nu2api/shader_compiler.cpp
 // FUNCTION: LEGOBATMAN 0x0069a9f0
@@ -424,4 +717,112 @@ bool ShaderNextDirectory(const char *list, i32 *position, char *entry) {
     ++*position;
   }
   return true;
+}
+
+struct Unk_0069aa50_Material {
+  u8 pad0[0x14];
+  u32 colour14; // 0x14
+  u32 colour18;
+  u32 colour1c;
+  u32 colour20;
+  u8 pad24[0x3c - 0x24];
+  f32 f3c;
+  u8 pad40[0x47 - 0x40];
+  u8 flag47;
+  u8 pad48[0x64 - 0x48];
+  f32 f64_;
+  u32 colour68;
+  u8 r;
+  u8 g;
+  u8 b;
+  u8 pad6f;
+  u32 colour70;
+  u32 colour74;
+  f32 f78;
+  f32 f7c;
+  f32 f80;
+  f32 f84;
+  f32 f88;
+  f32 f8c;
+  f32 f90;
+  f32 f94;
+  f32 f98;
+  f32 f9c;
+  u8 pada0[0x100 - 0xa0];
+  f32 f100;
+  f32 f104;
+  f32 f108;
+  u8 pad10c[0x11c - 0x10c];
+  f32 v11c[2];
+  f32 v124[2];
+  f32 v12c[2];
+  f32 v134[2];
+};
+
+// STUB: LEGOBATMAN 0x0069aa50
+void __stdcall FUN_0069aa50(Unk_0069aa50_Material *m, u32 id, char *buf,
+                            i32 size) {
+  switch (id) {
+  case 0:
+    FormatColour4(m->colour68, buf);
+    break;
+  case 2:
+    FormatFloat4(buf, m->r / 255.0f, m->g / 255.0f, m->b / 255.0f, m->f100);
+    break;
+  case 9:
+    FUN_0069a500(buf, m->flag47 ? 1.0f : 0.0f);
+    break;
+  case 10:
+    FormatFloat4(buf, m->f80, m->f84 * 0.035f * m->f3c,
+                 m->f84 * 0.035f * m->f80, m->f98 - 1.0f);
+    break;
+  case 11:
+    FormatFloat4(buf, m->f3c, 0.0f, 0.0f, 0.0f);
+    break;
+  case 12:
+    FormatFloat4(buf, m->f7c, m->f78, m->f90, m->f94);
+    break;
+  case 13:
+    FormatFloat4(buf, m->f88, m->f8c, 0.0f, 0.0f);
+    break;
+  case 15:
+    FUN_0069a500(buf, m->f64_);
+    break;
+  case 51:
+    FormatColour4(m->colour14, buf);
+    break;
+  case 52:
+    FormatColour4(m->colour18, buf);
+    break;
+  case 53:
+    FormatColour4(m->colour1c, buf);
+    break;
+  case 54:
+    FormatColour4(m->colour20, buf);
+    break;
+  case 56:
+    FormatColour4(m->colour74, buf);
+    break;
+  case 58:
+    FormatColour4(m->colour70, buf);
+    break;
+  case 59:
+    FUN_0069a500(buf, (m->f9c - 1.0f) * 0.1f);
+    break;
+  case 63:
+    FormatFloat2(buf, m->v11c);
+    break;
+  case 64:
+    FormatFloat2(buf, m->v124);
+    break;
+  case 65:
+    FormatFloat2(buf, m->v12c);
+    break;
+  case 66:
+    FormatFloat2(buf, m->v134);
+    break;
+  case 16:
+    FormatFloat4(buf, m->f104, m->f108, 0.0f, 0.0f);
+    break;
+  }
 }

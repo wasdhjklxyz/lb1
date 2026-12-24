@@ -10,6 +10,7 @@
 #include "../numath/nufloat.h"
 #include "../numath/nurand.h"
 #include "../numath/nutrig.h"
+#include "../numath/nuvec4_state.h"
 #include "nu3d_types.h"
 #include <string.h>
 
@@ -122,10 +123,9 @@ void NuTexAnimEnvReset(NuTexAnm *anm) {
   }
 }
 
-// The condition is the operator index NuTexAnmParseCompareOp returns.
+// The condition is the operator index ParGetCC returns.
 // FUNCTION: LEGOBATMAN 0x00711660
-static i32 TextureAnimationConditionPrivate(i32 condition, i32 texture,
-                                            i32 value) {
+static i32 EvalVars(i32 condition, i32 texture, i32 value) {
   switch (condition) {
   case 0:
     if (texture == value) {
@@ -161,14 +161,14 @@ static i32 TextureAnimationConditionPrivate(i32 condition, i32 texture,
   return 0;
 }
 
-// Keeps TextureAnimationConditionPrivate alive and static until its callers
+// Keeps EvalVars alive and static until its callers
 // (0x007126c0, 0x007127b0) are in this file.
 i32 Unk_InlineUser_00711660(const i16 *code, const i32 *reg) {
   i32 n = 0;
-  if (TextureAnimationConditionPrivate(code[0], *reg, code[1])) {
+  if (EvalVars(code[0], *reg, code[1])) {
     n++;
   }
-  if (TextureAnimationConditionPrivate(code[2], *reg, code[3])) {
+  if (EvalVars(code[2], *reg, code[3])) {
     n++;
   }
   return n;
@@ -176,7 +176,7 @@ i32 Unk_InlineUser_00711660(const i16 *code, const i32 *reg) {
 
 // 0 '=', 1 '<', 2 '>', 3 '<=', 4 '>=', 5 '!=' or '<>'.
 // FUNCTION: LEGOBATMAN 0x007116d0
-static int NuTexAnmParseCompareOp(NuParse *p) {
+static int ParGetCC(NuParse *p) {
   char *t;
   NuParseUnk006da8d0(p);
   t = p->token;
@@ -203,7 +203,7 @@ static int NuTexAnmParseCompareOp(NuParse *p) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00711770
-int NuTexAnmFindOrAddName(char *name) {
+int LabTabFind(char *name) {
   int i;
   if (strlen(name) >= 0x15)
     name[0x14] = 0;
@@ -218,7 +218,7 @@ int NuTexAnmFindOrAddName(char *name) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00711800
-int NuTexAnmFindOrAddVar(char *name) {
+int XDefLabTabFind(char *name) {
   int i;
   if (strlen(name) >= 0x15)
     name[0x14] = 0;
@@ -319,7 +319,7 @@ void pftaOff(NuParse *p) {
 void pftaLabel(NuParse *p) {
   int name;
   NuParseUnk006da8d0(p);
-  name = NuTexAnmFindOrAddName(p->token);
+  name = LabTabFind(p->token);
   g_texAnmNameOp[name] = g_texAnmProg->numOps;
 }
 
@@ -328,7 +328,7 @@ void pftaXDef(NuParse *p) {
   int var;
   NuTexAnmProg *prog;
   NuParseUnk006da8d0(p);
-  var = NuTexAnmFindOrAddVar(p->token);
+  var = XDefLabTabFind(p->token);
   prog = g_texAnmProg;
   prog->labelName[prog->numLabels] = (short)var;
   prog->labelOp[prog->numLabels] = prog->numOps;
@@ -340,7 +340,7 @@ void pftaGoto(NuParse *p) {
   int name;
   NuTexAnmProg *prog;
   NuParseUnk006da8d0(p);
-  name = NuTexAnmFindOrAddName(p->token);
+  name = LabTabFind(p->token);
   prog = g_texAnmProg;
   prog->ops[prog->numOps++] = 9;
   prog->ops[prog->numOps++] = (short)name;
@@ -351,7 +351,7 @@ void pftaXRef(NuParse *p) {
   int var;
   NuTexAnmProg *prog;
   NuParseUnk006da8d0(p);
-  var = NuTexAnmFindOrAddVar(p->token);
+  var = XDefLabTabFind(p->token);
   prog = g_texAnmProg;
   prog->ops[prog->numOps++] = 0x11;
   prog->ops[prog->numOps++] = (short)var;
@@ -359,11 +359,11 @@ void pftaXRef(NuParse *p) {
 
 // FUNCTION: LEGOBATMAN 0x00711da0
 void pftaBtex(NuParse *p) {
-  int op = NuTexAnmParseCompareOp(p);
+  int op = ParGetCC(p);
   int value = NuParseIntUnk006dd060(p);
   int name;
   NuParseUnk006da8d0(p);
-  name = NuTexAnmFindOrAddName(p->token);
+  name = LabTabFind(p->token);
   NuTexAnmProg *prog = g_texAnmProg;
   prog->ops[prog->numOps++] = 0xb;
   prog->ops[prog->numOps++] = (short)op;
@@ -376,7 +376,7 @@ void pftaGosub(NuParse *p) {
   int name;
   NuTexAnmProg *prog;
   NuParseUnk006da8d0(p);
-  name = NuTexAnmFindOrAddName(p->token);
+  name = LabTabFind(p->token);
   prog = g_texAnmProg;
   prog->ops[prog->numOps++] = 0xa;
   prog->ops[prog->numOps++] = (short)name;
@@ -408,7 +408,7 @@ void pftaRepend(NuParse *p) {
 
 // FUNCTION: LEGOBATMAN 0x00711f60
 void pftaUntiltex(NuParse *p) {
-  int op = NuTexAnmParseCompareOp(p);
+  int op = ParGetCC(p);
   int value = NuParseIntUnk006dd060(p);
   NuTexAnmProg *prog = g_texAnmProg;
   prog->ops[prog->numOps++] = 0xf;
@@ -480,7 +480,7 @@ NuTexAnmProg *NuTexAnimProgParseFile(int file, VARIPTR *buffer, VARIPTR end,
           p->token[len - 1] == ':') {
         i32 label;
         p->token[len - 1] = 0;
-        label = NuTexAnmFindOrAddName(p->token);
+        label = LabTabFind(p->token);
         g_texAnmNameOp[label] = g_texAnmProg->numOps;
       }
       if ((u32)(prog->ops + prog->numOps) >= end.addr) {
@@ -579,7 +579,7 @@ int NuFParGetLine(NUFPAR *parser);
 int NuFParGetWord(NUFPAR *parser);
 void NuFParClose(NUFPAR *parser);
 struct NuPadUnk006dd5b0;
-void NuPadUnk006dd5b0(struct NuPadUnk006dd5b0 *p); // NuFParDestroy
+void NuFParDestroy(struct NuPadUnk006dd5b0 *p); // NuFParDestroy
 // 0x006fced0: empty, but called with an argument, so a variadic static.
 static void NuDebugUnk006fced0(...) {}
 // GLOBAL: LEGOBATMAN 0x009a6e90
@@ -695,7 +695,7 @@ i32 NuTexAnimProgReadCFG(char *path, VARIPTR *buffer, VARIPTR end) {
       list.char_ptr -= NuStrLen(parser->word_buf) + 1;
       NuStrCpy(list.char_ptr, parser->word_buf);
     }
-    NuPadUnk006dd5b0((struct NuPadUnk006dd5b0 *)parser);
+    NuFParDestroy((struct NuPadUnk006dd5b0 *)parser);
   }
   for (cursor = list; *cursor.char_ptr != '\0';
        cursor.char_ptr += NuStrLen(cursor.char_ptr) + 1) {
@@ -776,7 +776,7 @@ struct Unk007126c0Material {
 #define UNK_007126C0_MAX(a, b) ((a) > (b) ? (a) : (b))
 #define UNK_007126C0_MIN(a, b) ((a) < (b) ? (a) : (b))
 
-// STUB: LEGOBATMAN 0x007126c0
+// FUNCTION: LEGOBATMAN 0x007126c0
 // from saga-pc nu2api/nu3d_includes.cpp (NuTexAnimEnvProc)
 void NuTexAnimEnvProc(PC_TEXTURE_ANIM_ENV *env) {
   NuTexAnmProg *program = (NuTexAnmProg *)env->program;
@@ -810,25 +810,26 @@ void NuTexAnimEnvProc(PC_TEXTURE_ANIM_ENV *env) {
     env->wait_remaining -= nta_iframetime;
   }
   if (env->wait_remaining <= 0) {
-    for (;;) {
+    i32 done = 0;
+    do {
       switch (program->ops[env->instruction_index]) {
       case 7:
         env->wait_base = program->ops[env->instruction_index + 1];
         env->wait_random = program->ops[env->instruction_index + 2];
         env->instruction_index += 3;
-        continue;
+        break;
       case 9:
         env->instruction_index = program->ops[env->instruction_index + 1];
-        continue;
+        break;
       case 11:
-        if (TextureAnimationConditionPrivate(
-                program->ops[env->instruction_index + 1], env->texture_index,
-                program->ops[env->instruction_index + 2])) {
+        if (EvalVars(program->ops[env->instruction_index + 1],
+                     env->texture_index,
+                     program->ops[env->instruction_index + 2])) {
           env->instruction_index = program->ops[env->instruction_index + 3];
         } else {
           env->instruction_index += 4;
         }
-        continue;
+        break;
       case 10:
         if (env->call_depth >= 16) {
           NuErrorUnk006fceb0(env->instruction_index);
@@ -836,14 +837,14 @@ void NuTexAnimEnvProc(PC_TEXTURE_ANIM_ENV *env) {
         env->return_stack[env->call_depth] = env->instruction_index + 2;
         ++env->call_depth;
         env->instruction_index = program->ops[env->instruction_index + 1];
-        continue;
+        break;
       case 12:
         if (env->call_depth == 0) {
           NuErrorUnk006fceb0(env->instruction_index);
         }
         --env->call_depth;
         env->instruction_index = env->return_stack[env->call_depth];
-        continue;
+        break;
       case 13:
         if (env->loop_depth >= 16) {
           NuErrorUnk006fceb0(env->instruction_index);
@@ -858,7 +859,7 @@ void NuTexAnimEnvProc(PC_TEXTURE_ANIM_ENV *env) {
         env->instruction_index += 3;
         env->loop_starts[env->loop_depth] = env->instruction_index;
         ++env->loop_depth;
-        continue;
+        break;
       case 14:
         if (env->loop_depth == 0) {
           NuErrorUnk006fceb0(env->instruction_index);
@@ -870,14 +871,14 @@ void NuTexAnimEnvProc(PC_TEXTURE_ANIM_ENV *env) {
           env->instruction_index = env->loop_starts[env->loop_depth - 1];
           --env->loop_counts[env->loop_depth - 1];
         }
-        continue;
+        break;
       case 15:
         if (env->loop_depth == 0) {
           NuErrorUnk006fceb0(env->instruction_index);
         }
-        if (!TextureAnimationConditionPrivate(
-                program->ops[env->instruction_index + 1], env->texture_index,
-                program->ops[env->instruction_index + 2]) &&
+        if (!EvalVars(program->ops[env->instruction_index + 1],
+                      env->texture_index,
+                      program->ops[env->instruction_index + 2]) &&
             env->loop_counts[env->loop_depth - 1] != 0) {
           env->instruction_index = env->loop_starts[env->loop_depth - 1];
           --env->loop_counts[env->loop_depth - 1];
@@ -885,34 +886,36 @@ void NuTexAnimEnvProc(PC_TEXTURE_ANIM_ENV *env) {
           env->instruction_index += 3;
           --env->loop_depth;
         }
-        continue;
+        break;
       case 17:
         TexAnmResetByID_712620(program->ops[env->instruction_index + 1],
                                (TexAnmObj712620 *)env);
         env->instruction_index += 2;
-        continue;
+        break;
       case 0:
         env->texture_index = program->ops[env->instruction_index + 1];
         material->tex_id = env->texture_ids[env->texture_index];
         material->diffuse_map_tex_id =
-            env->texture_index[env->texture_ids] & 0x7fff;
+            env->texture_ids[env->texture_index] & 0x7fff;
         env->instruction_index += 2;
         env->wait_remaining += env->wait_base;
         if (env->wait_random != 0) {
           env->wait_remaining += NuRand(&g_texanim_rand) % env->wait_random;
         }
+        done = 1;
         break;
       case 1:
         env->texture_index =
             NuRand(&g_texanim_rand) % program->ops[env->instruction_index + 1];
         material->tex_id = env->texture_ids[env->texture_index];
         material->diffuse_map_tex_id =
-            env->texture_index[env->texture_ids] & 0x7fff;
+            env->texture_ids[env->texture_index] & 0x7fff;
         env->instruction_index += 2;
         env->wait_remaining += env->wait_base;
         if (env->wait_random != 0) {
           env->wait_remaining += NuRand(&g_texanim_rand) % env->wait_random;
         }
+        done = 1;
         break;
       case 2:
         env->texture_index = UNK_007126C0_MIN(
@@ -922,30 +925,32 @@ void NuTexAnimEnvProc(PC_TEXTURE_ANIM_ENV *env) {
                                  program->ops[env->instruction_index + 1]));
         material->tex_id = env->texture_ids[env->texture_index];
         material->diffuse_map_tex_id =
-            env->texture_index[env->texture_ids] & 0x7fff;
+            env->texture_ids[env->texture_index] & 0x7fff;
         env->instruction_index += 4;
         env->wait_remaining += env->wait_base;
         if (env->wait_random != 0) {
           env->wait_remaining += NuRand(&g_texanim_rand) % env->wait_random;
         }
+        done = 1;
         break;
       case 3: {
         i32 range = program->ops[env->instruction_index + 2] -
-                    program->ops[env->instruction_index + 1];
-        i32 texture = NuRand(&g_texanim_rand) % (range + 1);
-        texture += program->ops[env->instruction_index + 1];
+                    program->ops[env->instruction_index + 1] + 1;
+        i32 texture = program->ops[env->instruction_index + 1] +
+                      NuRand(&g_texanim_rand) % range;
         env->texture_index = UNK_007126C0_MIN(
             program->ops[env->instruction_index + 4],
             UNK_007126C0_MAX(program->ops[env->instruction_index + 3],
                              env->texture_index + texture));
         material->tex_id = env->texture_ids[env->texture_index];
         material->diffuse_map_tex_id =
-            env->texture_index[env->texture_ids] & 0x7fff;
+            env->texture_ids[env->texture_index] & 0x7fff;
         env->instruction_index += 5;
         env->wait_remaining += env->wait_base;
         if (env->wait_random != 0) {
           env->wait_remaining += NuRand(&g_texanim_rand) % env->wait_random;
         }
+        done = 1;
         break;
       }
       case 4:
@@ -955,14 +960,15 @@ void NuTexAnimEnvProc(PC_TEXTURE_ANIM_ENV *env) {
                                  program->ops[env->instruction_index + 2];
         }
         env->instruction_index += 3;
+        done = 1;
         break;
       case 16:
+        done = 1;
         break;
       default:
-        continue;
+        break;
       }
-      break;
-    }
+    } while (!done);
   }
   if (env->wait_remaining < 0) {
     env->wait_remaining = 0;
@@ -1024,8 +1030,36 @@ struct NuTexAnmNode {
   NuTexAnmNode *next;
   NuTexAnmNode *prev;
 };
+// GLOBAL: LEGOBATMAN 0x029f3f4c
 extern NuTexAnmNode *g_nta_list;
+// GLOBAL: LEGOBATMAN 0x029f3f50
 extern NuTexAnmNode *g_nta_free;
+
+static __forceinline void NuTexAnimWarning(const char *message) {}
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x00712d20
+void NuTexAnimAddList(void *animation) {
+  if (animation == NULL) {
+    return;
+  }
+  NuThreadCriticalSectionBegin(nutexanm_critical_section);
+  if (g_nta_free != NULL) {
+    NuTexAnmNode *node = g_nta_free;
+    if (g_nta_free->next == NULL) {
+      NuTexAnimWarning("Ran out of texture anim slots!");
+    }
+    g_nta_free = g_nta_free->next;
+    node->next = g_nta_list;
+    node->prev = NULL;
+    node->key = (i32)animation;
+    if (node->next != NULL) {
+      node->next->prev = node;
+    }
+    g_nta_list = node;
+  }
+  NuThreadCriticalSectionEnd(nutexanm_critical_section);
+}
 // FUNCTION: LEGOBATMAN 0x00712d80
 void FUN_00712d80(i32 key) {
   NuThreadCriticalSectionBegin(nutexanm_critical_section);
@@ -1074,6 +1108,7 @@ void NuTexAnimProcess(f32 frame_time) {
 
 #include "nuspecial.h"
 
+#include "../numath/numtx_api.h"
 #include "../numath/nuvec.h"
 
 #include "../numath/numtx.h"
@@ -1111,15 +1146,13 @@ typedef struct NUANIM_LEGACY_HEADER {  // size 0x10
   struct NUANIM_LEGACY_CHUNK **chunks; // 0xc
 } NUANIM_LEGACY_HEADER;
 
-void NuMtxMulVU0(NUMTX *result, NUMTX *left, NUMTX *right);
-
 void NuAnimCurveSetApplyBlendToJoint2(NUANIM_LEGACY_SET *, NUANIM_TIME2 *,
                                       NUANIM_LEGACY_SET *, NUANIM_TIME2 *, f32,
                                       NUHGOBJ_EVAL_JOINT *, NUVEC *, NUVEC *,
                                       NUMTX *, NUHGOBJ_JOINT_OVERRIDE *);
 
-void NuAnimDataCalcTime(NUANIM_LEGACY_HEADER *animation, f32 frame,
-                        NUANIM_TIME2 *time);
+static void NuAnimDataCalcTime(NUANIM_LEGACY_HEADER *animation, f32 frame,
+                               NUANIM_TIME2 *time);
 
 extern i32 ddmaxjoints;
 
@@ -1160,12 +1193,57 @@ void NuTexAnimDestroy(TEXTURE_ANIMATION *animation) {
   }
 }
 
+extern "C" void *NuMemAllocFn(int size, const char *file, int line);
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x00712f50
+TEXTURE_ANIMATION *NuTexAnimCreate(VARIPTR *buffer, void *program,
+                                   struct numtl_s *material, u16 *texture_ids,
+                                   i32 texture_count) {
+  TEXTURE_ANIMATION *animation;
+  if (buffer != NULL) {
+    animation = (TEXTURE_ANIMATION *)((buffer->addr + 3) & ~3u);
+    buffer->addr = (u32)(animation + 1) + texture_count * 2;
+  } else {
+    animation = (TEXTURE_ANIMATION *)NuMemAllocFn(
+        sizeof(*animation) + texture_count * 2, __FILE__, 0x6e8);
+  }
+  animation->previous = NULL;
+  animation->next = NULL;
+  animation->texture_ids = (u16 *)(animation + 1);
+  animation->texture_count = (i16)texture_count;
+  animation->material = material;
+  animation->name = NULL;
+  memcpy(animation->texture_ids, texture_ids, texture_count * 2);
+  animation->environment = (PC_TEXTURE_ANIM_ENV *)NuTexAnimEnvCreate(
+      (int *)buffer, (int)material, (int)animation->texture_ids, (int)program);
+  return animation;
+}
+
+// As NuTexAnimProcess, with the script mask passed in.
+// FUNCTION: LEGOBATMAN 0x00712fe0
+void NuTexAnimProcessMask(f32 frame_time, u16 mask) {
+  PC_TEXTURE_ANIM_LIST *list;
+  NuThreadCriticalSectionBegin(nutexanm_critical_section);
+  nta_iframetime = (i32)(frame_time * 4096.0);
+  nta_script_mask = mask;
+  for (list = ntal_first; list != NULL; list = list->next) {
+    TEXTURE_ANIMATION *animation = (TEXTURE_ANIMATION *)list->first;
+    while (animation != NULL) {
+      if (animation->environment != NULL) {
+        NuTexAnimEnvProc(animation->environment);
+      }
+      animation = animation->next;
+    }
+  }
+  NuThreadCriticalSectionEnd(nutexanm_critical_section);
+}
+
 void NuMtxSetRotateXYZVU0(NUMTX *m, const NUANGVEC *angles);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
 // GLOBAL: LEGOBATMAN 0x029f3eec
 extern NUANGVEC g_unk029f3eec;
 
-// STUB: LEGOBATMAN 0x00713060
+// FUNCTION: LEGOBATMAN 0x00713060
 // from saga-pc nu2api/nu3d_includes.cpp (NuHGobjEval)
 void FUN_00713060(NUHGOBJ_EVAL *object, i32 override_count, void *override_data,
                   NUMTX *matrices) {
@@ -1189,15 +1267,18 @@ void FUN_00713060(NUHGOBJ_EVAL *object, i32 override_count, void *override_data,
     NUMTX *local;
     NUMTX transformed;
     NUMTX rotation;
-    if (override_count != 0 && override_by_joint[i] != NULL) {
-      NUHGOBJ_JOINT_OVERRIDE *item = override_by_joint[i];
+    NUHGOBJ_JOINT_OVERRIDE *item =
+        override_count != 0 ? override_by_joint[i] : NULL;
+    if (item != NULL) {
       NUANGVEC angles;
-      f64 rx = item->rotation.x * 10430.3779296875;
+      f64 angle = item->rotation.x * 10430.3779296875;
       transformed = object->bind_matrices[i];
       local = &transformed;
-      angles.x = (i32)rx;
-      angles.y = (i32)(item->rotation.y * 10430.3779296875);
-      angles.z = (i32)(item->rotation.z * 10430.3779296875);
+      angles.x = (i32)angle;
+      angle = item->rotation.y * 10430.3779296875;
+      angles.y = (i32)angle;
+      angle = item->rotation.z * 10430.3779296875;
+      angles.z = (i32)angle;
       NuMtxSetRotateXYZVU0(&rotation, &angles);
       NuMtxTranslate(&rotation, &item->translation);
       NuMtxMulVU0(local, &rotation, local);
@@ -1241,6 +1322,163 @@ extern void FUN_0070b060(DwaAnim *anim, f32 frame, DwaTime *t);
 extern f32 FUN_0070a8b0(void *cell, DwaTime *t, i32 type);
 extern void *NuRndrAllocDWABlock(i32 count);
 extern void **NuRndrCreateBlendShapeDWAPointers(i32 count);
+f32 NuFloor(f32 value);
+// Stand-in for 0x0070af80 (lives in nuinstsurfgeom_gen.cpp), as below.
+static void NuAnimDataCalcTime(NUANIM_LEGACY_HEADER *animation, f32 frame,
+                               NUANIM_TIME2 *time) {
+  i32 chunk_frame;
+  u32 shift;
+  if (frame >= animation->duration) {
+    if (animation->duration == 1.0f) {
+      time->time = 1.0f;
+      time->chunk = 0;
+      time->time_byte = 0;
+      time->time_mask = 1;
+      return;
+    }
+    time->time = animation->duration - (f64)0.01f;
+  } else if (frame < 1.0f) {
+    time->time = 1.0f;
+  } else {
+    time->time = frame;
+  }
+  time->chunk = ((i32)time->time - 1) >> 5;
+  if (time->chunk >= animation->chunk_count) {
+    time->chunk = animation->chunk_count - 1;
+  }
+  time->time_offset = time->time - (i32)((u32)time->chunk << 5);
+  chunk_frame = (i32)NuFloor(time->time_offset) - 1;
+  time->chunk_frame = chunk_frame;
+  time->time_byte = (u8)(chunk_frame / 8);
+  shift = (u32)(chunk_frame % 8 + 1);
+  time->time_mask = (u8)((1 << shift) - 1);
+}
+void (*Unk_CalcTimeUser_00713250(void))(NUANIM_LEGACY_HEADER *, f32,
+                                        NUANIM_TIME2 *) {
+  return NuAnimDataCalcTime;
+}
+
+extern u8 NuAnimDataBitCount[256];
+
+// Stand-in for 0x0070a550 (lives in nuinstsurfgeom_gen.cpp): with a visible
+// callee body NuHGobjEvalDwa rereads the chunk and the curves as the original
+// does.
+static f32 NuAnimCurveCalcVal2(NUANIM_LEGACY_CURVE *curve, NUANIM_TIME2 *time) {
+  i32 key = 0;
+  NUANIM_LEGACY_KEY *first;
+  f32 t;
+  f32 span;
+  f32 tangent0;
+  f32 tangent1;
+  f32 polynomial;
+  f32 result;
+  f64 delta;
+  switch (time->time_byte) {
+  case 0:
+    key = NuAnimDataBitCount[curve->key_mask[0] & time->time_mask];
+    break;
+  case 1:
+    key = NuAnimDataBitCount[curve->key_mask[1] & time->time_mask] +
+          NuAnimDataBitCount[curve->key_mask[0]];
+    break;
+  case 2:
+    key = NuAnimDataBitCount[curve->key_mask[2] & time->time_mask] +
+          NuAnimDataBitCount[curve->key_mask[1]] +
+          NuAnimDataBitCount[curve->key_mask[0]];
+    break;
+  case 3:
+    key = NuAnimDataBitCount[curve->key_mask[3] & time->time_mask] +
+          NuAnimDataBitCount[curve->key_mask[2]] +
+          NuAnimDataBitCount[curve->key_mask[1]] +
+          NuAnimDataBitCount[curve->key_mask[0]];
+    break;
+  }
+  first = &curve->keys[key - 1];
+  if (curve->flags & 1) {
+    if ((curve->flags & 2) && key - 1 < curve->key_count &&
+        (f64)time->time - first->time > (f64)first[1].time - time->time) {
+      result = first[1].value;
+    } else {
+      result = first->value;
+    }
+    return result;
+  }
+  t = (time->time - first->time) * first->reciprocal_span;
+  span = first[1].time - first->time;
+  tangent0 = first->tangent * span;
+  tangent1 = first[1].tangent * span;
+  delta = first->value - first[1].value;
+  polynomial = (delta * 2.0 + tangent0 + tangent1) * t - delta * 3.0 -
+               tangent0 * 2.0 - tangent1;
+  result = (polynomial * (f64)t + tangent0) * t + first->value;
+  return result;
+}
+
+// Its address taken, the stand-in keeps the stack arguments of 0x0070a550.
+f32 (*Unk_CurveEvalUser_00713250(void))(NUANIM_LEGACY_CURVE *, NUANIM_TIME2 *) {
+  return NuAnimCurveCalcVal2;
+}
+
+// from saga-pc nu2api/nu3d_includes.cpp (NuHGobjEvalDwa)
+// FUNCTION: LEGOBATMAN 0x00713250
+void **NuHGobjEvalDwa(i32 render_count, i16 *render_indices,
+                      NUANIM_LEGACY_HEADER *animation, f32 frame) {
+  NUANIM_TIME2 time;
+  void **weights_by_render = NULL;
+  i32 render;
+  if (animation != NULL && render_count != 0) {
+    NuAnimDataCalcTime(animation, frame, &time);
+    if (render_indices == NULL) {
+      render_count = 1;
+    }
+    weights_by_render = NuRndrCreateBlendShapeDWAPointers(render_count);
+    memset(weights_by_render, 0,
+           ((u32)render_count * sizeof(void *) + 15) >> 4);
+    if (weights_by_render != NULL) {
+      for (render = 0; render < render_count; ++render) {
+        i32 node;
+        DwaWeightBlock *weights;
+        i32 curve_count;
+        i32 curve;
+        if (render_indices != NULL) {
+          node = render_indices[render];
+          if (node < 0) {
+            continue;
+          }
+          if (node >= animation->chunks[time.chunk]->node_count) {
+            weights_by_render[render] = NuRndrAllocDWABlock(0);
+            continue;
+          }
+        } else {
+          node = 0;
+        }
+        if (animation->chunks[time.chunk]->curve_sets[node] != NULL) {
+          curve_count =
+              animation->chunks[time.chunk]->curve_sets[node]->curve_count;
+        } else {
+          weights_by_render[render] = NuRndrAllocDWABlock(0);
+          continue;
+        }
+        weights = (DwaWeightBlock *)NuRndrAllocDWABlock(curve_count);
+        weights_by_render[render] = weights;
+        if (weights == NULL) {
+          continue;
+        }
+        for (curve = 0; curve < curve_count; ++curve) {
+          NUANIM_LEGACY_SET *set =
+              animation->chunks[time.chunk]->curve_sets[node];
+          if (set->curves[curve] != NULL) {
+            weights->values[curve] =
+                NuAnimCurveCalcVal2(set->curves[curve], &time);
+          } else {
+            weights->values[curve] = set->constants[curve];
+          }
+        }
+      }
+    }
+  }
+  return weights_by_render;
+}
 // Stand-in for 0x0070b930 (lives in nuanim_gen.cpp): lets the blend
 // evaluators keep values in edx across the call. Unnamed namespace, not static:
 // static would pass the argument in eax.
@@ -1643,25 +1881,37 @@ void Unk_00713f10(void) {}
 // FUNCTION: LEGOBATMAN 0x00713f20
 i32 Unk_00713f20(void) { return 0; }
 
-// STUB: LEGOBATMAN 0x00713f50
+// FUNCTION: LEGOBATMAN 0x00713f30
+void Unk_00713f30(f32 wind_speed, f32 wind_scale) {
+  global_windspeed = wind_speed;
+  global_windscale = wind_scale;
+}
+
+// A scale of one in retail: without it each halved term is stored only once.
+static const f32 kWindShearScale = 1.0f;
+
+// FUNCTION: LEGOBATMAN 0x00713f50
 static void WindShearComponentsPC(f32 *shear_x, f32 *shear_z, i32 wind_scale,
                                   i32 wind_speed) {
   f32 amplitude = (f32)(((f64)wind_scale / 65535.0) * global_windscale);
   f32 speed = (f32)(((f64)wind_speed / 65535.0) * global_windspeed);
   f32 random_phase = Unk00713f50Phase(wind_speed);
   f32 phase = (f32)(g_unk00adf694 * 30.0) * speed + random_phase;
-  f32 sin_half =
-      (f32)(FUN_006fd120((i32)(((f32)(phase * (f64)2.1f)) * 10430.3779296875)) *
-            0.5);
+  f32 sin_half = (f32)((f32)(FUN_006fd120((i32)(((f32)(phase * (f64)2.1f)) *
+                                                10430.3779296875)) *
+                             0.5) *
+                       kWindShearScale);
   f64 sin_sum = sin_half + FUN_006fd120((i32)(phase * 10430.3779296875));
   *shear_x =
       (f32)((sin_sum + (f32)(FUN_006fd120((i32)(((f32)(phase * (f64)4.2f)) *
                                                 10430.3779296875)) *
                              0.25)) *
             amplitude);
-  f32 cos_half = (f32)(FUN_006fd120(0x4000 - (i32)(((f32)(phase * (f64)2.3f)) *
-                                                   -10430.3779296875)) *
-                       0.5);
+  f32 cos_half =
+      (f32)((f32)(FUN_006fd120(0x4000 - (i32)(((f32)(phase * (f64)2.3f)) *
+                                              -10430.3779296875)) *
+                  0.5) *
+            kWindShearScale);
   f64 cos_sum = FUN_006fd120(0x4000 - (i32)(((f32)(phase * (f64)1.1f)) *
                                             -10430.3779296875)) +
                 cos_half;
@@ -1704,8 +1954,6 @@ void WindShear(NUMTX *output, NUMTX *input, i32 wind_scale, i32 wind_speed) {
   output->m12 = input->m02 * shear_x + input->m12 + input->m22 * shear_z;
   output->m13 = shear_x * input->m03 + input->m13 + shear_z * input->m23;
 }
-
-void NuVecRotateX(nuvec_s *v, nuvec_s *v0, i32 a);
 
 extern i32 g_unk029f3f84;
 
@@ -1894,6 +2142,45 @@ void NuRndrAnglesZX(NUVEC *direction, NUVEC *angles) {
   angles->z = -(f32)NuAtan2D(rotated.x, rotated.y);
 }
 
+struct Unk714980Block {
+  u32 enabled; // 0x00
+  u8 pad4[0x10 - 4];
+  f32 f10;
+  f32 f14;
+  u8 pad18[0x24 - 0x18];
+  f32 f24;
+  u8 pad28[0x54 - 0x28];
+};
+
+// GLOBAL: LEGOBATMAN 0x029f2b88
+extern Unk714980Block g_unk029f2b88;
+
+// FUNCTION: LEGOBATMAN 0x007147f0
+void Unk_007147f0(void) {
+  if (g_unk029f2b88.f14 == 0.0f || g_unk029f2b88.f10 == 0.0f ||
+      g_unk029f2b88.f24 == 1.0f) {
+    g_unk029f2b88.enabled = 0;
+  }
+}
+
+struct Unk714a70Block {
+  i32 enabled;
+  f32 f4;
+  f32 f8;
+  f32 fc;
+  i32 f10;
+  i32 f14;
+};
+extern Unk714a70Block g_unk029f2bdc;
+
+// FUNCTION: LEGOBATMAN 0x00714840
+void Unk_00714840(void) {
+  if ((f32)g_unk029f2bdc.f10 == 0.0f || g_unk029f2bdc.f4 == 0.0f ||
+      g_unk029f2bdc.f8 == 0.0f) {
+    g_unk029f2bdc.enabled = 0;
+  }
+}
+
 #include "../numath/nuvec4.h"
 
 // TCS layout, from saga-pc nu2api/nu3d/nu3d_includes.h
@@ -1984,24 +2271,30 @@ void AnimationDiagnosticNoOp(...);
 
 extern NURNDRLIBSCENE currentScene;
 
-struct Unk714980Block {
-  u32 enabled; // 0x00
-  u8 pad4[0x10 - 4];
-  f32 f10;
-  f32 f14;
-  u8 pad18[0x24 - 0x18];
-  f32 f24;
-  u8 pad28[0x54 - 0x28];
-};
-
-// GLOBAL: LEGOBATMAN 0x029f2b88
-extern Unk714980Block g_unk029f2b88;
-// GLOBAL: LEGOBATMAN 0x029f2b98
-extern f32 g_unk029f2b98;
-// GLOBAL: LEGOBATMAN 0x029f2b9c
-extern f32 g_unk029f2b9c;
-// GLOBAL: LEGOBATMAN 0x029f2bac
-extern f32 g_unk029f2bac;
+// name is a pairing hint (saga-pc twin)
+// FUNCTION: LEGOBATMAN 0x00714890
+extern "C" void NuLightBurnoutEffect(i32 unused, f32 threshold, f32 intensity,
+                                     f32 flare) {
+  currentScene.burnout_enabled = 1;
+  currentScene.burnout_intensity =
+      intensity <= 2.0f ? (u8)(127.0 * intensity) : 255;
+  currentScene.burnout_flare = flare;
+  currentScene.burnout_threshold = threshold;
+  currentScene.burnout_parameters.enabled = 1;
+  currentScene.burnout_parameters.intensity_mode = 0;
+  currentScene.burnout_parameters.source_available = 0;
+  currentScene.burnout_parameters.start_angle = 0.0f;
+  currentScene.burnout_parameters.min_intensity = 0.0f;
+  currentScene.burnout_parameters.end_angle = 180.0f;
+  currentScene.burnout_parameters.max_intensity = intensity;
+  currentScene.burnout_parameters.intensity = 1.0f;
+  currentScene.burnout_parameters.dispersion = flare;
+  currentScene.burnout_parameters.fragment_glow = 0.0f;
+  currentScene.burnout_parameters.threshold = threshold;
+  if (intensity == 0.0f || threshold == 1.0f) {
+    currentScene.burnout_parameters.enabled = 0;
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x00714980
 void Unk_SetPostBlock(void *unused, Unk714980Block *src) {
@@ -2012,15 +2305,6 @@ void Unk_SetPostBlock(void *unused, Unk714980Block *src) {
   }
 }
 
-struct Unk714a70Block {
-  i32 enabled;
-  f32 f4;
-  f32 f8;
-  f32 fc;
-  i32 f10;
-  i32 f14;
-};
-extern Unk714a70Block g_unk029f2bdc;
 extern i32 g_unk029f3f9c;
 
 // FUNCTION: LEGOBATMAN 0x007149e0
@@ -2049,6 +2333,28 @@ void Unk_SetFogParams(f32 a, f32 b, f32 c) {
   if (g_unk029f3f9c != 0) {
     g_unk029f2bdc.enabled = 0;
   }
+}
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x00714ae0
+void Unk_00714ae0(f32 near_distance, f32 far_distance) {
+  f32 ratio = near_distance / (near_distance + far_distance);
+  near_distance = (far_distance - near_distance) * ratio + near_distance;
+  Unk_SetFogParams(1.0f,
+                   (far_distance * near_distance) /
+                       ((far_distance - near_distance) + far_distance),
+                   near_distance);
+}
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x00714b40
+void Unk_00714b40(f32 near_distance, f32 far_distance, f32 strength) {
+  f32 ratio = near_distance / (near_distance + far_distance);
+  near_distance = (far_distance - near_distance) * ratio + near_distance;
+  Unk_SetFogParams(strength,
+                   (far_distance * near_distance) /
+                       ((far_distance - near_distance) + far_distance),
+                   near_distance);
 }
 
 // name is a pairing hint (saga-pc-guess): verify
@@ -2094,6 +2400,22 @@ extern "C" void NuAccumulationMotionBlurParams(i32 frames, f32 blend,
   currentScene.accumulation_mode = mode;
 }
 
+// GLOBAL: LEGOBATMAN 0x029f3f5c
+extern i32 g_unk029f3f5c;
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x00714c90
+extern "C" void NuAccumulationMotionBlurEffect(i32 frames, f32 blend, f32 mode,
+                                               i32 speed_enabled) {
+  currentScene.accumulation_blend = blend;
+  currentScene.accumulation_params_set = 1;
+  currentScene.accumulation_effect_set = 1;
+  currentScene.accumulation_frames = frames;
+  currentScene.accumulation_mode = mode;
+  currentScene.speed_blur.enabled = speed_enabled;
+  g_unk029f3f5c = 1;
+}
+
 extern int g_shadowMethod;
 extern char g_shadowsEnabled;
 extern int g_unk0094c0a8;
@@ -2128,8 +2450,6 @@ extern "C" void NuRndrSetShadowCoefficient(i32 index, f32 value) {
   }
 }
 
-void NuMtxInv(numtx_s *m, numtx_s *m0);
-
 // from saga-pc nu2api/nu3d_includes.cpp
 // FUNCTION: LEGOBATMAN 0x00714d50
 extern "C" void NuDynamicLightingGetParameterfv(i32 parameter, f32 *out) {
@@ -2146,6 +2466,32 @@ extern "C" void NuDynamicLightingGetParameterfv(i32 parameter, f32 *out) {
   default:
     AnimationDiagnosticNoOp();
     break;
+  }
+}
+
+struct Unk714d90Params {
+  f32 v[7];
+  i32 f1c;
+  i32 enabled; // 0x20
+};
+// GLOBAL: LEGOBATMAN 0x009a6eac
+extern i32 g_unk009a6eac;
+// GLOBAL: LEGOBATMAN 0x029f2d48
+extern Unk714d90Params g_unk029f2d48;
+
+// FUNCTION: LEGOBATMAN 0x00714d90
+void Unk_00714d90(Unk714d90Params *p) {
+  if (g_unk009a6eac) {
+    bool neutral = false;
+    if (p->enabled && p->v[0] == 1.0f && p->v[1] == 1.0f && p->v[2] == 1.0f &&
+        p->v[3] == 1.0f && p->v[4] == 0.5f && p->v[5] == 0.5f &&
+        p->v[6] == 0.5f) {
+      neutral = true;
+    }
+    g_unk029f2d48 = *p;
+    if (neutral) {
+      g_unk029f2d48.enabled = 0;
+    }
   }
 }
 
@@ -2221,6 +2567,9 @@ i32 FUN_00713a10(void) {
   return 1;
 }
 
+// FUNCTION: LEGOBATMAN 0x00713ab0
+void Unk_00713ab0(void) { g_unk029f2b54 = 1; }
+
 // GLOBAL: LEGOBATMAN 0x009a6ea0
 extern i32 g_unk009a6ea0;
 
@@ -2262,9 +2611,6 @@ struct Unk714f20Col {
   u32 r, g, b;
   f32 a;
 };
-struct Unk714f20Mtx {
-  f32 m[16];
-};
 
 struct Unk714f20Light {
   i32 type;
@@ -2278,7 +2624,7 @@ struct Unk714f20Light {
   f32 pos[3];
   f32 spot;
   char padac[0xe4 - 0xac];
-  Unk714f20Mtx mtx;
+  numtx_s mtx;
 };
 
 struct NuPostFilterGen;
@@ -2297,8 +2643,6 @@ static __declspec(noinline) Unk714f20Light **Unk_006ff530(void) {
   return 0;
 }
 
-void FUN_00692d10(i32 id, void *data);
-
 // GLOBAL: LEGOBATMAN 0x029dcc24
 extern i32 g_unk029dcc24;
 struct Unk714f20Vec {
@@ -2308,7 +2652,7 @@ struct Unk714f20Spot {
   Unk714f20Vec pos;
   Unk714f20Col col;
   f32 extra[4];
-  Unk714f20Mtx mtx;
+  numtx_s mtx;
 };
 struct Unk714f20Buf {
   Unk714f20Vec pointPos[4];

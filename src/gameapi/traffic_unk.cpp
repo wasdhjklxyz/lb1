@@ -15,12 +15,7 @@
 // FUNCTION: LEGOBATMAN 0x00658e40
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 
-struct nugscn_s;
-struct nuhspecial_s {
-  void *scene;
-  void *special;
-  void *display_special;
-};
+#include "../nu2api/nu3d/nuhspecial.h"
 
 i32 NuFParGetWord(NUFPAR *parser);
 f32 NuFParGetFloat(NUFPAR *parser);
@@ -308,6 +303,7 @@ void NuListRemove(NULISTHDR *list, TrafficLink *node);
 void NuListAppend(NULISTHDR *list, TrafficLink *node);
 extern f32 FRAMETIME;
 
+// FUNCTION: LEGOBATMAN 0x006593a0
 static TrafficLink *TrafficAnimSys_Spawn(TRAFFICANIMSYS_s *system,
                                          TRAFFICANIM_s *animation,
                                          i32 vehicle_index, f32 frame) {

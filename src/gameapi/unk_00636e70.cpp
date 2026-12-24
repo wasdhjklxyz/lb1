@@ -53,9 +53,7 @@ struct Unk006370f0Ent {
 struct Unk636f40V3 {
   u32 x, y, z;
 };
-struct Unk636f40F3 {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 __declspec(align(16)) struct Unk636f40V4 {
   f32 x, y, z, w;
 };
@@ -73,7 +71,7 @@ struct Unk636f40World {
 extern i32 g_unk00acde90;
 extern Unk006370f0Ent g_unk00acda50[];
 Unk636f40World *WorldInfo_CurrentlyActive(void);
-void *FUN_006663a0(void *o, void *src, f32 r);
+void *GizFlock_AddDynamicAntinodeSphere(void *o, void *src, f32 r);
 
 // FUNCTION: LEGOBATMAN 0x00636f40
 void FUN_00636f40(f32 *pos, f32 r) {
@@ -90,12 +88,12 @@ void FUN_00636f40(f32 *pos, f32 r) {
     }
     Unk636f40World *w = WorldInfo_CurrentlyActive();
     if (w != 0) {
-      FUN_006663a0(w, pos, r);
+      GizFlock_AddDynamicAntinodeSphere(w, pos, r);
     }
     Unk636f40Aux *a = w->aux;
     if (a != 0) {
       Unk636f40V3 t = *(Unk636f40V3 *)pos;
-      Unk636f40F3 f;
+      nuvec_s f;
       f.x = *(f32 *)&t.x;
       f.y = *(f32 *)&t.y;
       Unk636f40V4 v;
@@ -165,7 +163,7 @@ static i32 Unk_00637080(Unk00637080Obj *o) {
 
 extern u32 g_unk009623cc[][7];
 extern i32 g_unk00960e34;
-void Unk_005d52f0(i32 id);
+void Hint_SetComplete(i32 id);
 
 // FUNCTION: LEGOBATMAN 0x006370f0
 i32 Unk_006370f0(f32 *pos, Unk00637080Obj *o) {
@@ -182,7 +180,7 @@ i32 Unk_006370f0(f32 *pos, Unk00637080Obj *o) {
           if (*(i8 *)((char *)o + 0x251) >= 0 &&
               *(i8 *)((char *)o + 0x251) < 0x20 &&
               (g_unk009623cc[*(i8 *)((char *)o + 0x251)][0] & 0x80000)) {
-            Unk_005d52f0(g_unk00960e34);
+            Hint_SetComplete(g_unk00960e34);
           }
         }
         return 1;

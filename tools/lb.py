@@ -270,56 +270,91 @@ def place(addr, file):
         return f"{out}: {here[1]} at line {here[0]}\n" + "\n".join(lines[here[0] - 1:min(nxt - 1, here[0] + 150)])
     before = max((m for m in marks if m[0] < addr), default=None)
     after = min((m for m in marks if m[0] > addr), default=None)
-    say = lambda m: f"{m[0]:#x} at line {m[1]}" if m else "nothing"
+    say = lambda m: f"line {m[1]} `{lines[m[1] - 1]}`" if m else "nothing"
     return f"{out}: unwritten; goes after {say(before)}, before {say(after)}"
 
 
+def goes(file, addr):
+    """The line a row is at, or that it goes in front of."""
+    path = ROOT / file
+    lines = path.read_text(errors="replace").splitlines() if path.is_file() else []
+    marks = [(int(m[2], 16), i + 1) for i, l in enumerate(lines) if (m := MARK.match(l))]
+    return next((n for a, n in marks if a == addr), None) or min((m for m in marks if m[0] > addr), default=(0, 10**9))[1]
+
+
+@functools.cache
 def outline(file):
-    """The file's types with their line ranges, so nobody reads its top to find one."""
+    """The file's includes and types with their line ranges, so nobody reads its top to find one,
+    and the (name, line) of each type."""
     path = ROOT / file
     if not path.is_file():
-        return ""
+        return "", []
     lines = path.read_text(errors="replace").splitlines()
     out = dict.fromkeys(m[1] for l in lines if (m := re.match(r'#include\s+["<]([^">]+)', l)))
-    types, i = [], 0
+    types, at, i = [], [], 0
     while i < len(lines):
         m = re.match(r"(?:typedef\s+)?(?:struct|union|class|enum)\b\s*(?:__declspec\([^)]*\)+\s*)?(\w*)[^;()]*$", lines[i])
         if m and "{" in "".join(lines[i:i + 2]):
             end = next((k for k in range(i, len(lines)) if re.match(r"\}.*;", lines[k])), None)
             if end is not None:
                 alias = re.match(r"\}\s*(\w+)\s*;", lines[end])
-                types.append(f"{alias[1] if alias else m[1]} {i + 1}-{end + 1}")
+                at.append((alias[1] if alias else m[1], i + 1))
+                types.append(f"{at[-1][0]} {i + 1}-{end + 1}")
                 i = end
         i += 1
     text = "includes: " + (", ".join(out) or "none") + "\ntypes (line range): " + (", ".join(types) or "none")
-    return text if len(text) < 2500 else text[:2500] + " ..."
+    return text if len(text) < 2500 else text[:2500] + " ...", at
 
 
-def declared(facts, own):
+def declared(facts, own, addr):
     """How src/ already declares what brief.py says the row calls and reads:
-    one line each, the row's own file first."""
+    one line each, and whether the row can use it as the file stands."""
     want = {int(a, 16) for a in re.findall(r"^    ([0-9a-f]{8}) ", facts, re.M)}
     want |= {int(a, 16) for l in facts.splitlines() if l.startswith("  globals:") for a in re.findall(r"0x([0-9a-f]+)", l)}
     mark = re.compile(r"^// (?:FUNCTION|STUB|GLOBAL|SYNTHETIC): LEGOBATMAN 0x([0-9a-fA-F]+)\n((?:.*\n){1,4})", re.M)
-    found, text = {}, {}
+    found, text, headers = {}, {}, {}
     for f in sorted(p for e in ("*.cpp", "*.c", "*.h") for p in (ROOT / "src").rglob(e)):
         here = str(f.relative_to(ROOT))
         src = f.read_text(errors="replace")
         if here == own:
             text[own] = src
+        if f.suffix == ".h":
+            headers.setdefault(f.name, src)
         for m in mark.finditer(src):
             a = int(m[1], 16)
             if a in want and (a not in found or here == own):
                 sig = re.split(r"[{;]", re.sub(r"^\s*//.*\n", "", m[2], flags=re.M))[0]
                 found[a] = (here, " ".join(sig.split())[:200])
     out = []
+    here_at = goes(own, addr)
+    included, new = {}, [(text.get(own, ""), 0)]
+    while new:  # every header the file gets, by name, and the line of the file's own #include that brings it
+        body, via = new.pop()
+        for m in re.finditer(r'^#include\s+["<]([^">]+)', body, re.M):
+            n, line = Path(m[1]).name, via or body.count("\n", 0, m.start()) + 1
+            if n in headers and line < included.get(n, (0, 10**9))[1]:
+                included[n] = headers[n], line
+                new.append(included[n])
     for a in sorted(found):
         here, sig = found[a]
         name = re.search(r"(\w+)\s*\(", sig) or re.search(r"(\w+)(?:\[\w*\])*(?: =.*)?$", sig)
-        proto = name and here != own and re.search(rf"^\w[^\n(=]*\b{name[1]}\b[^;{{]{{0,200}};", text.get(own, ""), re.M)
+        method = "::" in sig.split("(")[0]  # its class declares it, wherever the body is
+        decl = name and not method and re.compile(rf"^\w[^\n(=]*\b{name[1]}\b[^;{{]{{0,200}};", re.M)
+        proto = decl and decl.search(text.get(own, ""))
+        header = decl and min(((line, n) for n, (t, line) in included.items() if decl.search(t)), default=None)
         if proto:
             here, sig = own, " ".join(proto[0].split())[:200]
-        out.append(f"{a:08x} {'your file' if here == own else here}: {sig}")
+        if header:
+            line, n = header
+            here = f"{n}, which your file includes" + (
+                f" at line {line} (BELOW where this row goes: move the #include up)" if line > here_at else "")
+        elif here == own:
+            at = proto.start() if proto else next(m.start() for m in mark.finditer(text[own]) if int(m[1], 16) == a)
+            line = text[own].count("\n", 0, at) + 1
+            here = f"your file, line {line}" + (" (BELOW where this row goes: declare it above)" if line > here_at and not method else "")
+        elif not here.endswith(".h") and not method:
+            here += " (NOT declared in your file)"
+        out.append(f"{a:08x} {here}: {sig}")
     return "\n".join(out)
 
 
@@ -400,19 +435,42 @@ def theirs(r):
     return f"NOT exact in their game either ({max(f['objdiff_percent'] or 0 for f in hits):.1f}%): some spelling in it is wrong\n"
 
 
+OUTLINED = set()  # files whose types this call has printed
+
+
+def literals(brief, code):
+    """brief.py's `globals:` line without the .rdata floats the code reads: those are
+    literals in the source, and listed as globals they get declared `extern`."""
+    found = {int(a, 16): c for a, c in re.findall(r"\[(0x[0-9a-f]+)\].*; const (\S+)", code)}
+    m = found and re.search(r"^  globals: (.*)$", brief, re.M)
+    if not m:
+        return brief
+    kept = [g for g in m[1].split(", ") if not (a := re.match(r"0x([0-9a-f]+)", g)) or int(a[1], 16) not in found]
+    lines = ["  globals: " + ", ".join(kept)] if kept else []
+    lines.append("  literals (write the number, declare no global): " + ", ".join(f"{a:#x} = {c}" for a, c in sorted(found.items())))
+    return brief[:m.start()] + "\n".join(lines) + brief[m.end():]
+
+
 def row(addr):
     r = tsv_row(addr)
-    brief = [l[:160] for l in facts(addr).splitlines()]
+    brief = [l if l.startswith("  literals") else l[:160] for l in literals(facts(addr), CODE.get(addr, "")).splitlines()]
     note = ROOT / f"brain/fn/{addr:08x}.md"
     print("\n".join(brief[:45]))
     print("\n## file\n" + place(addr, r.get("file", "")))
     if note.exists():
         print("\n## note\n" + note.read_text()[:5000])
-    if types := outline(r.get("file", "")):
-        print("\n## types in the file\n" + types)
-    if known := declared("\n".join(brief), r.get("file", "")):
+    types, at = outline(r.get("file", ""))
+    if types:
+        shown = r["file"] in OUTLINED
+        OUTLINED.add(r["file"])
+        print("\n## types in the file\n" + ("as listed above for this file" if shown else types))
+    if known := declared("\n".join(brief), r.get("file", ""), addr):
         print("\n## declared in src\n" + known)
-    print("\n## twin\n" + (theirs(r) if r.get("ratio", "-") not in ("-", "") and float(r["ratio"]) >= 0.7 else "") + twin(r))
+    body = (theirs(r) if r.get("ratio", "-") not in ("-", "") and float(r["ratio"]) >= 0.7 else "") + twin(r)
+    print("\n## twin\n" + body)
+    line, named = goes(r.get("file", ""), addr), set(re.findall(r"\w+", "\n".join(brief) + known + body))
+    if late := [f"{name} (line {n})" for name, n in at if name in named and n > line]:
+        print(f"\nNamed above but defined BELOW where this row goes (line {line}): {', '.join(late)}")
     if r.get("ratio", "-") not in ("-", "") and float(r["ratio"]) >= 0.75:
         print("\n## where the twin's own code differs from the original\n" + tool("twindiff", f"{addr:#x}", keep=10**6))
     if near := siblings(addr):
@@ -550,8 +608,14 @@ def why(addr):
             print("YOUR EDIT BROKE A NEIGHBOUR that matched before: " + " ".join(now))
     rounds.save()
     if pct == 100:  # the score does not see which global or callee an instruction uses
-        if bad := [l for l in tool("reloccheck", rounds.src.relative_to(ROOT), keep=10**6).splitlines() if l.startswith("BAD")]:
+        if bad := [l for l in tool("reloccheck", rounds.src.relative_to(ROOT), keep=10**6).splitlines() if l.startswith(f"BAD  {addr:08x}+")]:
             print("NOT DONE, a wrong global or callee:\n" + "\n".join(bad))
+        elif any(m and m[1] == "STUB" and int(m[2], 16) == addr for m in map(MARK.match, rounds.src.read_text(errors="replace").splitlines())):
+            # nor where a jump table's entries go: only the build's byte comparison does
+            out = tool("manifest", "verify", "-s", rounds.src.relative_to(ROOT), keep=10**6)
+            if f"STUB-MATCH {addr:08x} " not in out:
+                print("NOT DONE: the instructions agree and the bytes do not; look at the order of the `case`s"
+                      " (the jump table) and at constant data")
         return
     out = spots(addr)
     print(out[:SHOWN] + (f"\n[cut: fix these first; `lb.py more {addr:#x}` has the rest]" if len(out) > SHOWN else ""))
@@ -587,7 +651,9 @@ def asm(addr, start, stop="ffffffff"):
 
 
 def spots(addr):
-    out = tool("whyline", f"{addr:#x}", keep=40000)
+    out = tool("whyline", f"{addr:#x}", keep=10**6)
+    if errors := [l for l in out.splitlines() if re.search(r": (?:fatal )?error C\d+", l)]:  # not below pages of warnings
+        return "\n".join(errors)
     out = re.sub(r"\bdword ptr \[", "[", out)
     out = re.sub(r"\b([bwq])(?:yte|ord|word) ptr \[", r"\1[", out)
     out = re.sub(r" ([+*-]) (?=[^\[\]\n]*\])", r"\1", out)

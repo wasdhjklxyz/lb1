@@ -5,6 +5,7 @@
 #include "../nu2api/nucore/numem.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "../nu2api/numusic/sfx_id.h"
 #include <stddef.h>
 
 // FUNCTION: LEGOBATMAN 0x00674d10
@@ -96,11 +97,16 @@ extern "C" i32 EdFileReadInt(void);
 extern "C" i16 EdFileReadShort(void);
 extern "C" char EdFileReadChar(void);
 i32 NuSpecialFind(nugscn_s *scene, nuhspecial_s *out, char *name, i32 flags);
-i32 GetSfxId(const char *name);
-i32 GetSfxFlag15(i32 id);
+i32 IsSfxLooping(i32 id);
 
 // FUNCTION: LEGOBATMAN 0x00674dc0
 void Unk_00674dc0(void) {}
+
+struct PortalRefOut;
+struct RiaScene;
+struct WORLDINFO_s;
+void NuGScnGetSpecial(PortalRefOut *out, RiaScene *scene, i32 idx);
+extern WORLDINFO_s *g_unk00960894;
 
 // FUNCTION: LEGOBATMAN 0x00674dd0
 i32 SpecialSfxLoad(char *path, SpecialSfxWorld *world) {
@@ -149,7 +155,7 @@ i32 SpecialSfxLoad(char *path, SpecialSfxWorld *world) {
       name[length] = 0;
       event->sfx_id = (i16)GetSfxId(name);
       event->flags = EdFileReadChar();
-      event->looping = GetSfxFlag15(event->sfx_id);
+      event->looping = IsSfxLooping(event->sfx_id);
       event->trigger_frame = EdFileReadFloat();
       event->previous_frame = EdFileReadFloat();
       ++world->event_count;
@@ -198,6 +204,28 @@ nuvec_s *NuSpecialGetDrawPos(nuhspecial_s *sp);
 i32 GetAnimDirection(NUINSTANIM *animation);
 extern "C" float NuAnimEndFrame_0070b990(void *animation_data);
 void GameAudio_PlaySfxById(i32 sfx_id, nuvec_s *position, i32 flags, i32);
+
+#define SPECIALSFX_WORLD ((SpecialSfxWorld *)g_unk00960894)
+
+// FUNCTION: LEGOBATMAN 0x00675030
+i32 FUN_00675030(i32 special_index) {
+  nuhspecial_s special;
+  SpecialSfxEntry *entry;
+
+  if (SPECIALSFX_WORLD->count < 96) {
+    NuGScnGetSpecial((PortalRefOut *)&special,
+                     (RiaScene *)SPECIALSFX_WORLD->current_gscn, special_index);
+    if (NuSpecialExistsFn(&special) != 0) {
+      entry = &SPECIALSFX_WORLD->entries[SPECIALSFX_WORLD->count];
+      entry->type = 0;
+      entry->special = special;
+      entry->events = NULL;
+      entry->event_count = 0;
+      return ++SPECIALSFX_WORLD->count;
+    }
+  }
+  return -1;
+}
 
 // FUNCTION: LEGOBATMAN 0x006750d0
 void UpdateSpecialSfx(SpecialSfxWorld *world) {

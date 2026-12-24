@@ -4,6 +4,15 @@ saga-pc's notes on the same compiler: [`stack-frames.md`](https://github.com/ope
 
 Stack frame size, local ordering, dead parameter slots, and how local declarations change stores and addressing.
 
+- [confirmed] **Only stack slots differ: count the references first**. `tools/c2trace.py slots NAME
+  --retail` prints each value's reference count beside the original's stack operands. Split a reused
+  local (or join two) until the counts agree, then swap neighbouring stores for the last tied pair
+  (0x004ddc80).
+- [confirmed] **A vector the original keeps on the stack, ours forwards away**: build
+  `Vec v(1, 1, 1, 1)`, then `v.x *= <the whole f64 product>` per component; the second write keeps
+  the slot. A named `f32` factor adds a store and reload (0x00516e90).
+- [confirmed] **Two 16-byte locals in swapped slots**: declare them as one array, `f32 ends[2][4]`;
+  order and names change nothing (0x00516e90). Try on any swapped pair of equal size.
 - [confirmed] **Extra stack frame (`sub esp, N`) in a small maths function** means
   address-taken locals, i.e. a same-TU helper like `NuVecSub(&tmp, ...)` was
   inlined, not hand-written temporaries.
@@ -54,3 +63,11 @@ Stack frame size, local ordering, dead parameter slots, and how local declaratio
   while hoisting `local` to the top moved the `position` parameter load one
   instruction later (NewShadowHandelEx 0x577320; NewShadowEx 0x56b0a0, which
   declares it at the top in saga-pc too, matched at function scope).
+- [confirmed] **Frame 4 bytes short and every later slot 4 low**: an address-taken count declared inside
+  its `if` block shares a slot with a dead local. Declared at function scope it gets its own (0x0040d7a0).
+- [confirmed] **A 12-byte vector result with a 4-byte hole behind it**, and an operator that writes `x`, `y`,
+  `z` straight through the hidden pointer in an aligned frame: it returns a 16-byte class with an empty
+  constructor (`NUVEC4 out; ...; return out;`), so `w` is never written (0x004a35f0, caller 0x004a40f0).
+- [confirmed] **Every instruction right, dozens of slots off, around a call inlined twice**: both results go
+  to one local declared at the top (`f32 d;`), not to a block local at each call (0x0065f4b0).
+- [confirmed] **One slot off between a loop index and a float read in the loop**: no local for the float. `if ((f32)p->at[i] < best) best = (f32)p->at[i];` lets VC8 make the temporary itself (0x0063d1f0).

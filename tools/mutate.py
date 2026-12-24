@@ -51,6 +51,9 @@ WIDTHS = {"i32": ["i16", "i8"], "u32": ["u16", "u8"], "i16": ["i32", "i8"], "u16
           "unsigned int": ["unsigned short", "unsigned char"], "short": ["int"],
           "unsigned short": ["unsigned int"], "char": ["int"], "unsigned char": ["unsigned int"]}
 FLOATS = rewrite.FLOATS
+INTEGERS = {ci.TypeKind.BOOL, ci.TypeKind.CHAR_U, ci.TypeKind.UCHAR, ci.TypeKind.USHORT, ci.TypeKind.UINT,
+            ci.TypeKind.ULONG, ci.TypeKind.ULONGLONG, ci.TypeKind.CHAR_S, ci.TypeKind.SCHAR, ci.TypeKind.SHORT,
+            ci.TypeKind.INT, ci.TypeKind.LONG, ci.TypeKind.LONGLONG, ci.TypeKind.ENUM}
 # rewrite.py rules and their labels (natural, and whether their own `safe` flag is kept).
 REWRITE_RULES = {
     "inline_local": True, "invert_if": True, "guard_to_else": True, "else_to_guard": True,
@@ -88,6 +91,13 @@ def apply(text, sites):
     """Apply non-overlapping sites to text (byte offsets in latin-1)."""
     data = text.encode("latin-1")
     edits = sorted((e for s in sites for e in s.edits), key=lambda e: (-e[0], -e[1]))
+    joined = []  # insertions at one offset (nested parentheses) are one edit
+    for edit in edits:
+        if joined and edit[0] == edit[1] == joined[-1][0] == joined[-1][1] and not (edit[2] + joined[-1][2]).strip("()"):
+            joined[-1] = (edit[0], edit[1], edit[2] + joined[-1][2])
+        else:
+            joined.append(edit)
+    edits = joined
     for left, right in zip(edits, edits[1:]):
         if right[1] > left[0] or (right[0] == left[0] and right[1] == left[1]):
             raise ValueError("overlapping edits")
@@ -128,7 +138,7 @@ class Function(rewrite.Source):
         self.name = str(path)
         self.c = self.name.endswith(".c")
         self._operators, self._children, self._walks, self._steps = {}, {}, {}, {}
-        self._words = None
+        self._words = self._unseen = None
         self.function = None
         if location is not None:
             # Mutations never move the function's name: find it without walking the headers.
@@ -950,6 +960,52 @@ def rule_int_type(func):
                            safe=False)
 
 
+NARROW = {ci.TypeKind.UCHAR: ("i8", 0xff), ci.TypeKind.CHAR_U: ("i8", 0xff), ci.TypeKind.SCHAR: ("u8", 0xff),
+          ci.TypeKind.CHAR_S: ("u8", 0xff), ci.TypeKind.USHORT: ("i16", 0xffff), ci.TypeKind.SHORT: ("u16", 0xffff)}
+LITERAL = re.compile(r"(-?)\s*(0x[0-9a-fA-F]+|\d+)[uU]?")
+
+
+def rule_signs(func):
+    """A byte or word compared with all ones: `u8 == 0xff` <-> `i8 == -1`, in every use at once.
+    The compare has the same bytes, but -1 is then the constant of the function's other -1s and can
+    share their register (0x0063a750)."""
+    fields = {}
+    for node in func.nodes:
+        if node.kind != K.BINARY_OPERATOR or func.operator(node) not in ("==", "!=", "="):
+            continue
+        value, constant = func.children(node)
+        if func.operator(node) != "=" and LITERAL.fullmatch(func.src(value).strip()):
+            value, constant = constant, value
+        literal = LITERAL.fullmatch(func.src(constant).strip())
+        value = rewrite.strip(value)
+        narrow = NARROW.get(value.type.get_canonical().kind)
+        if not literal or not narrow:
+            continue
+        referenced = value.referenced if value.kind in (K.MEMBER_REF_EXPR, K.DECL_REF_EXPR) else None
+        if referenced is not None and referenced.is_bitfield():
+            continue
+        key = func.key(referenced) if referenced is not None else func.src(value)
+        new, mask = narrow
+        number = int(literal[2], 0) * (-1 if literal[1] else 1) & mask
+        written = str(number - mask - 1 if new[0] == "i" and number > mask >> 1 else number)
+        if new[0] == "u" and number == mask:
+            written = hex(number)
+        fields.setdefault(key, []).append((func.operator(node), value, constant, new, written, number == mask))
+    for uses in fields.values():
+        if not any(use[5] for use in uses):
+            continue
+        compares, stores = [], []
+        for operator, value, constant, new, written, _ in uses:
+            text = func.src(value)
+            if operator == "=":
+                stores += [(*func.span(value), f"*({new} *)&{rewrite.paren(text)}"), (*func.span(constant), written)]
+            else:
+                compares += [(*func.span(value), f"({new}){rewrite.paren(text)}"), (*func.span(constant), written)]
+        name = func.src(uses[0][1])
+        for edits in filter(None, ([*compares, *stores], compares if stores else None)):
+            yield Site(edits, "signs", f"{name} as {uses[0][3]}", safe=False)
+
+
 def rule_struct_copy(func):
     """a = b; for a struct  <->  member-by-member copies."""
     for node in func.nodes:
@@ -1336,12 +1392,16 @@ def rule_copy_tail(func):
 
 def rule_reload(func):
     """`t = p->f; ... if (t)` -> `if (p->f)`: one later read of a local spelled as the load it came from."""
+    if func.has_goto:
+        return
     for _, stmts in _runs(func):
         for i, stmt in enumerate(stmts):
             pair = _assignment(func, stmt)
-            if pair is None or rewrite.strip(pair[0]).kind != K.DECL_REF_EXPR:
+            if pair is None:
                 continue
-            yield from _reload(func, _same(func.src(pair[0])), func.src(pair[1]), stmts[i + 1:i + 4])
+            target = rewrite.strip(pair[0])
+            if target.kind == K.DECL_REF_EXPR:
+                yield from _reload(func, target.referenced, pair[1], stmts[i + 1:i + 4])
     for compound in [func.body, *(n for n in func.nodes if n.kind == K.COMPOUND_STMT)]:
         stmts = func.children(compound)
         for i, stmt in enumerate(stmts):
@@ -1350,23 +1410,568 @@ def rule_reload(func):
             for decl in func.children(stmt):
                 parts = func.children(decl) if decl.kind == K.VAR_DECL else []
                 if parts and "=" in func.src(stmt):
-                    yield from _reload(func, decl.spelling, func.src(parts[-1]), stmts[i + 1:i + 4])
+                    yield from _reload(func, decl, parts[-1], stmts[i + 1:i + 4])
 
 
-def _reload(func, name, value, later_stmts):
-    if not re.search(r"\[|->|\.|\*", value) or re.search(r"\w\(|\+\+|--", value):
+def _reload(func, decl, value, later_stmts):
+    """Sites for the reads of `decl` in `later_stmts` that still see what `value` would load."""
+    load = rewrite.strip(value)
+    nodes = [load, *func.walk(load)]
+    if not _is_local(decl) or _bare_type(decl) != _bare_type(load) or not rewrite.pure(func, value) \
+            or not any(n.kind in (K.MEMBER_REF_EXPR, K.ARRAY_SUBSCRIPT_EXPR)
+                       or n.kind == K.UNARY_OPERATOR and func.src(n).startswith("*") for n in nodes):
         return
+    inputs = {func.key(n.referenced): n.spelling for n in nodes
+              if n.kind == K.DECL_REF_EXPR and n.referenced is not None}
+    if func.key(decl) in inputs:
+        return  # p = p->next: the same text now loads something else
+    start = func.span(value)[1]
     for later in later_stmts:
+        if later.kind in (K.CASE_STMT, K.DEFAULT_STMT, K.LABEL_STMT):
+            return  # reachable without passing the load
         for node in [later, *func.walk(later)]:
-            if node.kind == K.DECL_REF_EXPR and node.spelling == name and _rvalue(func, node):
-                yield Site([(*func.span(node), f"({value})")], "reload", f"line {node.location.line}", False)
+            if node.kind == K.DECL_REF_EXPR and node.referenced is not None \
+                    and func.key(node.referenced) == func.key(decl) and _rvalue(func, node) \
+                    and not _bound_to_reference(func, node) \
+                    and _still_loads(func, decl, inputs, start, node, later):
+                yield Site([(*func.span(node), f"({func.src(value)})")], "reload", f"line {node.location.line}", False)
 
 
-RULES = [rule_decl_order, rule_split_multi_decl, rule_copy_param, rule_reuse_variable, rule_split_local,
+def _is_local(decl):
+    """An automatic variable or a parameter, held by value."""
+    return decl.kind in (K.VAR_DECL, K.PARM_DECL) and decl.storage_class != ci.StorageClass.STATIC \
+        and decl.semantic_parent.kind != K.TRANSLATION_UNIT \
+        and decl.type.get_canonical().kind not in (ci.TypeKind.LVALUEREFERENCE, ci.TypeKind.RECORD)
+
+
+def _bare_type(cursor):
+    return re.sub(r"\s*\b(?:const|volatile)\b\s*", "", cursor.type.get_canonical().spelling)
+
+
+def _bound_to_reference(func, node):
+    """Is this read an argument for a reference parameter (the callee gets the object itself)?"""
+    child, call = node, func.up(node)
+    while call is not None and call.kind.is_expression():
+        if call.kind == K.CALL_EXPR:
+            callee = call.referenced.type if call.referenced is not None else None
+            if callee is not None and callee.get_canonical().kind == ci.TypeKind.POINTER:
+                callee = callee.get_canonical().get_pointee()
+            for i, argument in enumerate(call.get_arguments()):
+                if func.key(argument) == func.key(child):
+                    types = list(callee.argument_types()) if callee is not None \
+                        and callee.kind == ci.TypeKind.FUNCTIONPROTO else []
+                    return i < len(types) and types[i].get_canonical().kind == ci.TypeKind.LVALUEREFERENCE
+        child, call = call, func.up(call)
+    return False
+
+
+def _still_loads(func, decl, inputs, start, use, later):
+    """Can nothing that runs between the load (ending at `start`) and `use`, inside the statement
+    `later`, change `decl`, a variable the load reads, or the memory it reads?"""
+    loop, ancestors, child = None, set(), use
+    while func.key(child) != func.key(later):
+        child = func.up(child)
+        ancestors.add(func.key(child))
+        if child.kind in LOOPS:
+            loop = child
+    if use.kind.is_expression():
+        expression = use
+        while func.up(expression) is not None and func.up(expression).kind.is_expression():
+            expression = func.up(expression)
+    end = func.span(loop if loop is not None else expression)[1]
+    if func.hides([(start, end, "")]):
+        return False
+    if loop is not None:  # the next pass runs everything in the loop, whatever encloses the use
+        ancestors = {k for k in ancestors if not func.span(loop)[0] <= k[2] < end}
+        ancestors.discard(func.key(loop))
+    for node in func.nodes:
+        if not start <= func.span(node)[0] < end or func.key(node) in ancestors:
+            continue  # an assignment or call around the use happens after it has read
+        if node.kind == K.VAR_DECL and node.spelling in {decl.spelling, *inputs.values()}:
+            return False  # shadows a name the load uses
+        target = _written(func, node)
+        if target is None:
+            continue
+        if target is MEMORY or func.key(target) == func.key(decl) or func.key(target) in inputs \
+                or func.address_taken(target):
+            return False
+    return True
+
+
+MEMORY = object()  # a store or call that may reach any memory
+
+
+def _written(func, node):
+    """What running `node` itself may change: None, a local variable, or MEMORY."""
+    if node.kind in (K.CALL_EXPR, K.CXX_NEW_EXPR, K.CXX_DELETE_EXPR, K.ASM_STMT, K.MS_ASM_STMT):
+        return MEMORY
+    address = False
+    if node.kind in (K.BINARY_OPERATOR, K.COMPOUND_ASSIGNMENT_OPERATOR):
+        op = func.operator(node)
+        if op is None:  # spelled inside a macro: it may be an assignment
+            return MEMORY
+        if node.kind == K.BINARY_OPERATOR and op != "=":
+            return None
+    elif node.kind == K.UNARY_OPERATOR:
+        text = func.src(node)
+        address = text.startswith("&")
+        if not (address or text.startswith(("++", "--")) or text.endswith(("++", "--"))):
+            return None if text.startswith(("!", "-", "~", "*", "+")) else MEMORY
+    else:
+        return None
+    operand = rewrite.strip(func.children(node)[0])
+    if operand.kind == K.DECL_REF_EXPR and operand.referenced is not None and _is_local(operand.referenced):
+        return operand.referenced
+    return None if address else MEMORY  # an address alone writes nothing
+
+
+def rule_entries(func):
+    """Other spellings of the same test or copy, which make another number of expression entries.
+
+    c2 orders the operands of an operation by the entry numbers of the expressions in them
+    (brain/vc8/x87.md), so code that computes the same thing on an earlier line can still swap them."""
+    conditions = []
+    for node in func.nodes:
+        if node.kind in (K.IF_STMT, K.WHILE_STMT, K.CONDITIONAL_OPERATOR):
+            conditions.append(func.children(node)[0])
+        elif node.kind == K.DO_STMT:
+            conditions.append(func.children(node)[-1])
+        elif node.kind == K.UNARY_OPERATOR and func.src(node).startswith("!"):
+            conditions.extend(func.children(node))
+        elif node.kind == K.BINARY_OPERATOR and func.operator(node) in ("&&", "||"):
+            conditions.extend(func.children(node))
+    for cond in conditions:
+        node = rewrite.strip(cond)
+        a, b = func.span(cond)
+        for text in _truth_spellings(func, node):
+            yield Site([(a, b, text)], "entries", f"line {cond.location.line}")
+    yield from _partial_copies(func)
+
+
+def _truth_spellings(func, node):
+    """Other ways to write `node` where only whether it is zero matters."""
+    scalar = node.type.get_canonical()
+    pointer = scalar.kind == ci.TypeKind.POINTER
+    zero = "NULL" if pointer else "0"
+    if node.kind == K.UNARY_OPERATOR and func.src(node).startswith("!"):
+        inner = rewrite.strip(func.children(node)[0])
+        kind = inner.type.get_canonical().kind
+        if kind == ci.TypeKind.POINTER or kind in INTEGERS:
+            yield f"{rewrite.paren(func.src(inner))} == {'NULL' if kind == ci.TypeKind.POINTER else '0'}"
+            bit = _bit_test(func, inner)
+            if bit:
+                yield f"!({bit})"
+        return
+    if node.kind == K.BINARY_OPERATOR and func.operator(node) in ("==", "!="):
+        left, right = func.children(node)
+        inner = rewrite.strip(left)
+        if func.src(right).strip() not in ("0", "NULL") or rewrite.is_float(inner):
+            return
+        negated = "!" if func.operator(node) == "==" else ""
+        for text in (func.src(inner), _bit_test(func, inner)):
+            if text:
+                yield f"!({text})" if negated else text
+        return
+    if node.kind == K.BINARY_OPERATOR and func.operator(node) in ("&&", "||", "<", "<=", ">", ">="):
+        return
+    if pointer or scalar.kind in INTEGERS:
+        yield f"{rewrite.paren(func.src(node))} != {zero}"
+        bit = _bit_test(func, node)
+        if bit:
+            yield bit
+
+
+def _bit_test(func, node):
+    """`x & 0x20` <-> `(x >> 5) & 1`, or None."""
+    if node.kind != K.BINARY_OPERATOR or func.operator(node) != "&":
+        return None
+    left, right = func.children(node)
+    mask, value = func.src(right).strip(), rewrite.strip(left)
+    if not re.fullmatch(r"0x[0-9a-fA-F]+|\d+", mask):
+        return None
+    bits = int(mask, 0)
+    if bits == 1 and value.kind == K.BINARY_OPERATOR and func.operator(value) == ">>":
+        value, count = func.children(value)
+        count = func.src(count).strip()
+        if not count.isdigit():
+            return None
+        return f"{rewrite.paren(func.src(value))} & {1 << int(count):#x}"
+    if bits < 2 or bits & (bits - 1):
+        return None
+    return f"({rewrite.paren(func.src(value))} >> {bits.bit_length() - 1}) & 1"
+
+
+def _partial_copies(func):
+    """`T a; a.y = b.y;` <-> `a = b;` or a copy of every member, while `a` still holds nothing."""
+    for compound in [func.body, *(n for n in func.nodes if n.kind == K.COMPOUND_STMT)]:
+        stmts = func.children(compound)
+        # by the text: clang gives a struct declared without one an implicit constructor call
+        declared = [d for s in stmts if s.kind == K.DECL_STMT for d in func.children(s)
+                    if d.kind == K.VAR_DECL and not re.search(r"[=({]", func.src(d))]
+        for decl in declared:
+            uses = func.uses(decl)
+            if not uses:
+                continue
+            first = min(uses, key=lambda n: n.extent.start.offset)
+            i = func.top_index(first, stmts)
+            parsed = None if i is None else _member_copy(func, rewrite.strip(stmts[i]))
+            if parsed is None or parsed[0] != decl.spelling:
+                continue
+            target, source, _, record = parsed
+            fields = list(record.get_fields())
+            if any(f.type.get_canonical().kind in (ci.TypeKind.RECORD, ci.TypeKind.CONSTANTARRAY) for f in fields):
+                continue
+            j = i + 1
+            while j < len(stmts) and (p := _member_copy(func, rewrite.strip(stmts[j]))) and p[:2] == (target, source):
+                j += 1
+            if j - i == len(fields):
+                continue  # the whole struct: members_to_struct
+            a, b = func.full(stmts[i])[0], func.full(stmts[j - 1])[1]
+            indent = _indent(func, stmts[i])
+            yield Site([(a, b, f"{target} = {source};")], "entries", f"{target} = {source}")
+            members = ("\n" + indent).join(f"{target}.{f.spelling} = {source}.{f.spelling};" for f in fields)
+            yield Site([(a, b, members)], "entries", f"{target} members")
+
+
+def rule_own_counter(func):
+    """`i32 i; ... for (i = 0; ...)` -> `for (i32 i = 0; ...)` in every loop, a counter each."""
+    if func.c:
+        return
+    loops = [n for n in func.nodes if n.kind == K.FOR_STMT]
+    for stmt in (n for n in func.nodes if n.kind == K.DECL_STMT):
+        decls = func.children(stmt)
+        if len(decls) != 1 or decls[0].kind != K.VAR_DECL or decls[0].storage_class == ci.StorageClass.STATIC \
+                or any(c.kind != K.TYPE_REF for c in func.children(decls[0])):
+            continue
+        name, type_text = decls[0].spelling, func.type_text(decls[0])
+        inits, spans = [], []
+        for loop in loops:
+            init = func.children(loop)[0]
+            if init.kind == K.BINARY_OPERATOR and func.operator(init) == "=" \
+                    and func.src(func.children(init)[0]) == name:
+                inits.append(init)
+                spans.append(func.span(loop))
+        if len(inits) < 2 or any(not any(a <= func.span(use)[0] < b for a, b in spans) for use in func.uses(decls[0])):
+            continue
+        edits = [(*func.full(stmt), "")]
+        edits += [(*func.span(init), f"{_declare(type_text, name)} = {func.src(func.children(init)[1])}") for init in inits]
+        yield Site(edits, "own_counter", name)
+
+
+def _bare(func, node):
+    while node.kind in (K.PAREN_EXPR, K.UNEXPOSED_EXPR):
+        node = func.children(node)[0]
+    return node
+
+
+def flag(func, node):
+    """(f, bits) of `f & N` or `(f & N) != 0`, f free of calls; else None."""
+    node = _bare(func, node)
+    if node.kind == K.BINARY_OPERATOR and func.operator(node) == "!=" and func.src(func.children(node)[1]) == "0":
+        node = _bare(func, func.children(node)[0])
+    if node.kind != K.BINARY_OPERATOR or func.operator(node) != "&":
+        return None
+    value, mask = func.children(node)
+    literal = re.fullmatch(r"(0[xX][0-9a-fA-F]+|[1-9]\d*)[uU]?", func.src(mask))
+    if not literal or any(n.kind == K.CALL_EXPR for n in func.walk(value)):
+        return None
+    return func.src(value), int(literal[1], 0)
+
+
+def truth_only(func, node):
+    """Does only the truth of `node` count where it stands?"""
+    up = func.up(node)
+    while up is not None and up.kind in (K.PAREN_EXPR, K.UNEXPOSED_EXPR):
+        node, up = up, func.up(up)
+    if up is None:
+        return False
+    if up.kind in (K.IF_STMT, K.WHILE_STMT):
+        return func.key(func.children(up)[0]) == func.key(node)
+    if up.kind == K.BINARY_OPERATOR:
+        op = func.operator(up)
+        return op in ("&&", "||") or op == "!=" and func.src(func.children(up)[1]) == "0"
+    return up.kind == K.UNARY_OPERATOR and func.src(up).startswith("!")
+
+
+def rule_flag_tests(func):
+    """`(f & 1) || (f & 2)` <-> `f & 3` where only the truth of it counts."""
+    for node in func.nodes:
+        if node.kind != K.BINARY_OPERATOR:
+            continue
+        op = func.operator(node)
+        if op == "||":
+            a, b = (flag(func, c) for c in func.children(node))
+            if a and b and a[0] == b[0]:
+                yield Site([(*func.span(node), f"(({a[0]} & {a[1] | b[1]:#x}) != 0)")], "flag_tests", "join")
+        elif op == "&" and (found := flag(func, node)) and truth_only(func, node):
+            value, bits = found
+            low = bits & -bits
+            if bits != low:
+                yield Site([(*func.span(node), f"(({value} & {low:#x}) || ({value} & {bits - low:#x}))")],
+                           "flag_tests", "split")
+
+
+def rule_join_tail(func):
+    """The last k statements every arm of an `if` chain or a `switch` ends in, written once after it.
+
+    VC8 copies them into the arms again itself, and the copy that was written out counts twice in its
+    register priorities (0x0061e550). `copy_tail` is the other direction."""
+    jumps = (K.RETURN_STMT, K.CONTINUE_STMT, K.BREAK_STMT, K.GOTO_STMT)
+
+    def inner(arm):
+        return func.children(arm) if arm.kind == K.COMPOUND_STMT else [arm]
+
+    def text(stmt):
+        return _same(func.full_src(stmt))
+
+    def common(arms):
+        k = 0
+        while all(len(a) > k for a in arms) and len({text(a[-k - 1]) for a in arms}) == 1 \
+                and arms[0][-k - 1].kind not in (K.DECL_STMT, K.CASE_STMT, K.DEFAULT_STMT, K.LABEL_STMT):
+            k += 1
+        return k
+
+    def cut(stmts, k):
+        """Edit that drops the last k of `stmts`."""
+        return func.full(stmts[-k])[0], func.full(stmts[-1])[1], ""
+
+    for node in func.nodes:
+        up = func.up(node)
+        braced = up is not None and up.kind == K.COMPOUND_STMT
+        line = f"line {node.location.line}"
+        if node.kind == K.IF_STMT and not (up is not None and up.kind == K.IF_STMT):
+            arms, last = [], node
+            while last is not None and last.kind == K.IF_STMT:
+                parts = func.children(last)
+                arms.append(inner(parts[1]))
+                last = parts[2] if len(parts) > 2 else None
+            if last is not None:
+                arms.append(inner(last))
+                for k in range(common(arms), 0, -1):
+                    if all(len(a) == k for a in arms):  # the condition would guard nothing
+                        continue
+                    tail = "\n".join(func.full_src(s) for s in arms[0][-k:])
+                    edits = [cut(a, k) for a in arms]
+                    end = func.full(node)[1]
+                    edits.append((end, end, f"\n{tail}" + ("" if braced else "\n}")))
+                    if not braced:
+                        start = func.span(node)[0]
+                        edits.append((start, start, "{\n"))
+                    yield Site(edits, "join_tail", f"{line}, {k} from each arm")
+            elif braced:
+                # `if (c) { A S; return; } S; return;`: the arm runs into what follows
+                siblings = func.children(up)
+                at = next(i for i, s in enumerate(siblings) if func.key(s) == func.key(node))
+                after, arm = siblings[at + 1:], arms[0]
+                if len(arms) == 1 and arm and arm[-1].kind in jumps:
+                    for k in range(min(len(arm), len(after)), 0, -1):
+                        if [text(s) for s in arm[-k:]] == [text(s) for s in after[:k]]:
+                            yield Site([cut(arm, k)], "join_tail", f"{line}, {k} into what follows")
+                            break
+        elif node.kind == K.SWITCH_STMT and braced:
+            body = func.children(node)[-1]
+            if body.kind != K.COMPOUND_STMT:
+                continue
+            arms, run, labelled = [], [], False
+            for stmt in func.children(body):
+                label = stmt
+                while label.kind in (K.CASE_STMT, K.DEFAULT_STMT):
+                    labelled |= label.kind == K.DEFAULT_STMT
+                    label = func.children(label)[-1]
+                    if label.kind not in (K.CASE_STMT, K.DEFAULT_STMT):
+                        run.append(label)
+                if stmt.kind not in (K.CASE_STMT, K.DEFAULT_STMT):
+                    run.append(stmt)
+                if run and run[-1].kind in (K.BREAK_STMT, K.RETURN_STMT, K.CONTINUE_STMT, K.GOTO_STMT):
+                    arms.append(run)
+                    run = []
+                elif run and run[-1].kind == K.COMPOUND_STMT and (block := func.children(run[-1])) \
+                        and block[-1].kind in jumps:
+                    arms.append(run[:-1] + block)
+                    run = []
+            if run:  # the last arm falls out
+                arms.append(run + [None])
+            broke = [a[:-1] for a in arms if a[-1] is None or a[-1].kind == K.BREAK_STMT]
+            # a `break` anywhere else would leave without the statements
+            breaks = sum(n.kind == K.BREAK_STMT for n in func.walk(body))
+            if not labelled or len(broke) < 2 or breaks != sum(a[-1] is not None and a[-1].kind == K.BREAK_STMT for a in arms):
+                continue
+            for k in range(common(broke), 0, -1):
+                tail = "\n".join(func.full_src(s) for s in broke[0][-k:])
+                end = func.full(node)[1]
+                yield Site([cut(a, k) for a in broke] + [(end, end, f"\n{tail}")], "join_tail",
+                           f"{line}, {k} from each case")
+
+
+def rule_parens(func):
+    """A pair of parentheses around a float product, sum, cast or negation, added or taken away.
+
+    Each pair in the source is one entry more (0x00716bc0 matches by parentheses alone), and it computes
+    the same. The note is the shape and the statement's line: `+product at 12`."""
+    floats = (ci.TypeKind.FLOAT, ci.TypeKind.DOUBLE)
+    wrappers = (K.PAREN_EXPR, K.UNEXPOSED_EXPR)
+
+    def shape(node):
+        if node.kind == K.BINARY_OPERATOR:
+            return {"*": "product", "/": "product", "+": "sum", "-": "sum"}.get(func.operator(node))
+        if node.kind == K.CSTYLE_CAST_EXPR:
+            return "cast"
+        if node.kind == K.UNARY_OPERATOR and func.src(node).startswith("-"):
+            return "neg"
+        return None
+
+    def context(node):
+        """The first ancestor that is no parenthesis, and whether `node` hangs under its first child."""
+        up = func.up(node)
+        while up is not None and up.kind in wrappers:
+            node, up = up, func.up(up)
+        if up is None:
+            return None, False
+        return up, func.key(func.children(up)[0]) == func.key(node)
+
+    def whole(up, first):
+        """Is what hangs there the whole right-hand side, initializer or returned value?"""
+        return up.kind in (K.VAR_DECL, K.RETURN_STMT) or not first \
+            and up.kind in (K.BINARY_OPERATOR, K.COMPOUND_ASSIGNMENT_OPERATOR) and func.operator(up).endswith("=") \
+            and func.operator(up) not in ("==", "!=", "<=", ">=")
+
+    def statement(node):
+        """The line where the statement around `node` begins."""
+        while (up := func.up(node)) is not None and (up.kind.is_expression() or up.kind == K.VAR_DECL):
+            node = up
+        return node.extent.start.line
+
+    for node in func.nodes:
+        if node.type.get_canonical().kind not in floats:
+            continue
+        if node.kind == K.PAREN_EXPR:
+            inner = _bare(func, node)
+            kind = shape(inner)
+            up, first = context(node)
+            if kind is None or up is None:
+                continue
+            outer = shape(up)
+            # without the pair the expression must still parse as before
+            if not (whole(up, first) or kind in ("cast", "neg") or up.kind == K.CALL_EXPR
+                    or kind == "product" and (outer == "sum" or outer == "product" and first)
+                    or kind == "sum" and outer == "sum" and first):
+                continue
+            a, b = func.span(node)
+            yield Site([(a, a + 1, ""), (b - 1, b, "")], "parens", f"-{kind} at {statement(node)}")
+            continue
+        kind = shape(node)
+        if kind is None or func.up(node) is None or func.up(node).kind == K.PAREN_EXPR:
+            continue
+        up, first = context(node)
+        if up is None:
+            continue
+        if whole(up, first):
+            kind = "rhs"
+        elif shape(up) == kind:
+            kind = "sub" + kind
+        a, b = func.span(node)
+        yield Site([(a, a, "("), (b, b, ")")], "parens", f"+{kind} at {statement(node)}")
+
+
+def rule_early_return(func):
+    """A tail written twice: an arm of an `if` leaves early with its own copy of the closing statements.
+
+    `if (c) { A } M; T` <-> `if (!c) { M; T; return; } A; M; T`, or with the copy in the `if` arm, and
+    the merged form of each. VC8 merges the copies after it has handed out registers, so the deleted
+    one has used its turns in the EAX, ECX, EDX rotation: every scratch register after it is one or two
+    steps on (0x0073a5e0, `c2trace.py registers --scratch`)."""
+    loops = (K.FOR_STMT, K.WHILE_STMT, K.DO_STMT)
+    fixed = (K.DECL_STMT, K.CASE_STMT, K.DEFAULT_STMT, K.LABEL_STMT)
+
+    def inner(arm):
+        return func.children(arm) if arm.kind == K.COMPOUND_STMT else [arm]
+
+    def span_src(stmts):
+        return func.data[func.full(stmts[0])[0]:func.full(stmts[-1])[1]].decode("latin-1") if stmts else ""
+
+    def lines(*parts):
+        return "\n".join(p for p in parts if p)
+
+    for block in [func.body, *(n for n in func.nodes if n.kind == K.COMPOUND_STMT)]:
+        stmts = func.children(block)
+        if len(stmts) < 2:
+            continue
+        up = func.up(block)
+        if stmts[-1].kind == K.RETURN_STMT:
+            jump = ""
+        elif block == func.body and func.returns_void:
+            jump = "return;"
+        elif up is not None and up.kind in loops:
+            jump = "continue;"
+        else:
+            continue
+        for at, stmt in enumerate(stmts[:-1]):
+            if stmt.kind != K.IF_STMT:
+                continue
+            cond, then, *other = func.children(stmt)
+            after = stmts[at + 1:]
+            arm = inner(then)
+            a, b = func.full(stmt)[0], func.full(stmts[-1])[1]
+            line = f"line {stmt.location.line}"
+            yes, no = func.src(cond), rewrite.negate(func, cond)
+            then_src = func.full_src(then)
+            else_src = func.full_src(other[0]) if other else ""
+            if arm and arm[-1].kind in (K.RETURN_STMT, K.CONTINUE_STMT):
+                # merge: the arm's copy of the tail goes
+                own = arm if jump == "" else arm[:-1]
+                if jump and (arm[-1].kind != (K.CONTINUE_STMT if jump == "continue;" else K.RETURN_STMT)
+                             or func.children(arm[-1])):
+                    continue
+                for k in range(min(len(own), len(after)), 0, -1):
+                    if [_same(func.full_src(s)) for s in own[-k:]] != [_same(func.full_src(s)) for s in after[-k:]]:
+                        continue
+                    kept, mid, tail = own[:-k], after[:-k], after[-k:]
+                    rest = lines(else_src, span_src(mid))
+                    if kept:
+                        said = f"if ({yes}) {{\n{span_src(kept)}\n}}" + (f" else {{\n{rest}\n}}" if rest else "")
+                    else:
+                        said = f"if ({no}) {{\n{rest}\n}}" if rest else ""
+                    yield Site([(a, b, lines(said, span_src(tail)))], "early_return", f"{line}, {k} merged")
+                    break
+                continue
+            for k in range(1, min(3, len(after)) + 1):
+                mid, tail = after[:-k], after[-k:]
+                if any(s.kind in fixed for s in tail):
+                    break
+                early = lines(span_src(mid), span_src(tail), jump)
+                rest = lines(span_src(mid), span_src(tail))
+                if other:
+                    # the arms keep their own middle: only the tail is written twice
+                    forms = [("else leaves", no, lines(else_src, early), lines(then_src, rest)),
+                             ("if leaves", yes, lines(then_src, early), lines(else_src, rest))]
+                else:
+                    forms = [("else leaves", no, early, lines(then_src, rest)),
+                             ("if leaves", yes, lines(then_src, early), rest)]
+                for what, test, leaving, staying in forms:
+                    yield Site([(a, b, f"if ({test}) {{\n{leaving}\n}}\n{staying}")], "early_return",
+                               f"{line}, {what}, {k} twice")
+
+
+# What `permute.py --each entries` tries: the rule above and the ones that add or drop an entry, or
+# change which symbol the function mentions first.
+ENTRY_KINDS = frozenset({
+    "entries", "members_to_struct", "struct_to_members", "temp_expr", "inline_local", "forward_temp",
+    "hoist_load", "reload", "keep_value", "read_back", "two_steps", "one_step", "merge_assign",
+    "compound_assign", "expand_assign", "swap_decls", "sink_decl", "hoist_decl", "decl_order",
+    "split_init", "join_init", "element_pointer", "inline_pointer", "nest_test", "join_test", "own_counter",
+    "flag_tests", "join_tail", "parens",
+})
+
+
+
+
+RULES = [rule_entries, rule_decl_order, rule_split_multi_decl, rule_copy_param, rule_reuse_variable, rule_split_local,
          rule_temp_expr, rule_hoist_load, rule_reassociate, rule_incdec, rule_loop_form, rule_guard_tail,
-         rule_ternary, rule_element_pointer, rule_inline_pointer, rule_inline_cast, rule_int_type, rule_struct_copy,
+         rule_ternary, rule_element_pointer, rule_inline_pointer, rule_inline_cast, rule_int_type, rule_signs, rule_struct_copy,
          rule_decl_init, rule_stored_value, rule_two_steps, rule_override, rule_switch, rule_nest_test, rule_guard_loop,
-         rule_move_statement, rule_float_type, rule_copy_tail, rule_reload, rule_rewrite, rule_unnatural]
+         rule_move_statement, rule_float_type, rule_copy_tail, rule_reload, rule_own_counter, rule_flag_tests,
+         rule_join_tail, rule_parens, rule_early_return,
+         rule_rewrite, rule_unnatural]
 
 
 YODA = re.compile(r"^[\s(]*(-?\d[\w.]*|0x\w+|NULL|'[^']*')[\s)]*(==|!=|<=|>=|<|>)[^=]")
@@ -1382,8 +1987,10 @@ def sites(func, unnatural=False):
                     site.kind, site.natural = "yoda_compare", False
                 if not site.natural and not unnatural and site.kind not in EXCEPTION_KINDS:
                     continue
-                if site.edits in seen or not site.edits:
+                if not site.edits or site.edits in seen or func.hides(site.edits):
                     continue
+                if len({e[:2] for e in site.edits}) < len(site.edits):
+                    continue  # a node from a macro has an empty span: apply() cannot order its edits
                 seen.add(site.edits)
                 out.append(site)
         except (ValueError, StopIteration, AttributeError, IndexError, KeyError):

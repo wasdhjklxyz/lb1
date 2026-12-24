@@ -5,118 +5,12 @@
 #include "../nu2api/numath/nufloat.h"
 #include "../nu2api/nusound/nusound_types.h"
 #include "batman_types.h"
+#include "windowoptions_unk.h"
 #include <stdio.h>
 #include <string.h>
 
 extern char **TTab;
 char *getbutton(i32 button, char *a, char *b);
-
-// TCS layout, from saga-pc nu2api/nuwin32/pcapi.h
-typedef struct PC_WINDOW_OPTIONS { // size 0x460
-  i32 context;                     // 0x000
-  char file_name[1024];            // 0x004
-  i32 device_width;                // 0x404
-  i32 device_height;               // 0x408
-  i32 client_width;                // 0x40c
-  i32 client_height;               // 0x410
-  i32 window_x;                    // 0x414
-  i32 window_y;                    // 0x418
-  i32 refresh_rate;                // 0x41c
-  i32 multisample;                 // 0x420
-  i32 aspect_mode;                 // 0x424
-  i32 sfxvolume;                   // 0x428
-  i32 musicvolume;                 // 0x42c
-  i32 mastervolume;                // 0x430
-  u8 musicenabled;                 // 0x434
-  u8 unknown_435[3];               // 0x435
-  i32 mousesensitivity;            // 0x438
-  u8 inverty;                      // 0x43c
-  u8 vibration;                    // 0x43d
-  u8 unknown_43e[2];               // 0x43e
-  i32 bloommethod;                 // 0x440
-  i32 desiredbloommethod;          // 0x444
-  u8 bloomenabled;                 // 0x448
-  u8 unknown_449[3];               // 0x449
-  i32 shadowmethod;                // 0x44c
-  i32 desiredshadowmethod;         // 0x450
-  u8 shadowsenabled;               // 0x454
-  u8 speedblursupported;           // 0x455
-  u8 speedblurenabled;             // 0x456
-  u8 usehires;                     // 0x457
-  u8 usehirespending;              // 0x458
-  u8 option459;                    // 0x459
-  u8 unknown_45a[2];               // 0x45a
-  i32 forceshadermodel;            // 0x45c
-#ifdef __cplusplus
-  PC_WINDOW_OPTIONS();
-  void SetWidth(i32 value);
-  void SetHeight(i32 value);
-  void SetDeviceWidth(i32 value);
-  void SetDeviceHeight(i32 value);
-  void SetRefresh(i32 value);
-  void SetMultisample(i32 value);
-  void SetSfxVolume(i32 value);
-  void SetMusicVolume(i32 value);
-  void SetMasterVolume(i32 value);
-
-  i32 GetSfxVolume() { return sfxvolume; }
-
-  i32 GetMusicVolume() { return musicvolume; }
-
-  i32 GetMasterVolume() { return mastervolume; }
-
-  i32 GetAspectMode() { return aspect_mode; }
-
-  void SetMusicEnabled(u8 value);
-  void SetBloomMethod(i32 value);
-  void SetShadowMethod(i32 value);
-
-  i32 GetShadowMethod() { return shadowmethod; }
-
-  i32 GetForceShaderModel() { return forceshadermodel; }
-
-  void SetSpeedBlurSupported(u8 value);
-  void Save();
-  void Defaults();
-  void Validate();
-  void InitializePath();
-  void Load();
-  void SetDesiredBloomMethod(i32 value);
-  void SetDesiredShadowMethod(i32 value);
-  void SetSpeedBlurEnabled(u8 value);
-  void SetUseHires(u8 value);
-  void SetOption459(u8 value);
-  void SetWindowX(i32 value);
-  void SetWindowY(i32 value);
-  i32 GetDeviceWidth();
-  i32 GetDeviceHeight();
-  i32 GetRefresh();
-  i32 GetMultisample();
-  i32 GetBloomMethod();
-  i32 GetDesiredBloomMethod();
-  i32 GetDesiredShadowMethod();
-  u8 GetSpeedBlurSupported();
-  i32 GetClientWidth();
-  i32 GetClientHeight();
-  i32 GetWindowX();
-  i32 GetWindowY();
-  void SetMouseSensitivity(i32 value);
-  void SetInvertY(u8 value);
-  void SetVibration(u8 value);
-  void SetForceShaderModel(i32 value);
-
-  void SetAspectMode(i32);
-  void SetShadowsEnabled(u8);
-  void SetBloomEnabled(u8);
-  void SetUseHiresPending(u8);
-  u8 IsBloomEnabled();
-  u8 AreShadowsEnabled();
-  u8 IsSpeedBlurEnabled();
-  u8 IsHiresEnabled();
-  u8 IsHiresPending();
-  u8 fun_00509080();
-#endif
-} PC_WINDOW_OPTIONS;
 
 struct Unk_00408730_s {
   u8 unk_00[0x430];
@@ -157,6 +51,23 @@ struct Unk_00408770_s {
 // FUNCTION: LEGOBATMAN 0x00408770
 u8 Unk_00408770_s::Get() { return value; }
 
+// GLOBAL: LEGOBATMAN 0x0094c070
+extern u32 g_unk0094c070;
+
+struct PC_DEVICE_BACKEND {
+  u8 unk_00[0x62c];
+  u32 aspect_mode; // 0x62c
+  u32 GetAspectMode();
+};
+
+// FUNCTION: LEGOBATMAN 0x00408780
+u32 PC_DEVICE_BACKEND::GetAspectMode() {
+  u32 mode = g_unk0094c070;
+  if (mode == 3)
+    mode = aspect_mode;
+  return mode;
+}
+
 // GLOBAL: LEGOBATMAN 0x0093547c
 extern i32 g_unk0093547c;
 // GLOBAL: LEGOBATMAN 0x00a958a0
@@ -178,6 +89,30 @@ void FUN_004087e0(void) {
 // FUNCTION: LEGOBATMAN 0x00408820
 void Unk_00408820(void) {}
 
+void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
+
+// from saga-pc legogame/pcbatman.cpp
+// FUNCTION: LEGOBATMAN 0x00408830
+void FUN_00408830(i32 sound) {
+  switch (sound) {
+  case 6:
+    GameAudio_PlaySfx(0x45, NULL, 0, 0);
+    break;
+  case 0:
+    GameAudio_PlaySfx(0x44, NULL, 0, 0);
+    break;
+  case 1:
+  case 2:
+    GameAudio_PlaySfx(0x43, NULL, 0, 0);
+    break;
+  case 3:
+  case 4:
+  case 5:
+    GameAudio_PlaySfx(0x42, NULL, 0, 0);
+    break;
+  }
+}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc legogame/pcbatman.cpp
 // FUNCTION: LEGOBATMAN 0x004088c0
@@ -197,7 +132,7 @@ extern "C" void InitPadDescriptors(const u16 *first, const u16 *second,
                                    const u16 *third, const u16 *fourth,
                                    const i8 *order);
 void InitGameBeforeConfig(void);
-void InitPanel(u8 widescreen);
+void InitPanel(i32 widescreen);
 void Unk_006f11e0(f32 a, f32 b, i32 c);
 void NuTimeBarInit(void);
 struct NUCAMERA;
@@ -259,7 +194,7 @@ extern i32 g_unk00a95fb4;
 extern i32 g_unk00a95fb8;
 extern i32 g_unk00a95fbc;
 
-// STUB: LEGOBATMAN 0x00408900
+// FUNCTION: LEGOBATMAN 0x00408900
 extern "C" void InitOnce(i32 argc, char **argv) {
   g_unk00a958a0.void_ptr = NuMemAllocFn(g_unk0093547c, ".\\pcbatman.cpp", 0x66);
   g_unk00a958d8.addr = g_unk00a958a0.addr + (u32)g_unk0093547c;
@@ -484,6 +419,7 @@ void Text_InitStringTable(i32 count, variptr_u *buf, variptr_u *) {
 i32 Text_GetMaxOverallStrings(void) { return Text_MaxStrings_Overall; }
 
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "../nu2api/numath/nuvec.h"
 
@@ -492,7 +428,7 @@ i32 Text_GetMaxOverallStrings(void) { return Text_MaxStrings_Overall; }
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 
 // FUNCTION: LEGOBATMAN 0x0059dea0
-void Text_ExpandButtons(char *src, char *dst) {
+void Text_ExpandAllButtonStrings(char *src, char *dst) {
   char button[0x40];
   char name[0x100];
   i32 n;
@@ -619,19 +555,11 @@ typedef struct textcrawl_s { // size 0x10
 
 extern f32 TextCrawlTime;
 
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
-
 static NUVEC TextCrawlOffset = {0.0f, -1.0f, 10.0f};
-
-void NuMtxRotateZ(numtx_s *m, i32 a);
 
 extern u16 TextCrawlRotateZ;
 
-void NuMtxRotateY(numtx_s *m, i32 a);
-
 extern u16 TextCrawlRotateY;
-
-void NuMtxSetRotationX(numtx_s *m, i32 a);
 
 extern u16 TextCrawlRotateX;
 
@@ -685,7 +613,6 @@ struct MISSIONSYS_s;
 
 TextCrawlMission *Mission_Active(MISSIONSYS_s *ms);
 NUMTX *NuCameraGetAxes2(void);
-void NuMtxMul(numtx_s *m, numtx_s *m0, numtx_s *m1);
 void NuQFntSet(VUFNT *font);
 void NuQFntSetMtx(VUFNT *font, NUMTX *mtx);
 void NuQFntPushPrintMode(u32 mode);
@@ -693,7 +620,7 @@ void NuQFntPopPrintMode(void);
 i32 NuQFntSetCoordinateSystem(i32 mode);
 void NuQFntSetColour(VUFNT *font, u32 colour);
 void NuQFntSetScale(VUFNT *font, f32 x_scale, f32 y_scale);
-f32 NuQFntStringWidthUnk(VUFNT *font, u16 *str);
+f32 NuQFntPrintLenW(VUFNT *font, u16 *str);
 void NuQFntMove(VUFNT *font, f32 x, f32 y, f32 z);
 void NuQFntPrintW(VUFNT *font, u16 *text);
 f32 NuQFntHeight(VUFNT *font);
@@ -856,32 +783,32 @@ void TextCrawl_Draw(f32 dt, i32 paragraphs, f32 alpha, char *text) {
       NuQFntSetScale(QFont3DZ, TextCrawlScaleX, TextCrawlScaleY);
     }
     Text3DStringEncode(lines[0], encoded);
-    NuQFntMove(QFont3DZ, (f32)(-NuQFntStringWidthUnk(QFont3DZ, encoded) * 0.5),
-               y, 0.0f);
+    NuQFntMove(QFont3DZ, (f32)(-NuQFntPrintLenW(QFont3DZ, encoded) * 0.5), y,
+               0.0f);
     NuQFntPrintW(QFont3DZ, encoded);
     y = (f32)(y + NuQFntHeight(QFont3DZ) * 1.5);
   }
   if (lines[1] != NULL) {
     NuQFntSetScale(QFont3DZ, TextCrawlScaleX, (f32)(TextCrawlScaleY * 2.0));
     Text3DStringEncode(lines[1], encoded);
-    NuQFntMove(QFont3DZ, (f32)(-NuQFntStringWidthUnk(QFont3DZ, encoded) * 0.5),
-               y, 0.0f);
+    NuQFntMove(QFont3DZ, (f32)(-NuQFntPrintLenW(QFont3DZ, encoded) * 0.5), y,
+               0.0f);
     NuQFntPrintW(QFont3DZ, encoded);
     y = (f32)(y + NuQFntHeight(QFont3DZ) * 1.5);
   }
   if (lines[2] != NULL) {
     NuQFntSetScale(QFont3DZ, TextCrawlScaleX, TextCrawlScaleY);
     Text3DStringEncode(lines[2], encoded);
-    NuQFntMove(QFont3DZ, (f32)(-NuQFntStringWidthUnk(QFont3DZ, encoded) * 0.5),
-               y, 0.0f);
+    NuQFntMove(QFont3DZ, (f32)(-NuQFntPrintLenW(QFont3DZ, encoded) * 0.5), y,
+               0.0f);
     NuQFntPrintW(QFont3DZ, encoded);
     y = (f32)(y + NuQFntHeight(QFont3DZ) * 1.5);
   }
   if (lines[3] != NULL) {
     NuQFntSetScale(QFont3DZ, TextCrawlScaleX, (f32)(TextCrawlScaleY * 2.0));
     Text3DStringEncode(lines[3], encoded);
-    NuQFntMove(QFont3DZ, (f32)(-NuQFntStringWidthUnk(QFont3DZ, encoded) * 0.5),
-               y, 0.0f);
+    NuQFntMove(QFont3DZ, (f32)(-NuQFntPrintLenW(QFont3DZ, encoded) * 0.5), y,
+               0.0f);
     NuQFntPrintW(QFont3DZ, encoded);
     y = (f32)(y + NuQFntHeight(QFont3DZ) * 1.5);
   }
@@ -907,6 +834,200 @@ void TextCrawl_Draw(f32 dt, i32 paragraphs, f32 alpha, char *text) {
     }
   }
   NuQFntPopPrintMode();
+}
+
+struct TextViewPad {
+  u32 pad0;
+  u32 buttons_held; // 0x04
+};
+
+struct TextViewPlayer {
+  u8 pad0[0x112c];
+  TextViewPad *pad; // 0x112c
+};
+
+struct MENU_s {
+  u8 pad0[0x0a];
+  i16 selected_row; // 0x0a
+  u8 pad0c[2];
+  i16 first_row; // 0x0e
+  u8 pad10[2];
+  i16 last_row; // 0x12
+  u8 pad14[0x34 - 0x14];
+  i32 selected_item; // 0x34
+  u8 pad38[0x68 - 0x38];
+  i32 cancel_pressed; // 0x68
+  i32 up_held;        // 0x6c
+  i32 down_held;      // 0x70
+  u8 pad74[0x90 - 0x74];
+  f32 item_scale; // 0x90
+  f32 draw_x;     // 0x94
+  f32 draw_y;     // 0x98
+  u8 pad9c[0xa4 - 0x9c];
+  f32 centre_offset; // 0xa4
+};
+
+struct GameObject_s;
+extern GameObject_s *Player[8];
+void BackupMenu(void);
+
+// from saga-pc legoapi/text.cpp
+// FUNCTION: LEGOBATMAN 0x0059ea40
+void MenuUpdateViewTextStrings(MENU_s *menu) {
+  if (menu->cancel_pressed != 0) {
+    BackupMenu();
+    return;
+  }
+  if ((Player[0] == NULL || (((TextViewPlayer *)Player[0])->pad->buttons_held &
+                             g_unk0095f778) == 0) &&
+      (Player[1] == NULL || (((TextViewPlayer *)Player[1])->pad->buttons_held &
+                             g_unk0095f778) == 0)) {
+    return;
+  }
+  if (menu->up_held != 0) {
+    menu->selected_row -= 5;
+    if (menu->selected_row < menu->first_row) {
+      menu->selected_row = menu->last_row;
+    }
+    menu->selected_item = menu->selected_row - menu->first_row;
+  } else if (menu->down_held != 0) {
+    menu->selected_row += 5;
+    if (menu->selected_row > menu->last_row) {
+      menu->selected_row = menu->first_row;
+    }
+    menu->selected_item = menu->selected_row - menu->first_row;
+  }
+}
+
+// GLOBAL: LEGOBATMAN 0x0099e3cc
+extern f32 g_unk0099e3cc;
+// GLOBAL: LEGOBATMAN 0x0099e3dc
+extern f32 dme_sx;
+// GLOBAL: LEGOBATMAN 0x0099e3e0
+extern f32 dme_sy;
+// GLOBAL: LEGOBATMAN 0x00ad735c
+extern i32 dme_align;
+// GLOBAL: LEGOBATMAN 0x00ad72c8
+extern i32 MenuStopDraw;
+// GLOBAL: LEGOBATMAN 0x00ad6974
+extern i32 menu_flash;
+// GLOBAL: LEGOBATMAN 0x00ad7314
+extern f32 menu_pulsate;
+// GLOBAL: LEGOBATMAN 0x00ad7355
+extern u8 MENUFLASH0R;
+// GLOBAL: LEGOBATMAN 0x0099e3d7
+extern u8 MENUFLASH0G;
+// GLOBAL: LEGOBATMAN 0x0099e3d8
+extern u8 MENUFLASH0B;
+// GLOBAL: LEGOBATMAN 0x0099e3d9
+extern u8 MENUFLASH1R;
+// GLOBAL: LEGOBATMAN 0x00ad7356
+extern u8 MENUFLASH1G;
+// GLOBAL: LEGOBATMAN 0x0099e3da
+extern u8 MENUFLASH1B;
+// GLOBAL: LEGOBATMAN 0x00ad7351
+extern u8 MENUENTRYR;
+// GLOBAL: LEGOBATMAN 0x0099e3d2
+extern u8 MENUENTRYG;
+// GLOBAL: LEGOBATMAN 0x0099e3d3
+extern u8 MENUENTRYB;
+// GLOBAL: LEGOBATMAN 0x00ad6971
+extern u8 dme_r;
+// GLOBAL: LEGOBATMAN 0x00ad6972
+extern u8 dme_g;
+// GLOBAL: LEGOBATMAN 0x00ad6970
+extern u8 dme_b;
+// GLOBAL: LEGOBATMAN 0x00ad7358
+extern i32 dme_rgb;
+// GLOBAL: LEGOBATMAN 0x0099e3c4
+extern f32 MenuTextScale;
+// GLOBAL: LEGOBATMAN 0x00ad7304
+extern i32 MenuA;
+
+void GameDrawMenuEntry(MENU_s *menu, char *text);
+extern "C" void SmartTextEx(char *text, f32 x, f32 y, f32 z, f32 x_scale,
+                            f32 y_scale, f32 z_scale, u32 alignment, u8 red,
+                            u8 green, u8 blue, f32 max_width, i32 max_lines,
+                            void *message_box, i32 suppress_draw, i32 alpha);
+
+// from saga-pc legoapi/text.cpp
+// FUNCTION: LEGOBATMAN 0x0059eae0
+void MenuDrawViewTextStrings(MENU_s *menu) {
+  char text[2048];
+  i32 i;
+  menu->item_scale = 2.0f;
+  menu->centre_offset = g_unk0099e3cc * 2.0f;
+  menu->draw_x = -0.75f;
+  menu->draw_y = (f32)-menu->selected_row * menu->centre_offset;
+  for (i = 0; i < Text_MaxStrings_Overall; ++i) {
+    f32 y;
+    i32 red;
+    i32 green;
+    i32 blue;
+    dme_sx = 0.6f;
+    dme_sy = menu->item_scale;
+    dme_align = 0;
+    GameDrawMenuEntry(menu, " ");
+    y = menu->draw_y - menu->centre_offset;
+    if (MenuStopDraw != 0) {
+      continue;
+    }
+    if (!(y >= -1.25f && y < 1.25f)) {
+      continue;
+    }
+    if ((Text_StringBits[i / 32] & (1U << (i & 31))) != 0) {
+      if (i == menu->selected_item) {
+        if (menu_flash != 0) {
+          red = MENUFLASH0R;
+          green = MENUFLASH0G;
+          blue = MENUFLASH0B;
+        } else {
+          red = MENUFLASH1R;
+          green = MENUFLASH1G;
+          blue = MENUFLASH1B;
+        }
+        if (menu_pulsate > 0.0f) {
+          red = (i32)(MENUFLASH0R * (f64)menu_pulsate +
+                      MENUFLASH1R * (1.0 - menu_pulsate));
+          green = (i32)(MENUFLASH0G * (f64)menu_pulsate +
+                        MENUFLASH1G * (1.0 - menu_pulsate));
+          blue = (i32)(MENUFLASH0B * (f64)menu_pulsate +
+                       MENUFLASH1B * (1.0 - menu_pulsate));
+        }
+      } else {
+        red = MENUENTRYR;
+        green = MENUENTRYG;
+        blue = MENUENTRYB;
+      }
+    } else {
+      if (i == menu->selected_item) {
+        if (menu_flash != 0) {
+          red = green = blue = 255;
+        } else {
+          red = 255;
+          green = 191;
+          blue = 0;
+        }
+      } else {
+        red = 255;
+        green = blue = 0;
+      }
+    }
+    dme_r = (u8)red;
+    dme_g = (u8)green;
+    dme_b = (u8)blue;
+    dme_rgb = 1;
+    sprintf(text, "%i", i);
+    SmartTextEx(text, -0.76f, y, 1.0f, MenuTextScale, MenuTextScale,
+                MenuTextScale, 8, red, green, blue, 0.09000003f, 1, NULL, 0,
+                MenuA);
+    if (TTab[i] != NULL) {
+      dme_rgb = 1;
+      Text_ExpandAllButtonStrings(TTab[i], text);
+      SmartTextEx(text, -0.74f, y, 1.0f, MenuTextScale, MenuTextScale,
+                  MenuTextScale, 2, red, green, blue, 1.59f, 2, NULL, 0, MenuA);
+    }
+  }
 }
 
 struct TextResetView {
@@ -959,18 +1080,7 @@ void TextResetState_0059ef00(TextResetView *view) {
 // FUNCTION: LEGOBATMAN 0x005a0fa0
 static f32 NuSinApprox(i32 angle);
 
-struct TIMER_s {
-  union {
-    struct {
-      f32 time_elapsed;
-      f32 last_time_elapsed;
-      f32 time_elapsed_mod_seconds;
-    };
-    NUVEC elapsed_components;
-  };
-  i32 update_count;
-};
-typedef struct TIMER_s TIMER;
+#include "../gameapi/timer_unk.h"
 
 void Text_InsertCommasIntoNumber(char *number, char *text, i32 length);
 

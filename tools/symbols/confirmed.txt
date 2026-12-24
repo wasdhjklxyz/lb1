@@ -2091,7 +2091,7 @@
 0069c7f0 HLSLShaderBuilder::buildHeader (nushadermtldesc_s const* overload) vtable 0x86f85c slot 5 (RTTI) + Mac name; wraps the desc in a ShaderMtlDescFilter; matched
 0069c830 HLSLShaderBuilder::buildHeader (ShaderMtlDescFilter const* overload) Mac strings pairing; matched
 00694a00 ShaderBuilderGen::buildHeader (nushadermtldesc_s const* overload) vtable 0x86f83c slot 5 (RTTI); matched
-00693340 ShaderMtlDescFilter::ShaderMtlDescFilter called (desc, 0, 0, 0) from the buildHeader(desc) overloads, 0x20-byte object
+00693340 ShaderMtlDescFilter::Init called (desc, 0, 0, 0) from the buildHeader(desc) overloads, 0x20-byte object; not the Mac's constructor: it returns no `this`
 00698b10 PreInterpretor::addSymbol called (name, value, bool) from HLSLShaderBuilder::buildHeader as on the Mac
 005941b0 NuFmvStream::NuFmvStream sets vtable 0x868708 (RTTI NuFmvStream), inlined into the NuFmvStreamPCBink ctor; matched
 00594600 NuFmvStreamPCBink::NuFmvStreamPCBink sets vtable 0x86873c (RTTI) + Mac ctor body (same field inits and four 0x80 memsets); matched
@@ -3840,3 +3840,15 @@
 005663b0 DrawMSitu  saga body (group shapes through TerrDraw 0x564da0); Mac order after DrawPlatform; matched
 00570050 TerrainWallAng  saga body (stores wallover 0xa0f874, which 0x570060 and 0x5829c0 test as the walkable-normal override right after the -1.1 default, as saga's wallover); Mac order NewTerrStoreAnyInfo, TerrainWallAng, TerrainIntensityInfo; matched (renamed from SetUnk00a0f874)
 005721a0 AddPickupTerrRot  saga body (AddPickupTerr for static pickups, else a platform from PickupTerr's group with previous matrix/rotating, active platform list at TERRSET+0x6c/0x12c); Mac order AddPickupTerr, AddPickupTerrRot, NewTerrHitInfo; matched
+00684d30 NuVecCross  cross product of two vectors; the Mac has it elsewhere in the file, so order can't pair it; matched
+00684d80 NuVecCrossRel  saga-pc's NuVecCrossRel byte for byte; Mac order before NuVecDot; matched
+00684df0 NuVecDot  a.x*b.x + a.y*b.y + a.z*b.z; Mac order after NuVecCrossRel; matched
+00684f50 NuVecMagSqr  x*x + y*y + z*z of one vector; matched
+005c3310 LoseHitPoints  heart positions, player and boss; Mac order right after LoseHP_EndDelay, not LoseCoins; matched
+006d9450 NuMemFilePos  saga-pc's NuMemFilePos byte for byte; current minus start of a memory file; matched
+0066e8b0 Plug_FindNearest  nearest plug to a point with filter, mask and out distance; not Plug_MakeDrawMtx; matched
+006baab0 Action_MoveAwayFromPlayer  looks at PLAYER(sys, 0); the Mac order had it swapped with the next one; matched
+006babf0 Action_MoveAwayFromPlayer2  same with PLAYER(sys, 1); matched
+0066e9c0 Plugs_Update  walks world->plugs and updates every plug, between Plug_FindNearest and Plug_Plug; matched
+0059ab00 UpdateAnimPacket  advances an ANIMPACKET's time, blend and events from step, speed and blend rate (stub)
+005d3f60 FindGameMsgs  counts, collects and optionally clears the active messages of a type and player (stub)

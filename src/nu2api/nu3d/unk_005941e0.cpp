@@ -57,16 +57,7 @@ struct FMVBINK_s {
 };
 
 // Raw view of the material the FMV draws into.
-struct numtl_s {
-  u8 pad00[0x99];
-  u8 b99; // 0x99
-  u8 pad9a[0xb8 - 0x9a];
-  u32 tids[3]; // 0xb8
-  u8 padc4[0x15c - 0xc4];
-  u8 b15c; // 0x15c
-  u8 pad15d[0x1f0 - 0x15d];
-  u32 attr; // 0x1f0
-};
+#include "numtl.h"
 struct NuFmvBuffer;
 // NuFile device (function table; get_path at 0x22c).
 struct NuFileDevice_s {
@@ -90,8 +81,8 @@ __declspec(dllimport) void *__stdcall BinkOpenDirectSound(u32 param);
 __declspec(dllimport) void __stdcall BinkSetSoundTrack(u32 total, u32 *tracks);
 }
 
-void Unk005290c0();                                       // render lock
-void Unk005290d0();                                       // render unlock
+void NudxFw_D3DBeginCriticalSection();                    // render lock
+void NudxFw_D3DEndCriticalSection();                      // render unlock
 void Unk00595520(void *device, void *textures, bool all); // Free_Bink_textures
 void Unk005314d0(IDirect3DTexture9 **tex);
 i32 Unk00595670(void *device, void *textures, bool all); // Create_Bink_textures
@@ -168,6 +159,15 @@ struct NuTex {
 struct NuFmvRefCountedObject {
   NuFmvRefCountedObject() { open = 0; }
   u8 open; // 0x04
+};
+
+// vtable 0x8686f4; the other members are in unk_00595170.cpp.
+struct NuFmvBuffer : public NuFmvRefCountedObject {
+  NuFmvBuffer();
+  virtual ~NuFmvBuffer();
+  virtual void Unlock();
+  virtual void *Alloc(i32 size, i32 align);
+  virtual void Free(void *ptr);
 };
 
 class NuFmvStream : public NuFmvRefCountedObject {
@@ -252,11 +252,28 @@ i32 Unk_005940e0(void) { return g_unk009d10c4; }
 
 struct Unk_00594110_s {
   u8 value; // 0x0
+  Unk_00594110_s();
+  bool Acquire();
   u8 Get();
 };
 
+// FUNCTION: LEGOBATMAN 0x005940f0
+Unk_00594110_s::Unk_00594110_s() { value = 0; }
+
+// FUNCTION: LEGOBATMAN 0x00594100
+bool Unk_00594110_s::Acquire() {
+  if (value == 1) {
+    return false;
+  }
+  value = 1;
+  return true;
+}
+
 // FUNCTION: LEGOBATMAN 0x00594110
 u8 Unk_00594110_s::Get() { return value; }
+
+// FUNCTION: LEGOBATMAN 0x00594120
+NuFmvBuffer::NuFmvBuffer() {}
 
 // FUNCTION: LEGOBATMAN 0x00594130
 bool NuFmvAllocSlots(i32 unused, NuFmvStreamPCBink **stream, FmvSlot18 **slot) {
@@ -322,12 +339,12 @@ bool NuFmvStreamPCBink::TrackExists(u32 track) {
 
 // FUNCTION: LEGOBATMAN 0x00594270
 void NuFmvStreamPCBink::ReleaseTextures(bool all) {
-  Unk005290c0();
+  NudxFw_D3DBeginCriticalSection();
   if (g_unk009d10c4 >= 4)
     Unk00595520(g_unk009d08d8, &textures, all);
   else
     Unk005314d0(&sm1.d3dtex);
-  Unk005290d0();
+  NudxFw_D3DEndCriticalSection();
 }
 
 // FUNCTION: LEGOBATMAN 0x005942c0
@@ -512,7 +529,7 @@ i32 NuFmvStreamPCBink::GetNextFrame() {
 
 // FUNCTION: LEGOBATMAN 0x005948a0
 bool NuFmvStreamPCBink::CreateTextures(bool all) {
-  Unk005290c0();
+  NudxFw_D3DBeginCriticalSection();
   if (g_unk009d10c4 >= 4) {
     if (all) {
       memset(textures.tex, 0, sizeof(textures.tex));
@@ -529,7 +546,7 @@ bool NuFmvStreamPCBink::CreateTextures(bool all) {
     Unk00530110(bink->width, bink->height, 1, 0x200, 0x15, 0, &sm1.d3dtex);
   }
   MapBinkTexturesToTIDs();
-  Unk005290d0();
+  NudxFw_D3DEndCriticalSection();
   return true;
 }
 
@@ -617,17 +634,18 @@ bool NuFmvStreamPCBink::Open(char const *name, i32 language,
   }
   filename = path;
   this->mtl = mtl;
-  this->mtl->b99 = 0xa8;
+  this->mtl->unk99 = 0xa8;
   if (g_unk009d10c4 >= 4) {
-    this->mtl->tids[0] = u10c;
-    this->mtl->tids[1] = u110;
-    this->mtl->tids[2] = u114;
+    this->mtl->shader.tids[0] = u10c;
+    this->mtl->shader.tids[1] = u110;
+    this->mtl->shader.tids[2] = u114;
   } else {
-    this->mtl->tids[0] = u298;
+    this->mtl->shader.tids[0] = u298;
   }
   MapBinkTexturesToTIDs();
-  this->mtl->b15c = 1;
-  this->mtl->attr = this->mtl->attr & ~0x3000 | 0x800;
+  this->mtl->shader.texture_unit_count = 1;
+  this->mtl->shader.vertex_format =
+      this->mtl->shader.vertex_format & ~0x3000 | 0x800;
   NuMtlUpdate(this->mtl);
   b31 = 0;
   b32 = 1;

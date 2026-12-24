@@ -6,9 +6,11 @@
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "batman_types.h"
+#include "leveldata_unk.h"
 #include "worldinfo_unk.h"
 #include <stddef.h>
 
@@ -140,6 +142,49 @@ void PartUpdate_ThermalDetonator(PART_s *part) {
     part->flags148 |= 0x8000;
 }
 
+i32 FUN_005f7d00(PART_s *part);
+i32 MatrixReflection(numtx_s *matrix, i32 axis, f32 plane, f32 override_plane,
+                     numtx_s *result);
+extern "C" void NuRndrStartReflectionRender(i32 value);
+extern "C" void NuRndrEndReflectionRender(void);
+int NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
+
+// FUNCTION: LEGOBATMAN 0x004fa120
+i32 PartDraw_ThermalDetonator(PART_s *part) {
+  numtx_s matrix;
+  i32 draw = FUN_005f7d00(part);
+  numtx_s reflection;
+  i32 reflected = 0;
+  i32 level_index;
+  matrix = *(numtx_s *)part;
+  if ((part->flags148 & 0x20000) != 0 &&
+      (f64)part->reflection_height != 2000000.0 &&
+      MatrixReflection(&matrix, 2, part->reflection_height,
+                       g_unk00960894->current_level->reflect_y,
+                       &reflection) != 0) {
+    reflected = 1;
+  }
+  if (g_unk00960894->lev_objs[0xd1].active != 0 &&
+      g_unk00960894->lev_objs[0xd2].active != 0) {
+    level_index = draw != 0 ? 0xd1 : 0xd2;
+    NuSpecialDrawAt(&g_unk00960894->lev_objs[level_index].special, &matrix);
+  } else {
+    level_index = -1;
+  }
+  if (reflected != 0) {
+    NuRndrStartReflectionRender(1);
+    if (part->source_special != NULL) {
+      NuSpecialDrawAt((nuhspecial_s *)&part->special, &reflection);
+    }
+    if (level_index != -1) {
+      NuSpecialDrawAt(&g_unk00960894->lev_objs[level_index].special,
+                      &reflection);
+    }
+    NuRndrEndReflectionRender();
+  }
+  return 1;
+}
+
 // Keeps the header-static copies above alive until their real callers are
 // matched.
 void Unk_InlineUser_thermaldetonators_unk(f32 *v, f32 a, i32 i) {
@@ -157,8 +202,6 @@ extern u8 *CInfo;
 extern i32 DAT_00965618;
 extern nuvec_s v001;
 u16 GamePad_InputAngle(GameObject_s *object, void *pad);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 i32 RotDiff(u16 current, u16 target);
 
 struct CHEAT_s;
@@ -220,7 +263,7 @@ struct TdAddPart {
   u32 pad48[2];
   void (*stop_fn)(PART_s *);
   u32 pad54;
-  void (*draw_fn)(PART_s *);
+  i32 (*draw_fn)(PART_s *);
   u32 pad5c[(0x9c - 0x5c) / 4];
   f32 time_step;
   u32 pada0[(0xb4 - 0xa0) / 4];
@@ -236,19 +279,15 @@ extern u32 g_unk009623b4;
 extern f32 FRAMETIME;
 void PartStop_Flickerer(PART_s *part);
 void PartCollide_3D(PART_s *part);
-void PartDraw_ThermalDetonator(PART_s *part);
+i32 PartDraw_ThermalDetonator(PART_s *part);
 void PartKill_ThermalDetonator(PART_s *part, i32 reason);
 PART_s *AddPart(TdAddPart *part);
 i32 ObjHitObj_Flags(GameObject_s *object);
-void NuMtxSetTranslation(numtx_s *m, nuvec_s *v);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 i32 NewRayCastScaleYMask(nuvec_s *origin, nuvec_s *dir, f32 a, f32 b, i32 c,
                          u32 mask);
 void NuSpecialGetRadius(nuhspecial_s *sp, nuvec_s *center, f32 *radius);
 void NewBuzzFrames(void *pad, i32 frames, i32 c);
 i32 GameAudio_GetPlrSfxBits(void *object_ptr);
-i32 NuAtan2D(f32 dx, f32 dz);
 
 extern nuvec_s v000;
 // Reached through the 0x401cb2 jump thunk (Jump_CalcLaunchVel at 0x4c36a0).

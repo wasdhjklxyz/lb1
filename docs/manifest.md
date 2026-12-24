@@ -47,17 +47,19 @@ only padding up to Ghidra's size). A wrong guess in the manifest can make a corr
 **Relocation targets** (a whole-tree `make check`; not when you name files):
 every relocation of our object is resolved to a game address without the exe
 and compared with what the manifest recorded for that operand: target +
-addend must equal it, after following the re-link's incremental-link thunks.
+addend must equal it, after following the exe's incremental-link thunks.
 Resolved by `// GLOBAL:` (the same file's annotation wins), the exact mangled
 name of an annotated function (a `// STUB:` by unique name), a label in the
 function's own section (jump tables), `__real@` float constants and string
 literals (our bytes hashed and compared with `consts.tsv`; `__FILE__` strings
-are skipped). So loading the wrong global, calling the wrong function or a
-wrong struct offset in an addend fails with `DIFF ... relocation at +0x..`.
-A target nothing names (a global without `// GLOBAL:`, an overloaded or
-template function nobody annotated) is counted as "unverified" and not
-checked: annotate it to get it checked. `tools/match.py` runs the same logic
-against the exe (pre-commit hook).
+are skipped). A global with no `// GLOBAL:` is taken to be at the address in its
+name (`g_unk029f18a0`, `DAT_00850fac`, `g_9ceff8`, `g_str0086fb14`), and so is
+a function nobody annotated (`FUN_006fda90`). So loading the wrong global,
+calling the wrong function or a wrong struct offset in an addend fails with
+`DIFF ... relocation at +0x..`. A target nothing names (a global or a function
+with neither) is counted as "unverified" and not checked: annotate it to get it
+checked. `tools/match.py` runs the same
+logic against the exe (pre-commit hook).
 
 **Layout:** the linker lays one translation unit out contiguously, so the
 matched functions of one `.cpp` must sit in one address range that no other

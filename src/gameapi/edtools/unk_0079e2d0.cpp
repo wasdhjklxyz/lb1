@@ -13,11 +13,7 @@
 #include <stddef.h>
 #include <string.h>
 
-struct nuhspecial_s {
-  void *scene;
-  void *special;
-  void *display_special;
-};
+#include "../../nu2api/nu3d/nuhspecial.h"
 
 // saga: SpecialObject; only the special is evidenced.
 struct EDSPECIALOBJECT_s {
@@ -312,6 +308,8 @@ struct PlaceableHelperView {
   i32 object_type_count;
   u32 unknown_04;
   PlaceableObjectType object_types[1];
+
+  void Initialise();
 };
 // GLOBAL: LEGOBATMAN 0x02a12620
 extern PlaceableHelperView g_unk02a12620; // thePlaceableHelper
@@ -486,8 +484,8 @@ inline void SceneInstance::operator delete(void *memory) {
 
 struct PortalRefOut;
 struct RiaScene;
-i32 Unk_00719c70(RiaScene *scene);
-void Unk_00719c90(PortalRefOut *out, RiaScene *scene, i32 idx);
+i32 NuGScnNumSpecials(RiaScene *scene);
+void NuGScnGetSpecial(PortalRefOut *out, RiaScene *scene, i32 idx);
 
 struct SceneSlotEntry {
   RiaScene *scene; // 0x00
@@ -514,7 +512,7 @@ void SceneObjectHelper::LoadSlot(u32 slot) {
   if (scene == NULL) {
     return;
   }
-  i32 count = Unk_00719c70(scene);
+  i32 count = NuGScnNumSpecials(scene);
   slots_9c[slot] = count;
   slots_1c[slot] = (u32)g_unk02a125cc->Alloc(
       count * 4, 1,
@@ -524,7 +522,7 @@ void SceneObjectHelper::LoadSlot(u32 slot) {
   for (i32 index = 0; index < (i32)slots_9c[slot]; index++) {
     SceneObject *object = new SceneObject(0);
     ((SceneObject **)slots_1c[slot])[index] = object;
-    Unk_00719c90((PortalRefOut *)&object->special, scene, index);
+    NuGScnGetSpecial((PortalRefOut *)&object->special, scene, index);
     object->attributes = 0x12400000;
     object->led_file = (char)slot;
     NuSpecialSetAppData(&object->special, object);
@@ -556,6 +554,13 @@ struct EdNameMapping {
   char *destination;
 };
 
+struct EdDefunctListEntry : public CSListLink<EdDefunctListEntry> {
+  EdClass *object_class; // 0x8
+  void *object;          // 0xc
+};
+
+struct EdDefunctInterfaceView;
+
 struct EdRegistry { // size 0x60
   static void *operator new(size_t, void *memory) { return memory; }
   EdRegistry() {
@@ -578,7 +583,7 @@ struct EdRegistry { // size 0x60
   u32 unknown_44;
   i32 mapping_count; // 0x48
   u32 unknown_4c[2];
-  CSList<EdClass> unknown_54; // 0x54
+  CSList<EdDefunctListEntry> defunct_objects; // 0x54
 
   void GetStreamClassMapping(EdStream &stream, i32 *mapping, i32 &count,
                              i32 capacity);
@@ -605,10 +610,17 @@ struct EdRegistry { // size 0x60
                   i32 table_18_capacity, i32 mapping_capacity,
                   i32 notifier_capacity, i32 table_14_capacity);
   void RegisterBaseTypes();
+  void DefunctObject(EdDefunctInterfaceView *object_interface, void *object,
+                     i32 index, i32 flags);
+  void NotifyDefunctObject(void *object, EdClass *object_class, i32 flags);
   void NotifyDestroyObject(void *object, EdClass *object_class, i32 index,
                            i32 flags);
   void NotifyCreateObject(void *object, EdClass *object_class, void *source,
                           i32 index, i32 context, i32 flags);
+  void *CreateObject(struct EdClassInterface *object_interface, void *source,
+                     i32 index, i32 guid, i32 flags); // 0x79da20
+  void *Unk_007a06d0(struct EdClassInterface *object_interface, void *source,
+                     i32 flags);
 };
 
 // GLOBAL: LEGOBATMAN 0x009a92f0
@@ -780,18 +792,7 @@ struct SplinePointArray {
 };
 
 struct SplinePointList : public CSList<SplinePointBlock> {
-  i32 Count() {
-    i32 total = 0;
-    if (array != NULL) {
-      total = array->count;
-    } else {
-      for (SplinePointBlock *block = first; block != NULL;
-           block = block->next) {
-        total += block->point_count;
-      }
-    }
-    return total;
-  }
+  i32 Count();
   void AddPoint(VuVec &point);
   void Clear();
   i32 GetPoint(i32 index, VuVec &point);
@@ -832,6 +833,7 @@ public:
   void GenLinearPoints();
   void ReverseKnots();
   void GenPointsAndCentre();
+  void SmoothKnots();
   SplineObject *Clone(i32 unused);
 };
 
@@ -1122,6 +1124,7 @@ struct ClassObject { // size 0xc
   i32 GetAttributeData(i32 attribute, i32 requested_type, void *data,
                        i32 data_size);
   void Set(char *name);
+  void GetName(char *destination, i32 size);
 };
 
 struct SplineObjectList : public CSList<SplineObject> {};
@@ -1171,6 +1174,7 @@ struct SplineHelper : public EdClassInterface { // size 0x20
 
   void SerialiseObject(EdStream &stream, void *object);
   i32 GetObjectCount() const;
+  void Initialise();
   void LoadSceneSplines(u32 slot);
   SplineObject *Unk_0079ff10(const char *name);
   i32 Unk_0079ff50(char *name, SplineObject **found, i32 capacity);
@@ -1184,6 +1188,9 @@ struct KnotHelper { // size 0x14
   virtual void Unk10();
   virtual void Unk14();
   EdClass *object_class;
+  EdRef *position_member;    // 0x08
+  EdRef *in_tangent_member;  // 0x0c
+  EdRef *out_tangent_member; // 0x10
 
   void *GetNextObject(void *current);
   virtual void DestroyObject(void *object, i32 flags);
@@ -1292,6 +1299,19 @@ SplinePointBlock::SplinePointBlock(i32 requested_capacity) {
   capacity = requested_capacity;
   points = (VuVec *)g_unk02a125cc->Alloc(requested_capacity * sizeof(VuVec), 1,
                                          EDSPLINE_FILE, 0x10b);
+}
+
+// FUNCTION: LEGOBATMAN 0x0079ece0
+inline i32 SplinePointList::Count() {
+  i32 total = 0;
+  if (array != NULL) {
+    total = array->count;
+  } else {
+    for (SplinePointBlock *block = first; block != NULL; block = block->next) {
+      total += block->point_count;
+    }
+  }
+  return total;
 }
 
 // FUNCTION: LEGOBATMAN 0x0079ed00
@@ -1510,16 +1530,15 @@ static inline f32 SplineSafeDivide(f32 numerator, f32 denominator) {
     if (a.z >= pz && b.z >= pz) {                                              \
       crossings++;                                                             \
     } else if (a.z >= pz || b.z >= pz) {                                       \
-      f32 dx = b.x - a.x;                                                      \
-      t = SplineSafeDivide(px - a.x, dx);                                      \
-      f32 hit = (a.z - b.z) * t + b.z;                                         \
+      t = SplineSafeDivide(px - a.x, b.x - a.x);                               \
+      f32 hit = (b.z - a.z) * t + a.z;                                         \
       if (hit >= pz) {                                                         \
         crossings++;                                                           \
       }                                                                        \
     }                                                                          \
   }
 
-// STUB: LEGOBATMAN 0x0079f210
+// FUNCTION: LEGOBATMAN 0x0079f210
 i32 SplineObject::ContainsPoint(VuVec *point) {
   SplinePointList *list = &points;
   i32 i = 0;
@@ -2108,6 +2127,22 @@ char const *EdFileOutputStream::BeginBlock(char const *name) {
   return name;
 }
 
+// FUNCTION: LEGOBATMAN 0x007a0500
+void EdFileOutputStream::EndBlock() {
+  i32 position;
+  i32 end;
+  i32 size;
+  if (block_positions.count < 1) {
+    Unk007958e0();
+  }
+  position = block_positions.items[--block_positions.count];
+  end = (i32)NuFilePos(file);
+  size = end - position;
+  NuFileSeek(file, position, 0);
+  SerialiseBuffer(&size, sizeof(size), 1);
+  NuFileSeek(file, end, 0);
+}
+
 struct Unk_007a0570_s {
   i32 field_00; // 0x0
   i32 field_04; // 0x4
@@ -2127,6 +2162,10 @@ struct EdSubSystem : CSListLink<EdSubSystem> {
   virtual void Unk00();
   virtual void SubInitialise(VARIPTR &buffer, VARIPTR &buffer_end,
                              i32 from_front);
+  virtual void SubReset();
+  virtual void Unk0c(f32 value);
+  virtual void Unk10(f32 value);
+  virtual void Unk14();
 };
 
 struct EdSystem {
@@ -2134,6 +2173,10 @@ struct EdSystem {
 
   void RegisterSubSystem(EdSubSystem *subsystem);
   void Initalise(VARIPTR &buffer, VARIPTR &buffer_end, i32 from_front);
+  void Reset();
+  void Process(f32 value);
+  void Unk_007a0630(f32 value);
+  void Unk_007a0660();
 };
 
 // FUNCTION: LEGOBATMAN 0x007a0580
@@ -2149,11 +2192,49 @@ void EdSystem::Initalise(VARIPTR &buffer, VARIPTR &buffer_end, i32 from_front) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x007a05e0
+void EdSystem::Reset() {
+  for (EdSubSystem *subsystem = subsystems.First(); subsystem != NULL;
+       subsystem = subsystem->next) {
+    subsystem->SubReset();
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x007a0600
+void EdSystem::Process(f32 value) {
+  for (EdSubSystem *subsystem = subsystems.First(); subsystem != NULL;
+       subsystem = subsystem->next) {
+    subsystem->Unk0c(value);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x007a0630
+void EdSystem::Unk_007a0630(f32 value) {
+  for (EdSubSystem *subsystem = subsystems.First(); subsystem != NULL;
+       subsystem = subsystem->next) {
+    subsystem->Unk10(value);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x007a0660
+void EdSystem::Unk_007a0660() {
+  for (EdSubSystem *subsystem = subsystems.First(); subsystem != NULL;
+       subsystem = subsystem->next) {
+    subsystem->Unk14();
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x007a0680
 i32 EdClass::Unk_007a0680(void *object, i32 attribute, i32 requested_type,
                           void *data, i32 data_size) {
   return ForwardAttributeData(object, attribute, requested_type, data,
                               data_size);
+}
+
+// FUNCTION: LEGOBATMAN 0x007a06d0
+void *EdRegistry::Unk_007a06d0(EdClassInterface *object_interface, void *source,
+                               i32 flags) {
+  return CreateObject(object_interface, source, 4, 0, flags);
 }
 
 // FUNCTION: LEGOBATMAN 0x007a06f0
@@ -2221,6 +2302,28 @@ EdRefKnot::EdRefKnot(char *type_name, char *member_name, i32 offset,
                      EdControl *member_control) throw()
     : EdRefConstruct(type_name, member_name, offset, member_size,
                      member_attributes, member_control, 0) {}
+
+struct Unk007a0840Base {
+  Unk007a0840Base() : unknown_04(0), unknown_08(-1) {}
+  virtual void Unk00();
+
+  i32 unknown_04;
+  i32 unknown_08;
+};
+
+struct Unk007a0840 : public Unk007a0840Base {
+  Unk007a0840();
+  virtual void Unk00();
+
+  i32 unknown_0c;
+  i32 unknown_10;
+  i32 unknown_14;
+  i32 unknown_18;
+};
+
+// FUNCTION: LEGOBATMAN 0x007a0840
+Unk007a0840::Unk007a0840()
+    : unknown_0c(0), unknown_10(0), unknown_14(0), unknown_18(1) {}
 
 // FUNCTION: LEGOBATMAN 0x007a0870
 void SplineHelper::Unk54(i32 a, i32 b) { GeneratePoints(a, b); }
@@ -2328,6 +2431,19 @@ void ClassObject::Set(char *name) {
         break;
       }
     }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x007a0ab0
+void ClassObject::GetName(char *destination, i32 size) {
+  if (object != NULL) {
+    char name[128];
+    if (!GetAttributeData(2, g_unk02a125f0, name, sizeof(name))) {
+      NuStrCpy(name, "NoName");
+    }
+    sprintf(destination, "%s.%s", ed_class->name, name);
+  } else {
+    NuStrNCpy(destination, "None", size);
   }
 }
 
@@ -2482,6 +2598,7 @@ public:
   i32 SaveState(i32 scene_index, VARIPTR *buffer, VARIPTR *buffer_end);
   void SetSaveFilename(char *name);
   i32 AddScene(char *name, u32 value, u32 flag, u32 extra);
+  void SubInitialise(VARIPTR &buffer, VARIPTR &buffer_limit, i32 from_front);
 
   EditorSettings settings; // 0x10
   u32 unknown_1c;
@@ -2494,23 +2611,18 @@ public:
     char name[0x20];
     char directory[0x80];
     u32 value;
-    u32 flags;    // 2 editable, 4 saved
-  } scenes[0x20]; // 0x34
-  struct Unk1534 {
-    Unk1534() : unknown_00(0), unknown_04(0), unknown_08(0) {}
-    u32 unknown_00;
-    u32 unknown_04;
-    u32 unknown_08;
-  } unknown_1534; // 0x1534
-  u32 unknown_1540;
-  char save_filename[0x80];   // 0x1544
-  char editor_filename[0x80]; // 0x15c4
-  i32 file_version;           // 0x1644
-  i32 multi_load_active;      // 0x1648
-  char led_file_id;           // 0x164c
-  VARIPTR buffer_cursor;      // 0x1650
-  VARIPTR buffer_begin;       // 0x1654
-  VARIPTR buffer_end;         // 0x1658
+    u32 flags;                 // 2 editable, 4 saved
+  } scenes[0x20];              // 0x34
+  CSList<EdSubSystem> editors; // 0x1534
+  EdSubSystem *current_editor; // 0x1540
+  char save_filename[0x80];    // 0x1544
+  char editor_filename[0x80];  // 0x15c4
+  i32 file_version;            // 0x1644
+  i32 multi_load_active;       // 0x1648
+  char led_file_id;            // 0x164c
+  VARIPTR buffer_cursor;       // 0x1650
+  VARIPTR buffer_begin;        // 0x1654
+  VARIPTR buffer_end;          // 0x1658
 };
 
 // FUNCTION: LEGOBATMAN 0x007a0e60
@@ -2535,6 +2647,24 @@ struct LevelEditorEntry {
   LevelEditorEntry *next; // 0x04
 };
 
+// FUNCTION: LEGOBATMAN 0x007a0ee0
+void LevelEditor::SubInitialise(VARIPTR &buffer, VARIPTR &buffer_limit,
+                                i32 from_front) {
+  buffer_from_front = from_front;
+  if (from_front) {
+    buffer_begin.addr = (buffer.addr + 0xf) & ~0xf;
+    buffer.addr = ((buffer.addr + 0xf) & ~0xf) + 0x40000;
+    buffer_end = buffer;
+  }
+  editors.InsertAfter((EdSubSystem *)&theClassEditor, NULL);
+  for (EdSubSystem *editor = editors.First(); editor != NULL;
+       editor = editor->next) {
+    editor->SubInitialise(buffer, buffer_limit, from_front);
+  }
+  current_editor = (EdSubSystem *)&theClassEditor;
+  ((EdSystem *)&g_unk02a12614)->Initalise(buffer, buffer_limit, from_front);
+}
+
 // FUNCTION: LEGOBATMAN 0x007a0fc0
 i32 LevelEditor::ReadStream(EdFileInputStream &stream) {
   if (stream.BeginBlock("FileInfo")) {
@@ -2553,8 +2683,7 @@ i32 LevelEditor::ReadStream(EdFileInputStream &stream) {
     stream.SerialiseBuffer(&count, sizeof(count), 1);
     for (i32 index = 0; index < count; index++) {
       char const *name = stream.BeginBlock(NULL);
-      for (LevelEditorEntry *editor =
-               (LevelEditorEntry *)unknown_1534.unknown_00;
+      for (LevelEditorEntry *editor = (LevelEditorEntry *)editors.first;
            editor != NULL; editor = editor->next) {
         if (NuStrICmp(editor->GetName(), name) == 0) {
           editor->Serialise(stream);
@@ -2581,9 +2710,9 @@ i32 LevelEditor::WriteStream(EdFileOutputStream &stream) {
                          1);
   stream.EndBlock();
   stream.BeginBlock("Editors");
-  i32 count = unknown_1534.unknown_08;
+  i32 count = editors.count;
   stream.SerialiseBuffer(&count, sizeof(count), 1);
-  for (LevelEditorEntry *editor = (LevelEditorEntry *)unknown_1534.unknown_00;
+  for (LevelEditorEntry *editor = (LevelEditorEntry *)editors.first;
        editor != NULL; editor = editor->next) {
     stream.BeginBlock(editor->GetName());
     editor->Serialise(stream);
@@ -2591,6 +2720,28 @@ i32 LevelEditor::WriteStream(EdFileOutputStream &stream) {
   }
   stream.EndBlock();
   return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x007a11e0
+void PlaceableHelperView::Initialise() {
+  i32 class_index = g_unk009a9330++;
+  EdClassEntry *object_class = &g_unk009a930c[class_index];
+  object_class->name = "Placeable";
+  object_class->object_interface = NULL;
+  object_class->flags = 0;
+  object_class->unknown_08 = 0;
+  object_class->AddType(
+      new EdRefConstruct("Int", "Attributes", 8, 0, 1, NULL, 0));
+  object_class->AddType(
+      new EdRefPlaceable("String", "Name", 0x80000004, 250, 2, NULL));
+  object_class->AddType(
+      new EdRefPlaceable("String", "Params", 0x80000006, 250, 0, NULL));
+  object_class->AddType(
+      new EdRefConstruct("Char", "LEDFile", 6, 0, 0x10000100, NULL, 0));
+  object_class->AddType(
+      new EdRefConstruct("Char", "Platform", 7, 0, 0x200, NULL, 0));
+  object_class->AddType(
+      new EdRefPlaceable("VuMtx", "Mtx", 0x80000007, 0, 0x38, NULL));
 }
 
 // LB1's Placeable vtable layout (slots 3..9 as the callers below use them).
@@ -2768,6 +2919,26 @@ f32 EdClassInterface::DistanceToObject(VuVec &origin, void *object,
   return distance;
 }
 
+struct Unk007a18c0 {
+  u32 unknown_00;
+  i32 unknown_04;
+  i32 unknown_08;
+  i32 unknown_0c;
+  u8 unknown_10[0x54 - 0x10];
+  i32 unknown_54;
+  i32 unknown_58;
+  i32 unknown_5c;
+
+  Unk007a18c0();
+};
+
+// FUNCTION: LEGOBATMAN 0x007a18c0
+Unk007a18c0::Unk007a18c0() : unknown_54(0), unknown_58(0), unknown_5c(0) {
+  unknown_04 = 16;
+  unknown_08 = 16;
+  unknown_0c = 16;
+}
+
 // FUNCTION: LEGOBATMAN 0x007a18e0
 void EdRegistry::GetStreamClassMapping(EdStream &stream, i32 *mapping,
                                        i32 &count, i32) {
@@ -2835,6 +3006,35 @@ i32 Unk_InlineUser_007a19e0(EdStream &stream, EdClass *object_class,
     }
   }
   return total;
+}
+
+// The object-class interface as far as DefunctObject needs it.
+struct EdDefunctInterfaceView {
+  virtual void Unk00();
+  virtual void Unk04();
+  virtual void Unk08();
+  virtual void Unk0c();
+  virtual void Unk10();
+  virtual void Unk14();
+  virtual void Unk18();
+  virtual void DefunctObject(void *object);
+
+  EdClass *object_class; // 0x04
+};
+
+// FUNCTION: LEGOBATMAN 0x007a1ab0
+void EdRegistry::DefunctObject(EdDefunctInterfaceView *object_interface,
+                               void *object, i32, i32 flags) {
+  if (object != NULL) {
+    if (!(flags & 2)) {
+      NotifyDefunctObject(object, object_interface->object_class, flags);
+    }
+    object_interface->DefunctObject(object);
+    EdDefunctListEntry *entry = new EdDefunctListEntry;
+    entry->object_class = object_interface->object_class;
+    entry->object = object;
+    defunct_objects.InsertAfter(entry, NULL);
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x007a2140
@@ -3170,6 +3370,13 @@ void SplineKnot::Smooth() {
   VuVecCopy(in_tangent, in);
 }
 
+// FUNCTION: LEGOBATMAN 0x007a28b0
+void SplineObject::SmoothKnots() {
+  for (SplineKnot *knot = knots.First(); knot != NULL; knot = knot->next) {
+    knot->Smooth();
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x007a28d0
 void SplineObject::GenPointsAndCentre() {
   if ((attributes & 0x2000000) == 0) {
@@ -3217,6 +3424,90 @@ SplineObject *SplineObject::Clone(i32) {
   clone->closed = closed;
   clone->GenPointsAndCentre();
   return clone;
+}
+
+// Stand-in for 0x0079df00 (lives in unk_0079d510.cpp): its body shows the
+// caller below that ECX survives the call.
+namespace {
+struct EdClassAddStandIn : EdClass {
+  void AddType(EdRef *member);
+};
+
+// Out of class: VC8 takes no register summary from an inline function.
+__declspec(noinline) void EdClassAddStandIn::AddType(EdRef *member) {
+  member->next = NULL;
+  member->previous = members.last;
+  if (members.last != NULL) {
+    members.last->next = member;
+  }
+  if (members.first == NULL) {
+    members.first = member;
+  }
+  members.last = member;
+  members.count++;
+  flags |= member->attributes & 0x17a;
+  if (member->attributes & 0x80000000) {
+    i32 id = member->type_id;
+    EdClassEntry *member_class =
+        id >= 0 && id < g_unk009a9330 ? &g_unk009a930c[id] : NULL;
+    flags |= member_class->flags & 0x17a;
+  }
+}
+} // namespace
+
+// FUNCTION: LEGOBATMAN 0x007a2ae0
+void SplineHelper::Initialise() {
+  i32 class_index = g_unk009a9330++;
+  EdClass *spline_class = (EdClass *)&g_unk009a930c[class_index];
+  spline_class->name = "Spline";
+  spline_class->object_interface = this;
+  spline_class->flags = 0x8400100;
+  spline_class->unknown_08 = 0;
+  if (this != NULL) {
+    object_class = spline_class;
+  }
+  spline_class->AddType(
+      new EdRefConstruct("Placeable", "Placeable", 0, 0, 0, NULL, 0));
+  spline_class->AddType(
+      new EdRefSpline("Float", "Height", 0x80000002, 0, 0, NULL));
+  spline_class->AddType(
+      new EdRefSpline("Float", "Step", 0x80000001, 0, 0, NULL));
+  spline_class->AddType(new EdRefSpline("Int", "Drop", 0x80000003, 0, 0, NULL));
+  spline_class->AddType(
+      new EdRefSpline("Int", "Closed", 0x80000004, 0, 0, NULL));
+  spline_class->AddType(
+      new EdRefPlaceable("Short", "LEDFile", 0x80000001, 0, 0x10400000, NULL));
+  spline_class->AddType(new EdRefPlaceable("String", "Spline", 0x80000004, 250,
+                                           0x10400000, NULL));
+  PlaceableObjectType *type =
+      &g_unk02a12620.object_types[g_unk02a12620.object_type_count++];
+  type->name = "Spline Object";
+  type->object_interface = this;
+  unknown_08 = g_unk02a12620.object_type_count;
+
+  class_index = g_unk009a9330++;
+  EdClassAddStandIn *knot_class =
+      (EdClassAddStandIn *)&g_unk009a930c[class_index];
+  knot_class->name = "Knot";
+  knot_class->object_interface = &theKnotHelper;
+  knot_class->flags = 0x18400000;
+  knot_class->unknown_08 = 0;
+  theKnotHelper.object_class = knot_class;
+  EdRef *position = new EdRefKnot("VuVec", "Pos", 0x80000003, 0, 8, NULL);
+  theKnotHelper.position_member = position;
+  EdRef *in_tangent = new EdRefKnot("VuVec", "In", 0x80000004, 0, 8, NULL);
+  theKnotHelper.in_tangent_member = in_tangent;
+  EdRef *out_tangent = new EdRefKnot("VuVec", "Out", 0x80000005, 0, 8, NULL);
+  theKnotHelper.out_tangent_member = out_tangent;
+  knot_class->AddType(
+      new EdRefKnot("String", "Spline", 0x80000001, 0x20, 0x10000002, NULL));
+  knot_class->AddType(
+      new EdRefKnot("Char", "LEDFile", 0x80000006, 0, 0x10000100, NULL));
+  knot_class->AddType(theKnotHelper.position_member);
+  knot_class->AddType(theKnotHelper.in_tangent_member);
+  knot_class->AddType(theKnotHelper.out_tangent_member);
+  knot_class->AddType(
+      new EdRefKnot("Float", "Radius", 0x80000002, 0, 0x10000040, NULL));
 }
 
 // FUNCTION: LEGOBATMAN 0x007a2fa0
@@ -3351,7 +3642,7 @@ i32 LevelEditor::LoadState(VARIPTR *buffer, VARIPTR *buffer_end_in,
   return result;
 }
 
-// STUB: LEGOBATMAN 0x007a3550
+// FUNCTION: LEGOBATMAN 0x007a3550
 i32 LevelEditor::Save() {
   if (active == 0) {
     return 0;
@@ -3370,8 +3661,11 @@ i32 LevelEditor::Save() {
               scenes[scene].name, suffix);
       if ((scenes[scene].flags & 2) && save_filename) {
         buffer_cursor = buffer_begin;
-        void *data = buffer_cursor.void_ptr;
-        i32 file = NuMemFileOpen(data, buffer_end.addr - (u32)data, 1);
+        VARIPTR *cursor = &buffer_cursor;
+        VARIPTR *limit = &buffer_end;
+        i32 room = limit->addr - cursor->addr;
+        void *data = cursor->void_ptr;
+        i32 file = NuMemFileOpen(data, room, 1);
         if (file != 0) {
           EdFileOutputStream stream;
           stream.Open(file);
@@ -3545,6 +3839,8 @@ void EdRegistry::SerialiseObjects(EdStream &stream, EdRegistry *source) {
   i32 object_count;
   i32 count;
   i32 index;
+  EdClass *source_class;
+  i32 object_index;
   void *object;
 
   if (stream.mode == 2) {
@@ -3618,7 +3914,7 @@ void EdRegistry::SerialiseObjects(EdStream &stream, EdRegistry *source) {
         if (stream.BeginBlock("ObjectList") != NULL) {
           char class_name[128];
           stream.SerialiseString(class_name, sizeof(class_name));
-          EdClass *source_class = FindClass(source, class_name);
+          source_class = FindClass(source, class_name);
           EdClass *object_class =
               FindClass(this, MapClassName(this, source_class->name));
           if (object_class != NULL && object_class->object_interface != NULL) {
@@ -3628,7 +3924,7 @@ void EdRegistry::SerialiseObjects(EdStream &stream, EdRegistry *source) {
               Unk_007958e0();
               object_count = 0;
             }
-            for (i32 object_index = 0; object_index < object_count;
+            for (object_index = 0; object_index < object_count;
                  object_index++) {
               if (stream.version > 5) {
                 stream.BeginBlock("Object");
@@ -3674,13 +3970,13 @@ void EdRegistry::SerialiseObjects(EdStream &stream, EdRegistry *source) {
       }
     } else {
       for (index = 0; index < source->class_count; index++) {
-        EdClass *source_class = source->GetClass(index);
+        source_class = source->GetClass(index);
         EdClass *object_class =
             FindClass(this, MapClassName(this, source_class->name));
         if (object_class != NULL && object_class->object_interface != NULL) {
           if (stream.BeginBlock("ObjectList") != NULL) {
             stream.SerialiseBuffer(&object_count, sizeof(object_count), 1);
-            for (i32 object_index = 0; object_index < object_count;
+            for (object_index = 0; object_index < object_count;
                  object_index++) {
               stream.SerialiseBuffer(&object_flags, sizeof(object_flags), 1);
               if (object_flags & 0x2000000) {
@@ -3732,6 +4028,12 @@ void ClassEditorView::Serialise(EdStream &stream) {
   }
 }
 
+// GLOBAL: LEGOBATMAN 0x009d10c4
+extern i32 g_unk009d10c4;
+
+// FUNCTION: LEGOBATMAN 0x007a45a0
+i32 Unk_007a45a0() { return g_unk009d10c4; }
+
 // saga-pc VertexDeclarations.cpp PCVertexElementFill
 // FUNCTION: LEGOBATMAN 0x007a45c0
 static void PCVertexElementFill(D3DVERTEXELEMENT9 *element, u16 stream,
@@ -3752,6 +4054,75 @@ void Unk_InlineUser_007a45c0(D3DVERTEXELEMENT9 *element, u16 stream, u16 offset,
                       usage_index);
   PCVertexElementFill(element + 1, stream, offset, type, method, usage,
                       usage_index);
+}
+
+// Constructor of an unidentified class: clears its two dwords.
+struct Unk007a45b0 {
+  u32 unknown_00;
+  u32 unknown_04;
+  Unk007a45b0();
+};
+
+// FUNCTION: LEGOBATMAN 0x007a45b0
+Unk007a45b0::Unk007a45b0() : unknown_00(0), unknown_04(0) {}
+
+// Constructor of an unidentified class: clears the two dwords after the first.
+struct Unk007a45f0 {
+  u32 unknown_00;
+  u32 unknown_04;
+  u32 unknown_08;
+  Unk007a45f0();
+};
+
+// FUNCTION: LEGOBATMAN 0x007a45f0
+Unk007a45f0::Unk007a45f0() : unknown_04(0), unknown_08(0) {}
+
+struct Unk007a4600Value {
+  u32 first;
+  u32 second;
+};
+
+struct Unk007a4600 {
+  u32 key;
+  Unk007a4600Value value;
+
+  Unk007a4600(const u32 &new_key, const Unk007a4600Value &new_value);
+};
+
+// FUNCTION: LEGOBATMAN 0x007a4600
+Unk007a4600::Unk007a4600(const u32 &new_key, const Unk007a4600Value &new_value)
+    : key(new_key), value(new_value) {}
+
+// FUNCTION: LEGOBATMAN 0x007a4640
+static __declspec(noinline) void Unk_007a4640(f32 *out, f32 x, f32 y, f32 z,
+                                              f32 w) {
+  out[0] = x;
+  out[1] = y;
+  out[2] = z;
+  out[3] = w;
+}
+
+// Keeps Unk_007a4640 alive and static until its caller is in this file.
+void Unk_InlineUser_007a4640(f32 *out, const f32 *v) {
+  Unk_007a4640(out, v[0], v[1], v[2], v[3]);
+  Unk_007a4640(out + 4, v[4], v[5], v[6], v[7]);
+}
+
+// Unsigned comparisons on the first dword of an unidentified class.
+struct Unk007a4620 {
+  u32 key;
+  i32 Unk_007a4620(const Unk007a4620 &other) const;
+  i32 Unk_007a4630(const Unk007a4620 &other) const;
+};
+
+// FUNCTION: LEGOBATMAN 0x007a4620
+i32 Unk007a4620::Unk_007a4620(const Unk007a4620 &other) const {
+  return key < other.key;
+}
+
+// FUNCTION: LEGOBATMAN 0x007a4630
+i32 Unk007a4620::Unk_007a4630(const Unk007a4620 &other) const {
+  return key > other.key;
 }
 
 // A 12-byte entry of a table sorted by its key.
@@ -3781,15 +4152,13 @@ Unk007a4660Entry *Unk_007a4660(const Unk007a4660Entry *key,
   return first;
 }
 
-// GLOBAL: LEGOBATMAN 0x009d10c4
-extern i32 g_unk009d10c4;
 // GLOBAL: LEGOBATMAN 0x02a141a8
 extern i32 g_unk02a141a8;
 // GLOBAL: LEGOBATMAN 0x02a141b0
 extern Unk007a4660Entry g_unk02a141b0[];
 
-void BeginUnk009d58f4Section(void);
-void EndUnk009d58f4Section(void);
+void NudxFw_D3DBeginCriticalSection(void);
+void NudxFw_D3DEndCriticalSection(void);
 extern "C" void
 PCDeviceCreateVertexDeclaration(const D3DVERTEXELEMENT9 *elements,
                                 IDirect3DVertexDeclaration9 **decl);
@@ -4078,10 +4447,10 @@ i32 FUN_007a46d0(i32 a, i32 b) {
     Unk007a46d0ElementSet(&elements[element_count], 0xff, 0, D3DDECLTYPE_UNUSED,
                           0, 0);
     record->key = descriptor;
-    BeginUnk009d58f4Section();
+    NudxFw_D3DBeginCriticalSection();
     PCDeviceCreateVertexDeclaration(
         elements, (IDirect3DVertexDeclaration9 **)&record->unknown_04);
-    EndUnk009d58f4Section();
+    NudxFw_D3DEndCriticalSection();
     record->unknown_08 = offset;
   }
   if (stride != NULL) {

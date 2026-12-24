@@ -3,6 +3,7 @@
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/nufile/nufpar.h"
+#include "../nu2api/numusic/sfx_id.h"
 #include "gameapi_types.h"
 
 typedef struct HEADLIGHT_s {
@@ -27,7 +28,11 @@ typedef struct CCLAYER_s {
 typedef struct CHARCONFIG_RUNTIME_s {
   void *layer_fn;  // 0x00
   CCLAYER *layers; // 0x04
-  unsigned char pad8[0x30 - 8];
+  unsigned char pad8[0x20 - 8];
+  f32 wheel_front_x;         // 0x20
+  f32 wheel_front_z;         // 0x24
+  f32 wheel_back_x;          // 0x28
+  f32 wheel_back_z;          // 0x2c
   i8 awkward_locator[4];     // 0x30
   u8 awkward_type[4];        // 0x34
   f32 awkward_radius[3];     // 0x38, slot 3 overlaps headlights[0]
@@ -157,7 +162,8 @@ typedef struct CHARCONFIG_RUNTIME_s {
   i8 cape_layer;              // 0x22a
   unsigned char pad22b[0x22c - 0x22b];
   i8 backpack_layers[4]; // 0x22c
-  unsigned char pad230[0x232 - 0x230];
+  u8 wheel_pivot;        // 0x230
+  u8 pad231;
   u8 phobias;       // 0x232
   u8 chatter_delay; // 0x233
   unsigned char pad234[0x236 - 0x234];
@@ -178,7 +184,6 @@ typedef struct CHARCONFIG_s {
 } CHARCONFIG_s;
 
 i32 NuFParGetWord(NUFPAR *parser);
-i32 GetSfxId(char *name);
 
 // GLOBAL: LEGOBATMAN 0x00acb864
 extern CHARCONFIG_s charconfig;
@@ -444,7 +449,7 @@ static void CC_anim_start(NUFPAR *parser, CCEntry00621e10 *animation,
 struct CCEntry00621e10 {
   char *name;
   i32 f4;
-  char pad8[2];
+  i16 f8;
   u8 fa;
   u8 fb;
   u8 fc;
@@ -559,97 +564,90 @@ extern i32 g_unk00acd764;
 // GLOBAL: LEGOBATMAN 0x00963fe8
 extern i32 g_unk00963fe8;
 
-void Unk_00620780(i32 code, const char *name);
-void Unk_00620790(const char *word, i32 max);
+// Stand-ins for the empty 0x00620780 and 0x00620790 as seen with arguments:
+// calls that survive with both arguments pushed fit an empty (...) function.
+static void CharConfigLimitDiagnostic(...) {}
+static void CharConfigWordDiagnostic(...) {}
 i32 ActionFromName(char *name);
 u32 ParseAnimStance(char *name, i32 alternate);
 
-#define CC_ACTION(e) (*(i16 *)((char *)&(e) + 8))
-
-// STUB: LEGOBATMAN 0x00621fd0
+// FUNCTION: LEGOBATMAN 0x00621fd0
 void FUN_00621fd0(NUFPAR *parser) {
   char name[0x20];
   u32 st;
-  i32 v;
-  i32 len;
+  i32 n;
 
   if (g_unk00acb888 >= 0xf6) {
-    Unk_00620780(0xf6, g_unk00acb860 != 0
-                           ? *(char **)((char *)g_unk00acb860 + 0xc)
-                           : "NULL");
+    CharConfigLimitDiagnostic(
+        0xf6,
+        g_unk00acb860 != 0 ? *(char **)((char *)g_unk00acb860 + 0xc) : "NULL");
     return;
   }
   if (NuFParGetWord(parser) == 0)
     return;
-  len = NuStrLen(parser->word_buf);
-  if (len > g_unk00acd758)
-    g_unk00acd758 = len;
+  n = NuStrLen(parser->word_buf);
+  if (n > g_unk00acd758)
+    g_unk00acd758 = n;
   g_unk00acd75c++;
-  if (len >= 0x20) {
-    Unk_00620790(parser->word_buf, 0x20);
+  if (n >= 0x20) {
+    CharConfigWordDiagnostic(parser->word_buf, 0x20);
     g_unk00acd764++;
-    NuMemCpy(name, parser->word_buf, len + 1);
+    NuMemCpy(name, parser->word_buf, n + 1);
   } else {
     NuStrLwr(name, parser->word_buf);
   }
   CCEntry00621e10 e = {0};
-  i16 action = -1;
-  u32 flags = 6;
-  CC_ACTION(e) = action;
-  e.f4 = flags;
+  e.f8 = -1;
+  e.f4 = 6;
   if (g_unk00acb874 & 1) {
-    flags = 0xe;
-    e.f4 = flags;
+    e.f4 |= 8;
   }
-  e.fa = 0xff;
   e.fe = 0x1e;
+  e.fa = 0xff;
   e.f10 = 0.2f;
   e.f14 = 0.2f;
   while (NuFParGetLine(parser) != 0) {
-    flags = e.f4;
-    action = CC_ACTION(e);
     if (NuFParGetWord(parser) == 0)
       continue;
     if (NuStrICmp(W, "action") == 0) {
       if (NuFParGetWord(parser) != 0) {
-        action = (i16)ActionFromName(W);
-        CC_ACTION(e) = action;
+        e.f8 = ActionFromName(W);
       }
-      if (action == -1)
+      if (e.f8 == -1)
         return;
       continue;
     } else if (NuStrICmp(W, "bsa") == 0) {
       if (NuFParGetWord(parser) == 0)
         continue;
       if (NuStrICmp(W, "on") == 0)
-        flags |= 8;
+        e.f4 |= 8;
       else if (NuStrICmp(W, "off") == 0)
-        flags &= ~8;
+        e.f4 &= ~8;
       else
         continue;
     } else if (NuStrICmp(W, "cycle") == 0) {
       if (NuFParGetWord(parser) == 0)
         continue;
       if (NuStrICmp(W, "on") == 0)
-        flags |= 2;
+        e.f4 |= 2;
       else if (NuStrICmp(W, "off") == 0)
-        flags &= ~2;
+        e.f4 &= ~2;
       else
         continue;
     } else if (NuStrICmp(W, "type") == 0) {
       if (NuFParGetWord(parser) == 0)
         continue;
       if (NuStrICmp(W, "idle") == 0)
-        flags |= 0x10;
+        e.f4 |= 0x10;
       else
-        flags &= ~0x10;
+        e.f4 &= ~0x10;
     } else if (NuStrICmp(W, "fpsec") == 0) {
-      v = NuFParGetInt(parser);
-      if (v < -127)
-        v = -127;
-      else if (v > 127)
-        v = 127;
-      e.fe = v;
+      n = NuFParGetInt(parser);
+      if (n < -127)
+        n = -127;
+      else if (n > 127)
+        n = 127;
+      e.fe = n;
       continue;
     } else if (NuStrICmp(W, "blend_in") == 0) {
       e.f10 = NuFParGetFloat(parser);
@@ -661,12 +659,12 @@ void FUN_00621fd0(NUFPAR *parser) {
       e.f18 = NuFParGetFloat(parser);
       continue;
     } else if (NuStrICmp(W, "speedmul_maxfps") == 0) {
-      v = NuFParGetInt(parser);
-      if (v < -127)
-        v = -127;
-      else if (v > 127)
-        v = 127;
-      e.ff = v;
+      n = NuFParGetInt(parser);
+      if (n < -127)
+        n = -127;
+      else if (n > 127)
+        n = 127;
+      e.ff = n;
       continue;
     } else if (NuStrICmp(W, "translate") == 0) {
       ParseFlagOnOff((FlagTarget *)&e, 0x20, parser);
@@ -675,34 +673,33 @@ void FUN_00621fd0(NUFPAR *parser) {
       ParseFlagOnOff((FlagTarget *)&e, 0x80, parser);
       continue;
     } else if (NuStrICmp(W, "footsteps") == 0) {
-      flags |= 0x100;
-      e.f4 = flags;
+      e.f4 |= 0x100;
       while (NuFParGetWord(parser) != 0) {
         if (NuStrICmp(W, "off") == 0) {
-          flags &= 0xffffc6ff;
+          e.f4 &= 0xffffc6ff;
           break;
         } else if (NuStrICmp(W, "4frames") == 0)
-          flags |= 0x800;
+          e.f4 |= 0x800;
         else if (NuStrICmp(W, "judder") == 0)
-          flags |= 0x1000;
+          e.f4 |= 0x1000;
         else if (NuStrICmp(W, "shake") == 0)
-          flags |= 0x2000;
+          e.f4 |= 0x2000;
       }
     } else if (NuStrICmp(W, "no_headturn") == 0 ||
                NuStrICmp(W, "headturn_off") == 0) {
-      flags |= 0x40;
+      e.f4 |= 0x40;
     } else if (NuStrICmp(W, "headturn") == 0) {
       if (NuFParGetWord(parser) != 0 && NuStrICmp(W, "off") == 0)
-        flags |= 0x40;
+        e.f4 |= 0x40;
       else
-        flags &= ~0x40;
+        e.f4 &= ~0x40;
     } else if (NuStrICmp(W, "minreps") == 0) {
-      v = NuFParGetInt(parser);
-      e.fc = v < 0 ? -v : v;
+      n = NuFParGetInt(parser);
+      e.fc = abs(n);
       continue;
     } else if (NuStrICmp(W, "maxreps") == 0) {
-      v = NuFParGetInt(parser);
-      e.fd = v < 0 ? -v : v;
+      n = NuFParGetInt(parser);
+      e.fd = abs(n);
       continue;
     } else if (NuStrICmp(W, "speed") == 0 || NuStrICmp(W, "speed_z") == 0 ||
                NuStrICmp(W, "z_speed") == 0) {
@@ -732,25 +729,26 @@ void FUN_00621fd0(NUFPAR *parser) {
                NuStrICmp(W, "stop_frame") == 0) {
       e.fb = (u8)CC_get_abs_byte_float(parser);
       continue;
-    } else if (NuStrICmp(W, "put_items_away") == 0 ||
-               NuStrICmp(W, "gun_off") == 0) {
-      flags |= 0x100000;
+    } else if (NuStrICmp(W, "put_items_away") == 0) {
+      e.f4 |= 0x100000;
+    } else if (NuStrICmp(W, "gun_off") == 0) {
+      e.f4 |= 0x100000;
     } else if (NuStrICmp(W, "gun_on") == 0) {
-      flags |= 0x200000;
+      e.f4 |= 0x200000;
     } else if (NuStrICmp(W, "gun") == 0) {
       if (NuFParGetWord(parser) == 0)
         continue;
       if (NuStrICmp(W, "on") == 0)
-        flags |= 0x200000;
+        e.f4 |= 0x200000;
       else if (NuStrICmp(W, "off") == 0)
-        flags |= 0x100000;
+        e.f4 |= 0x100000;
       else
         continue;
     } else if (NuStrICmp(W, "locator") == 0) {
       if (NuFParGetWord(parser) != 0) {
-        v = NuAToI(W);
-        if ((u32)v <= 0x13)
-          e.fa = v;
+        n = NuAToI(W);
+        if ((u32)n <= 0x13)
+          e.fa = n;
       }
       continue;
     } else if (NuStrICmp(W, "is_punch") == 0) {
@@ -767,37 +765,41 @@ void FUN_00621fd0(NUFPAR *parser) {
       continue;
     } else if (NuStrICmp(W, "high") == 0 || NuStrICmp(W, "high_hit") == 0 ||
                NuStrICmp(W, "hit_high") == 0) {
-      flags |= 0x4000000;
+      ParseFlagOnOff((FlagTarget *)&e, 0x4000000, parser);
+      continue;
     } else if (NuStrICmp(W, "medium") == 0 || NuStrICmp(W, "medium_hit") == 0 ||
                NuStrICmp(W, "hit_medium") == 0 ||
                NuStrICmp(W, "med_hit") == 0) {
-      flags |= 0x8000000;
+      ParseFlagOnOff((FlagTarget *)&e, 0x8000000, parser);
+      continue;
     } else if (NuStrICmp(W, "low") == 0 || NuStrICmp(W, "low_hit") == 0 ||
                NuStrICmp(W, "hit_low") == 0) {
-      flags |= 0x10000000;
+      ParseFlagOnOff((FlagTarget *)&e, 0x10000000, parser);
+      continue;
     } else if (NuStrICmp(W, "start_stance") == 0 ||
                NuStrICmp(W, "stance_start") == 0) {
       if (NuFParGetWord(parser) == 0)
         continue;
       st = ParseAnimStance(W, 1);
       if (NuFParGetWord(parser) != 0 && NuStrICmp(W, "off") == 0)
-        flags &= ~st;
+        e.f4 &= ~st;
       else
-        flags |= st;
+        e.f4 |= st;
     } else if (NuStrICmp(W, "end_stance") == 0 ||
                NuStrICmp(W, "stance_end") == 0) {
       if (NuFParGetWord(parser) == 0)
         continue;
       st = ParseAnimStance(W, 0);
       if (NuFParGetWord(parser) != 0 && NuStrICmp(W, "off") == 0)
-        flags &= ~st;
+        e.f4 &= ~st;
       else
-        flags |= st;
+        e.f4 |= st;
     } else if (NuStrICmp(W, "effect_start") == 0) {
-      if ((g_unk00acb874 & 0x80) && (g_unk00acb874 & 0x40) &&
-          g_unk00acb878 < 0x20) {
-        CC_anim_start(parser, &e, g_unk00acb884,
-                      (CCEffect006213c0 *)g_unk00acb880, &g_unk00acb878);
+      if ((g_unk00acb874 & 0x80) && (g_unk00acb874 & 0x40)) {
+        if (g_unk00acb878 < 0x20) {
+          CC_anim_start(parser, &e, g_unk00acb884,
+                        (CCEffect006213c0 *)g_unk00acb880, &g_unk00acb878);
+        }
       } else {
         while (NuFParGetLine(parser) != 0) {
           if (NuFParGetWord(parser) != 0 && NuStrICmp(W, "effect_end") == 0)
@@ -806,18 +808,48 @@ void FUN_00621fd0(NUFPAR *parser) {
       }
       continue;
     } else if (NuStrICmp(W, "anim_end") == 0) {
-      if (action == -1)
+      if (e.f8 == -1)
         return;
       if (g_unk00963fe8 == 0 &&
-          ((!(g_unk00acb874 & 2) && action != ActionFromName("idle")) ||
+          ((!(g_unk00acb874 & 2) && e.f8 != ActionFromName("idle")) ||
            g_unk00acb860 == 0))
-        e.f4 = flags & ~8;
+        e.f4 &= ~8;
       FUN_00621e10(&e, name);
       return;
-    } else {
-      continue;
     }
-    e.f4 = flags;
+  }
+}
+
+struct AnimIncEntry {
+  char name[0x20];
+  void *data;
+  i32 count;
+};
+// GLOBAL: LEGOBATMAN 0x00acb858
+static i32 g_unk00acb858;
+// GLOBAL: LEGOBATMAN 0x00acb886
+extern i16 g_unk00acb886;
+// GLOBAL: LEGOBATMAN 0x00acd760
+static void *g_unk00acd760;
+
+// FUNCTION: LEGOBATMAN 0x00622e80
+void FUN_00622e80(NUFPAR *parser) {
+  if (g_unk00acb886 == -1 && g_unk00acd760 != 0 && NuFParGetWord(parser) != 0) {
+    AnimIncEntry *set = 0;
+    i32 i = 0;
+    while (i < g_unk00acb858 && set == 0) {
+      if (NuStrICmp(parser->word_buf,
+                    ((AnimIncEntry **)g_unk00acd760)[i]->name) == 0)
+        set = ((AnimIncEntry **)g_unk00acd760)[i];
+      else
+        i++;
+    }
+    if (set != 0) {
+      for (i32 j = 0; j < set->count; j++) {
+        FUN_00621e10(&((CCEntry00621e10 *)set->data)[j],
+                     ((CCEntry00621e10 *)set->data)[j].name);
+      }
+    }
   }
 }
 
@@ -1217,7 +1249,7 @@ void CC_boost_locator(NUFPAR *parser) {
   CC_set_locator(parser, &charconfig.runtime->boost_locator);
 }
 
-// Stand-alone copy at 0x00623e70 takes the parser in esi.
+// FUNCTION: LEGOBATMAN 0x00623e70
 static void CC_set_joint(NUFPAR *parser, i8 *joint) {
   if (NuFParGetWord(parser) != 0) {
     i32 value = NuAToI(parser->word_buf);
@@ -1241,7 +1273,7 @@ void CC_cloak_joint2(NUFPAR *parser) {
   CC_set_joint(parser, &charconfig.runtime->cloak_joint_2);
 }
 
-// Stand-alone copy at 0x00623f60 takes the parser in esi.
+// FUNCTION: LEGOBATMAN 0x00623f60
 static void CC_set_sfx(NUFPAR *parser, i16 *sfx) {
   if (NuFParGetWord(parser) != 0)
     *sfx = (i16)GetSfxId(parser->word_buf);
@@ -1632,7 +1664,7 @@ void CC_tightrope_walk(NUFPAR *parser) { CC_SetGCDataFlagsj(parser, 0x80000); }
 // FUNCTION: LEGOBATMAN 0x006251e0
 void CC_car_wheels(NUFPAR *parser) { CC_SetGCDataFlagsj(parser, 0x100000); }
 
-i16 Unk005ee0f0(char *name);
+i16 PlayerItemType_FindIXFromName(char *name);
 
 // FUNCTION: LEGOBATMAN 0x00625430
 void CC_default_item(NUFPAR *parser) {
@@ -1648,7 +1680,8 @@ void CC_default_item(NUFPAR *parser) {
         break;
     }
     if (i < 5)
-      charconfig.runtime->default_items[i] = Unk005ee0f0(parser->word_buf);
+      charconfig.runtime->default_items[i] =
+          PlayerItemType_FindIXFromName(parser->word_buf);
   }
 }
 
@@ -2587,28 +2620,16 @@ void CC_backpack_layer(NUFPAR *parser) {
     charconfig.runtime->hose_locators[i] = -1;
 }
 
-struct AnimIncEntry {
-  char name[0x20];
-  void *data;
-  i32 count;
-};
 struct AnimIncSlot {
   char *name;
   char pad4[0x24];
 };
-// GLOBAL: LEGOBATMAN 0x00acb858
-static i32 g_unk00acb858;
-// GLOBAL: LEGOBATMAN 0x00acb886
-extern u16 g_unk00acb886;
 // GLOBAL: LEGOBATMAN 0x00acb890
 extern VARIPTR *g_unk00acb890;
-// GLOBAL: LEGOBATMAN 0x00acd760
-static void *g_unk00acd760;
 // GLOBAL: LEGOBATMAN 0x00aa0568
 extern char ConfigBuffer[];
 NUFPAR *NuFParCreate(char *filename);
 void NuFParDestroy(NUFPAR *parser);
-void NuMemCpy(void *destination, const void *source, u32 count);
 NUFPAR *NuFParCreateMem(char *name, char *buffer, i32 buffer_size);
 extern "C" i32 NuFileLoadBuffer(char *filepath, void *buf, i32 buf_size);
 i32 Text_StripComments(char *text, char *dest, i32 separators);
@@ -3320,6 +3341,44 @@ void CC_stun_die_chance(NUFPAR *parser) {
   charconfig.runtime->stun_die_chance = NuFabs(NuFParGetFloat(parser));
 }
 
+// FUNCTION: LEGOBATMAN 0x00627fe0
+void CC_wheel_base(NUFPAR *parser) {
+  charconfig.runtime->gcdata_flags |= 0x200000;
+  charconfig.runtime->wheel_pivot = 0;
+  charconfig.runtime->flags &= ~0x100;
+  while (NuFParGetWord(parser) != 0) {
+    if (NuStrICmp(parser->word_buf, "off") == 0) {
+      charconfig.runtime->gcdata_flags &= ~0x200000;
+      return;
+    }
+    if (NuStrICmp(parser->word_buf, "front_x") == 0) {
+      charconfig.runtime->wheel_front_x = NuFabsU(NuFParGetFloat(parser));
+    } else if (NuStrICmp(parser->word_buf, "front_z") == 0) {
+      charconfig.runtime->wheel_front_z = NuFParGetFloat(parser);
+    } else if (NuStrICmp(parser->word_buf, "back_x") == 0) {
+      charconfig.runtime->wheel_back_x = NuFabsU(NuFParGetFloat(parser));
+    } else if (NuStrICmp(parser->word_buf, "back_z") == 0) {
+      charconfig.runtime->wheel_back_z = NuFParGetFloat(parser);
+    } else if (NuStrICmp(parser->word_buf, "pivot") == 0) {
+      if (NuFParGetWord(parser) != 0) {
+        if (NuStrICmp(parser->word_buf, "centre") == 0) {
+          charconfig.runtime->wheel_pivot = 1;
+        } else if (NuStrICmp(parser->word_buf, "back_only") == 0) {
+          charconfig.runtime->wheel_pivot = 2;
+        } else if (NuStrICmp(parser->word_buf, "front_only") == 0) {
+          charconfig.runtime->wheel_pivot = 3;
+        } else if (NuStrICmp(parser->word_buf, "back_to_front") == 0) {
+          charconfig.runtime->wheel_pivot = 4;
+        } else if (NuStrICmp(parser->word_buf, "front_to_back") == 0) {
+          charconfig.runtime->wheel_pivot = 5;
+        }
+      }
+    } else if (NuStrICmp(parser->word_buf, "one_back_wheel") == 0) {
+      charconfig.runtime->flags |= 0x100;
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00627890
 void CC_hover_time(NUFPAR *parser) {
   charconfig.runtime->hover_time = NuFabs(NuFParGetFloat(parser));
@@ -3348,10 +3407,6 @@ void *NuFilePakLoad(char *filepath, VARIPTR *buf, VARIPTR buf_end,
 i32 NuFilePakGetItem(void *hdr_ptr, char *item_name);
 i32 NuFilePakGetItemInfo(void *hdr_ptr, i32 item_handle, void **addr,
                          i32 *size);
-void Unk_00620790(void);
-
-// Stand-in for the empty 0x00620790 as seen with an argument.
-__declspec(noinline) static void CharConfigPakDiagnostic(char *path) {}
 
 // STUB: LEGOBATMAN 0x00629270
 void CharConfig_ConfigureAll(i32 permanent, NUFPCOMJMP *game_keywords) {
@@ -3390,10 +3445,10 @@ void CharConfig_ConfigureAll(i32 permanent, NUFPCOMJMP *game_keywords) {
     NuStrCpy(original_path, path);
     i32 redirect_id = -1;
     if (pak != NULL) {
-      CharConfigPakDiagnostic(path);
+      CharConfigWordDiagnostic(path);
       item = NuFilePakGetItem(pak, path);
       if (item != 0) {
-        Unk_00620790();
+        CharConfigWordDiagnostic();
         if (NuFilePakGetItemInfo(pak, item, &address, &size) != 0 && size > 0) {
           end = size;
           saved = ((char *)address)[end];
@@ -3426,16 +3481,16 @@ void CharConfig_ConfigureAll(i32 permanent, NUFPCOMJMP *game_keywords) {
             }
           }
           if (size > 0) {
-            result = FUN_00628a70(id, redirect_id, NULL, NULL, &things_buffer,
-                                  &things_buffer_end, 1, ConfigBuffer, size, 0,
-                                  game_keywords);
+            FUN_00628a70(id, redirect_id, NULL, NULL, &things_buffer,
+                         &things_buffer_end, 1, ConfigBuffer, size, 0,
+                         game_keywords);
           }
         } else {
-          Unk_00620790();
+          CharConfigWordDiagnostic();
           continue;
         }
       } else {
-        CharConfigPakDiagnostic(path);
+        CharConfigWordDiagnostic(path);
         continue;
       }
     } else {
@@ -3479,7 +3534,7 @@ void CharConfig_ConfigureAll(i32 permanent, NUFPCOMJMP *game_keywords) {
     }
   }
   if (g_unk00acd764 > 0) {
-    Unk_00620780();
+    CharConfigLimitDiagnostic(g_unk00acd764);
   }
 }
 

@@ -147,10 +147,24 @@ void FUN_006e84e0(i32 a, f32 x, f32 y, f32 z, f32 w, i32 b) {
   g_d3dCoreGrab.FUN_0052b470(a, x, y, z, w, b);
 }
 
+struct Unk006e8540Obj {
+  char pad0[0x54];
+  u8 flags[1]; // 0x54
+  u8 Unk_006e8540(i32 i);
+};
+
+// FUNCTION: LEGOBATMAN 0x006e8540
+u8 Unk006e8540Obj::Unk_006e8540(i32 i) { return flags[i]; }
+
+extern char NuPostFilterGen_vtable[];
+
+// FUNCTION: LEGOBATMAN 0x006e8550
+void __fastcall Unk_006e8550(void **self) { *self = NuPostFilterGen_vtable; }
+
 // FUNCTION: LEGOBATMAN 0x006e8570
 void __stdcall Unk_006e8570(int a, int b) {}
 
-extern void FUN_006e47f0(PC_EFFECT_TEXTURE *tex);
+extern void NuEffectTexDestroy(PC_EFFECT_TEXTURE *tex);
 extern void FUN_006ffb50();
 // GLOBAL: LEGOBATMAN 0x029dcc0c
 extern nueffecttex_s *g_unk029dcc0c;
@@ -158,8 +172,8 @@ extern nueffecttex_s *g_unk029dcc0c;
 // FUNCTION: LEGOBATMAN 0x006e8480
 void FUN_006e8480() {
   FUN_006ffb50();
-  FUN_006e47f0((PC_EFFECT_TEXTURE *)g_unk029dcc08);
-  FUN_006e47f0((PC_EFFECT_TEXTURE *)g_unk029dcc0c);
+  NuEffectTexDestroy((PC_EFFECT_TEXTURE *)g_unk029dcc08);
+  NuEffectTexDestroy((PC_EFFECT_TEXTURE *)g_unk029dcc0c);
 }
 
 // FUNCTION: LEGOBATMAN 0x006e8580
@@ -172,7 +186,7 @@ void PC_EFFECT_SURFACE::Reset() {
     surface = 0;
   }
   if (texture != 0 && owns_texture) {
-    FUN_006e47f0(texture);
+    NuEffectTexDestroy(texture);
   }
   texture = 0;
   owns_texture = 0;
@@ -274,6 +288,21 @@ void PC_EFFECT_SURFACE::RestoreResources() {
   }
 }
 
+// GLOBAL: LEGOBATMAN 0x029dcc14
+extern i32 g_unk029dcc14;
+// GLOBAL: LEGOBATMAN 0x029dcc18
+extern i32 g_unk029dcc18;
+// GLOBAL: LEGOBATMAN 0x029f3e88
+extern i32 g_unk029f3e88;
+
+// FUNCTION: LEGOBATMAN 0x006e87e0
+void Unk_006e87e0(bool flag) {
+  if (flag)
+    g_unk029f3e88 = g_unk029dcc18;
+  else
+    g_unk029f3e88 = g_unk029dcc14;
+}
+
 struct Unk6e4dd0Tex {
   PC_SURFACE_OBJ *a;
   u16 w;
@@ -361,6 +390,9 @@ void Unk_006e8c90(void) {}
 // FUNCTION: LEGOBATMAN 0x006e8ca0
 void __stdcall Unk_006e8ca0(int, int) {}
 
+// FUNCTION: LEGOBATMAN 0x006e8cb0
+void __fastcall Unk_006e8cb0(void **self) { *self = NuPostFilterGen_vtable; }
+
 // FUNCTION: LEGOBATMAN 0x006e8cc0
 void __stdcall Unk_006e8cc0(int, int) {}
 
@@ -369,6 +401,9 @@ void Unk_006e8cd0(void) {}
 
 // FUNCTION: LEGOBATMAN 0x006e8ce0
 void __stdcall Unk_006e8ce0(int, int) {}
+
+// FUNCTION: LEGOBATMAN 0x006e8cf0
+void __fastcall Unk_006e8cf0(void **self) { *self = NuPostFilterGen_vtable; }
 
 #include <math.h>
 #include <stdlib.h>
@@ -393,7 +428,8 @@ struct Unk006e8d00Tga {
 
 // GLOBAL: LEGOBATMAN 0x029dcc1c
 extern u32 g_unk029dcc1c;
-extern "C" void PCDeviceUnk00531350(void *data, u32 size, void *dest);
+extern "C" void d3dxCreateTextureFromFileInMemory(void *data, u32 size,
+                                                  void *dest);
 
 // A 64x64 BGRA image of random unit vectors (x, y in b, g, noise in r).
 struct Unk006e8d00Obj {
@@ -430,7 +466,7 @@ void Unk006e8d00Obj::Unk006e8d00(i32 a, i32 b) {
     f32 q = (f32)rv / 32767.0;
     p[i + 2] = (u8)(q * 255.0);
   }
-  PCDeviceUnk00531350(&tga, 0x4012, &g_unk029dcc1c);
+  d3dxCreateTextureFromFileInMemory(&tga, 0x4012, &g_unk029dcc1c);
 }
 
 // FUNCTION: LEGOBATMAN 0x006e8ea0

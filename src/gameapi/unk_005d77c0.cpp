@@ -12,6 +12,7 @@ static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 void Unk_InlineUser_005d77c0(f32 *v, f32 a, i32 i) { NuVec4Set(v, a, a, a, a); }
 
 #include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 
 struct Unk5d83f0A {
   Unk5d83f0A *next;
@@ -140,10 +141,6 @@ void Unk_InlineUser_005d77e0(Unk5d7ee0Node **handle, Unk5d7ee0Child *node,
   *handle = StreakHeaderAlloc();
 }
 
-void NuVecScale(NUVEC *dst, NUVEC *src, f32 scale);
-
-void NuVecAdd(NUVEC *dst, const NUVEC *a, const NUVEC *b);
-
 // from saga-pc legoapi/streaks.cpp
 // FUNCTION: LEGOBATMAN 0x005d78d0
 static void StreakBezierPointPrivate(NUVEC *result, NUVEC *start, NUVEC *end,
@@ -179,9 +176,6 @@ static void StreakBezierPointPrivate(NUVEC *result, NUVEC *start, NUVEC *end,
 }
 
 extern f32 FRAMETIME;
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecAddScale(nuvec_s *v, nuvec_s *v0, nuvec_s *v1, f32 k);
-float NuVecNorm(nuvec_s *out, nuvec_s *v);
 
 // from saga-pc legoapi/streaks.cpp AddStreakPoints
 // STUB: LEGOBATMAN 0x005d7a10
@@ -365,7 +359,8 @@ extern Unk5d8480Mtl *g_unk00ac6f6c;
 extern Unk5d8480Mtl *g_unk00ac6f54;
 // GLOBAL: LEGOBATMAN 0x00961054
 extern f32 g_unk00961054;
-i32 NuRndrStrip3d(void *vertices, i32 count, void *matrix, void *material);
+i32 NuRndrTriStrip3dClip(void *vertices, i32 count, void *matrix,
+                         void *material);
 
 #define STREAK_MAX(a, b) ((a) > (b) ? (a) : (b))
 #define STREAK_ALPHA(c, t)                                                     \
@@ -375,7 +370,7 @@ i32 NuRndrStrip3d(void *vertices, i32 count, void *matrix, void *material);
 
 // from saga-pc legoapi/streaks.cpp DrawStreaks
 // FUNCTION: LEGOBATMAN 0x005d7fe0
-void FUN_005d7fe0(void) {
+void DrawStreaks(void) {
   Unk5d7fe0Vtx vertices[256];
   for (Unk5d7ee0Node *header = g_unk00ac6f64; header; header = header->next) {
     i32 vertex_count = 0;
@@ -412,8 +407,8 @@ void FUN_005d7fe0(void) {
       vertices[index].v = v;
       vertices[index + 1].v = v;
     }
-    NuRndrStrip3d(vertices, vertex_count, 0,
-                  header->flags != 0 ? g_unk00ac6f54 : g_unk00ac6f6c);
+    NuRndrTriStrip3dClip(vertices, vertex_count, 0,
+                         header->flags != 0 ? g_unk00ac6f54 : g_unk00ac6f6c);
   }
 }
 
@@ -459,7 +454,7 @@ struct Unk5d8480Mtl {
 };
 extern "C" Unk5d8480Mtl *NuMtlCreate3D(i32 count);
 void NuMtlUpdate(Unk5d8480Mtl *mtl);
-i32 FUN_006e6060(char *path, u32 *cursor, void *tex);
+i32 NuTexRead(char *path, u32 *cursor, void *tex);
 extern u32 g_unk00ac6f68_u;
 extern u32 g_unk00ac6f50_u;
 
@@ -481,7 +476,7 @@ void FUN_005d8480(u32 *cursor, void *tex, char *path) {
   *cursor = (*cursor + 3) & 0xfffffffc;
   g_unk00ac6f6c->b99 = 0x90;
   g_unk00ac6f6c->f64 = 5.0f;
-  g_unk00ac6f6c->s74 = FUN_006e6060(path, cursor, tex);
+  g_unk00ac6f6c->s74 = NuTexRead(path, cursor, tex);
   g_unk00ac6f6c->flags270 |= 0x100000;
   g_unk00ac6f6c->flags270 |= 0x4000;
   NuMtlUpdate(g_unk00ac6f6c);

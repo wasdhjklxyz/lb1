@@ -11,6 +11,26 @@ static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 // matched.
 void Unk_InlineUser_004aed90(f32 *v, f32 a, i32 i) { NuVec4Set(v, a, a, a, a); }
 
+// GLOBAL: LEGOBATMAN 0x029dcac4
+extern i32 g_unk029dcac4;
+// GLOBAL: LEGOBATMAN 0x029ee87c
+extern i32 g_unk029ee87c;
+// GLOBAL: LEGOBATMAN 0x029f3d18
+extern char *g_unk029f3d18;
+// GLOBAL: LEGOBATMAN 0x00b05ffc
+extern char g_unk00b05ffc[];
+
+// FUNCTION: LEGOBATMAN 0x004aedc0
+static __forceinline void NuRndrSwapStreamBuffers004b01d0(void) {
+  g_unk029f3d18 = g_unk00b05ffc;
+  g_unk029ee87c = g_unk029dcac4;
+}
+
+// Keeps an out-of-line copy of the header static above (no direct caller).
+void (*Unk_AddrUser_004aedc0(void))(void) {
+  return NuRndrSwapStreamBuffers004b01d0;
+}
+
 struct World004afd60;
 struct LevelFlags004afd60 {
   u32 b0 : 3;
@@ -177,15 +197,13 @@ struct MenuInfo004aee90 {
   i32 id;
   u32 pad4[(0x1c - 4) / 4];
 };
-struct Mtx004aee90 {
-  f32 m[16];
-};
+#include "../nu2api/numath/numtx.h"
 struct NuCam004aee90 {
-  Mtx004aee90 mtx;
+  numtx_s mtx;
 };
 struct GameCam004aee90 {
   u8 pad0[0xb8];
-  Mtx004aee90 render_mtx; // 0xb8
+  numtx_s render_mtx; // 0xb8
 };
 struct Cut004aee90 {
   u8 pad0[0x50];
@@ -409,10 +427,10 @@ void GameAISysStartFrame(Ai446990Sys *system);
 void FUN_0048e060(void);
 void DoInput(WORLDINFO_s *world);
 i32 MenuAutosaveBusyCheck(void);
-menu_s *NewMenu(i32 menu_id, i32 menu_y, i32 unused);
+menu_s *NewMenuBatte(i32 menu_id, i32 menu_y, i32 unused);
 void PauseGame(i32 pad_index);
 void Unk_00535a80(i32 dolby_surround, i32 a);
-void FUN_005360e0();
+void NuSound3Update();
 void UpdateLevelSfx(WORLDINFO_s *world, i32 paused);
 void Unk_00535b90(void *pad0, void *pad1);
 void Unk_00535b80(f32 frame_time);
@@ -444,7 +462,8 @@ void FUN_006391b0(Unk639100Sys *sys);
 void FUN_006374f0(i32 a, i32 b);
 void Unk_005f3630(Unk5f3630Set *set);
 void FUN_005e3410(Unk5e30f0World *w);
-void FUN_00602830(World004afd60 *world);
+struct GRVWorld;
+void Grabber_Update(GRVWorld *world);
 void FUN_006595f0(TRAFFICANIMSYS_s *system);
 void FUN_00658990(BDSYS_s *sys);
 void GizmoSysEarlyUpdate(GIZMOSYS_s *gizmo_sys, void *world, f32 delta_time);
@@ -472,7 +491,7 @@ void UpdateExplosions(void);
 void FUN_006381c0(i32 effect0, i32 effect1, i32 count);
 void UpdateRepeatSfx(void);
 void GizmoSysLateUpdate(GIZMOSYS_s *gizmo_sys, void *world, f32 delta_time);
-void FUN_00632480(List00632480 *list, f32 blend);
+void RailSys_Update(List00632480 *list, f32 blend);
 void FUN_0065ed40(char *obj);
 void FUN_00430ff0(List00430f60 *l, f32 dt);
 void UpdateRadios();
@@ -569,7 +588,7 @@ void FUN_005a4780(nuhspecial_s *sp);
 void FUN_005c82d0(WorldView140 *w);
 void FUN_0060efa0(Unk0060efa0Obj *obj);
 void DrawFaders(WORLDINFO_s *world);
-void FUN_005d7fe0(void);
+void DrawStreaks(void);
 void Bolts_Draw(BoltWorld_s *world);
 void Unk_005f6ea0(void);
 void FUN_005ffe80();
@@ -607,6 +626,20 @@ void DebrisDraw(i32 unused, i32 pass);
 void FUN_00737e10(i32 v);
 void FUN_0057f3e0(void);
 void Unk004198d0(void);
+
+// FUNCTION: LEGOBATMAN 0x004aede0
+static __forceinline void Unk_004aede0(void) {
+  g_unk009cabc0.f0 = 0.025f;
+  g_unk009cabc0.f18 = 0;
+  g_unk009cabc0.fc = 10.0f;
+  g_unk009cabc0.f4 = 1.0f;
+  g_unk009cabc0.f10 = 4.0f;
+  g_unk009cabc0.f14 = 2.0f;
+  g_unk009cabc0.f8 = 1.25f;
+}
+
+// Keeps an out-of-line copy of the header static above (no direct caller).
+void (*Unk_AddrUser_004aede0(void))(void) { return Unk_004aede0; }
 
 // from saga-pc batman.cpp
 // FUNCTION: LEGOBATMAN 0x004aee50
@@ -655,14 +688,14 @@ static __declspec(noinline) void NuMainUpdateFrame(World004afd60 *world,
         if (MenuAutosaveBusyCheck() == 0 &&
             g_unk0099e4e0[g_unk00ad69e4[g_unk0099e384].menu].id != 1 &&
             g_unk0099e4e0[g_unk00ad69e4[g_unk0099e384].menu].id != 4) {
-          NewMenu(0x3f3, 0, -1);
+          NewMenuBatte(0x3f3, 0, -1);
         } else {
           memcard_autosavedisabled = 0;
           memcard_autosaveenabled = 0;
         }
       } else if (world != 0 && world->current_level->bits.status) {
         if (g_unk00ad19e0->state == 0xb) {
-          NewMenu(0x3f3, 0, -1);
+          NewMenuBatte(0x3f3, 0, -1);
         }
       } else if (Paused == 0) {
         for (i = 0; i < 2; ++i) {
@@ -688,7 +721,7 @@ static __declspec(noinline) void NuMainUpdateFrame(World004afd60 *world,
     } else {
       Unk_00535a80(g_unk009c59cc->options.dolby_surround, 0);
     }
-    FUN_005360e0();
+    NuSound3Update();
     UpdateLevelSfx((WORLDINFO_s *)world, Paused);
     Unk_00535b90(g_unk009c59cc->options.rumble[0] != 0 && Player[0] != 0 &&
                          Player[0]->active
@@ -759,7 +792,7 @@ static __declspec(noinline) void NuMainUpdateFrame(World004afd60 *world,
     FUN_006374f0(-1, -1);
     Unk_005f3630((Unk5f3630Set *)g_unk00960894->f53a0);
     FUN_005e3410((Unk5e30f0World *)world);
-    FUN_00602830(world);
+    Grabber_Update((GRVWorld *)world);
     FUN_006595f0(world->trafficanim_sys);
     FUN_00658990((BDSYS_s *)world->f52f4);
     GizmoSysEarlyUpdate(world->gizmo_sys, world, FRAMETIME);
@@ -831,7 +864,7 @@ static __declspec(noinline) void NuMainUpdateFrame(World004afd60 *world,
                    world->game_debris_sys->entries[21].effect, 180);
       UpdateRepeatSfx();
       GizmoSysLateUpdate(world->gizmo_sys, world, FRAMETIME);
-      FUN_00632480((List00632480 *)world->f528c, FRAMETIME);
+      RailSys_Update((List00632480 *)world->f528c, FRAMETIME);
       FUN_0065ed40((char *)world);
       FUN_00430ff0(world->f5300, FRAMETIME);
       UpdateRadios();
@@ -970,7 +1003,7 @@ static __declspec(noinline) void NuMainRenderWorld(World004afd60 *world) {
     FUN_005c82d0((WorldView140 *)world);
     FUN_0060efa0((Unk0060efa0Obj *)world);
     DrawFaders((WORLDINFO_s *)world);
-    FUN_005d7fe0();
+    DrawStreaks();
     Bolts_Draw((BoltWorld_s *)world);
     Unk_005f6ea0();
     FUN_005ffe80();
@@ -1136,14 +1169,6 @@ extern f32 MainRenderTargetTime;
 extern i32 g_unk00963954;
 // GLOBAL: LEGOBATMAN 0x009d5844
 extern volatile i32 g_unk009d5844;
-// GLOBAL: LEGOBATMAN 0x029dcac4
-extern i32 g_unk029dcac4;
-// GLOBAL: LEGOBATMAN 0x029ee87c
-extern i32 g_unk029ee87c;
-// GLOBAL: LEGOBATMAN 0x029f3d18
-extern char *g_unk029f3d18;
-// GLOBAL: LEGOBATMAN 0x00b05ffc
-extern char g_unk00b05ffc[];
 // GLOBAL: LEGOBATMAN 0x009cac40
 extern i64 g_unk009cac40;
 // GLOBAL: LEGOBATMAN 0x009cac48
@@ -1235,7 +1260,7 @@ void NuSoundSetScaledValue(f32 v);
 void FUN_0063f340(void);
 void GamePads_Init(void);
 void bgProcInit(void);
-void FUN_005a6050(i32 frames);
+void FinishLoop(i32 frames);
 void Text_InitLanguageList(LANGUAGEDATA_s *language_list);
 void Text_SetLanguage(void);
 void StartPerm(void);
@@ -1244,7 +1269,7 @@ void EndPerm(void);
 i32 FUN_00674a00(const char *name, void *buffer, void **end, f32 frameTime,
                  i32 (*callback)(void), f32 volume);
 void Unk004091f0(void);
-void FUN_00436c80(i32 flag);
+void Areas_OpenAll(i32 flag);
 void Hub_MakeModelList(AREADATA_s *area);
 void FUN_00434630();
 void NuFrameBegin(void);
@@ -1290,7 +1315,7 @@ void CheckResetBits();
 void RestoreGameCut(void);
 void NuVideoRollingFrameRateReset(void);
 void CutScenes_BGLoadManager();
-i32 _NuProcessSystemEvents(void);
+i32 NuProcessSystemEvents(void);
 extern "C" void NuIsRenderingPossible();
 int NuVideoGetSwapMode(void);
 void NuTimeBarSlotReset(i32 set, i32 slot);
@@ -1330,13 +1355,8 @@ i32 FUN_0041e150(i32 count);
 void RememberPlayerIDs(i32 a, i32 b, i32 c);
 void FreeGameObjectLights();
 void FUN_004a9b20();
-void FUN_005c9800(void);
+void WorldInfo_ClearAllIfScreenFaded(void);
 i32 Game_Exit(i32 last_area);
-
-static __forceinline void NuRndrSwapStreamBuffers004b01d0(void) {
-  g_unk029ee87c = g_unk029dcac4;
-  g_unk029f3d18 = g_unk00b05ffc;
-}
 
 static __forceinline void SetMessageOutputs004b01d0(GIZAIMESSAGE_s *message) {
   message->flags |= 1;
@@ -1360,13 +1380,7 @@ i32 Batte_main(i32 argc, char **argv) {
   i32 i;
 
   NuCommandLine(&argc, &argv);
-  g_unk009cabc0.f0 = 0.025f;
-  g_unk009cabc0.f18 = 0;
-  g_unk009cabc0.fc = 10.0f;
-  g_unk009cabc0.f4 = 1.0f;
-  g_unk009cabc0.f10 = 4.0f;
-  g_unk009cabc0.f14 = 2.0f;
-  g_unk009cabc0.f8 = 1.25f;
+  Unk_004aede0();
   WorldInfo_InitOnce();
   InitOnce(argc, argv);
   MenuInitialise(g_unk00941090, 0x1c, LANGUAGECOUNT, DrawSaveSlots, 1, 0);
@@ -1379,7 +1393,7 @@ i32 Batte_main(i32 argc, char **argv) {
   FUN_0063f340();
   GamePads_Init();
   bgProcInit();
-  FUN_005a6050(2);
+  FinishLoop(2);
   Text_InitLanguageList(g_unk00944cd0);
   ((void (*)(i32, i32))Text_SetLanguage)(-1, 0);
   StartPerm();
@@ -1395,12 +1409,12 @@ i32 Batte_main(i32 argc, char **argv) {
         g_unk00936e80[0].name, &g_unk00a958bc, (void **)&g_unk00a958c0,
         g_unk00a95fe4, 0, (f32)(g_unk009c59cc->options.music_volume / 10.0),
         g_unk009c59cc->options.widescreen);
-    FUN_005a6050(2);
+    FinishLoop(2);
     Unk004091f0();
     g_unk00960894 = saved_world;
   }
   if (g_unk009cac00 != 0) {
-    FUN_00436c80(0);
+    Areas_OpenAll(0);
   }
   if (g_unk00aca8c4 == -1) {
     g_unk00aca8c4 = 0;
@@ -1447,7 +1461,7 @@ i32 Batte_main(i32 argc, char **argv) {
         (g_unk00aca898->flags & 0x400) != 0 &&
         (g_unk009629c4 == -1 || (!g_unk00aca554[g_unk009629c4].ending &&
                                  !g_unk00aca554[g_unk009629c4].hub))) {
-      FUN_005a6050(2);
+      FinishLoop(2);
     }
     ResetAndInitGameAISys();
     InitObstacleCallbacks();
@@ -1572,12 +1586,12 @@ i32 Batte_main(i32 argc, char **argv) {
       }
       FUN_005f7b30((Unk005f7b30View *)g_unk00960894);
       if (g_unk00a28b4c == 0) {
-        FUN_005360e0();
+        NuSound3Update();
       }
       ClearPause();
       NuPause(0);
       if (g_unk00a28b4c == 0) {
-        FUN_005360e0();
+        NuSound3Update();
       }
       if (g_unk00a97d6c.pending_type == -1) {
         fade_type.type = g_unk009441a0();
@@ -1597,7 +1611,7 @@ i32 Batte_main(i32 argc, char **argv) {
       if (g_unk00963954 != 0) {
         RestoreGameCut();
         music_man.ResumeTrack(0x10);
-        FUN_005360e0();
+        NuSound3Update();
         g_unk00963954 = 0;
       }
       frame_flag = 0;
@@ -1622,7 +1636,7 @@ i32 Batte_main(i32 argc, char **argv) {
               (g_unk00ab39dc != -1 && (reset_load != 0 || g_unk00ab39d0 != 0) &&
                g_unk009c5a10 == 0) ||
               (g_unk00963c54 != -1 && g_unk009c5a10 == 0)) &&
-             (CutScenes_BGLoadManager(), _NuProcessSystemEvents() != 0)) {
+             (CutScenes_BGLoadManager(), NuProcessSystemEvents() != 0)) {
         NuIsRenderingPossible();
         NuVideoGetSwapMode();
         NuTimeBarSlotReset(0, 0xf);
@@ -1716,7 +1730,7 @@ i32 Batte_main(i32 argc, char **argv) {
       NuPause(0);
       ViewCamSetActive(0, 0);
       if (g_unk009c5a10 == 0 && g_unk00ad31bc == 0) {
-        FUN_005a6050(2);
+        FinishLoop(2);
       }
       g_unk0095f834 = 1;
       Unk_00535b70();
@@ -1729,7 +1743,7 @@ i32 Batte_main(i32 argc, char **argv) {
       CutScenes_Stop(g_unk00960894->cutscene_sys);
       if (g_unk00a28b4c == 0) {
         Unk_00535a00();
-        FUN_005360e0();
+        NuSound3Update();
       }
       CreditsObjRelease((CreditsObj_s *)g_unk00960894);
       if (netclient == 0) {
@@ -1872,7 +1886,7 @@ i32 Batte_main(i32 argc, char **argv) {
       NuMemDumpFn(0);
     }
     MenuReset();
-    FUN_005c9800();
+    WorldInfo_ClearAllIfScreenFaded();
     if (Game_Exit(g_unk00aca34c) != 0) {
       break;
     }

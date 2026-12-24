@@ -2,9 +2,12 @@
 
 #include "../gamelib/crc_unk.h"
 #include "../nucore/common.h"
+#include "../nucore/numem.h"
 #include "../nucore/nustring.h"
 #include "../numath/nufloat.h"
+#include "../nusound/nusound_api.h"
 #include "numusic_types.h"
+#include "sfx_id.h"
 #include <string.h>
 
 typedef struct nusoundinfo_s {
@@ -74,24 +77,59 @@ i32 FindSfxByName(const char *name, i32 n) {
   return -1;
 }
 
+// FUNCTION: LEGOBATMAN 0x00558e80
+char *FUN_00558e80(i32 sfx_id) {
+  if (sfx_id >= 0 && g_soundInfo != 0) {
+    return g_soundInfo[sfx_id].sfx_name;
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x00558ea0
 void SetSfxGlobalF32(f32 v) { debris_render_global_time = v; }
 
+// GLOBAL: LEGOBATMAN 0x0095da18
+extern f32 g_masterVolume;
+// GLOBAL: LEGOBATMAN 0x0095da1c
+extern f32 g_audioFadeLevel;
+
+// FUNCTION: LEGOBATMAN 0x00558eb0
+f32 Unk_00558eb0(void) { return g_masterVolume; }
+
+// FUNCTION: LEGOBATMAN 0x00558ec0
+void Unk_00558ec0(f32 level) { g_audioFadeLevel = level; }
+
+// FUNCTION: LEGOBATMAN 0x00558ed0
+f32 Unk_00558ed0(void) { return g_audioFadeLevel; }
+
 // FUNCTION: LEGOBATMAN 0x00558ee0
-i32 GetSfxFlag15(i32 id) {
+i32 IsSfxLooping(i32 id) {
   if (id == -1 || g_soundInfo == 0)
     return -1;
   return (g_soundInfo[id].pad4[0] >> 15) & 1;
 }
 
 struct SfxPlayInfo {
-  char *name;       // 0x00
-  u32 sample_flags; // 0x04
-  i32 pitch;        // 0x08
-  i8 priority;      // 0x0c
+  char *name; // 0x00
+  union {
+    u32 sample_flags;
+    struct {
+      i32 index : 15;
+      u32 loop : 1;
+      u32 seq : 1;
+      u32 global : 1;
+      u32 disabled : 1;
+      u32 comment : 1;
+      u32 dirty : 1;
+      u32 revertable : 1;
+      u32 nofade : 1;
+    };
+  }; // 0x04
+  i32 pitch;   // 0x08
+  i8 priority; // 0x0c
   u8 pad0d[5];
   i16 volume; // 0x12
-  u16 group;  // 0x14
+  i16 group;  // 0x14
   u16 pad16;
   f32 pan;             // 0x18
   f32 pitch_rnd;       // 0x1c
@@ -133,10 +171,6 @@ void NuSoundUnk00535320(int p1, int p2, int p3, int p4, float p5, int p6,
 extern f32 g_nuSoundFadeStart;
 // GLOBAL: LEGOBATMAN 0x0094eaa8
 extern f32 g_nuSoundFadeEnd;
-// GLOBAL: LEGOBATMAN 0x0095da18
-extern f32 g_masterVolume;
-// GLOBAL: LEGOBATMAN 0x0095da1c
-extern f32 g_audioFadeLevel;
 // GLOBAL: LEGOBATMAN 0x0095d914
 extern u32 g_nuSoundSeed;
 // GLOBAL: LEGOBATMAN 0x009e7bd8
@@ -147,8 +181,7 @@ extern nuvec_s g_listenerLoopPosition;
 #define SFX_INFO(i) (((SfxPlayInfo *)g_soundInfo)[i])
 
 // from saga-pc gameapi/gameliball.cpp
-// STUB: LEGOBATMAN 0x00558f10
-// close: 1368 vs 1377 B; stack slots and register allocation differ
+// FUNCTION: LEGOBATMAN 0x00558f10
 void PlaySfxByIdEx(i32 sfx_id, nuvec_s *position, f32 volume, f32 pitch) {
   SfxListenerView *listener;
   i32 priority;
@@ -171,23 +204,24 @@ void PlaySfxByIdEx(i32 sfx_id, nuvec_s *position, f32 volume, f32 pitch) {
     return;
   }
 
-  if (g_soundInfo == 0 || (SFX_INFO(sfx_id).sample_flags & 0xc0000) != 0) {
+  if (g_soundInfo == 0 || SFX_INFO(sfx_id).disabled != 0 ||
+      SFX_INFO(sfx_id).comment != 0) {
     return;
   }
 
   priority = SFX_INFO(sfx_id).priority;
   if ((i16)SFX_INFO(sfx_id).group != -1) {
     sfx_id = GroupBuffer_GetSample((i16)SFX_INFO(sfx_id).group,
-                                   (SFX_INFO(sfx_id).sample_flags >> 16) & 1);
+                                   SFX_INFO(sfx_id).seq);
   }
 
-  sample_id = (i32)(SFX_INFO(sfx_id).sample_flags << 17) >> 17;
+  sample_id = SFX_INFO(sfx_id).index;
   pitch_parameter = (i32)((f64)SFX_INFO(sfx_id).pitch * 3763.0 / 44100.0);
   pan = SFX_INFO(sfx_id).pan;
+  loop = SFX_INFO(sfx_id).loop;
   buzz_timer = SFX_INFO(sfx_id).buzz_timer;
-  rumble_strength = SFX_INFO(sfx_id).rumble_strength;
   rumble_sustain = SFX_INFO(sfx_id).rumble_sustain;
-  loop = (SFX_INFO(sfx_id).sample_flags >> 15) & 1;
+  rumble_strength = SFX_INFO(sfx_id).rumble_strength;
   rumble_release = SFX_INFO(sfx_id).rumble_release;
 
   if (SFX_INFO(sfx_id).falloff_near != 0.0f ||
@@ -230,7 +264,7 @@ void PlaySfxByIdEx(i32 sfx_id, nuvec_s *position, f32 volume, f32 pitch) {
   } else {
     volume_scale = (f32)SFX_INFO(sfx_id).volume;
   }
-  if ((SFX_INFO(sfx_id).sample_flags & 0x400000) == 0) {
+  if (SFX_INFO(sfx_id).nofade == 0) {
     volume_scale *= g_audioFadeLevel;
     volume_scale *= numusicGetDuckVolume();
   }
@@ -239,14 +273,13 @@ void PlaySfxByIdEx(i32 sfx_id, nuvec_s *position, f32 volume, f32 pitch) {
   if (SFX_INFO(sfx_id).pitch_rnd != 0.0f) {
     f32 pitch_variation =
         NuRandFloatSeeded(&g_nuSoundSeed) * SFX_INFO(sfx_id).pitch_rnd;
-    f32 pitch_scale;
     if ((NuRandIntSeeded(&g_nuSoundSeed) & 1u) != 0) {
-      pitch_scale = 1.0f + pitch_variation;
+      pitch_variation = 1.0f + pitch_variation;
     } else {
-      pitch_scale = (f32)(1.0 - (f64)pitch_variation * 0.5);
+      pitch_variation = (f32)(1.0 - (f64)pitch_variation * 0.5);
     }
-    pitch_parameter = (i32)(pitch_parameter * pitch_scale);
-    if ((SFX_INFO(sfx_id).sample_flags & 0x8000) != 0) {
+    pitch_parameter = (i32)(pitch_parameter * pitch_variation);
+    if (SFX_INFO(sfx_id).loop) {
       pitch_parameter = -pitch_parameter;
     }
   }
@@ -277,16 +310,7 @@ void PlaySfxByIdEx(i32 sfx_id, nuvec_s *position, f32 volume, f32 pitch) {
           pan < 0.0f ? voice_volume : (i32)((1.0f - pan) * voice_volume);
       volume_right =
           pan > 0.0f ? voice_volume : (i32)((1.0f + pan) * voice_volume);
-      if (loop != 0) {
-        listener = (SfxListenerView *)FUN_00533d90();
-        g_listenerLoopPosition = listener->position;
-        NuVecAdd(&g_listenerLoopPosition, &g_listenerLoopPosition,
-                 &listener->forward);
-        NuSoundPlay3dLoopSfx((const float *)&g_listenerLoopPosition, sample_id,
-                             volume_left, volume_right, pitch_parameter,
-                             buzz_timer, rumble_strength, rumble_sustain,
-                             rumble_release);
-      } else {
+      if (loop == 0) {
         if (priority != 0) {
           NuSoundUnk005352a0(sample_id, volume_left, volume_right,
                              pitch_parameter, buzz_timer, rumble_strength,
@@ -296,6 +320,15 @@ void PlaySfxByIdEx(i32 sfx_id, nuvec_s *position, f32 volume, f32 pitch) {
                              pitch_parameter, buzz_timer, rumble_strength,
                              rumble_sustain, rumble_release);
         }
+      } else {
+        listener = (SfxListenerView *)FUN_00533d90();
+        g_listenerLoopPosition = listener->position;
+        NuVecAdd(&g_listenerLoopPosition, &g_listenerLoopPosition,
+                 &listener->forward);
+        NuSoundPlay3dLoopSfx((const float *)&g_listenerLoopPosition, sample_id,
+                             volume_left, volume_right, pitch_parameter,
+                             buzz_timer, rumble_strength, rumble_sustain,
+                             rumble_release);
       }
     }
   }
@@ -319,6 +352,7 @@ void PlaySfxAndSetVolume(char *name, nuvec_s *position, f32 volume) {
 i32 NuFParGetWord(NUFPAR *parser);
 f32 NuFParGetFloat(NUFPAR *parser);
 i32 NuFParPushCom(NUFPAR *parser, void *commands);
+i32 NuFParGetInt(NUFPAR *parser);
 void *NuSoundParseReverbEffect(NUFPAR *parser, void *buffer, void *ptr);
 void *NuSoundCreateReverbEffect(void *buffer, void *ptr);
 i32 GroupBuffer_MakeGroup(i32 sfx_id);
@@ -382,26 +416,27 @@ struct SfxEntryView {
   u32 flags;  // 0x04
   i32 f08;    // 0x08
   u8 f0c;     // 0x0c
-  u8 pad0d[5];
-  u16 f12; // 0x12
-  u16 f14; // 0x14
-  u16 f16; // 0x16
-  f32 f18; // 0x18
-  f32 f1c; // 0x1c
-  f32 f20; // 0x20
-  f32 f24; // 0x24
-  f32 f28; // 0x28
-  f32 f2c; // 0x2c
-  i32 f30; // 0x30
-  f32 f34; // 0x34
-  f32 f38; // 0x38
-  u8 pad3c[4];
+  u8 pad0d[3];
+  i16 f10;         // 0x10
+  u16 f12;         // 0x12
+  u16 f14;         // 0x14
+  u16 f16;         // 0x16
+  f32 f18;         // 0x18
+  f32 f1c;         // 0x1c
+  f32 f20;         // 0x20
+  f32 f24;         // 0x24
+  f32 f28;         // 0x28
+  f32 f2c;         // 0x2c
+  i32 f30;         // 0x30
+  f32 f34;         // 0x34
+  f32 f38;         // 0x38
+  const char *f3c; // 0x3c
 };
 
 // GLOBAL: LEGOBATMAN 0x009f7a34
 extern SfxEntryView *g_soundInfoDefaults;
 // GLOBAL: LEGOBATMAN 0x00a28b34
-extern i32 g_soundNameIndex;
+static i32 g_soundNameIndex = 0;
 // GLOBAL: LEGOBATMAN 0x00a02fa0
 extern char g_soundNames[];
 
@@ -442,6 +477,221 @@ void SfxResetEntry(i32 id) {
 // FUNCTION: LEGOBATMAN 0x00559690
 void fnAudioAudio(NUFPAR *fpar) { g_audioVersion = NuFParGetFloat(fpar); }
 
+// GLOBAL: LEGOBATMAN 0x00a0f9b8
+extern SFX_FILE_INFO *g_sfxFileInfo;
+// GLOBAL: LEGOBATMAN 0x00a28b44
+extern i32 g_sfxFileCount;
+// GLOBAL: LEGOBATMAN 0x00a28b30
+static i32 g_numSfxNames = 0;
+// GLOBAL: LEGOBATMAN 0x00a0fa50
+extern char g_sfxFilenameSlots[][64];
+// GLOBAL: LEGOBATMAN 0x00a28b2c
+static i32 g_unk00a28b2c = 0;
+// GLOBAL: LEGOBATMAN 0x009e9580
+extern i32 g_sfxRefCounts[];
+
+// Stand-in for 0x558440 (lives in ../gamelib/crc_unk.c): the original had the
+// hash in this translation unit, so VC8 knows the call leaves the sound
+// counters alone and keeps them in registers across it. External and noinline
+// to keep the stack convention.
+__declspec(noinline) u32 SfxNameHash(const char *str) {
+  u32 reg = 0;
+  u32 i = 0;
+  u32 top;
+  char c;
+
+  while (str[i] != '\0') {
+    top = reg >> 24;
+    c = str[i++];
+    if (c >= 'a' && c <= 'z') {
+      c -= 'a' - 'A';
+    }
+    top ^= c;
+    reg = (reg << 8) ^ g_crc_table[top];
+  }
+  return reg;
+}
+
+// keyword "Sample" in table 0x0095da20
+// FUNCTION: LEGOBATMAN 0x005596b0
+void fnAudioSample(NUFPAR *fpar) {
+  u32 hash;
+  i32 i;
+  f32 pan;
+  f32 pitch_rnd;
+  f32 volume_rnd;
+  f32 falloff_near;
+  f32 falloff_far;
+  f32 buzz_timer;
+  f32 rumble_sustain;
+  f32 rumble_release;
+  i32 priority;
+  i32 volume;
+  i32 rumble_strength;
+  i32 category;
+  char path[256];
+
+  if (g_soundInfo == 0) {
+    return;
+  }
+#define SFXE ((SfxEntryView *)g_soundInfo)[g_soundNameIndex]
+  SfxResetEntry(g_soundNameIndex);
+  while (NuFParGetWord(fpar) != 0) {
+    if (NuStrICmp(fpar->word_buf, "disable") == 0) {
+      SFXE.flags |= 0x40000;
+    } else if (NuStrICmp(fpar->word_buf, "comment") == 0) {
+      SFXE.flags |= 0x80000;
+    } else if (NuStrICmp(fpar->word_buf, "name") == 0) {
+      NuFParGetWord(fpar);
+      NuStrNCpy(g_soundNames + g_soundNameIndex * 32, fpar->word_buf, 0x20);
+
+      SFXE.name = g_soundNames + g_soundNameIndex * 32;
+      hash = SfxNameHash(g_soundNames + g_soundNameIndex * 32) & 0xff;
+
+      if (g_soundMap[hash] != -1) {
+        SFXE.f10 = g_soundMap[hash];
+        g_soundMap[hash] = g_soundNameIndex;
+      } else {
+        g_soundMap[hash] = g_soundNameIndex;
+        SFXE.f10 = -1;
+      }
+    } else if (NuStrICmp(fpar->word_buf, "fname") == 0) {
+      NuFParGetWord(fpar);
+      NuStrCpy(path, g_audioBasePath);
+      NuStrCat(path, fpar->word_buf);
+      NuStrCat(path, ".wav");
+
+      if ((SFXE.flags & 0xc0000) == 0) {
+        i = 0;
+        for (; i < g_unk00a28b2c; i++) {
+          if (NuStrICmp(g_sfxFileInfo[i].filename, path) == 0) {
+            SFXE.flags = (SFXE.flags & ~0x7fffu) | (i & 0x7fff);
+            SFXE.f3c = g_sfxFileInfo[i].filename;
+            g_sfxRefCounts[i]++;
+            break;
+          }
+        }
+        if (i == g_unk00a28b2c) {
+          g_sfxFileInfo[g_unk00a28b2c].filename =
+              g_sfxFilenameSlots[g_numSfxNames];
+          g_sfxFileInfo[g_unk00a28b2c].pitch = 0x75a;
+          g_sfxFileInfo[g_unk00a28b2c].index = i - g_sfxFileCount + 0x1000;
+          g_sfxFileInfo[g_unk00a28b2c].static_sample = 0;
+          NuStrNCpy(g_sfxFilenameSlots[g_numSfxNames++], path, 0x40);
+          g_sfxRefCounts[g_unk00a28b2c] = 1;
+          SFXE.f3c = g_sfxFileInfo[g_unk00a28b2c].filename;
+          SFXE.flags = (SFXE.flags & ~0x7fffu) | (g_unk00a28b2c & 0x7fff);
+          g_unk00a28b2c++;
+        }
+      } else {
+        SFXE.flags = (SFXE.flags & ~0x7fffu) | (-1 & 0x7fff);
+        i = 0;
+        for (; i < g_unk00a28b2c; i++) {
+          if (NuStrICmp(g_sfxFileInfo[i].filename, path) == 0) {
+            SFXE.f3c = g_sfxFileInfo[i].filename;
+            g_sfxRefCounts[i]++;
+            break;
+          }
+        }
+        if (i == g_unk00a28b2c) {
+          NuStrNCpy(g_sfxFilenameSlots[g_numSfxNames++], path, 0x40);
+          SFXE.f3c = g_sfxFilenameSlots[g_numSfxNames - 1];
+        }
+      }
+    } else if (NuStrICmp(fpar->word_buf, "pitch") == 0) {
+      SFXE.f08 = NuFParGetInt(fpar);
+    } else if (NuStrICmp(fpar->word_buf, "pan") == 0) {
+      pan = NuFParGetFloat(fpar);
+      if (pan < -1.0f) {
+        pan = -1.0f;
+      } else if (pan > 1.0f) {
+        pan = 1.0f;
+      }
+      SFXE.f18 = pan;
+    } else if (NuStrICmp(fpar->word_buf, "pri") == 0) {
+      priority = NuFParGetInt(fpar);
+      SFXE.f0c = priority < -128 ? -128 : priority > 127 ? 127 : priority;
+    } else if (NuStrICmp(fpar->word_buf, "loop") == 0) {
+      SFXE.flags |= 0x8000;
+    } else if (NuStrICmp(fpar->word_buf, "pitch_rnd") == 0) {
+      pitch_rnd = NuFParGetFloat(fpar);
+      if (pitch_rnd < 0.0f) {
+        pitch_rnd = 0.0f;
+      } else if (pitch_rnd > 1.0f) {
+        pitch_rnd = 1.0f;
+      }
+      SFXE.f1c = pitch_rnd;
+    } else if (NuStrICmp(fpar->word_buf, "volume") == 0) {
+      volume = NuFParGetInt(fpar);
+      SFXE.f12 = volume < 0 ? 0 : volume > 0x3fff ? 0x3fff : volume;
+    } else if (NuStrICmp(fpar->word_buf, "nofade") == 0) {
+      SFXE.flags |= 0x400000;
+    } else if (NuStrICmp(fpar->word_buf, "volume_rnd") == 0) {
+      volume_rnd = NuFParGetFloat(fpar);
+      if (volume_rnd < -1.0f) {
+        volume_rnd = -1.0f;
+      } else if (volume_rnd > 0.0f) {
+        volume_rnd = 0.0f;
+      }
+      SFXE.f20 = volume_rnd;
+    } else if (NuStrICmp(fpar->word_buf, "near") == 0) {
+      falloff_near = NuFParGetFloat(fpar);
+      if (falloff_near < 0.0f) {
+        falloff_near = 0.0f;
+      }
+      if (falloff_near > 250.0) {
+        falloff_near = 250.0f;
+      }
+      SFXE.f24 = falloff_near;
+    } else if (NuStrICmp(fpar->word_buf, "far") == 0) {
+      falloff_far = NuFParGetFloat(fpar);
+      if (falloff_far < 0.0f) {
+        falloff_far = 0.0f;
+      }
+      if (falloff_far > 250.0) {
+        falloff_far = 250.0f;
+      }
+      SFXE.f28 = falloff_far;
+    } else if (NuStrICmp(fpar->word_buf, "global") == 0) {
+      SFXE.flags |= 0x20000;
+    } else if (NuStrICmp(fpar->word_buf, "rumble") == 0) {
+      buzz_timer = NuFParGetFloat(fpar);
+      rumble_strength = NuFParGetInt(fpar);
+      if (buzz_timer < 0.0f) {
+        buzz_timer = 0.0f;
+      } else if (buzz_timer > 5.0f) {
+        buzz_timer = 5.0f;
+      }
+      SFXE.f2c = buzz_timer;
+      SFXE.f30 = rumble_strength < 0      ? 0
+                 : rumble_strength > 0xff ? 0xff
+                                          : rumble_strength;
+      rumble_sustain = NuFParGetFloat(fpar);
+      if (rumble_sustain < 0.0f) {
+        rumble_sustain = 0.0f;
+      } else if (rumble_sustain > 5.0f) {
+        rumble_sustain = 5.0f;
+      }
+      SFXE.f34 = rumble_sustain;
+      rumble_release = NuFParGetFloat(fpar);
+      if (rumble_release < 0.0f) {
+        rumble_release = 0.0f;
+      } else if (rumble_release > 5.0f) {
+        rumble_release = 5.0f;
+      }
+      SFXE.f38 = rumble_release;
+    } else if (NuStrICmp(fpar->word_buf, "fcat") == 0) {
+      category = NuFParGetInt(fpar);
+      SFXE.f16 = category < 0 ? 0 : category > 0xffff ? 0xffff : category;
+    }
+  }
+  SFXE.flags &= ~0x100000u;
+  SFXE.flags |= 0x200000u;
+  NuMemCpy(&g_soundInfoDefaults[g_soundNameIndex], &SFXE, 0x40);
+  g_soundNameIndex++;
+#undef SFXE
+}
+
 // keyword "Group" in table 0x0095da20
 // FUNCTION: LEGOBATMAN 0x0055a060
 void fnAudioGroup(NUFPAR *fpar) {
@@ -478,6 +728,14 @@ void fnReverb(NUFPAR *fpar) {
       reverb_defs[num_reverb_defs++].effect = effect;
     }
   }
+}
+
+// FUNCTION: LEGOBATMAN 0x0055a180
+REVERBDEF *FUN_0055a180(i32 index) {
+  if (index >= 0 && index < num_reverb_defs) {
+    return &reverb_defs[index];
+  }
+  return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x0055a1a0
@@ -566,8 +824,6 @@ typedef struct sfxent_s {
 extern char g_reverbBase[];
 extern char *g_reverbBufPtr;
 extern char g_audioCom2[];
-// GLOBAL: LEGOBATMAN 0x00a0f9b8
-extern SFX_FILE_INFO *g_sfxFileInfo;
 extern i32 g_sfxEntIdx;
 extern i32 g_sfxFlag;
 extern char g_sfxClear[];
@@ -577,7 +833,6 @@ i32 NuFParInterpretWord(NUFPAR *parser);
 void NuFParDestroy(NUFPAR *parser);
 void FUN_00534c90(SFX_FILE_INFO *e, i32 a, i32 b);
 void NuSoundUnk00535970(char *p, i32 n);
-void FUN_005360e0(void);
 
 // FUNCTION: LEGOBATMAN 0x0055a2a0
 void LoadAudioConfig(char *filename, i32 a, i32 b) {
@@ -606,24 +861,17 @@ void LoadAudioConfig(char *filename, i32 a, i32 b) {
   if (g_sfxFlag == 0) {
     NuSoundUnk00535970(g_sfxClear, 100);
   }
-  FUN_005360e0();
+  NuSound3Update();
 }
 
-// GLOBAL: LEGOBATMAN 0x00a28b44
-extern i32 g_sfxFileCount;
 // GLOBAL: LEGOBATMAN 0x00a28b40
 extern SFX_FILE_INFO *g_sfxFileTable;
-// GLOBAL: LEGOBATMAN 0x00a28b30
-extern i32 g_numSfxNames;
-// GLOBAL: LEGOBATMAN 0x00a0fa50
-extern char g_sfxFilenameSlots[][64];
 // GLOBAL: LEGOBATMAN 0x0095d918
 extern char g_sfxConfigFilename[];
 // GLOBAL: LEGOBATMAN 0x00a0f8f0
 extern u16 g_globalSfxBits[];
 // GLOBAL: LEGOBATMAN 0x009e9468
 extern u16 g_sfxBits[];
-void NuMemCpy(void *destination, const void *source, u32 count);
 
 // FUNCTION: LEGOBATMAN 0x0055a3b0
 void InitSfx(VARIPTR *cursor, VARIPTR end, const char *file) {
@@ -693,9 +941,6 @@ extern SFX_FILE_INFO *SfxFileTable;
 
 // FUNCTION: LEGOBATMAN 0x0055a620
 void Unk_0055a620(void) {}
-
-// GLOBAL: LEGOBATMAN 0x00a28b2c
-extern i32 g_unk00a28b2c;
 
 // FUNCTION: LEGOBATMAN 0x0055a630
 i32 Unk_0055a630(void) { return g_unk00a28b2c; }
@@ -767,6 +1012,12 @@ static void MusicPlayStream(i32 stream, i32 track, i32 volume, f32 seek_offset,
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x0055a770
+i32 Unk_0055a770(void) { return Music.current_track; }
+
+// FUNCTION: LEGOBATMAN 0x0055a780
+i32 Unk_0055a780(void) { return Music.queued_track; }
+
 // GLOBAL: LEGOBATMAN 0x0095da7c
 extern f32 g_unk0095da7c;
 
@@ -799,6 +1050,9 @@ extern f32 g_unk0095d90c;
 
 // FUNCTION: LEGOBATMAN 0x0055a800
 void Unk_0055a800(f32 value) { g_unk0095d90c = value; }
+
+// FUNCTION: LEGOBATMAN 0x0055a810
+i32 Unk_0055a810(void) { return Music.requested_track; }
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc gameapi/gameliball.cpp
@@ -876,6 +1130,53 @@ void MusicPreSeekNow(i32 track) {
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0055aab0
+void MusicSeekOffset(i32 track, f32 seek_offset) {
+  if (seek_offset < 0.0f) {
+    seek_offset = Music.seek_offset;
+  }
+  if (track < 0) {
+    return;
+  }
+  if (track <= SfxFileCount - 1 &&
+      (Music.state == MUSIC_PLAYBACK_DUAL_STREAM ||
+       Music.state == MUSIC_PLAYBACK_DUAL_STREAM_THEN_STOP ||
+       Music.state == MUSIC_PLAYBACK_DUAL_STREAM_PENDING)) {
+    if (Music.current_track != track || Music.pause_requested != 0) {
+      Music.current_track = (i16)track;
+      Music.queued_track = (i16)track;
+      Music.requested_track = -1;
+      Music.state = MUSIC_PLAYBACK_DUAL_STREAM;
+      (&Music.stream_ready)[Music.primary_stream] = 0;
+      if (Music.transition_frames >= 0x40) {
+        Music.pause_requested = 0;
+        MusicPlayStream(Music.primary_stream, track,
+                        (i32)((f32)g_sfxFileTable[track].index * MusicVolume),
+                        seek_offset, 1);
+        Music.seek_offset = 0.0f;
+        Music.transition_frames = 0;
+      } else {
+        Music.pause_requested = 1;
+      }
+    }
+    return;
+  }
+  if (track <= SfxFileCount - 1) {
+    Music.current_track = (i16)track;
+    Music.queued_track = (i16)track;
+    Music.requested_track = (i16)track;
+    Music.state = MUSIC_PLAYBACK_PLAYING;
+    Music.pause_requested = 0;
+    Music.transition_frames = 0;
+    (&Music.stream_ready)[Music.primary_stream] = 0;
+    MusicPlayStream(Music.primary_stream, track,
+                    (i32)((f32)g_sfxFileTable[track].index * MusicVolume),
+                    seek_offset, 1);
+  }
+}
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc gameapi/gameliball.cpp
 // FUNCTION: LEGOBATMAN 0x0055ac40
 void SoundStopMusic(void) {
   if (NOSOUND == 0 && NOMUSIC == 0) {
@@ -903,14 +1204,13 @@ i32 NuSoundGetStereoStreamStatus(i32 stream);
 
 void Unk_00535a00(void);
 void FUN_00536140(void);
-void FUN_005360e0(void);
 
 // FUNCTION: LEGOBATMAN 0x0055acd0
 void FUN_0055acd0(void) {
   SoundStopMusic();
   Unk_00535a00();
   FUN_00536140();
-  FUN_005360e0();
+  NuSound3Update();
 }
 
 // name is a pairing hint (saga-pc-guess): verify
@@ -968,6 +1268,72 @@ void NuSound3ResumeStereoStream(i32 index);
 extern i32 PCStereoChannel1B;
 
 void NuSound3PauseStereoStream(i32 index);
+int NuSoundUnk00535680(int which);
+void Unk_00535c00(void);
+int NuSoundUnk005356a0(int which);
+int NuSoundUnk00535740(int flag);
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0055ada0
+i32 PlayCutMusic(i32 track, i32 state, void *context) {
+  i32 started = 0;
+  if (g_unk00a28b4c != 0 || g_unk00a28b50 != 0) {
+    return 0;
+  }
+  if (track >= 0 && track <= g_sfxFileCount - 1) {
+    Music.transition_frames = 0;
+    Music.queued_track = (i16)track;
+    (&Music.stream_ready)[1 - Music.primary_stream] = 6;
+    Unk_00535c00();
+    NuSoundUnk005356a0(Music.primary_stream);
+    NuSoundUnk005356c0(Music.primary_stream,
+                       (i32)((f32)g_sfxFileTable[track].index * g_unk0095d90c));
+    if (Music.requested_track == track && Music.pause_requested == 0 &&
+        NuSoundUnk00535740(1 - Music.primary_stream) != 2) {
+      NuSoundUnk00535680(1 - Music.primary_stream);
+      NuSoundUnk005356c0(
+          1 - Music.primary_stream,
+          (i32)((f32)g_sfxFileTable[track].index * g_unk0095d90c));
+      NuSound3Update();
+    } else {
+      started = 1;
+      PlayAMusic(1 - Music.primary_stream, track,
+                 (i32)((f32)g_sfxFileTable[track].index * g_unk0095d90c), 0);
+    }
+    Music.transition = 1.0f;
+    Music.requested_track = -1;
+    Music.pause_requested = 0;
+    if (state == MUSIC_PLAYBACK_DUAL_STREAM_PENDING) {
+      Music.state = MUSIC_PLAYBACK_DUAL_STREAM_PENDING;
+    } else if (state == MUSIC_PLAYBACK_DUAL_STREAM_THEN_STOP) {
+      Music.state = MUSIC_PLAYBACK_DUAL_STREAM_THEN_STOP;
+    } else {
+      Music.state = Music.state != MUSIC_PLAYBACK_STOPPED
+                        ? MUSIC_PLAYBACK_DUAL_STREAM
+                        : MUSIC_PLAYBACK_DUAL_STREAM_THEN_STOP;
+    }
+    Music.track_data = context;
+  }
+  return started;
+}
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0055b060
+void PlayAltGameMusic(i32 track) {
+  Music.update_delay = 1;
+  if (Music.requested_track == track && Music.pause_requested == 0) {
+    NuSoundUnk00535680(1 - Music.primary_stream);
+    NuSoundUnk005356c0(1 - Music.primary_stream,
+                       (i32)((f32)g_sfxFileTable[track].index * MusicVolume));
+    NuSound3Update();
+    Music.resume_track = -1;
+  } else {
+    PlayAMusic(1 - Music.primary_stream, track,
+               (i32)((f32)g_sfxFileTable[track].index * MusicVolume), 0);
+  }
+}
 
 void NuSound3CancelCheckStereo(void);
 
@@ -1088,6 +1454,110 @@ void PauseGameSfx(void) {
   NuSound3SetSFXPitch(0);
 }
 
+int NuSoundUnk005356a0(int which);
+// GLOBAL: LEGOBATMAN 0x0094eac0
+extern int g_unk0094eac0;
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0055b270
+void PlayMusic(i32 track, i32 mode) {
+  if (g_unk00a28b4c != 0 || g_unk00a28b50 != 0) {
+    return;
+  }
+  if (track < 0 || track > g_sfxFileCount - 1) {
+    Music.primary_stream = (i16)(1 - Music.primary_stream);
+    Music.restore_requested = 0;
+    Music.state =
+        mode == 3 ? MUSIC_PLAYBACK_CROSSFADE_FAST : MUSIC_PLAYBACK_CROSSFADE;
+    Music.queued_track = Music.current_track;
+    Music.current_track = (i16)track;
+    Music.transition = 0.0f;
+    return;
+  }
+  Music.queued_track = Music.current_track;
+  Music.current_track = (i16)track;
+  Music.transition_frames = 0;
+  if (Music.state != MUSIC_PLAYBACK_STOPPED && mode != 1 &&
+      g_unk0094eac0 != -1) {
+    Music.primary_stream = (i16)(1 - Music.primary_stream);
+    (&Music.stream_ready)[Music.primary_stream] = 0;
+    if (Music.requested_track == track && Music.pause_requested == 0) {
+      Music.state =
+          mode == 3 ? MUSIC_PLAYBACK_CROSSFADE_FAST : MUSIC_PLAYBACK_CROSSFADE;
+      NuSoundUnk00535680(Music.primary_stream);
+      NuSoundUnk005356c0(Music.primary_stream, 0);
+      NuSound3Update();
+    } else {
+      Music.state = mode == 3 ? MUSIC_PLAYBACK_CROSSFADE_FAST_START
+                              : MUSIC_PLAYBACK_CROSSFADE_START;
+      PlayAMusic(Music.primary_stream, track, 0, 0);
+    }
+    Music.pause_requested = 0;
+    Music.transition = 0.0f;
+    Music.restore_requested = 0;
+    Music.requested_track = -1;
+    return;
+  }
+  (&Music.stream_ready)[Music.primary_stream] = 0;
+  if (Music.requested_track == track &&
+      Music.state != MUSIC_PLAYBACK_DUAL_STREAM) {
+    Music.primary_stream = (i16)(1 - Music.primary_stream);
+  }
+  NuSoundUnk00535660(1 - Music.primary_stream);
+  if (Music.requested_track == track && Music.pause_requested == 0 &&
+      NuSoundUnk00535740(Music.primary_stream) != 2) {
+    NuSoundUnk00535680(Music.primary_stream);
+    NuSoundUnk005356c0(Music.primary_stream,
+                       (i32)((f32)g_sfxFileTable[track].index * MusicVolume));
+    NuSound3Update();
+  } else {
+    PlayAMusic(Music.primary_stream, track,
+               (i32)((f32)g_sfxFileTable[track].index * MusicVolume), 0);
+  }
+  Music.pause_requested = 0;
+  Music.transition = 1.0f;
+  Music.restore_requested = 0;
+  Music.state = MUSIC_PLAYBACK_PLAYING;
+  Music.requested_track = -1;
+}
+
+// name is a pairing hint (saga-pc-guess): verify
+// from saga-pc gameapi/gameliball.cpp
+// FUNCTION: LEGOBATMAN 0x0055b520
+void SwapMusic(i32 mode) {
+  i32 previous_track;
+  i32 track;
+  if (NOSOUND != 0 || NOMUSIC != 0) {
+    return;
+  }
+  previous_track = Music.current_track;
+  Music.primary_stream = (i16)(1 - Music.primary_stream);
+  Music.current_track = Music.queued_track;
+  Music.queued_track = (i16)previous_track;
+  track = Music.current_track;
+  NuSoundUnk00535680(Music.primary_stream);
+  if (mode == 1) {
+    NuSoundUnk005356c0(Music.primary_stream,
+                       (i32)((f32)g_sfxFileTable[track].index * MusicVolume));
+    NuSoundUnk005356a0(1 - Music.primary_stream);
+    NuSoundUnk005356c0(1 - Music.primary_stream, 0);
+    Music.transition = 1.0f;
+    Music.state = MUSIC_PLAYBACK_PLAYING;
+  } else {
+    if (Music.state == 5 || Music.state == 6) {
+      Music.transition = 1.0f - Music.transition;
+    } else {
+      Music.transition = 0.0f;
+    }
+    NuSoundUnk005356c0(
+        Music.primary_stream,
+        (i32)((f32)g_sfxFileTable[track].index * Music.transition));
+    Music.state = mode == 3 ? 6 : 5;
+  }
+  NuSound3Update();
+}
+
 extern "C" void NuSound3SetStreamVolume(i32 stream, i32 vol);
 extern f32 MusicVolume;
 struct INSTNUGCUTSCENE {
@@ -1201,8 +1671,20 @@ void SoundUpdate(f32 frame_time) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x0055ba10
+i32 Unk_0055ba10(void) { return Music.state; }
+
 // FUNCTION: LEGOBATMAN 0x0055ba20
 i32 Unk_0055ba20(void) { return 0; }
+
+// GLOBAL: LEGOBATMAN 0x02a1790c
+extern void(__stdcall *g_unk02a1790c)(void *);
+
+// FUNCTION: LEGOBATMAN 0x0055ba30
+static __declspec(noinline) void Unk_0055ba30(void *p) { g_unk02a1790c(p); }
+
+// Keeps Unk_0055ba30 alive and static until its caller is in this file.
+void Unk_InlineUser_0055ba30(void *p) { Unk_0055ba30(p); }
 
 // from saga-pc gameapi/gameliball.cpp
 // FUNCTION: LEGOBATMAN 0x0055ba40
@@ -1247,6 +1729,9 @@ void FUN_0055bb40() {
 }
 // write it here
 
+// FUNCTION: LEGOBATMAN 0x0055bb70
+void Unk_0055bb70(void) { g_unk00a28c74 = 0; }
+
 extern DEBRIS_INFO *g_debrisInfo_a28cbc;
 
 struct Unk0055bb80Entry {
@@ -1266,6 +1751,9 @@ void FUN_0055bb80(i32 index) {
   g_unk00a28cc0[index].flag = 1;
 }
 
+// FUNCTION: LEGOBATMAN 0x0055bbc0
+void FUN_0055bbc0(i32 index) { g_unk00a28cc0[index].flag = 0; }
+
 // FUNCTION: LEGOBATMAN 0x0055bbe0
 void DebrisInfoLock(i32 index) {
   if (g_debrisInfo_a28cbc[index].disabled != 0) {
@@ -1274,6 +1762,16 @@ void DebrisInfoLock(i32 index) {
     } while (g_debrisInfo_a28cbc[index].disabled != 0);
   }
   g_debrisInfo_a28cbc[index].disabled = 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0055bc20
+void FUN_0055bc20(i32 index) { g_debrisInfo_a28cbc[index].disabled = 0; }
+
+// FUNCTION: LEGOBATMAN 0x0055cc10
+void FUN_0055cc10(DEBRISKEY *key, DEBRIS_INFO *effect,
+                  DEBRISPARTICLE *particle) {
+  particle->momentum.x = particle->position.x * (f64)2.0f;
+  particle->momentum.z = particle->position.z * (f64)2.0f;
 }
 
 // from saga-pc gameapi/gameliball.cpp
@@ -1291,6 +1789,20 @@ void GenDebMomAdjFromPosRev(DEBRISKEY *key, DEBRIS_INFO *effect,
                             DEBRISPARTICLE *particle) {
   particle->momentum.x = -particle->position.x;
   particle->momentum.z = -particle->position.z;
+}
+
+// FUNCTION: LEGOBATMAN 0x0055cc80
+void FUN_0055cc80(DEBRISKEY *key, DEBRIS_INFO *effect,
+                  DEBRISPARTICLE *particle) {
+  particle->momentum.x = particle->position.x * (f64)4.0f;
+  particle->momentum.z = particle->position.z * (f64)4.0f;
+}
+
+// FUNCTION: LEGOBATMAN 0x0055cca0
+void FUN_0055cca0(DEBRISKEY *key, DEBRIS_INFO *effect,
+                  DEBRISPARTICLE *particle) {
+  particle->momentum.x = particle->position.x * (f64)16.0f;
+  particle->momentum.z = particle->position.z * (f64)16.0f;
 }
 
 // from saga-pc gameapi/gameliball.cpp
@@ -1458,19 +1970,51 @@ void DebrisTrashableSetup(VARIPTR *buffer, VARIPTR *end) {
   }
 }
 
-// STUB: LEGOBATMAN 0x0055d150
-// close: all bytes but esi/edi swapped (orig: chunk priority in esi)
+i32 NuTexRead(char *path, VARIPTR *buf, VARIPTR buf_end);
+
+// FUNCTION: LEGOBATMAN 0x0055d0c0
+static CopyMtl *FUN_0055d0c0(char *path, VARIPTR *buffer, VARIPTR buffer_end,
+                             i32 disable_depth_write, i32 alpha_mode,
+                             i32 sort_priority, i32 depth_mode) {
+  i32 texture_id = NuTexRead(path, buffer, buffer_end);
+  CopyMtl *material;
+  buffer->addr = (buffer->addr + 15) & ~15;
+  material = NuMtlCreate3D(1);
+  material->dx = 1.0f;
+  material->dy = 1.0f;
+  material->dz = 1.0f;
+  material->opacity = 0.999f;
+  material->attr = (material->attr & 0xfffe2ff0) |
+                   (((u32)depth_mode & 3) << 14) | ((u32)alpha_mode & 15) |
+                   0x22000;
+  if (disable_depth_write != 0) {
+    material->flags |= 4;
+  }
+  material->tex = (u16)texture_id;
+  material->prio = (u16)sort_priority;
+  NuMtlUpdate(material);
+  return material;
+}
+
+// Keeps FUN_0055d0c0 alive and static until its caller is in this file.
+CopyMtl *Unk_InlineUser_0055d0c0(char *path, VARIPTR *buffer,
+                                 VARIPTR buffer_end, i32 a, i32 b, i32 c,
+                                 i32 d) {
+  return FUN_0055d0c0(path, buffer, buffer_end, a, b, c, d);
+}
+
+// FUNCTION: LEGOBATMAN 0x0055d150
 void AddChunkToRenderStack(DEBRIS_RENDER_CHUNK *chunk,
                            DEBRIS_RENDER_CHUNK **stack) {
   DEBRIS_RENDER_CHUNK *current;
   DEBRIS_RENDER_CHUNK *next;
   chunk->next = NULL;
   chunk->previous = NULL;
-  current = *stack;
-  if (current == NULL) {
+  if (*stack == NULL) {
     *stack = chunk;
     return;
   }
+  current = *stack;
   next = current->next;
   if (chunk->render_priority > current->render_priority) {
     chunk->next = current;
@@ -1930,6 +2474,11 @@ DEBRISPARTICLE *GenDebIndexRadialStar(DEBRISKEY *key, DEBRIS_INFO *effect,
     FUN_006eea60(effect);
   }
   return particle;
+}
+
+// FUNCTION: LEGOBATMAN 0x0055cbf0
+DEBRISPARTICLE *FUN_0055cbf0(DEBRISKEY *key, DEBRIS_INFO *effect, f32 time) {
+  return GenDebIndex(key, effect, time);
 }
 
 extern i32 debris_sort_this_stack;
@@ -2710,6 +3259,16 @@ void DebrisDrawCalculateClipBoxes(DEBRIS_INFO *effect, DEBRISKEY *key) {
   key->clip_min = minimum;
   key->clip_max = extent;
   DebrisMtxCopyPrivate(&key->clip_matrix, &matrix);
+}
+
+// FUNCTION: LEGOBATMAN 0x0055e830
+DEBRISKEY *FUN_0055e830(i32 id) {
+  for (DEBRISKEY *key = debris_keystack; key != NULL; key = key->previous) {
+    if (key->trigger_second != -1 && key->trigger_second == id) {
+      return key;
+    }
+  }
+  return NULL;
 }
 
 void LinkDmaParticalSets(struct debris_particle_chunk_s **chunks, i32 count);

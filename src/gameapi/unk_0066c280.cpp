@@ -2,6 +2,7 @@
 // copies (the functions after them are not matched yet).
 
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "gizmo_unk.h"
 
@@ -24,13 +25,15 @@ void Unk_InlineUser_0066c280(f32 *v, f32 a, i32 i) {
 #include "../batman/leveldata_unk.h"
 #include "../batman/worldinfo_unk.h"
 #include "../nu2api/nu3d/nuspecial.h"
+#include "area_unk.h"
 #include <stddef.h>
 
 typedef struct TELEPORT_s {
   char name[0x10]; // 0x00
   u8 pad10[0x40 - 0x10];
   nuvec_s v40; // 0x40
-  u8 pad4c[0x64 - 0x4c];
+  nuvec_s v4c; // 0x4c
+  nuvec_s v58; // 0x58
   nuvec_s v64; // 0x64
   nuvec_s v70; // 0x70
   nuvec_s v7c; // 0x7c
@@ -90,7 +93,6 @@ extern "C" u16 EdFileReadUnsignedShort(void);
 i32 NuSpecialFind(nugscn_s *scene, nuhspecial_s *out, char *name);
 
 extern f32 g_unk00851344;
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 static inline f32 TeleMin(f32 a, f32 b) {
   if (a <= b) {
@@ -244,12 +246,65 @@ void Teleports_StoreProgress(void *world_ptr, void *unused,
   }
 }
 
+extern "C" void NewTerrPlatformsOff(void);
+struct GameObject_s;
+f32 GameShadow(GameObject_s *object, nuvec_s *position, f32 probe_height,
+               i32 terrain_mask);
+void FindAnglesZX(nuvec_s *normal, u16 *x_rotation, u16 *z_rotation);
+// GLOBAL: LEGOBATMAN 0x009f7a44
+extern "C" nuvec_s ShadNorm;
+
+static __forceinline void Teleport_SetOffset(nuvec_s *v) {
+  v->x = v->y = 0.0f;
+  v->z = 0.3f;
+}
+
+#define TELEPORT_RESET_END(pos, mid, side, angle, x_rot, z_rot)                \
+  {                                                                            \
+    Teleport_SetOffset(&v);                                                    \
+    NuVecRotateY(&v, &v, angle);                                               \
+    NuVecAdd(&side, &mid, &v);                                                 \
+    NuVecSub(&pos, &mid, &v);                                                  \
+    NewTerrPlatformsOff();                                                     \
+    f32 h = GameShadow(NULL, &pos, 0.2f, -1);                                  \
+    f32 d;                                                                     \
+    if (h != 2000000.0f && (d = NuFabs(h - pos.y)) < 0.2f) {                   \
+      pos.y = h + 0.005f;                                                      \
+      FindAnglesZX(&ShadNorm, &x_rot, &z_rot);                                 \
+    } else {                                                                   \
+      x_rot = z_rot = 0;                                                       \
+    }                                                                          \
+  }
+
+// STUB: LEGOBATMAN 0x0066c770
+void Teleports_Reset(void *world_ptr, void *unused, void *progress_ptr) {
+  WORLDINFO_s *world = (WORLDINFO_s *)world_ptr;
+  TELEPORTPROGRESS *progress = (TELEPORTPROGRESS *)progress_ptr;
+  TELEPORT *t = world->teleports;
+  if (t == NULL)
+    return;
+  for (i32 i = 0; i < world->teleport_count; i++, t++) {
+    t->active = 0;
+    t->visible = 1;
+    t->enabled = 1;
+    for (i32 k = 0; k < 2; k++) {
+      t->rot[k] = t->rot[k + 2] = 0;
+    }
+    nuvec_s v;
+    TELEPORT_RESET_END(t->v40, t->v70, t->v4c, t->saa, t->s16c, t->s170);
+    TELEPORT_RESET_END(t->v64, t->v7c, t->v58, t->sac, t->s16e, t->s172);
+    t->f174 = 0.0f;
+    if (progress != NULL && i < 32) {
+      i32 word = i / 32;
+      u32 bit = 1 << (i % 32);
+      t->visible = (progress->visible[word] & bit) != 0;
+      t->enabled = (progress->enabled[word] & bit) != 0;
+    }
+  }
+}
+
 void EnableShadowMapRendering(i32 enable);
 void ResetShadowMapRendering(void);
-void NuMtxSetTranslation(numtx_s *m, nuvec_s *v);
-void NuMtxPreRotateY(numtx_s *m, i32 a);
-void NuMtxRotateY(numtx_s *m, i32 a);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
 i32 NuSpecialDrawAt(nuhspecial_s *sp, numtx_s *mtx);
 void Unk005b2480(WORLDINFO_s *world, nuvec_s *pos, i32 rx, i32 rz, f32 scale,
                  f32 alpha, i32 a, i32 b);
@@ -415,7 +470,6 @@ static void FUN_0066ce30(Obj0066ce30 *o, i32 *a, i32 *b) {
 
 struct CHARACTERMODEL_s;
 f32 AnimSpeedZ(CHARACTERMODEL_s *model, i32 animation);
-f32 NuVecXZDist(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 // GLOBAL: LEGOBATMAN 0x00851400
 extern const f32 g_unk00851400;
@@ -459,7 +513,6 @@ extern "C++" u16 SeekRot(u16 cur, u16 tgt, f32 rate);
 extern f32 SeekLinearF(f32 cur, f32 tgt, f32 step);
 extern i32 NuSpecialExistsFn(void *sp);
 numtx_s *NuSpecialGetDrawMtx(nuhspecial_s *sp);
-extern void NuMtxPreRotateX(numtx_s *m, i32 a);
 
 static inline void SpinPanel(u16 *rot, nuhspecial_s *sp, numtx_s *m) {
   *rot = SeekRot(*rot, rot[2], 5.0f);
@@ -523,7 +576,6 @@ extern i32 g_unk00960544;
 extern GAMECAMERA_s *g_unk0095f624;
 i32 SuperWeirdo(GameObject_s *object);
 i32 NuAtan2D(f32 dx, f32 dy);
-f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
 void NewBuzzFrames(nupad_s *pad, i32 frames, i32 unused);
 i32 CurrentAnim(ANIMPACKET_s *packet);
@@ -535,16 +587,18 @@ Unk0062c540Target *FUN_0062c540(Unk0062c540Obj *o);
 void FUN_0062c880(char *obj, i32 item, i32 flag);
 void FUN_004013ca(void *a, void *b, i32 c);
 i32 Unk_objInNetWaitContext004019ba(void *obj, i32 context);
-i32 FUN_005cfd10(char *obj);
-void Unk_005d52f0(i32 id);
+i32 ObjLandReady(char *obj);
+void Hint_SetComplete(i32 id);
 char *FUN_0066cc20(char *o, f32 d, void *t);
 extern nuvec_s g_unkab056c;
 
 #define O66D(T, off) (*(T *)(o + (off)))
 
-// STUB: LEGOBATMAN 0x0066d190
+// FUNCTION: LEGOBATMAN 0x0066d190
 void FUN_0066d190(char *o, i32 arg2) {
   char *p;
+  i32 start, end;
+  f32 blend;
   if (!(*(u32 *)(O66D(char *, 0x54) + 4) & 0x40000)) {
     p = O66D(char *, 0x1144);
     if (p == 0 || !(*(u32 *)(p + 0x14) & 0x400)) {
@@ -557,17 +611,17 @@ void FUN_0066d190(char *o, i32 arg2) {
       u32 rot = (~(O66D(u32, 0x9e4) << 5) & 0x8000) | 0x4000;
       i32 i;
       for (i = 0; i < 2; i++) {
-        char *t = O66D(char *, 0x9bc);
-        if (NuSpecialExistsFn(t + (i * 3 + 0x33) * 4) != 0) {
-          f32 d = O66D(f32, 0x1a0) - *(f32 *)(t + i * 12 + 0x74);
-          if ((f64)NuFabs(d) < (f64)0.4f &&
-              (f64)NuVecXZDistSqr((nuvec_s *)(o + 0x80),
-                                  (nuvec_s *)(t + i * 12 + 0x70),
-                                  0) < (f64)(0.35f * 0.35f)) {
-            u16 a = (u16)rot;
-            if (i == 0)
-              a = (u16) - (i32)a;
-            *(u16 *)(O66D(char *, 0x9bc) + i * 2 + 0xe8) = a;
+        if (NuSpecialExistsFn(O66D(char *, 0x9bc) + (i * 3 + 0x33) * 4) != 0) {
+          f32 height =
+              O66D(f32, 0x1a0) - *(f32 *)(O66D(char *, 0x9bc) + i * 12 + 0x74);
+          f32 dy = NuFabs(height);
+          if ((f64)dy < (f64)0.4f &&
+              (f64)NuVecXZDistSqr(
+                  (nuvec_s *)(o + 0x80),
+                  (nuvec_s *)(O66D(char *, 0x9bc) + i * 12 + 0x70),
+                  0) < (f64)(0.35f * 0.35f)) {
+            *(u16 *)(O66D(char *, 0x9bc) + i * 2 + 0xe8) =
+                i == 0 ? -(u16)rot : (u16)rot;
             if (!(O66D(u16, 0x9c8) & (1 << i))) {
               O66D(u16, 0x9c8) |= (u16)(1 << i);
               GameAudio_PlaySfx(0x99, (nuvec_s *)(o + 0x80), 0, 0);
@@ -584,22 +638,21 @@ void FUN_0066d190(char *o, i32 arg2) {
     }
     switch (O66D(u8, 0x9d9)) {
     case 1: {
-      f32 blend = O66D(f32, 0x98c) - FRAMETIME;
+      blend = O66D(f32, 0x98c) - FRAMETIME;
       O66D(f32, 0x98c) = blend;
       if (blend <= 0.0f) {
-        i32 b, a;
         char *t;
         char *pa;
         char *pb;
         blend = 1.0f;
         O66D(u8, 0x9d9) = 0;
-        FUN_0066ce30((Obj0066ce30 *)o, &a, &b);
-        FUN_0066cec0(o, b, a);
+        FUN_0066ce30((Obj0066ce30 *)o, &start, &end);
+        FUN_0066cec0(o, start, end);
         O66D(f32, 0x98c) = O66D(f32, 0x998);
         t = O66D(char *, 0x9bc);
-        pa = t + a * 12 + 0x40;
-        pb = t + b * 12 + 0x40;
-        O66D(u16, 0x246) = O66D(u16, 0x58) = O66D(u16, 0x5a) = (u16)NuAtan2D(
+        pa = t + start * 12 + 0x40;
+        pb = t + end * 12 + 0x40;
+        O66D(u16, 0x5a) = O66D(u16, 0x58) = O66D(u16, 0x246) = (u16)NuAtan2D(
             *(f32 *)pb - *(f32 *)pa, *(f32 *)(pb + 8) - *(f32 *)(pa + 8));
       } else {
         blend = (f32)(1.0 - (f64)blend * 0.5);
@@ -627,8 +680,6 @@ void FUN_0066d190(char *o, i32 arg2) {
     }
     case 0: {
       i32 done = 0;
-      f32 blend;
-      i32 b, a;
       char *t;
       char *pa;
       char *pb;
@@ -637,41 +688,41 @@ void FUN_0066d190(char *o, i32 arg2) {
           CurrentAnim((ANIMPACKET_s *)(o + 8)) == O66D(i16, 0x9d0)) {
         blend = O66D(f32, 0x98c) - FRAMETIME;
         O66D(f32, 0x98c) = blend;
-        if (!(0.0f < blend)) {
+        if (blend <= 0.0f) {
           O66D(f32, 0x98c) = 0.0f;
           O66D(i8, 0x9db) = (i8)0xff;
-          FUN_004013ca(o, o + 0x80, 0);
           done = 1;
+          FUN_004013ca(o, o + 0x80, 0);
         }
       }
       blend = 1.0f - O66D(f32, 0x98c) / O66D(f32, 0x998);
-      FUN_0066ce30((Obj0066ce30 *)o, &a, &b);
+      FUN_0066ce30((Obj0066ce30 *)o, &start, &end);
       t = O66D(char *, 0x9bc);
-      pa = t + a * 12 + 0x40;
-      pb = t + b * 12 + 0x40;
+      pa = t + start * 12 + 0x40;
+      pb = t + end * 12 + 0x40;
       tgt.x = (*(f32 *)(pb) - *(f32 *)(pa)) * blend + *(f32 *)(pa);
       tgt.y = (*(f32 *)(pb + 4) - *(f32 *)(pa + 4)) * blend + *(f32 *)(pa + 4);
       tgt.z = (*(f32 *)(pb + 8) - *(f32 *)(pa + 8)) * blend + *(f32 *)(pa + 8);
       SeekVec((nuvec_s *)(o + 0x5c), (nuvec_s *)(o + 0x5c), &tgt, 10.0f);
-      O66D(f32, 0x60) = (f32)((f64)blend * (f64)0.0025f + O66D(f32, 0x60));
       *(nuvec_s *)(o + 0x68) = g_unkab056c;
+      O66D(f32, 0x60) += blend * 0.0025f;
       if (done) {
         t = O66D(char *, 0x9bc);
         if (!(*(u8 *)(t + 0xae) & 4) && O66D(u8, 0x9da) == 0) {
-          i32 idx = ((O66D(u32, 0x9e4) & 0x400) ? -1 : 0) + 2;
+          i32 idx = (O66D(u32, 0x9e4) & 0x400) ? 1 : 2;
           u32 m;
           O66D(u8, 0x9da) = 1;
-          O66D(f32, 0x98c) = 2.0f;
           O66D(i8, 0x9db) = (i8)g_unk00960544;
           O66D(u8, 0x9d9) = 1;
+          O66D(f32, 0x98c) = 2.0f;
           pa = t + idx * 12 + 0x40;
           *(nuvec_s *)(o + 0x8c) = *(nuvec_s *)pa;
           *(nuvec_s *)(o + 0x5c) = *(nuvec_s *)pa;
           GameCam_Blend(g_unk0095f624, 0.5f, 0.0f, 1);
-          m = 1 << (~(O66D(u32, 0x9e4) >> 10) & 1);
-          if (O66D(u16, 0x9cc) & m)
+          m = ~(O66D(u32, 0x9e4) >> 10) & 1;
+          if (O66D(u16, 0x9cc) & (1 << m))
             return;
-          O66D(u16, 0x9cc) |= (u16)m;
+          O66D(u16, 0x9cc) |= 1 << m;
         } else {
           O66D(u8, 0x24d) = 0;
           O66D(f32, 0x6c) = -0.1f;
@@ -692,14 +743,14 @@ void FUN_0066d190(char *o, i32 arg2) {
       return;
     if (!(O66D(u8, 0x1fc) & 0x80) && O66D(u8, 0x1420) != 3)
       return;
-    if (!FUN_005cfd10(o)) {
+    if (!ObjLandReady(o)) {
       if (g_unk009604a4 == -1 || O66D(i8, 0x9db) != g_unk009604a4) {
         if (!Unk_objInNetWaitContext004019ba(o, g_unk00960544))
           return;
       }
     }
-    if (((bool (*)(Unk0062bf50 *, i32))IsUnk0062bf50Clear)((Unk0062bf50 *)o,
-                                                           0x23)) {
+    if (((i32 (*)(Unk0062bf50 *, i32))IsUnk0062bf50Clear)((Unk0062bf50 *)o,
+                                                          0x23)) {
       char *r = FUN_0066cc20(o, 0.0f, 0);
       if (r)
         FUN_0062c880(o, (i32)r, 0x23);
@@ -725,7 +776,6 @@ void FUN_0066d190(char *o, i32 arg2) {
       return;
     }
     {
-      i32 b, a;
       char *t;
       char *pa;
       char *pb;
@@ -740,18 +790,18 @@ void FUN_0066d190(char *o, i32 arg2) {
       PlayGruntSfx((GameObject_s *)o);
       GameCam_Blend(0, 0.5f, 0.0f, 1);
       if (O66D(u8, 0x1fc) & 0x80) {
-        Unk_005d52f0(g_unk00960dc0);
-        Unk_005d52f0(g_unk00960dc4);
+        Hint_SetComplete(g_unk00960dc0);
+        Hint_SetComplete(g_unk00960dc4);
       }
       O66D(i16, 0x9d0) = g_unk00961a48;
       O66D(u8, 0x9d9) = 0;
       O66D(u8, 0x9da) = 0;
-      FUN_0066ce30((Obj0066ce30 *)o, &a, &b);
-      FUN_0066cec0(o, b, a);
+      FUN_0066ce30((Obj0066ce30 *)o, &start, &end);
+      FUN_0066cec0(o, start, end);
       O66D(f32, 0x98c) = O66D(f32, 0x998);
       t = O66D(char *, 0x9bc);
-      pa = t + a * 12 + 0x40;
-      pb = t + b * 12 + 0x40;
+      pa = t + start * 12 + 0x40;
+      pb = t + end * 12 + 0x40;
       O66D(u16, 0x5a) = (u16)NuAtan2D(*(f32 *)pb - *(f32 *)pa,
                                       *(f32 *)(pb + 8) - *(f32 *)(pa + 8));
       *(nuvec_s *)(o + 0x68) = g_unkab056c;
@@ -784,6 +834,54 @@ void ClearInnerFlag4(ClearFlagObj *o) {
       o->inner->bit2 = 0;
     }
   }
+}
+
+// Partial view of a player object; only the fields FUN_0066da00 touches.
+struct Unk0066da00Data {
+  u32 u0;
+  u32 flags; // 0x04
+};
+
+struct Unk0066da00Obj {
+  u8 pad0[0x54];
+  Unk0066da00Data *data; // 0x54
+  u8 pad58[0x1fc - 0x58];
+  u32 flags1fc; // 0x1fc
+  u8 pad200[0x1310 - 0x200];
+  u8 flags1310; // 0x1310
+};
+
+// GLOBAL: LEGOBATMAN 0x00ab3960
+extern GameObject_s *Player[8];
+// GLOBAL: LEGOBATMAN 0x00ab3988
+extern i32 g_unk00ab3988;
+
+// FUNCTION: LEGOBATMAN 0x0066da00
+i32 FUN_0066da00(i16 *id) {
+  if (WORLD->area != NULL && (WORLD->area->flags & 0x40) != 0) {
+    return 0;
+  }
+  if (*id == g_unk00960dc4) {
+    if (WORLD->teleport_count != 0) {
+      for (i32 i = 0; i < g_unk00ab3988; i++) {
+        Unk0066da00Obj *o = (Unk0066da00Obj *)Player[i];
+        if (o != NULL && (o->flags1fc & 1) != 0 &&
+            (o->flags1fc & 0x1000) != 0 && (o->flags1fc & 0x80) != 0 &&
+            (o->data->flags & 0x40000) == 0 &&
+            FUN_0066cc20((TpFindObj *)o, 0.0f, NULL) != NULL) {
+          return 1;
+        }
+      }
+    }
+  } else if (WORLD->teleport_count > 0) {
+    if ((Player[0] != NULL &&
+         (((Unk0066da00Obj *)Player[0])->flags1310 & 0x80) != 0) ||
+        (Player[1] != NULL &&
+         (((Unk0066da00Obj *)Player[1])->flags1310 & 0x80) != 0)) {
+      return 1;
+    }
+  }
+  return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x0066dad0

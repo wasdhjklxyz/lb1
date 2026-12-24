@@ -1,7 +1,9 @@
 // nu2api/nuvp_unk.cpp: placed by tools/new.py; file name unproven.
 
 #include "nu2api_types.h"
+#include "nu3d/nurndr_dbg.h"
 #include "nucore/common.h"
+#include "numath/numtx_api.h"
 #include "numath/nutrig_unk.h"
 #include "numath/nuvec.h"
 #include <stddef.h>
@@ -96,9 +98,9 @@ void NuVpGetSize2(f32 *width, f32 *height) {
   *height = (f32)((vpCurrent.height * 0.0625) / ((f64)PS2_REZ_H / PS2_VREZ_H));
 }
 
-void RenderPostViewportSet(f32 source_x, f32 source_y, f32 source_right,
-                           f32 source_bottom, f32 dest_x, f32 dest_y,
-                           f32 dest_right, f32 dest_bottom);
+void NuVpSetRegions(f32 source_x, f32 source_y, f32 source_right,
+                    f32 source_bottom, f32 dest_x, f32 dest_y, f32 dest_right,
+                    f32 dest_bottom);
 
 // TCS layout, from saga-pc nu2api/nu3d_includes.cpp
 typedef struct NUVIEWPORT2 { // size 0x40
@@ -157,7 +159,35 @@ void NuVpGetCurrent2(NUVIEWPORT2 *viewport) {
 
 void NuVpUpdate(void);
 
-extern char g_nuVpUnk029e3ae0[];
+struct VpUnk029e3ae0 {
+  i32 x, y, width, height;
+};
+// GLOBAL: LEGOBATMAN 0x029e3ae0
+extern VpUnk029e3ae0 vpCurrent_29e3ae0;
+
+// FUNCTION: LEGOBATMAN 0x0071a690
+f32 FUN_0071a690(f32 x) {
+  x = x / vpCurrent_29e3ae0.width;
+  return x;
+}
+
+// FUNCTION: LEGOBATMAN 0x0071a6b0
+f32 FUN_0071a6b0(f32 y) {
+  y = y / vpCurrent_29e3ae0.height;
+  return y;
+}
+
+// FUNCTION: LEGOBATMAN 0x0071a6d0
+f32 FUN_0071a6d0(f32 x) {
+  x = vpCurrent_29e3ae0.width * x + vpCurrent_29e3ae0.x;
+  return x;
+}
+
+// FUNCTION: LEGOBATMAN 0x0071a6f0
+f32 FUN_0071a6f0(f32 y) {
+  y = vpCurrent_29e3ae0.height * y + vpCurrent_29e3ae0.y;
+  return y;
+}
 
 extern NUVPCURRENT g_unk009a7220;
 // FUNCTION: LEGOBATMAN 0x0071a710
@@ -166,8 +196,18 @@ void FUN_0071a710(NUVPCURRENT *out) {
     *out = g_unk009a7220;
 }
 
+#include "numath/numtx.h"
+// GLOBAL: LEGOBATMAN 0x029f19d8
+extern NUMTX g_unk029f19d8;
+
+// FUNCTION: LEGOBATMAN 0x0071a730
+void FUN_0071a730(NUMTX *out) {
+  if (out)
+    *out = g_unk029f19d8;
+}
+
 // FUNCTION: LEGOBATMAN 0x0071a750
-char *NuVp_GetUnk029e3ae0(void) { return g_nuVpUnk029e3ae0; }
+char *NuVp_GetUnk029e3ae0(void) { return (char *)&vpCurrent_29e3ae0; }
 
 // from saga-pc nu2api/nu3d_includes.cpp
 // FUNCTION: LEGOBATMAN 0x0071a760
@@ -229,7 +269,7 @@ void NuVpGetRegions(f32 *source_x, f32 *source_y, f32 *source_right,
 void RenderPostViewportReset(void) {
   f32 height = (f32)PS2_VREZ_H;
   f32 width = (f32)PS2_VREZ_W;
-  RenderPostViewportSet(0.0f, 0.0f, width, height, 0.0f, 0.0f, width, height);
+  NuVpSetRegions(0.0f, 0.0f, width, height, 0.0f, 0.0f, width, height);
 }
 
 extern i32 g_unk029dcd40;
@@ -264,7 +304,6 @@ struct PrimStream_s {
 };
 extern PrimStream_s *g_unk029dcd34;
 extern i32 g_unk029dcd38;
-extern f32 numtx_identity[16];
 void FUN_006f5cc0(i32 a, i32 b, void *c, void *d);
 extern u8 g_unk029dcc13;
 // Stand-in for 0x006fda90 (lives in numainfilter_gen_unk.cpp): gives the
@@ -292,6 +331,19 @@ void FUN_006ef240(void);
     g_unk029dcd38++;                                                           \
   }
 
+// FUNCTION: LEGOBATMAN 0x0071a9c0
+void OccluderDrawTriangle(NUVEC *a, NUVEC *b, NUVEC *c, i32 colour) {
+  i32 packed = colour;
+  FUN_006f5cc0(12, 5, 0, 0);
+  FUN_006fda90(packed);
+  OCC_POS(a);
+  FUN_006fda90(packed);
+  OCC_POS(b);
+  FUN_006fda90(packed);
+  OCC_POS(c);
+  FUN_006ef240();
+}
+
 // FUNCTION: LEGOBATMAN 0x0071aac0
 void OccluderDrawTriangleOutline(f32 *a, f32 *b, f32 *c, i32 colour) {
   i32 packed = colour;
@@ -306,10 +358,73 @@ void OccluderDrawTriangleOutline(f32 *a, f32 *b, f32 *c, i32 colour) {
   OCC_POS((PrimVtx_s *)a);
   FUN_006ef240();
 }
+// FUNCTION: LEGOBATMAN 0x0071ac10
+void FUN_0071ac10(NUVEC *points, u32 count, i32 colour, i32 closed) {
+  i32 packed = colour;
+  FUN_006f5cc0(15, 5, 0, 0);
+  for (u32 i = 0; i < count; i++) {
+    FUN_006fda90(packed);
+    OCC_POS(&points[i]);
+  }
+  if (closed) {
+    FUN_006fda90(packed);
+    OCC_POS(&points[0]);
+  }
+  FUN_006ef240();
+}
 
 void FUN_006f5b20(i32 a, i32 b, void *c);
 void NuPrim2DAddXYZ(f32 x, f32 y, f32 z);
 void FUN_006ef210(void);
+
+struct RndrLineVtx2d_s {
+  f32 x, y;
+  char pad0[8];
+  u32 colour;
+  f32 u, v;
+};
+
+// FUNCTION: LEGOBATMAN 0x0071ace0
+void FUN_0071ace0(i32 x0, i32 y0, i32 x1, i32 y1, u32 colour, void *material) {
+  u32 packed = colour;
+  PrimVtx_s *o;
+  FUN_006f5b20(14, 7, material);
+  FUN_006fda90(packed);
+  o = g_unk029dcd34->vertex_ptr;
+  o->u = 0.0f;
+  o->v = 0.0f;
+  NuPrim2DAddXYZ((f32)(x0 * 0.0625), (f32)(y0 * 0.0625), 0.0f);
+  FUN_006fda90(packed);
+  o = g_unk029dcd34->vertex_ptr;
+  o->u = 1.0f;
+  o->v = 1.0f;
+  NuPrim2DAddXYZ((f32)(x1 * 0.0625), (f32)(y1 * 0.0625), 0.0f);
+  FUN_006ef210();
+}
+
+// FUNCTION: LEGOBATMAN 0x0071ad90
+extern "C" i32 NuRndrLine2d(RndrLineVtx2d_s *vertices, void *material) {
+  f32 u;
+  f32 v;
+  PrimVtx_s *o;
+  FUN_006f5b20(14, 7, material);
+  FUN_006fda90(vertices[0].colour);
+  v = vertices[0].v;
+  u = vertices[0].u;
+  o = g_unk029dcd34->vertex_ptr;
+  o->u = u;
+  o->v = v;
+  NuPrim2DAddXYZ(vertices[0].x, vertices[0].y, 0.0f);
+  FUN_006fda90(vertices[1].colour);
+  v = vertices[1].v;
+  u = vertices[1].u;
+  o = g_unk029dcd34->vertex_ptr;
+  o->u = u;
+  o->v = v;
+  NuPrim2DAddXYZ(vertices[1].x, vertices[1].y, 0.0f);
+  FUN_006ef210();
+  return 1;
+}
 
 // FUNCTION: LEGOBATMAN 0x0071ae30
 extern "C" void NuRndrRect(f32 x, f32 y, f32 z, f32 width, f32 height, f32 u0,
@@ -333,6 +448,24 @@ extern "C" void NuRndrRect(f32 x, f32 y, f32 z, f32 width, f32 height, f32 u0,
 void FUN_006f5b20(i32 a, i32 b, void *c);
 void NuPrim2DAddXYZ(f32 x, f32 y, f32 z);
 void FUN_006ef210(void);
+
+// FUNCTION: LEGOBATMAN 0x0071aee0
+extern "C" void NuRndrRect2d(f32 x, f32 y, f32 z, f32 width, f32 height,
+                             u32 colour, void *material) {
+  PrimVtx_s *o;
+  FUN_006f5b20(16, 7, material);
+  FUN_006fda90(colour);
+  o = g_unk029dcd34->vertex_ptr;
+  o->u = 0.0f;
+  o->v = 0.0f;
+  NuPrim2DAddXYZ(x, y, z);
+  FUN_006fda90(colour);
+  o = g_unk029dcd34->vertex_ptr;
+  o->u = 1.0f;
+  o->v = 1.0f;
+  NuPrim2DAddXYZ(x + width, y + height, z);
+  FUN_006ef210();
+}
 
 // FUNCTION: LEGOBATMAN 0x0071af80
 void FUN_0071af80(i32 x, i32 y, i32 w, i32 h, u32 colour, void *material) {
@@ -420,6 +553,43 @@ i32 FUN_0071b1e0(f32 *p, void *material, i32 count) {
   return 1;
 }
 
+// FUNCTION: LEGOBATMAN 0x0071b270
+void FUN_0071b270(i32 x, i32 y, i32 w, i32 h, u32 colour, void *material) {
+  f64 k = 0.0625;
+  f32 fx = (f32)(x * k);
+  f32 fy = (f32)(y * k);
+  f32 fw = (f32)(w * k);
+  f32 fh = (f32)(h * k);
+  PrimVtx_s *o;
+  FUN_006f5b20(15, 7, material);
+  FUN_006fda90(colour);
+  o = g_unk029dcd34->vertex_ptr;
+  o->u = 0.0f;
+  o->v = 0.0f;
+  NuPrim2DAddXYZ(fx, fy, 0.0f);
+  FUN_006fda90(colour);
+  o = g_unk029dcd34->vertex_ptr;
+  o->u = 1.0f;
+  o->v = 0.0f;
+  NuPrim2DAddXYZ(fx + fw, fy, 0.0f);
+  FUN_006fda90(colour);
+  o = g_unk029dcd34->vertex_ptr;
+  o->u = 1.0f;
+  o->v = 1.0f;
+  NuPrim2DAddXYZ(fx + fw, fy + fh, 0.0f);
+  FUN_006fda90(colour);
+  o = g_unk029dcd34->vertex_ptr;
+  o->u = 0.0f;
+  o->v = 1.0f;
+  NuPrim2DAddXYZ(fx, fy + fh, 0.0f);
+  FUN_006fda90(colour);
+  o = g_unk029dcd34->vertex_ptr;
+  o->u = 0.0f;
+  o->v = 0.0f;
+  NuPrim2DAddXYZ(fx, fy, 0.0f);
+  FUN_006ef210();
+}
+
 // FUNCTION: LEGOBATMAN 0x0071b3d0
 void FUN_0071b3d0(i32 x, i32 y, i32 w, i32 h, u32 *colours, void *material) {
   f32 sx = (f32)((f64)x * 0.0625);
@@ -501,7 +671,7 @@ i32 NuRndrLine3d(RndrVtx3d_s *vertices, void *material, void *matrix) {
 
 // FUNCTION: LEGOBATMAN 0x0071b5e0
 void FUN_0071b5e0(f32 x0, f32 y0, f32 z0, f32 x1, f32 y1, f32 z1, u32 colour) {
-  FUN_006f5cc0(14, 5, NULL, numtx_identity);
+  FUN_006f5cc0(14, 5, NULL, &numtx_identity.m00);
   FUN_006fda90(colour);
   PrimVtx_s *o = g_unk029dcd34->vertex_ptr;
   o->u = 0.0f;
@@ -518,7 +688,7 @@ void FUN_0071b5e0(f32 x0, f32 y0, f32 z0, f32 x1, f32 y1, f32 z1, u32 colour) {
 // FUNCTION: LEGOBATMAN 0x0071b680
 void NuRndrLine3dDbg(f32 x0, f32 y0, f32 z0, f32 x1, f32 y1, f32 z1,
                      i32 colour) {
-  FUN_006f5cc0(14, 5, NULL, numtx_identity);
+  FUN_006f5cc0(14, 5, NULL, &numtx_identity.m00);
   FUN_006fda90(colour);
   g_unk029dcd34->vertex_ptr->x = x0;
   g_unk029dcd34->vertex_ptr->y = y0;
@@ -640,6 +810,27 @@ void FUN_0071b990(i32 x, i32 y, i32 w, i32 h, f32 u0, f32 v0, f32 u1, f32 v1,
         (((col) >> 1) & 0x7f00) + (((col) >> 17) & 0x7f);                      \
   }
 
+// FUNCTION: LEGOBATMAN 0x0071bae0
+void FUN_0071bae0(i32 x, i32 y, i32 w, i32 h, u32 *colours, void *material,
+                  i32 z) {
+  f64 k = 0.0625;
+  f32 fx = (f32)(x * k);
+  f32 fy = (f32)(y * k);
+  f32 fw = (f32)(w * k);
+  f32 fh = (f32)(h * k);
+  f32 fz = (f32)(z * (f64)(1.0f / 16777215.0f));
+  FUN_006f5b20(13, 7, material);
+  FUN_006fda90(colours[0]);
+  NuPrim2DAddXYZ(fx, fy, fz);
+  FUN_006fda90(colours[1]);
+  NuPrim2DAddXYZ(fx + fw, fy, fz);
+  FUN_006fda90(colours[2]);
+  NuPrim2DAddXYZ(fx, fy + fh, fz);
+  FUN_006fda90(colours[3]);
+  NuPrim2DAddXYZ(fx + fw, fy + fh, fz);
+  FUN_006ef210();
+}
+
 // FUNCTION: LEGOBATMAN 0x0071bbf0
 void NuRndrSphereMtx(void *matrix, u32 colour, i32 segments, void *material) {
   f32 step = (f32)(65536.0 / segments);
@@ -733,18 +924,15 @@ void NuRndrBoundingBox(NUVEC *minimum, NUVEC *maximum, NUMTX *matrix,
 struct __declspec(align(16)) BoxCorner {
   f32 x, y, z, w;
 };
-struct BoxMtx {
-  f32 m[16];
-};
 extern u16 g_unk00897b18[36];
 extern u16 cubeEdgeIndices[24];
 extern void *g_unk029e3c5c;
-void NuVecMtxTransform(BoxCorner *out, BoxCorner *v, BoxMtx *m);
+void NuVecMtxTransform(BoxCorner *out, BoxCorner *v, numtx_s *m);
 
 // FUNCTION: LEGOBATMAN 0x0071c380
-void FUN_0071c380(NUVEC *min, NUVEC *max, BoxMtx *matrix, u32 colour) {
+void FUN_0071c380(NUVEC *min, NUVEC *max, numtx_s *matrix, u32 colour) {
   BoxCorner corners[8];
-  BoxMtx copy;
+  numtx_s copy;
   i32 i;
   corners[0].x = min->x;
   corners[0].y = min->y;
@@ -780,22 +968,22 @@ void FUN_0071c380(NUVEC *min, NUVEC *max, BoxMtx *matrix, u32 colour) {
   corners[7].w = 1.0f;
   for (i = 0; i < 8; ++i) {
     corners[i].w = 1.0f;
-    copy.m[0] = matrix->m[0];
-    copy.m[1] = matrix->m[1];
-    copy.m[2] = matrix->m[2];
-    copy.m[3] = matrix->m[3];
-    copy.m[4] = matrix->m[4];
-    copy.m[5] = matrix->m[5];
-    copy.m[6] = matrix->m[6];
-    copy.m[7] = matrix->m[7];
-    copy.m[8] = matrix->m[8];
-    copy.m[9] = matrix->m[9];
-    copy.m[10] = matrix->m[10];
-    copy.m[11] = matrix->m[11];
-    copy.m[12] = matrix->m[12];
-    copy.m[13] = matrix->m[13];
-    copy.m[14] = matrix->m[14];
-    copy.m[15] = matrix->m[15];
+    copy.m00 = matrix->m00;
+    copy.m01 = matrix->m01;
+    copy.m02 = matrix->m02;
+    copy.m03 = matrix->m03;
+    copy.m10 = matrix->m10;
+    copy.m11 = matrix->m11;
+    copy.m12 = matrix->m12;
+    copy.m13 = matrix->m13;
+    copy.m20 = matrix->m20;
+    copy.m21 = matrix->m21;
+    copy.m22 = matrix->m22;
+    copy.m23 = matrix->m23;
+    copy.m30 = matrix->m30;
+    copy.m31 = matrix->m31;
+    copy.m32 = matrix->m32;
+    copy.m33 = matrix->m33;
     NuVecMtxTransform(&corners[i], &corners[i], &copy);
   }
   FUN_006f5cc0(12, 5, g_unk029e3c5c, 0);
@@ -834,69 +1022,84 @@ void FUN_0071c380(NUVEC *min, NUVEC *max, BoxMtx *matrix, u32 colour) {
 extern u16 g_unk00898250[36];
 extern u16 g_unk00898220[24];
 
-// STUB: LEGOBATMAN 0x0071c6c0
-void FUN_0071c6c0(BoxMtx *matrix, f32 fov, f32 aspect, f32 near_dist,
+static __forceinline void ScaleCornerTo(BoxCorner *out, const BoxCorner *v,
+                                        f32 s) {
+  BoxCorner t;
+  t.x = v->x * s;
+  t.y = v->y * s;
+  t.z = v->z * s;
+  out->x = t.x;
+  out->y = t.y;
+  out->z = t.z;
+  out->w = t.w;
+}
+
+// FUNCTION: LEGOBATMAN 0x0071c6c0
+void FUN_0071c6c0(numtx_s *matrix, f32 fov, f32 aspect, f32 near_dist,
                   f32 far_dist, u32 colour) {
   BoxCorner corners[8];
-  BoxMtx copy;
+  numtx_s copy;
   i32 i;
   i32 off;
-  i32 angle = (i32)(fov * 0.5 * 182.04444444444446);
-  corners[1].y =
-      (f32)((f64)(NuSinApprox(angle) * near_dist) / NuCosApprox(angle));
-  corners[2].x = corners[1].y * aspect;
-  corners[7].y = far_dist / near_dist;
-  corners[0].x = -corners[2].x;
-  corners[0].y = -corners[1].y;
+  f32 half = fov * 0.5;
+  i32 angle = (i32)(half * 182.04444885253906);
+  f32 y = NuSinApprox(angle) * near_dist / NuCosApprox(angle);
+  f32 x = y * aspect;
+  f32 scale = far_dist / near_dist;
+  corners[0].x = -x;
+  corners[0].y = -y;
   corners[0].z = near_dist;
   corners[0].w = 1.0f;
-  corners[1].w = 1.0f;
-  corners[2].w = 1.0f;
-  corners[3].w = 1.0f;
+  corners[1].x = -x;
+  corners[1].y = y;
   corners[1].z = near_dist;
+  corners[1].w = 1.0f;
+  corners[2].x = x;
+  corners[2].y = y;
   corners[2].z = near_dist;
+  corners[2].w = 1.0f;
+  corners[3].x = x;
+  corners[3].y = -y;
   corners[3].z = near_dist;
-  corners[4].x = corners[7].y * corners[0].x;
-  corners[4].y = corners[0].y * corners[7].y;
-  corners[4].z = corners[7].y * near_dist;
-  corners[5].x = corners[0].x * corners[7].y;
-  corners[5].y = corners[7].y * corners[1].y;
-  corners[6].x = corners[7].y * corners[2].x;
-  corners[7].y = corners[7].y * corners[0].y;
-  corners[1].x = corners[0].x;
-  corners[2].y = corners[1].y;
-  corners[3].x = corners[2].x;
-  corners[3].y = corners[0].y;
-  corners[5].z = corners[4].z;
-  corners[6].y = corners[5].y;
-  corners[6].z = corners[4].z;
-  corners[7].x = corners[6].x;
-  corners[7].z = corners[4].z;
+  corners[3].w = 1.0f;
+  ScaleCornerTo(&corners[4], &corners[0], scale);
+  ScaleCornerTo(&corners[5], &corners[1], scale);
+  ScaleCornerTo(&corners[6], &corners[2], scale);
+  ScaleCornerTo(&corners[7], &corners[3], scale);
   for (i = 0; i < 8; ++i) {
     corners[i].w = 1.0f;
-    copy.m[0] = matrix->m[0];
-    copy.m[1] = matrix->m[1];
-    copy.m[2] = matrix->m[2];
-    copy.m[3] = matrix->m[3];
-    copy.m[4] = matrix->m[4];
-    copy.m[5] = matrix->m[5];
-    copy.m[6] = matrix->m[6];
-    copy.m[7] = matrix->m[7];
-    copy.m[8] = matrix->m[8];
-    copy.m[9] = matrix->m[9];
-    copy.m[10] = matrix->m[10];
-    copy.m[11] = matrix->m[11];
-    copy.m[12] = matrix->m[12];
-    copy.m[13] = matrix->m[13];
-    copy.m[14] = matrix->m[14];
-    copy.m[15] = matrix->m[15];
+    copy.m00 = matrix->m00;
+    copy.m01 = matrix->m01;
+    copy.m02 = matrix->m02;
+    copy.m03 = matrix->m03;
+    copy.m10 = matrix->m10;
+    copy.m11 = matrix->m11;
+    copy.m12 = matrix->m12;
+    copy.m13 = matrix->m13;
+    copy.m20 = matrix->m20;
+    copy.m21 = matrix->m21;
+    copy.m22 = matrix->m22;
+    copy.m23 = matrix->m23;
+    copy.m30 = matrix->m30;
+    copy.m31 = matrix->m31;
+    copy.m32 = matrix->m32;
+    copy.m33 = matrix->m33;
     NuVecMtxTransform(&corners[i], &corners[i], &copy);
   }
   FUN_006f5cc0(12, 5, g_unk029e3c5c, 0);
+  u32 alpha = colour & 0xff000000;
   off = 0;
   do {
     u16 idx = *(u16 *)((u8 *)g_unk00898250 + off);
-    SET_COLOUR_INLINE(colour)
+    if (g_unk029dcc13) {
+      *(u32 *)&g_unk029dcd34->vertex_ptr->c = ((colour & 0xff) << 16) + alpha +
+                                              ((colour >> 16) & 0xff) +
+                                              (colour & 0xff00);
+    } else {
+      *(u32 *)&g_unk029dcd34->vertex_ptr->c = ((colour & 0xfe) << 15) + alpha +
+                                              ((colour >> 1) & 0x7f00) +
+                                              ((colour >> 17) & 0x7f);
+    }
     OCC_POS(&corners[(i16)idx]);
     off += 2;
   } while (off != 0x48);
@@ -1016,23 +1219,19 @@ void NuRndrAxisArrowsMtx(void *matrix, f32 length, void *material) {
   FUN_006ef240();
 }
 
-struct GridMtx {
-  f32 m[16];
-};
-
 // FUNCTION: LEGOBATMAN 0x0071d230
 extern "C" void NuRndrGrid(NUVEC *centre, NUVEC *size, i32 columns, i32 rows) {
-  GridMtx matrix = *(GridMtx *)numtx_identity;
+  numtx_s matrix = numtx_identity;
   f32 dx;
   f32 dz;
   f32 pos;
   i32 i;
-  matrix.m[12] = centre->x;
-  matrix.m[13] = 0.0f;
-  matrix.m[14] = centre->z;
-  matrix.m[0] = (f32)(size->x * 0.5);
-  matrix.m[5] = 1.0f;
-  matrix.m[10] = (f32)(size->z * 0.5);
+  matrix.m30 = centre->x;
+  matrix.m31 = 0.0f;
+  matrix.m32 = centre->z;
+  matrix.m00 = (f32)(size->x * 0.5);
+  matrix.m11 = 1.0f;
+  matrix.m22 = (f32)(size->z * 0.5);
   dx = (f32)(2.0 / columns);
   dz = (f32)(2.0 / rows);
   FUN_006f5cc0(14, 5, NULL, &matrix);
@@ -1097,8 +1296,43 @@ i32 FUN_0071d6a0(RndrStripVtx_s *vertices, void *material, void *matrix,
 }
 
 // FUNCTION: LEGOBATMAN 0x0071d740
-i32 NuRndrStrip3d(void *vertices, i32 count, void *matrix, void *material) {
+i32 NuRndrTriStrip3dClip(void *vertices, i32 count, void *matrix,
+                         void *material) {
   return FUN_0071d6a0((RndrStripVtx_s *)vertices, material, matrix, count);
+}
+
+// FUNCTION: LEGOBATMAN 0x0071d760
+extern "C" i32 NuRndrTri3dClip(RndrVtx3d_s *vertices, i32 count, void *matrix,
+                               void *material) {
+  i32 i;
+  if (count == 0) {
+    return 1;
+  }
+  FUN_006f5cc0(12, 7, material, matrix);
+  for (i = 0; i < count; ++i) {
+    PrimVtx_s *o;
+    f32 u;
+    f32 v;
+    f32 x;
+    f32 y;
+    f32 z;
+    FUN_006fda90(vertices[i].colour);
+    u = vertices[i].u;
+    v = vertices[i].v;
+    o = g_unk029dcd34->vertex_ptr;
+    o->u = u;
+    o->v = v;
+    x = vertices[i].x;
+    y = vertices[i].y;
+    z = vertices[i].z;
+    g_unk029dcd34->vertex_ptr->x = x;
+    g_unk029dcd34->vertex_ptr->y = y;
+    g_unk029dcd34->vertex_ptr->z = z;
+    g_unk029dcd34->addr += sizeof(PrimVtx_s);
+    ++g_unk029dcd38;
+  }
+  FUN_006ef240();
+  return 1;
 }
 
 extern "C" f32 NuFsqrt(f32 f);
@@ -1256,11 +1490,6 @@ void FUN_0071ddc0(f32 *p, f32 r, u16 a, u16 b, u16 c, u16 d, int flag) {
   }
 }
 
-void NuMtxSetRotationY(void *m, i32 a);
-void NuMtxRotateZ(void *m, i32 a);
-void NuMtxRotateX(void *m, i32 a);
-void NuVecMtxRotate(void *out, void *v, void *m);
-
 #define MARKER_UV(pu, pv)                                                      \
   {                                                                            \
     PrimVtx_s *o = g_unk029dcd34->vertex_ptr;                                  \
@@ -1268,11 +1497,12 @@ void NuVecMtxRotate(void *out, void *v, void *m);
     o->v = (pv);                                                               \
   }
 
-#define MARKER_VTX(ex, ey, ez)                                                 \
+#define MARKER_VTX(corner)                                                     \
   {                                                                            \
-    f32 py = (ey);                                                             \
-    f32 pz = e->z + (ez);                                                      \
-    g_unk029dcd34->vertex_ptr->x = (ex);                                       \
+    f32 px = e->x + (corner)[0];                                               \
+    f32 py = e->y + (corner)[1];                                               \
+    f32 pz = e->z + (corner)[2];                                               \
+    g_unk029dcd34->vertex_ptr->x = px;                                         \
     g_unk029dcd34->vertex_ptr->y = py;                                         \
     g_unk029dcd34->vertex_ptr->z = pz;                                         \
     g_unk029dcd34->vertex_ptr++;                                               \
@@ -1281,7 +1511,7 @@ void NuVecMtxRotate(void *out, void *v, void *m);
 
 // Draws each queued marker (see FUN_0071ddc0) as a rotated flat square, then
 // empties the queue.
-// STUB: LEGOBATMAN 0x0071de90
+// FUNCTION: LEGOBATMAN 0x0071de90
 void FUN_0071de90(i32 material) {
   struct M {
     f32 x, y, z, r;
@@ -1309,48 +1539,63 @@ void FUN_0071de90(i32 material) {
     v[9] = n;
     v[10] = 0.0f;
     v[11] = s;
-    NuMtxSetRotationY(m, e->c);
+    NuMtxSetRotationY((numtx_s *)m, e->c);
     if (((M *)g_unk029f1880)[i].d != 0) {
-      NuMtxRotateZ(m, (i16)((M *)g_unk029f1880)[i].d);
+      NuMtxRotateZ((numtx_s *)m, (i16)((M *)g_unk029f1880)[i].d);
     }
     if (((M *)g_unk029f1880)[i].b != 0) {
-      NuMtxRotateX(m, (i16)((M *)g_unk029f1880)[i].b);
+      NuMtxRotateX((numtx_s *)m, (i16)((M *)g_unk029f1880)[i].b);
     }
-    NuVecMtxRotate(&v[0], &v[0], m);
-    NuVecMtxRotate(&v[6], &v[6], m);
-    NuVecMtxRotate(&v[3], &v[3], m);
-    NuVecMtxRotate(&v[9], &v[9], m);
+    NuVecMtxRotate((nuvec_s *)&v[0], (nuvec_s *)&v[0], (numtx_s *)m);
+    NuVecMtxRotate((nuvec_s *)&v[6], (nuvec_s *)&v[6], (numtx_s *)m);
+    NuVecMtxRotate((nuvec_s *)&v[3], (nuvec_s *)&v[3], (numtx_s *)m);
+    NuVecMtxRotate((nuvec_s *)&v[9], (nuvec_s *)&v[9], (numtx_s *)m);
     FUN_006f5cc0(12, 7, (void *)material, 0);
     u32 colour = alpha << 24;
     FUN_006fda90(colour);
     MARKER_UV(0.0f, 0.0f);
-    MARKER_VTX(e->x + v[0], v[1] + e->y, v[2]);
+    MARKER_VTX(&v[0]);
     FUN_006fda90(colour);
     MARKER_UV(1.0f, 0.0f);
-    MARKER_VTX(e->x + v[6], v[7] + e->y, v[8]);
+    MARKER_VTX(&v[6]);
     FUN_006fda90(colour);
     MARKER_UV(1.0f, 1.0f);
-    MARKER_VTX(e->x + v[3], v[4] + e->y, v[5]);
+    MARKER_VTX(&v[3]);
     FUN_006fda90(colour);
     MARKER_UV(0.0f, 0.0f);
-    MARKER_VTX(e->x + v[0], v[1] + e->y, v[2]);
+    MARKER_VTX(&v[0]);
     FUN_006fda90(colour);
     MARKER_UV(1.0f, 1.0f);
-    MARKER_VTX(e->x + v[3], v[4] + e->y, v[5]);
+    MARKER_VTX(&v[3]);
     FUN_006fda90(colour);
     MARKER_UV(0.0f, 1.0f);
-    MARKER_VTX(e->x + v[9], v[10] + e->y, v[11]);
+    MARKER_VTX(&v[9]);
     FUN_006ef240();
   }
   g_unk029f19d4 = 0;
 }
 
-// numath/numtx.h declares numtx_identity differently from this file.
-struct numtx_s {
-  f32 m[16];
-};
-void NuMtxSetIdentity(numtx_s *m);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
+struct NuAngVecUnk;
+void NuMtxSetRotateXYZUnk(numtx_s *m, NuAngVecUnk *a);
+
+// FUNCTION: LEGOBATMAN 0x0071e210
+extern "C" void NuRndrSphereTRS(nuvec_s *translation, NuAngVecUnk *rotation,
+                                nuvec_s *scale, u32 colour, i32 segments,
+                                void *material) {
+  numtx_s matrix;
+  if (rotation != NULL) {
+    NuMtxSetRotateXYZUnk(&matrix, rotation);
+  } else {
+    matrix = numtx_identity;
+  }
+  if (translation != NULL) {
+    NuMtxTranslate(&matrix, translation);
+  }
+  if (scale != NULL) {
+    NuMtxPreScale(&matrix, scale);
+  }
+  NuRndrSphereMtx(&matrix, colour, segments, material);
+}
 
 // FUNCTION: LEGOBATMAN 0x0071e290
 extern "C" void NuRndrAxisArrows(nuvec_s *position, void *unused, f32 length,
@@ -1361,250 +1606,324 @@ extern "C" void NuRndrAxisArrows(nuvec_s *position, void *unused, f32 length,
   NuRndrAxisArrowsMtx(&matrix, length, material);
 }
 
+struct __declspec(align(16)) CurveV4 {
+  f32 x, y, z, w;
+};
+// The end of the last ribbon segment: its two corners (w of the first is the
+// texture v) and the distance along the curve.
 // GLOBAL: LEGOBATMAN 0x02a10c20
-extern f32 g_unk02a10c20[9];
-// GLOBAL: LEGOBATMAN 0x008513fc
-extern f32 g_unk008513fc;
+static CurveV4 g_unk02a10c20;
+// GLOBAL: LEGOBATMAN 0x02a10c30
+static CurveV4 g_unk02a10c30;
+// GLOBAL: LEGOBATMAN 0x02a10c40
+static f32 g_unk02a10c40;
 extern "C" i32 NuVideoGetAspect(void);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-extern const f32 g_unk00859ad0[3];
 
-// The original takes `a` in eax and `acc` in edi (LTCG-style register
-// convention) so the stub only approximates the real signature.
-// STUB: LEGOBATMAN 0x0071e2d0
-static u8 _AddCurvePoint(f32 *a, f32 *acc, u8 draw, f32 *c, f32 w, f32 h,
-                         i32 flag, f32 s, u32 colour, f32 v0, f32 v1,
-                         PrimVtx_s **out) {
-  f32 asp;
+#define CURVE_VTX(px, py, pz, pu, pv)                                          \
+  {                                                                            \
+    FUN_006fda90(colour);                                                      \
+    f32 v_ = (pv);                                                             \
+    PrimVtx_s *o = g_unk029dcd34->vertex_ptr;                                  \
+    o->u = (pu);                                                               \
+    o->v = v_;                                                                 \
+    NuPrim2DAddXYZ(px, py, pz);                                                \
+  }
+
+// FUNCTION: LEGOBATMAN 0x0071e2d0
+static u8 _AddCurvePoint(CurveV4 *a, u8 draw, CurveV4 *c, f32 w, f32 *acc,
+                         f32 h, i32 flag, f32 s, u32 colour, f32 v0, f32 v1,
+                         CurveV4 **out) {
+  f32 aspect;
   switch (NuVideoGetAspect()) {
   case 1:
-    asp = g_unk00859ad0[2];
+    aspect = 1.7777778f;
     break;
   case 2:
-    asp = g_unk00859ad0[1];
+    aspect = 1.6f;
     break;
   default:
-    asp = g_unk00859ad0[0];
+    aspect = 1.3333334f;
     break;
   }
+  CurveV4 p = *a;
+  CurveV4 q = *c;
+  q.z = p.z;
   f32 step = s * (1.0f / h);
-  f32 P[4] = {a[0], a[1], a[2], a[3]};
-  f32 Q[4] = {c[0], c[1], P[2], c[3]};
-  if (!(0.0f < a[2]) || !(0.0f < c[2]) || !(0.0f < s)) {
+  if (a->z <= 0.0f || c->z <= 0.0f) {
     *acc += step;
     return 0;
   }
-  f32 d[3] = {Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]};
-  if (d[0] == 0.0f && d[1] == 0.0f && d[2] == 0.0f) {
+  if (s <= 0.0f) {
     *acc += step;
     return 0;
   }
-  NuVecNorm((nuvec_s *)d, (nuvec_s *)d);
-  f32 pv[4];
-  pv[0] = -d[1];
-  pv[1] = d[0] * asp;
-  pv[2] = 0.0f;
-  NuVecNorm((nuvec_s *)pv, (nuvec_s *)pv);
-  pv[3] = 1.0f;
-  f32 r0[2], r1[2];
-  r0[0] = r0[1] = NuFdiv(w, a[3]);
-  r1[0] = r1[1] = NuFdiv(w, c[3]);
+  CurveV4 d;
+  d.x = q.x - p.x;
+  d.y = q.y - p.y;
+  d.z = q.z - p.z;
+  if (d.x == 0.0f && d.y == 0.0f && d.z == 0.0f) {
+    *acc += step;
+    return 0;
+  }
+  NuVecNorm((nuvec_s *)&d, (nuvec_s *)&d);
+  CurveV4 side;
+  side.x = -d.y;
+  side.y = d.x * aspect;
+  side.z = 0.0f;
+  NuVecNorm((nuvec_s *)&side, (nuvec_s *)&side);
+  side.w = 1.0f;
+  CurveV4 ra, rc;
+  ra.x = NuFdiv(w, a->w);
+  ra.y = ra.x;
+  rc.x = NuFdiv(w, c->w);
+  rc.y = rc.x;
   if (flag) {
+    a = c;
+    ra = rc;
     *acc += step;
-    r0[0] = r1[0];
-    r0[1] = r1[1];
   }
-  f32 P0 = r0[0] * pv[0];
-  f32 Q0 = r1[0] * pv[0];
-  f32 P1 = r0[1] * pv[1];
-  f32 Q1 = r1[1] * pv[1];
-  P[0] = a[0] + P0;
-  P[1] = a[1] + P1;
-  P[2] = a[2];
-  Q[0] = a[0] - Q0;
-  Q[1] = a[1] - Q1;
-  Q[2] = a[2];
+  p.x = a->x + ra.x * side.x;
+  p.y = a->y + ra.y * side.y;
+  p.z = a->z;
+  q.x = a->x - ra.x * side.x;
+  q.y = a->y - ra.y * side.y;
+  q.z = a->z;
   if (*out) {
-    (*out)->x = a[0];
-    (*out)->y = a[1];
-    (*out)->z = a[0] + 5.0f * pv[0] * P0;
-    (*out)->c = a[1] + 5.0f * pv[1] * P1;
-    *out += 1;
+    (*out)->x = a->x;
+    (*out)->y = a->y;
+    (*out)->z = a->x + ra.x * side.x * 5.0;
+    (*out)->w = a->y + ra.y * side.y * 5.0;
+    (*out)++;
   }
   if (draw) {
-    f32 old = g_unk02a10c20[8];
-    f32 t = (v1 - (v0 - old)) / old;
+    f32 start = v0 - g_unk02a10c40;
+    f32 t = (v1 - start) / g_unk02a10c40;
     if (t > 1.0f) {
       t = 1.0f;
-    } else if (!(0.0f <= t)) {
+    } else if (t < 0.0f) {
       return 0;
     }
-    f32 *o = g_unk02a10c20;
-    P[0] = o[4] + (P[0] - o[4]) * t;
-    P[1] = o[5] + (P[1] - o[5]) * t;
-    P[2] = o[6] + (P[2] - o[6]) * t;
-    Q[0] = o[0] + (Q[0] - o[0]) * t;
-    Q[1] = o[1] + (Q[1] - o[1]) * t;
-    Q[2] = o[2] + (Q[2] - o[2]) * t;
-    f32 oldacc = o[3];
-    *acc = oldacc + (*acc - oldacc) * t;
-#define CV(px, py, pz, uu, vv)                                                 \
-  FUN_006fda90(colour);                                                        \
-  g_unk029dcd34->vertex_ptr->u = uu;                                           \
-  g_unk029dcd34->vertex_ptr->v = vv;                                           \
-  NuPrim2DAddXYZ(px, py, pz);
-    CV(o[4], o[5], o[6], 0.0f, oldacc)
-    CV(P[0], P[1], P[2], 0.0f, *acc)
-    CV(o[0], o[1], o[2], 1.0f, oldacc)
-    CV(o[0], o[1], o[2], 1.0f, oldacc)
-    CV(P[0], P[1], P[2], 0.0f, *acc)
-    CV(Q[0], Q[1], Q[2], 1.0f, *acc)
-#undef CV
+    p.x = (p.x - g_unk02a10c30.x) * t + g_unk02a10c30.x;
+    p.y = (p.y - g_unk02a10c30.y) * t + g_unk02a10c30.y;
+    p.z = (p.z - g_unk02a10c30.z) * t + g_unk02a10c30.z;
+    q.x = (q.x - g_unk02a10c20.x) * t + g_unk02a10c20.x;
+    q.y = (q.y - g_unk02a10c20.y) * t + g_unk02a10c20.y;
+    q.z = (q.z - g_unk02a10c20.z) * t + g_unk02a10c20.z;
+    *acc = (*acc - g_unk02a10c20.w) * t + g_unk02a10c20.w;
+    CURVE_VTX(g_unk02a10c30.x, g_unk02a10c30.y, g_unk02a10c30.z, 0.0f,
+              g_unk02a10c20.w);
+    CURVE_VTX(p.x, p.y, p.z, 0.0f, *acc);
+    CURVE_VTX(g_unk02a10c20.x, g_unk02a10c20.y, g_unk02a10c20.z, 1.0f,
+              g_unk02a10c20.w);
+    CURVE_VTX(g_unk02a10c20.x, g_unk02a10c20.y, g_unk02a10c20.z, 1.0f,
+              g_unk02a10c20.w);
+    CURVE_VTX(p.x, p.y, p.z, 0.0f, *acc);
+    CURVE_VTX(q.x, q.y, q.z, 1.0f, *acc);
   }
-  g_unk02a10c20[4] = P[0];
-  g_unk02a10c20[5] = P[1];
-  g_unk02a10c20[6] = P[2];
-  g_unk02a10c20[7] = P[3];
-  g_unk02a10c20[0] = Q[0];
-  g_unk02a10c20[1] = Q[1];
-  g_unk02a10c20[2] = Q[2];
-  g_unk02a10c20[3] = *acc;
-  g_unk02a10c20[8] = s;
+  g_unk02a10c30 = p;
+  g_unk02a10c20 = q;
+  g_unk02a10c20.w = *acc;
+  g_unk02a10c40 = s;
   *acc += step;
-  if (g_unk008513fc < *acc && !flag) {
-    *acc -= 4.0f;
-    g_unk02a10c20[3] -= 4.0f;
+  if (*acc > 4.0f && !flag) {
+    *acc -= 4.0;
+    g_unk02a10c20.w -= 4.0;
   }
   return 1;
 }
 
-struct CurveV4 {
-  f32 x, y, z, w;
-};
 extern "C" void NuVec4MtxTransformVU0(CurveV4 *out, CurveV4 *in, void *m);
-void NuVecScale(nuvec_s *out, nuvec_s *v, float s);
 // GLOBAL: LEGOBATMAN 0x009a7050
 extern u8 g_unk009a7050[64];
 // GLOBAL: LEGOBATMAN 0x009a1e40
 extern i32 g_unk009a1e40;
-// GLOBAL: LEGOBATMAN 0x0085cae0
-extern f32 g_unk0085cae0;
-// GLOBAL: LEGOBATMAN 0x00851130
-extern f64 g_unk00851130;
-// GLOBAL: LEGOBATMAN 0x00851018
-extern f64 g_unk00851018;
-// GLOBAL: LEGOBATMAN 0x00b0bab4
-extern i32 g_unk00b0bab4[];
+// GLOBAL: LEGOBATMAN 0x00b0bab8
+extern i32 g_unk00b0bab8[];
 void FUN_006ef210(void);
 void NuPrim2DAddXYZ(f32 x, f32 y, f32 z);
 
-// Projects a point to screen space; w keeps the view depth.
-static __forceinline void CurveProject(CurveV4 *dst, f32 x, f32 y, f32 z) {
-  CurveV4 in;
-  in.x = x;
-  in.y = y;
-  in.z = z;
-  in.w = 1.0f;
-  NuVec4MtxTransformVU0(dst, &in, g_unk009a7050);
-  u32 bits = *(u32 *)&dst->w & 0x7fffffff;
-  f32 aw = *(f32 *)&bits;
-  f32 inv = (aw == 0.0f) ? 0.0f : 1.0f / aw;
-  NuVecScale((nuvec_s *)dst, (nuvec_s *)dst, inv);
+static f32 NuFabs(f32 f) {
+  f32 r;
+  *(u32 *)&r = *(u32 *)&f & 0x7fffffff;
+  return r;
 }
 
-static __forceinline f32 CurveDist(CurveV4 *a, CurveV4 *b) {
-  f32 dx = b->z - a->z;
-  f32 dy = b->y - a->y;
-  f32 dz = b->z - a->z;
-  return NuFsqrt(dx * dx + dy * dy + dz * dz);
+static void NuVecSubInline(f32 *out, f32 *a, f32 *b) {
+  out[0] = a[0] - b[0];
+  out[1] = a[1] - b[1];
+  out[2] = a[2] - b[2];
 }
 
-// The ribbon builder _AddCurvePoint is only a stub, so its call shape here
-// follows the original argument order but not its register convention.
-// STUB: LEGOBATMAN 0x0071e890
-extern "C" void NuRndrCurve(f32 *pts, i32 count, i32 sub, f32 width, f32 h,
+static f32 NuVecMagInline(f32 *v) {
+  return NuFsqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+}
+
+// Draws a ribbon along the points: a quadratic curve from the middle of one
+// segment to the middle of the next, with the point between them as control.
+// FUNCTION: LEGOBATMAN 0x0071e890
+extern "C" void NuRndrCurve(CurveV4 *pts, i32 count, i32 sub, f32 width, f32 h,
                             void *material, u32 colour, f32 maxd) {
-  if (!(0.0f < maxd))
-    maxd = g_unk0085cae0;
+  if (maxd <= 0.0f) {
+    maxd = 1000000.0f;
+  }
   g_unk029dcd40++;
   FUN_006ef3d0(1);
   width = width / (f32)(g_unk009a1e40 >> 1);
+  CurveV4 *out = 0;
   FUN_006f5b20(12, 7, material);
-  PrimVtx_s *out = 0;
+
+  CurveV4 pos, spos, mid, smid, diff;
+  f32 len;
+  pos.x = pts[0].x;
+  pos.y = pts[0].y;
+  pos.z = pts[0].z;
+  pos.w = 1.0f;
+  NuVec4MtxTransformVU0(&spos, &pos, g_unk009a7050);
+  len = NuFdiv(1.0f, NuFabs(spos.w));
+  NuVecScale((nuvec_s *)&spos, (nuvec_s *)&spos, len);
+  mid.x = (pts[1].x - pts[0].x) * 0.5 + pts[0].x;
+  mid.y = (pts[1].y - pts[0].y) * 0.5 + pts[0].y;
+  mid.z = (pts[1].z - pts[0].z) * 0.5 + pts[0].z;
+  mid.w = 1.0f;
+  NuVec4MtxTransformVU0(&smid, &mid, g_unk009a7050);
+  len = NuFdiv(1.0f, NuFabs(smid.w));
+  NuVecScale((nuvec_s *)&smid, (nuvec_s *)&smid, len);
+  NuVecSubInline(&diff.x, &pos.x, &mid.x);
+  len = NuVecMagInline(&diff.x);
   f32 acc = 0.0f;
-  CurveV4 P0, M, prev, cur, A, B;
-  CurveProject(&P0, pts[0], pts[1], pts[2]);
-  f64 half = g_unk00851018;
-  CurveProject(&M, (f32)((pts[4] - pts[0]) * half + pts[0]),
-               (f32)((pts[5] - pts[1]) * half + pts[1]),
-               (f32)((pts[6] - pts[2]) * half + pts[2]));
-  f32 len = CurveDist(&P0, &M);
-  u8 r = _AddCurvePoint((f32 *)&P0, &acc, 0, (f32 *)&M, width, h, 0, len,
-                        colour, 0.0f, maxd, &out);
-  i32 cnt = r ? 6 : 0;
-  f32 dist = len + (f32)g_unk00851130;
-  f32 step = 1.0f / (f32)sub;
-  prev = P0;
-  f32 *p = pts + 5;
-  for (i32 k = count - 2; k > 1 - 1 && count - 1 > 1; k--, p += 4) {
-    CurveProject(&A, p[-1], p[0], p[1]);
-    CurveProject(&B, (f32)((p[3] - p[-1]) * half + p[-1]),
-                 (f32)((p[4] - p[0]) * half + p[0]),
-                 (f32)((p[5] - p[1]) * half + p[1]));
-    f32 seglen = CurveDist(&A, &B) / step;
-    f32 u = 1.0f - step;
-    for (i32 j = sub; j > 0; j--) {
-      f32 v = 1.0f - u;
-      f32 w0 = u * u;
-      f32 w2 = v * v;
-      f32 w1 = u * v * 2.0f;
-      cur.x = prev.x * w0 + A.x * w1 + B.x * w2;
-      cur.y = prev.y * w0 + A.y * w1 + B.y * w2;
-      cur.z = prev.z * w0 + A.z * w1 + B.z * w2;
-      cur.w = prev.w * w0 + A.w * w1 + B.w * w2;
-      r = _AddCurvePoint((f32 *)&cur, &acc, r, (f32 *)&prev, width, h, 0, dist,
-                         colour, 0.0f, maxd, &out);
-      if (r)
-        cnt += 6;
-      dist += seglen;
-      u -= step;
+  u8 draw = _AddCurvePoint(&spos, 0, &smid, width, &acc, h, 0, len, colour,
+                           0.0f, maxd, &out);
+  f32 dist = len + 0.0;
+  i32 cnt = draw ? 6 : 0;
+  f32 n = (f32)sub;
+  f32 step = 1.0f / n;
+  for (i32 i = 1; i < count - 1; i++) {
+    CurveV4 ctl, sctl, next, snext, prev, cur;
+    ctl.x = pts[i].x;
+    ctl.y = pts[i].y;
+    ctl.z = pts[i].z;
+    ctl.w = 1.0f;
+    NuVec4MtxTransformVU0(&sctl, &ctl, g_unk009a7050);
+    len = NuFdiv(1.0f, NuFabs(sctl.w));
+    NuVecScale((nuvec_s *)&sctl, (nuvec_s *)&sctl, len);
+    next.x = (pts[i + 1].x - pts[i].x) * 0.5 + pts[i].x;
+    next.y = (pts[i + 1].y - pts[i].y) * 0.5 + pts[i].y;
+    next.z = (pts[i + 1].z - pts[i].z) * 0.5 + pts[i].z;
+    next.w = 1.0f;
+    NuVec4MtxTransformVU0(&snext, &next, g_unk009a7050);
+    len = NuFdiv(1.0f, NuFabs(snext.w));
+    NuVecScale((nuvec_s *)&snext, (nuvec_s *)&snext, len);
+    NuVecSubInline(&diff.x, &mid.x, &next.x);
+    len = NuVecMagInline(&diff.x) / n;
+    prev = smid;
+    f32 t = 1.0f - step;
+    for (i32 j = 0; j < sub; j++) {
+      f32 u = 1.0f - t;
+      f32 tt = t * t;
+      f32 uu = u * u;
+      f64 tu = 2.0f * t * u;
+      cur.x = smid.x * tt + sctl.x * tu + snext.x * uu;
+      cur.y = smid.y * tt + sctl.y * tu + snext.y * uu;
+      cur.z = smid.z * tt + sctl.z * tu + snext.z * uu;
+      cur.w = smid.w * tt + sctl.w * tu + snext.w * uu;
+      draw = _AddCurvePoint(&prev, draw, &cur, width, &acc, h, 0, len, colour,
+                            dist, maxd, &out);
+      cnt += draw ? 6 : 0;
+      dist += len;
+      t -= step;
       prev = cur;
     }
-    prev = B;
+    mid = next;
+    smid = snext;
   }
-  CurveProject(&cur, pts[count * 4 - 4], pts[count * 4 - 3],
-               pts[count * 4 - 2]);
-  CurveDist(&prev, &cur);
-  r = _AddCurvePoint((f32 *)&cur, &acc, r, (f32 *)&prev, width, h, 1, dist,
-                     colour, 0.0f, maxd, &out);
-  if (r)
-    cnt += 6;
+  pos.x = pts[count - 1].x;
+  pos.y = pts[count - 1].y;
+  pos.z = pts[count - 1].z;
+  pos.w = 1.0f;
+  NuVec4MtxTransformVU0(&spos, &pos, g_unk009a7050);
+  len = NuFdiv(1.0f, NuFabs(spos.w));
+  NuVecScale((nuvec_s *)&spos, (nuvec_s *)&spos, len);
+  NuVecSubInline(&diff.x, &mid.x, &pos.x);
+  len = NuVecMagInline(&diff.x);
+  draw = _AddCurvePoint(&smid, draw, &spos, width, &acc, h, 1, len, colour,
+                        dist, maxd, &out);
+  cnt += draw ? 6 : 0;
   if (cnt == 0) {
     for (i32 i = 0; i < 3; i++) {
       if (g_unk029dcc13)
         *(u32 *)&g_unk029dcd34->vertex_ptr->c = 0;
       else
         *(u32 *)&g_unk029dcd34->vertex_ptr->c = 0;
-      g_unk029dcd34->vertex_ptr->u = 0.0f;
-      g_unk029dcd34->vertex_ptr->v = 0.0f;
+      PrimVtx_s *o = g_unk029dcd34->vertex_ptr;
+      o->u = 0.0f;
+      o->v = 0.0f;
       NuPrim2DAddXYZ(0.0f, 0.0f, 0.0f);
     }
   }
   FUN_006ef210();
-  i32 n = g_unk029dcd40;
-  i32 mode = g_unk00b0bab4[n];
-  g_unk029dcd40 = n - 1;
-  FUN_006ef3d0(mode);
+  g_unk029dcd40--;
+  FUN_006ef3d0(g_unk00b0bab8[g_unk029dcd40]);
 }
 
 struct NUWIND {
-  i32 texture_ids[8]; // 0x00
-  u8 unk20[0x48 - 0x20];
-  u32 current; // 0x48
+  i32 texture_ids[8];  // 0x00
+  i32 texture_ids2[8]; // 0x20
+  u8 unk40[0x48 - 0x40];
+  i32 current; // 0x48
+  f32 unk4c;   // 0x4c
+  f32 unk50;   // 0x50
+  u8 unk54[0x58 - 0x54];
+  f32 unk58; // 0x58
+  u8 unk5c[0x64 - 0x5c];
+  f32 unk64; // 0x64
+  f32 unk68; // 0x68
+  f32 unk6c; // 0x6c
+  f32 unk70; // 0x70
+  f32 unk74; // 0x74
 };
 
 // GLOBAL: LEGOBATMAN 0x00adf6cc
 extern NUWIND *g_unk00adf6cc;
+
+struct Unk71f0e0 {
+  i32 a[8];
+  i32 b[8];
+  i32 f40;
+  i32 f44;
+  i32 f48;
+  f32 f4c;
+  f32 f50;
+  f32 f54, f58, f5c, f60;
+  f32 f64;
+  f32 f68;
+  f32 f6c;
+  f32 f70;
+  f32 f74;
+};
+
+// FUNCTION: LEGOBATMAN 0x0071f0e0
+void FUN_0071f0e0(Unk71f0e0 *p) {
+  if (p) {
+    for (i32 i = 0; i < 8; i++) {
+      p->a[i] = -1;
+      p->b[i] = -1;
+    }
+    p->f4c = 1.0f;
+    p->f40 = 0;
+    p->f50 = 10.0f;
+    p->f44 = 0;
+    p->f48 = -1;
+    p->f54 = 0.0f;
+    p->f58 = 0.0f;
+    p->f5c = 0.0f;
+    p->f60 = 0.0f;
+    p->f64 = 7.5f;
+    p->f68 = 5.0f;
+    p->f6c = 0.5f;
+    p->f70 = 0.2f;
+    p->f74 = 0.5f;
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x0071f170
 extern "C" void NuWindSetCurrent(NUWIND *wind, u32 index) {
@@ -1614,4 +1933,116 @@ extern "C" void NuWindSetCurrent(NUWIND *wind, u32 index) {
     wind->current = index;
     g_unk00adf6cc = wind;
   }
+}
+
+// FUNCTION: LEGOBATMAN 0x0071f1a0
+void FUN_0071f1a0(NUWIND *wind, f32 value) {
+  if (wind != NULL) {
+    if (value >= 1.0f) {
+      wind->unk4c = value;
+    } else {
+      wind->unk4c = 1.0f;
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0071f1d0
+void FUN_0071f1d0(NUWIND *wind, f32 value) {
+  if (wind != NULL) {
+    if (value > 0.0f) {
+      wind->unk50 = value;
+    } else {
+      wind->unk50 = 0.0f;
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0071f200
+void FUN_0071f200(NUWIND *wind, f32 value) {
+  if (wind != NULL) {
+    if (value > 0.0f) {
+      wind->unk58 = value;
+    } else {
+      wind->unk58 = 0.0f;
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0071f230
+void FUN_0071f230(NUWIND *wind, f32 value) {
+  if (wind != NULL) {
+    if (value > 0.0f) {
+      wind->unk64 = value;
+    } else {
+      wind->unk64 = 0.0f;
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0071f260
+void FUN_0071f260(NUWIND *wind, f32 value) {
+  if (wind != NULL) {
+    if (value > 1.0f) {
+      wind->unk68 = value;
+    } else {
+      wind->unk68 = 1.0f;
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0071f290
+void FUN_0071f290(NUWIND *wind, f32 value) {
+  if (wind != NULL) {
+    if (value >= 0.0f && value < 1.0f) {
+      wind->unk6c = value;
+    } else {
+      wind->unk6c = 1.0f;
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0071f2c0
+void FUN_0071f2c0(NUWIND *wind, f32 value) {
+  if (wind != NULL) {
+    if (value >= 0.0f && value < 1.0f) {
+      wind->unk70 = value;
+    } else {
+      wind->unk70 = 1.0f;
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0071f2f0
+void FUN_0071f2f0(NUWIND *wind, f32 value) {
+  if (wind != NULL) {
+    if (value >= 0.0f && value < 1.0f) {
+      wind->unk74 = value;
+    } else {
+      wind->unk74 = 1.0f;
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x0071f320
+i32 FUN_0071f320(NUWIND *wind) {
+  if (wind != NULL && wind->current >= 0) {
+    return wind->texture_ids[wind->current];
+  }
+  return -1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0071f340
+i32 FUN_0071f340(NUWIND *wind) {
+  if (wind != NULL && wind->current >= 0) {
+    return wind->texture_ids2[wind->current];
+  }
+  return -1;
+}
+
+// FUNCTION: LEGOBATMAN 0x0071f360
+f32 FUN_0071f360(NUWIND *wind) {
+  if (wind == NULL) {
+    return 0.0f;
+  }
+  return wind->unk50;
 }

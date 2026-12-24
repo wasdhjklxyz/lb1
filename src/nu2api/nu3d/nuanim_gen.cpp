@@ -1,6 +1,8 @@
 // nu2api/nu3d/nuanim_gen.cpp: __FILE__ anchor at 0x0072c750
 // (NuAnimDataChunkDestroy).
 
+#include "../nucore/nuthread.h"
+#include "../numath/nutrig.h"
 #include <xmmintrin.h>
 
 #include "../nu2api_types.h"
@@ -171,6 +173,83 @@ void GameObjectOrigin(GameObject_s *object);
 // GLOBAL: LEGOBATMAN 0x029f3ee8
 extern i32 MaxAnimJoints;
 
+#include "nuhgobj_unk.h"
+
+struct AnimBuffAngles {
+  i32 x;
+  i32 y;
+  i32 z;
+};
+
+#define LIMIT_JOINT_ANGLE(angle, maximum, minimum)                             \
+  do {                                                                         \
+    (angle) = (i32)((u32)(angle) & 0xffff);                                    \
+    if ((angle) >= 0x8000)                                                     \
+      (angle) -= 0x10000;                                                      \
+    if ((angle) > (maximum))                                                   \
+      (angle) = (maximum);                                                     \
+    else if ((angle) < (minimum))                                              \
+      (angle) = (minimum);                                                     \
+  } while (0)
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x0070b420
+void NuAnimBuffProceduralAnimation(ANI3_BUFFER *buffer, NUHGOBJ_EVAL *object,
+                                   i32 override_count,
+                                   NUHGOBJ_JOINT_OVERRIDE *overrides) {
+  i32 i;
+  ANI3_BUFFER *target = buffer != NULL ? buffer : (ANI3_BUFFER *)globalbuffer;
+  for (i = 0; i < override_count; ++i) {
+    NUHGOBJ_JOINT_OVERRIDE *item = &overrides[i];
+    ANI3_JOINT *joint;
+    i32 index;
+    u8 flags;
+    AnimBuffAngles angles;
+    if (item->joint_index >= object->joint_override_map_count) {
+      continue;
+    }
+    index = object->joint_override_map[item->joint_index];
+    if (index == 0xff) {
+      continue;
+    }
+    joint = &target->joints[index];
+    flags = item->flags;
+    if ((flags & 1) != 0) {
+      joint->rotation.x = item->rotation.x + joint->rotation.x;
+      joint->rotation.y = item->rotation.y + joint->rotation.y;
+      joint->rotation.z = item->rotation.z + joint->rotation.z;
+      angles.x = (i32)(joint->rotation.x * 10430.3779296875);
+      angles.y = (i32)(joint->rotation.y * 10430.3779296875);
+      angles.z = (i32)(joint->rotation.z * 10430.3779296875);
+      if ((flags & 8) != 0) {
+        LIMIT_JOINT_ANGLE(angles.x, item->rotation_max[0],
+                          item->rotation_min[0]);
+      }
+      if ((flags & 0x10) != 0) {
+        LIMIT_JOINT_ANGLE(angles.y, item->rotation_max[1],
+                          item->rotation_min[1]);
+      }
+      if ((flags & 0x20) != 0) {
+        LIMIT_JOINT_ANGLE(angles.z, item->rotation_max[2],
+                          item->rotation_min[2]);
+      }
+      joint->rotation.x = (f32)(angles.x * 9.58738019107841e-05);
+      joint->rotation.y = (f32)(angles.y * 9.58738019107841e-05);
+      joint->rotation.z = (f32)(angles.z * 9.58738019107841e-05);
+    }
+    if ((flags & 4) != 0) {
+      joint->scale.x = item->scale.x + joint->scale.x;
+      joint->scale.y = item->scale.y + joint->scale.y;
+      joint->scale.z = item->scale.z + joint->scale.z;
+    }
+    if ((flags & 2) != 0) {
+      joint->translation.x = item->translation.x + joint->translation.x;
+      joint->translation.y = item->translation.y + joint->translation.y;
+      joint->translation.z = item->translation.z + joint->translation.z;
+    }
+  }
+}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc nu2api/nu3d_includes.cpp
 // FUNCTION: LEGOBATMAN 0x0070b610
@@ -281,6 +360,22 @@ void FUN_0070b740(u32 *a, u32 param) {
   }
 }
 
+typedef void (*Unk0072d000JointFn)(NUMTX *matrix, void *data, void *extra);
+// GLOBAL: LEGOBATMAN 0x029f3eec
+extern Unk0072d000JointFn g_unk029f3eec;
+// GLOBAL: LEGOBATMAN 0x029f3ef0
+extern void **g_unk029f3ef0;
+// GLOBAL: LEGOBATMAN 0x029f3ef4
+extern i32 *g_unk029f3ef4;
+
+// FUNCTION: LEGOBATMAN 0x0070b840
+void NuAnimBuffEvaluateCallback(Unk0072d000JointFn callback, void **data,
+                                i32 *joints) {
+  g_unk029f3eec = callback;
+  g_unk029f3ef0 = data;
+  g_unk029f3ef4 = joints;
+}
+
 // FUNCTION: LEGOBATMAN 0x0070b860
 unsigned char NuAnimSetUseQuatsFlag(unsigned char enabled) {
   unsigned char previous = ForceEulerToQuat;
@@ -320,6 +415,36 @@ typedef struct ani3_animheader_s {
   unsigned short curve_count; // 0x0c
   unsigned short first_frame; // 0x0e
 } ANI3_ANIMHEADER;
+
+struct AnimLODTable {
+  i16 count;
+  i16 pad2;
+  void **lods;
+};
+
+// FUNCTION: LEGOBATMAN 0x0070b8d0
+void *_NuAnimGetAnimLOD(void *animation, i32 lod) {
+  if (lod > 0 && animation != NULL) {
+    u32 magic = *(u32 *)animation;
+    if (magic >= 0x414e4936) {
+      if (magic >= 0x414e4938) {
+        AnimLODTable *table = *(AnimLODTable **)((char *)animation + 0x3c);
+        if (table != NULL && lod < table->count) {
+          return table->lods[lod];
+        }
+      } else {
+        do {
+          i32 offset = *(i32 *)((char *)animation + 0x3c);
+          if (offset == 0) {
+            return NULL;
+          }
+          animation = (char *)animation + offset;
+        } while (--lod != 0);
+      }
+    }
+  }
+  return animation;
+}
 
 // FUNCTION: LEGOBATMAN 0x0070b930
 int NuAnimNumNodes(void *animation) {
@@ -573,12 +698,12 @@ typedef struct ani3_playheader_s { // size 0x3c
 } ANI3_PLAYHEADER;
 
 extern "C" f32 NuFmax(f32 a, f32 b);
-f32 FUN_0070bd00(char *data, i32 quarter, i32 stride, f32 fraction,
-                 ANI3_SCALEMIN *scale_min);
+f32 CalcValue1648(char *data, i32 quarter, i32 stride, f32 fraction,
+                  ANI3_SCALEMIN *scale_min);
 f32 FUN_0070bf70(char *data, i32 quarter, i32 stride, f32 fraction,
                  ANI3_SCALEMIN *scale_min);
-void FUN_0070dd40(ANI3_PLAYHEADER *anim, f32 frame, f32 *values, i32 node,
-                  char *curve_mask);
+void ANI_Ani3ExtractAllNodeCurves(ANI3_PLAYHEADER *anim, f32 frame, f32 *values,
+                                  i32 node, char *curve_mask);
 
 static inline f32 Ani3GetBlend6(u32 bits, i32 sub_key) {
   return (f32)((bits >> (sub_key * 6)) & 0x3f) * 0.01587302f;
@@ -592,8 +717,8 @@ static inline f32 Ani3GetBlend6(u32 bits, i32 sub_key) {
 
 // from saga-pc nu2api/nu3d_includes.cpp (CalcValue1648)
 // FUNCTION: LEGOBATMAN 0x0070bd00
-f32 FUN_0070bd00(char *data, i32 quarter, i32 stride, f32 fraction,
-                 ANI3_SCALEMIN *scale_min) {
+f32 CalcValue1648(char *data, i32 quarter, i32 stride, f32 fraction,
+                  ANI3_SCALEMIN *scale_min) {
   u16 *keys;
   u16 *next;
   i32 start;
@@ -642,6 +767,19 @@ f32 FUN_0070bd00(char *data, i32 quarter, i32 stride, f32 fraction,
 }
 
 // from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x0070bf30
+static u32 ANI_GetKeyParts2(u8 *keys, u32 *blend_bits) {
+  u32 v = *(u32 *)keys;
+  *blend_bits = v >> 8;
+  return (u8)v;
+}
+
+// Keeps ANI_GetKeyParts2 alive until its callers use it.
+u32 Unk_InlineUser_0070bf30(u8 *keys, u32 *blend_bits) {
+  return ANI_GetKeyParts2(keys, blend_bits);
+}
+
+// from saga-pc nu2api/nu3d_includes.cpp
 // FUNCTION: LEGOBATMAN 0x0070bf40
 static f32 ANI_GetBlend2(u32 bits, i32 sub_key) {
   return (f32)((bits >> (sub_key * 6)) & 0x3f) * 0.01587302f;
@@ -681,24 +819,28 @@ f32 FUN_0070bf70(char *data, i32 quarter, i32 stride, f32 fraction,
   }
 }
 
-// STUB: LEGOBATMAN 0x0070c110
+// FUNCTION: LEGOBATMAN 0x0070c110
 void FUN_0070c110(unsigned char *data, int quarter, int stride, float *scale,
                   float *out0, float *out1) {
-  unsigned int bits = *(unsigned int *)data;
-  unsigned int ulo = bits & 0xff;
-  bits >>= 8;
-  unsigned int w2 = *(unsigned int *)(data + stride);
-  unsigned int uhi = w2 & 0xff;
+  unsigned int word, bits, w2, ulo, uhi;
+  word = *(unsigned int *)data;
+  bits = word >> 8;
+  ulo = word & 0xff;
+  uhi = w2 = *(unsigned int *)(data + stride);
+  uhi &= 0xff;
+  w2 >>= 8;
   int sh = quarter * 6;
-  float hi = (float)uhi;
-  float lo = (float)ulo;
+  word = uhi;
+  float hi = (float)word;
+  word = ulo;
+  float lo = (float)word;
   float t = (float)((bits >> sh) & 0x3f) * (double)0.01587302f;
   *out0 = (t * (hi - lo) + lo) * scale[0] + scale[1];
   if (quarter < 3) {
     float t2 = (float)((bits >> (sh + 6)) & 0x3f) * (double)0.01587302f;
     *out1 = (t2 * (hi - lo) + lo) * scale[0] + scale[1];
   } else {
-    float t3 = (float)((w2 >> 8) & 0x3f) * (double)0.01587302f;
+    float t3 = (float)(w2 & 0x3f) * (double)0.01587302f;
     *out1 = (t3 * ((float)data[stride * 2] - hi) + hi) * scale[0] + scale[1];
   }
 }
@@ -720,7 +862,7 @@ extern struct numtx_s vumtx_identity;
 // Quaternion joint player (saga-pc ANI_SimpleAni3PlayerV4Joint_EulerQuat with
 // the original's 6th argument, the object whose int at +0x168 is the joint
 // capacity; joints past the clip up to that capacity are reset).
-// STUB: LEGOBATMAN 0x0070c240
+// FUNCTION: LEGOBATMAN 0x0070c240
 i32 FUN_0070c240(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
                  i32 joint_count, i32 first_joint, void *object) {
   u8 *node_flags = anim->node_flags;
@@ -759,12 +901,12 @@ i32 FUN_0070c240(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   }
   out = buffer->animation_values;
   whole = (i32)frame;
-  fraction = frame - (f32)whole;
-  scale_min = anim->scale_min;
   quarter = whole & 3;
-  constants = (u16 *)anim->constants - 16;
-  curve_types = anim->curve_types;
   stride = anim->key_stride;
+  curve_types = anim->curve_types;
+  scale_min = anim->scale_min;
+  fraction = frame - (f32)whole;
+  constants = (u16 *)anim->constants - 16;
   keys = anim->keys + whole / 4 * stride;
   count = joint_count;
   if (first_joint + count > ANI_OBJ_MAX_JOINTS) {
@@ -773,12 +915,11 @@ i32 FUN_0070c240(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   if (anim->node_count < count) {
     count = anim->node_count;
   }
-  joint_flags = buffer->joint_flags + first_joint;
   end_flags = node_flags + first_joint;
+  joint_flags = buffer->joint_flags + first_joint;
   for (; node_flags < end_flags; ++node_flags) {
-    flags = *node_flags;
     for (group = 0; group < 3; ++group) {
-      if ((flags & CurveGroupMasks[group]) == 0) {
+      if ((*node_flags & CurveGroupMasks[group]) == 0) {
         out += 4;
         curve_types += 3;
       } else {
@@ -832,7 +973,7 @@ i32 FUN_0070c240(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
             break;
           default:
             ++constant_count;
-            first[i] = second[i] =
+            second[i] = first[i] =
                 (f32)constants[type] * anim->scale + anim->minimum;
             break;
           }
@@ -844,29 +985,28 @@ i32 FUN_0070c240(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
         } else {
           __m128 products;
           __m128 result;
-          f32 dot;
+          __m128 second_v;
+          __m128 first_v;
           NuEulerToQuatUnk(&first_quat, (i32)(first[0] * (f64)10430.378f),
                            (i32)(first[1] * (f64)10430.378f),
                            (i32)(first[2] * (f64)10430.378f));
           NuEulerToQuatUnk(&second_quat, (i32)(second[0] * (f64)10430.378f),
                            (i32)(second[1] * (f64)10430.378f),
                            (i32)(second[2] * (f64)10430.378f));
-          products = _mm_mul_ps(_mm_load_ps(&second_quat.x),
-                                _mm_load_ps(&first_quat.x));
+          first_v = _mm_load_ps(&first_quat.x);
+          second_v = _mm_load_ps(&second_quat.x);
+          products = _mm_mul_ps(second_v, first_v);
           products =
               _mm_add_ps(_mm_shuffle_ps(products, products, 0x4e), products);
-          _mm_store_ss(
-              &dot,
-              _mm_add_ss(_mm_shuffle_ps(products, products, 0xb1), products));
-          if (dot < 0.0f) {
-            _mm_store_ps(
-                &second_quat.x,
-                _mm_sub_ps(_mm_setzero_ps(), _mm_load_ps(&second_quat.x)));
+          products =
+              _mm_add_ss(_mm_shuffle_ps(products, products, 0xb1), products);
+          if (products.m128_f32[0] < 0.0f) {
+            second_v = _mm_sub_ps(_mm_setzero_ps(), second_v);
+            _mm_store_ps(&second_quat.x, second_v);
           }
-          result = _mm_add_ps(_mm_mul_ps(_mm_sub_ps(_mm_load_ps(&second_quat.x),
-                                                    _mm_load_ps(&first_quat.x)),
-                                         _mm_set1_ps(fraction)),
-                              _mm_load_ps(&first_quat.x));
+          result = _mm_add_ps(
+              _mm_mul_ps(_mm_sub_ps(second_v, first_v), _mm_set1_ps(fraction)),
+              first_v);
           products = _mm_mul_ps(result, result);
           products =
               _mm_add_ps(_mm_shuffle_ps(products, products, 0x4e), products);
@@ -889,8 +1029,8 @@ i32 FUN_0070c240(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
             ++scale_min;
             break;
           case 7:
-            *out = FUN_0070bd00((char *)keys, quarter, stride, fraction,
-                                scale_min);
+            *out = CalcValue1648((char *)keys, quarter, stride, fraction,
+                                 scale_min);
             keys += 8;
             ++scale_min;
             break;
@@ -905,21 +1045,19 @@ i32 FUN_0070c240(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
     }
   }
   if (first_joint + count < ANI_OBJ_MAX_JOINTS) {
-    u8 *tail_end = end_flags + (ANI_OBJ_MAX_JOINTS - first_joint - count);
-    if (node_flags < tail_end) {
-      i32 n = tail_end - node_flags;
-      do {
-        *joint_flags++ = 0;
-        out[2] = out[1] = out[0] = 0.0f;
-        out[6] = out[5] = out[4] = 0.0f;
-        out[7] = out[10] = out[9] = out[8] = 1.0f;
-      } while (--n != 0);
+    end_flags += ANI_OBJ_MAX_JOINTS - first_joint - count;
+    for (; node_flags < end_flags; ++node_flags) {
+      *joint_flags++ = 0;
+      out[0] = out[1] = out[2] = 0.0f;
+      out[4] = out[5] = out[6] = 0.0f;
+      out[7] = 1.0f;
+      out[8] = out[9] = out[10] = 1.0f;
     }
   }
   return 0;
 }
 
-// STUB: LEGOBATMAN 0x0070c860
+// FUNCTION: LEGOBATMAN 0x0070c860
 i32 FUN_0070c860(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
                  i32 joint_count, i32 first_joint, void *object) {
   i32 whole;
@@ -937,7 +1075,6 @@ i32 FUN_0070c860(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   u8 *node_flags;
   u8 *end_flags;
   u8 *joint_flags;
-  u8 flags;
   u16 type;
 
   if (ForceEulerToQuat != 0) {
@@ -975,7 +1112,7 @@ i32 FUN_0070c860(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   end_flags = node_flags + first_joint;
   joint_flags = buffer->joint_flags + first_joint;
   for (; node_flags < end_flags; ++node_flags) {
-    flags = *node_flags;
+    u8 flags = *node_flags;
     for (group = 0; group < 3; ++group) {
       if ((flags & CurveGroupMasks[group]) == 0) {
         out += 4;
@@ -994,7 +1131,7 @@ i32 FUN_0070c860(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   }
   end_flags += count;
   for (; node_flags < end_flags; ++node_flags) {
-    flags = *node_flags;
+    u8 flags = *node_flags;
     *joint_flags++ = flags;
     for (group = 0; group < 3; ++group) {
       if ((flags & CurveGroupMasks[group]) == 0) {
@@ -1016,8 +1153,8 @@ i32 FUN_0070c860(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
             ++scale_min;
             break;
           case 7:
-            *out = FUN_0070bd00((char *)keys, quarter, stride, fraction,
-                                scale_min);
+            *out = CalcValue1648((char *)keys, quarter, stride, fraction,
+                                 scale_min);
             keys += 8;
             ++scale_min;
             break;
@@ -1202,8 +1339,8 @@ i32 FUN_0070cbb0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
             keys += 4;
             ++scale_min;
           } else if (type == 7) {
-            value = FUN_0070bd00((char *)keys, quarter, stride, fraction,
-                                 scale_min);
+            value = CalcValue1648((char *)keys, quarter, stride, fraction,
+                                  scale_min);
             keys += 8;
             ++scale_min;
           } else {
@@ -1234,7 +1371,7 @@ i32 FUN_0070cbb0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
 // ANI_SimpleAni3PlayerV4Joint_Blend_EulerQuat) with the original's extra
 // arguments: `root` is a whole joint (0x30 B) that receives the first joint's
 // sampled pose, and `object` holds the joint capacity at +0x168.
-// STUB: LEGOBATMAN 0x0070d1e0
+// FUNCTION: LEGOBATMAN 0x0070d1e0
 i32 FUN_0070d1e0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
                  f32 blend, i32 joint_count, i32 first_joint, f32 *root,
                  void *object) {
@@ -1257,7 +1394,7 @@ i32 FUN_0070d1e0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   i32 group;
   i32 i;
   u8 flags;
-  u16 type;
+  u32 type;
 
   frame = frame - (f32)anim->first_frame;
   frame = frame * (anim->key_count - 1);
@@ -1284,41 +1421,30 @@ i32 FUN_0070d1e0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   if (anim->node_count < count) {
     count = anim->node_count;
   }
-  joint_flags = buffer->joint_flags + first_joint;
   end_flags = node_flags + first_joint;
+  joint_flags = buffer->joint_flags + first_joint;
   if (first_joint != 0) {
     root = 0;
   } else if (root != 0) {
-    f32 zero = 0.0f;
-    f32 one = 1.0f;
-    root[2] = zero;
-    root[1] = zero;
-    root[0] = zero;
-    root[6] = zero;
-    root[5] = zero;
-    root[4] = zero;
-    root[7] = one;
-    root[10] = one;
-    root[9] = one;
-    root[8] = one;
+    root[0] = root[1] = root[2] = 0.0f;
+    root[4] = root[5] = root[6] = 0.0f;
+    root[7] = 1.0f;
+    root[8] = root[9] = root[10] = 1.0f;
   }
-  if (node_flags < end_flags) {
-    out += (end_flags - node_flags) * 12;
-    for (; node_flags < end_flags; ++node_flags) {
-      flags = *node_flags;
-      for (group = 0; group < 3; ++group) {
-        if ((flags & CurveGroupMasks[group]) == 0) {
-          curve_types += 3;
-        } else {
-          for (i = 0; i < 3; ++i) {
-            type = *curve_types++;
-            if (type < 16) {
-              keys += KeyStructSizes[type];
-              ++scale_min;
-            }
+  for (; node_flags < end_flags; ++node_flags) {
+    for (group = 0; group < 3; ++group) {
+      if ((*node_flags & CurveGroupMasks[group]) == 0) {
+        curve_types += 3;
+      } else {
+        for (i = 0; i < 3; ++i) {
+          type = *curve_types++;
+          if (type < 16) {
+            keys += KeyStructSizes[type];
+            ++scale_min;
           }
         }
       }
+      out += 4;
     }
   }
   end_flags += count;
@@ -1335,22 +1461,21 @@ i32 FUN_0070d1e0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
           NUQUAT current = *(NUQUAT *)out;
           __m128 products;
           __m128 result;
-          f32 dot;
-          products =
-              _mm_mul_ps(_mm_load_ps(&identity.x), _mm_load_ps(&current.x));
+          __m128 current_v;
+          current_v = _mm_load_ps(&current.x);
+          products = _mm_mul_ps(*(__m128 *)&identity, current_v);
           products =
               _mm_add_ps(_mm_shuffle_ps(products, products, 0x4e), products);
-          _mm_store_ss(
-              &dot,
-              _mm_add_ss(_mm_shuffle_ps(products, products, 0xb1), products));
-          if (dot < 0.0f) {
-            _mm_store_ps(&identity.x, _mm_sub_ps(_mm_setzero_ps(),
-                                                 _mm_load_ps(&identity.x)));
+          products =
+              _mm_add_ss(_mm_shuffle_ps(products, products, 0xb1), products);
+          if (products.m128_f32[0] < 0.0f) {
+            *(__m128 *)&identity =
+                _mm_sub_ps(_mm_setzero_ps(), *(__m128 *)&identity);
           }
-          result = _mm_add_ps(_mm_mul_ps(_mm_sub_ps(_mm_load_ps(&identity.x),
-                                                    _mm_load_ps(&current.x)),
-                                         _mm_set1_ps(blend)),
-                              _mm_load_ps(&current.x));
+          result =
+              _mm_add_ps(_mm_mul_ps(_mm_sub_ps(*(__m128 *)&identity, current_v),
+                                    _mm_set1_ps(blend)),
+                         current_v);
           products = _mm_mul_ps(result, result);
           products =
               _mm_add_ps(_mm_shuffle_ps(products, products, 0x4e), products);
@@ -1368,14 +1493,15 @@ i32 FUN_0070d1e0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
         out += 4;
         curve_types += 3;
       } else if (group == 1) {
-        __declspec(align(16)) f32 second[3];
-        __declspec(align(16)) f32 first[3];
+        f32 first[3];
+        f32 second[3];
         __declspec(align(16)) NUQUAT first_quat;
         __declspec(align(16)) NUQUAT second_quat;
         __declspec(align(16)) NUQUAT sampled;
         __m128 products;
         __m128 result;
-        f32 dot;
+        __m128 second_v;
+        __m128 first_v;
         for (i = 0; i < 3; ++i) {
           type = *curve_types++;
           switch (type) {
@@ -1403,20 +1529,20 @@ i32 FUN_0070d1e0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
         NuEulerToQuatUnk(&second_quat, (i32)(second[0] * (f64)10430.378f),
                          (i32)(second[1] * (f64)10430.378f),
                          (i32)(second[2] * (f64)10430.378f));
-        products =
-            _mm_mul_ps(_mm_load_ps(&first_quat.x), _mm_load_ps(&second_quat.x));
+        first_v = _mm_load_ps(&first_quat.x);
+        second_v = _mm_load_ps(&second_quat.x);
+        products = _mm_mul_ps(second_v, first_v);
         products =
             _mm_add_ps(_mm_shuffle_ps(products, products, 0x4e), products);
-        _mm_store_ss(&dot, _mm_add_ss(_mm_shuffle_ps(products, products, 0xb1),
-                                      products));
-        if (dot < 0.0f) {
-          _mm_store_ps(&first_quat.x, _mm_sub_ps(_mm_setzero_ps(),
-                                                 _mm_load_ps(&first_quat.x)));
+        products =
+            _mm_add_ss(_mm_shuffle_ps(products, products, 0xb1), products);
+        if (products.m128_f32[0] < 0.0f) {
+          second_v = _mm_sub_ps(_mm_setzero_ps(), second_v);
+          _mm_store_ps(&second_quat.x, second_v);
         }
-        result = _mm_add_ps(_mm_mul_ps(_mm_sub_ps(_mm_load_ps(&first_quat.x),
-                                                  _mm_load_ps(&second_quat.x)),
-                                       _mm_set1_ps(fraction)),
-                            _mm_load_ps(&second_quat.x));
+        result = _mm_add_ps(
+            _mm_mul_ps(_mm_sub_ps(second_v, first_v), _mm_set1_ps(fraction)),
+            first_v);
         products = _mm_mul_ps(result, result);
         products =
             _mm_add_ps(_mm_shuffle_ps(products, products, 0x4e), products);
@@ -1436,18 +1562,22 @@ i32 FUN_0070d1e0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
           f32 value;
           f32 delta;
           type = *curve_types++;
-          if (type == 6) {
+          switch (type) {
+          case 6:
             value = FUN_0070bf70((char *)keys, quarter, stride, fraction,
                                  scale_min);
             keys += 4;
             ++scale_min;
-          } else if (type == 7) {
-            value = FUN_0070bd00((char *)keys, quarter, stride, fraction,
-                                 scale_min);
+            break;
+          case 7:
+            value = CalcValue1648((char *)keys, quarter, stride, fraction,
+                                  scale_min);
             keys += 8;
             ++scale_min;
-          } else {
+            break;
+          default:
             value = (f32)constants[type] * anim->scale + anim->minimum;
+            break;
           }
           if (root != 0) {
             root[group * 4 + i] = value;
@@ -1467,11 +1597,12 @@ i32 FUN_0070d1e0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   return 0;
 }
 
-// STUB: LEGOBATMAN 0x0070d900
+// FUNCTION: LEGOBATMAN 0x0070d900
 i32 FUN_0070d900(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
                  f32 blend, i32 joint_count, i32 first_joint, f32 *root,
                  void *object) {
   f32 inverse_blend = 1.0f - blend;
+  f32 *root_start = root;
   i32 whole;
   i32 quarter;
   f32 fraction;
@@ -1487,8 +1618,6 @@ i32 FUN_0070d900(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   u8 *node_flags;
   u8 *end_flags;
   u8 *joint_flags;
-  u8 flags;
-  u16 type;
 
   if (buffer->use_quaternions != 0) {
     return FUN_0070d1e0(anim, frame, buffer, blend, joint_count, first_joint,
@@ -1499,24 +1628,24 @@ i32 FUN_0070d900(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   frame *= (f32)(anim->key_count - 1);
   frame /= (f32)(anim->frame_count - 1);
   frame = NuFmax(frame, 0.0f);
-  if (!((f32)anim->key_count > frame)) {
+  if (frame >= anim->key_count) {
     frame = (f32)(anim->key_count - 1);
   }
   out = buffer->animation_values;
   whole = (i32)frame;
-  curve_types = anim->curve_types;
   scale_min = anim->scale_min;
+  quarter = whole & 3;
   fraction = frame - whole;
   stride = anim->key_stride;
-  quarter = whole & 3;
+  curve_types = anim->curve_types;
   constants = (u16 *)anim->constants - 16;
   keys = anim->keys + whole / 4 * stride;
   count = joint_count;
   if (anim->node_count < count) {
     count = anim->node_count;
   }
-  joint_flags = buffer->joint_flags + first_joint;
   end_flags = node_flags + first_joint;
+  joint_flags = buffer->joint_flags + first_joint;
   if (first_joint != 0) {
     root = 0;
   } else if (root != 0) {
@@ -1525,14 +1654,14 @@ i32 FUN_0070d900(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
     root[8] = root[9] = root[10] = 1.0f;
   }
   for (; node_flags < end_flags; ++node_flags) {
-    flags = *node_flags;
+    u8 flags = *node_flags;
     for (group = 0; group < 3; ++group) {
       if ((flags & CurveGroupMasks[group]) == 0) {
         out += 4;
         curve_types += 3;
       } else {
         for (i = 0; i < 3; ++i) {
-          type = *curve_types++;
+          u32 type = *curve_types++;
           if (type < 16) {
             keys += KeyStructSizes[type];
             ++scale_min;
@@ -1544,7 +1673,7 @@ i32 FUN_0070d900(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   }
   end_flags += count;
   for (; node_flags < end_flags; ++node_flags) {
-    flags = *node_flags;
+    u8 flags = *node_flags;
     *joint_flags++ |= flags;
     for (group = 0; group < 3; ++group) {
       if ((flags & CurveGroupMasks[group]) == 0) {
@@ -1563,7 +1692,7 @@ i32 FUN_0070d900(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
         for (i = 0; i < 3; ++i) {
           f32 value;
           f32 delta;
-          type = *curve_types++;
+          u32 type = *curve_types++;
           switch (type) {
           case 6:
             value = FUN_0070bf70((char *)keys, quarter, stride, fraction,
@@ -1572,8 +1701,8 @@ i32 FUN_0070d900(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
             ++scale_min;
             break;
           case 7:
-            value = FUN_0070bd00((char *)keys, quarter, stride, fraction,
-                                 scale_min);
+            value = CalcValue1648((char *)keys, quarter, stride, fraction,
+                                  scale_min);
             keys += 8;
             ++scale_min;
             break;
@@ -1601,12 +1730,15 @@ i32 FUN_0070d900(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
     }
     root = 0;
   }
+  if (root_start != 0) {
+    root_start[2] = -root_start[2];
+  }
   return 0;
 }
 
 // FUNCTION: LEGOBATMAN 0x0070dd40
-void FUN_0070dd40(ANI3_PLAYHEADER *anim, f32 frame, f32 *values, i32 node,
-                  char *curve_mask) {
+void ANI_Ani3ExtractAllNodeCurves(ANI3_PLAYHEADER *anim, f32 frame, f32 *values,
+                                  i32 node, char *curve_mask) {
   i32 curve_count;
   i32 n;
   f32 fraction;
@@ -1698,7 +1830,7 @@ void FUN_0070dd40(ANI3_PLAYHEADER *anim, f32 frame, f32 *values, i32 node,
       break;
     case 7:
       *values =
-          FUN_0070bd00((char *)keys, quarter, stride, key_fraction, scale_min);
+          CalcValue1648((char *)keys, quarter, stride, key_fraction, scale_min);
       keys += 8;
       ++scale_min;
       break;
@@ -1723,7 +1855,8 @@ void FUN_0070dd40(ANI3_PLAYHEADER *anim, f32 frame, f32 *values, i32 node,
 f32 *NuAnimCurveExtractAllNodeCurves_3(void *anim, i32 node, f32 frame,
                                        char *curve_mask) {
   f32 *values = ((GlobalBufView *)globalbuffer)->animation_values;
-  FUN_0070dd40((ANI3_PLAYHEADER *)anim, frame - 1.0, values, node, curve_mask);
+  ANI_Ani3ExtractAllNodeCurves((ANI3_PLAYHEADER *)anim, frame - 1.0, values,
+                               node, curve_mask);
   return values;
 }
 
@@ -2114,6 +2247,59 @@ void NuAnimCurve2SetApplyToJoint(DWA_CURVE_CELL *curves, i8 *formats,
 // GLOBAL: LEGOBATMAN 0x029f3f04
 extern i32 special_debug;
 
+// 0x006fced0: empty, but called with arguments, so a variadic static.
+static void NuDebugUnk006fced0(...) {}
+
+struct Unk0070ed20Special { // size 0x50
+  char pad0[0x44];
+  char *name;
+  char pad48[0x50 - 0x48];
+};
+struct Unk0070ed20Display { // size 0xd0
+  char pad0[0xb4];
+  char *name;
+  char padb8[0xd0 - 0xb8];
+};
+struct Unk0070ed20List {
+  char pad0[0x6c];
+  i32 special_count;
+  Unk0070ed20Display *specials;
+};
+struct Unk0070ed20Scene {
+  char pad0[0x24];
+  i32 special_count;
+  Unk0070ed20Special *specials;
+  char pad2c[0x110 - 0x2c];
+  Unk0070ed20List *display_list;
+};
+
+// from saga-pc nu2api/nu3d_includes.cpp (NuSpecialList)
+// FUNCTION: LEGOBATMAN 0x0070ed20
+void FUN_0070ed20(Unk0070ed20Scene *scene) {
+  Unk0070ed20Special *special;
+  Unk0070ed20Display *display_special;
+  i32 index;
+
+  if (scene == NULL) {
+    return;
+  }
+  special = scene->specials;
+  for (index = 0; index < scene->special_count; ++index, ++special) {
+    if (special_debug) {
+      NuDebugUnk006fced0(index, special->name);
+    }
+  }
+  if (scene->display_list != NULL) {
+    display_special = scene->display_list->specials;
+    for (index = 0; index < scene->display_list->special_count;
+         ++index, ++display_special) {
+      if (special_debug) {
+        NuDebugUnk006fced0(index, display_special->name);
+      }
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x0072c750
 void NuAnimDataChunkDestroy(NUANIMDATACHUNK *chunk) {
   int destroy_curves = chunk->shared_data == 0;
@@ -2239,13 +2425,6 @@ static __declspec(noinline) void NuMtxCopyRaw(f32 *dst, f32 *src) {
 
 typedef void (*Unk0072d000RootFn)(NUMTX *matrix, void *data, NUVEC *values,
                                   NUVEC *out, NUVEC *translation, f32 blend);
-typedef void (*Unk0072d000JointFn)(NUMTX *matrix, void *data, void *extra);
-// GLOBAL: LEGOBATMAN 0x029f3eec
-extern Unk0072d000JointFn g_unk029f3eec;
-// GLOBAL: LEGOBATMAN 0x029f3ef0
-extern void **g_unk029f3ef0;
-// GLOBAL: LEGOBATMAN 0x029f3ef4
-extern i32 *g_unk029f3ef4;
 // GLOBAL: LEGOBATMAN 0x02a10c68
 extern NUVEC g_unk02a10c68[256];
 void NuMtxMulVU0(NUMTX *result, NUMTX *left, NUMTX *right);
@@ -2315,7 +2494,6 @@ void FUN_0072c870(NUMTX *base, ANI3_BUFFER *buffer, NUHGOBJ_EVAL *object,
   NUVEC *root_scale;
   NUVEC root_values;
   NUVEC *root_unscaled = NULL;
-  void *block;
   ANI3_JOINT *joint;
   NUHGOBJ_EVAL_JOINT *nodes;
   NUMTX *matrix;
@@ -2329,13 +2507,14 @@ void FUN_0072c870(NUMTX *base, ANI3_BUFFER *buffer, NUHGOBJ_EVAL *object,
   if (count > object->joint_count) {
     count = object->joint_count;
   }
-  block = NuScratchAlloc128((count + 2) * sizeof(NUQUAT));
+  quaternions = (NUQUAT *)NuScratchAlloc128((count + 2) * sizeof(NUQUAT));
   scales = (NUVEC *)NuScratchAlloc32((count + 2) * sizeof(NUVEC));
-  if (block == NULL || scales == NULL) {
+  if (quaternions == NULL || scales == NULL) {
     FUN_006fceb0();
   }
-  rotation = quaternions = (NUQUAT *)(((u32)block + 15) & ~15);
   identity.x = identity.y = identity.z = 0.0f;
+  quaternions = (NUQUAT *)(((u32)quaternions + 15) & ~15);
+  rotation = quaternions;
   identity.w = 1.0f;
   if (g_unk029f3ef0 != NULL && g_unk029f3ef4 != NULL) {
     memset(callback_data, 0, object->joint_count * sizeof(void *));
@@ -2358,11 +2537,11 @@ void FUN_0072c870(NUMTX *base, ANI3_BUFFER *buffer, NUHGOBJ_EVAL *object,
     quaternions[count] = identity;
   }
   joint = buffer->joints;
-  root_values.x = root_values.y = root_values.z = 0.0f;
   nodes = object->joints;
-  joint_flags = buffer->joint_flags;
   matrix = matrices;
   scale = scales;
+  root_values.x = root_values.y = root_values.z = 0.0f;
+  joint_flags = buffer->joint_flags;
   for (index = 0; index < count;
        ++index, ++rotation, ++nodes, ++joint, ++matrix, ++scale) {
     parent = nodes->parent_index;
@@ -2690,7 +2869,8 @@ void FUN_0072d640(Unk0072d640Anim *anim, i32 node, f32 frame, numtx_s *matrix) {
   u32 flags = anim->node_flags[node];
   Unk0072d640Vals *values =
       (Unk0072d640Vals *)((GlobalBufView *)globalbuffer)->animation_values;
-  FUN_0070dd40((ANI3_PLAYHEADER *)anim, frame - 1.0, (f32 *)values, node, 0);
+  ANI_Ani3ExtractAllNodeCurves((ANI3_PLAYHEADER *)anim, frame - 1.0,
+                               (f32 *)values, node, 0);
   if (flags & 1) {
     angles.x = (i32)(i64)(values->rot[0] * 10430.3779296875);
     angles.y = (i32)(i64)(values->rot[1] * 10430.3779296875);
@@ -2704,6 +2884,92 @@ void FUN_0072d640(Unk0072d640Anim *anim, i32 node, f32 frame, numtx_s *matrix) {
   }
   NuMtxTranslate(matrix, (nuvec_s *)values);
   Nu3dIncludesMtxFlipZ(matrix);
+}
+
+// Local view of the material at its used offsets.
+struct Mtl727b60 {
+  u16 in_use : 1;
+  u16 unk_bit1 : 1;
+  u16 flag_04 : 1;
+  u16 unk_bit3 : 1;
+  u16 sort_layer : 8;
+  u16 unk_bits12 : 4;
+  char pad0[0x30 - 2];
+  Mtl727b60 *next;
+  char pad1[0x3c - 0x34];
+  void *display_list;
+  union {
+    u32 word;
+    struct {
+      u32 alpha_mode : 4;
+    } attribs;
+  };
+  u32 word2;
+  char pad2[0x54 - 0x48];
+  f32 diffuse_r, diffuse_g, diffuse_b;
+  char pad3[0x70 - 0x60];
+  f32 opacity;
+  i16 texture_id;
+  char pad4[0x1f0 - 0x76];
+  u32 flags1f0_lo : 18;
+  u32 is_2d : 1;
+  u32 flags1f0_hi : 13;
+  char pad5[0x2c0 - 0x1f4];
+  u16 version;
+  u16 pad6;
+};
+
+extern "C" void NuMtlUpdatePS(Mtl727b60 *material);
+
+static inline void NuMtlUpdate(Mtl727b60 *material) {
+  NuMtlUpdatePS(material);
+  ++material->version;
+}
+
+struct Unk0072d730Clip {
+  i32 material_count;
+  i32 *material_ids;
+};
+struct Unk0072d730Display {
+  char pad0[0xb0];
+  Unk0072d730Clip *clip_objects;
+};
+struct Unk0072d730List {
+  char pad0[0x50];
+  Mtl727b60 **display_materials;
+};
+struct Unk0072d730Scene {
+  char pad0[0x110];
+  Unk0072d730List *display_list;
+};
+struct Unk0072d730Handle {
+  Unk0072d730Scene *scene;
+  void *special;
+  Unk0072d730Display *display_special;
+};
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x0072d730
+i32 NuSpecialSetAlphaBlend(Unk0072d730Handle *special) {
+  i32 found = 0;
+  if (special->scene == NULL) {
+    return 0;
+  }
+  Unk0072d730List *list = special->scene->display_list;
+  Unk0072d730Display *display = special->display_special;
+  Unk0072d730Clip *clip = display->clip_objects;
+  for (i32 i = 0; i < clip->material_count; ++i) {
+    Mtl727b60 *material = list->display_materials[clip->material_ids[i]];
+    if (material == NULL) {
+      break;
+    }
+    found = 1;
+    for (; material != NULL; material = material->next) {
+      material->attribs.alpha_mode = 1;
+      NuMtlUpdate(material);
+    }
+  }
+  return found;
 }
 
 // name is a pairing hint (saga-pc-guess): verify
@@ -2891,7 +3157,7 @@ struct QFntDestroyView {
   char *material;
 };
 void NuMtlDestroy(void *material);
-void FUN_00728460(int);
+void NuTexDestroy(int);
 
 // FUNCTION: LEGOBATMAN 0x0072d950
 void NuQFntDestroy(VUFNT *fontp) {
@@ -2900,7 +3166,7 @@ void NuQFntDestroy(VUFNT *fontp) {
     i32 texture_id = *(i16 *)(font->material + 0x74);
     NuMtlDestroy(font->material);
     if ((font->flags & 1) == 0) {
-      FUN_00728460(texture_id);
+      NuTexDestroy(texture_id);
     }
   }
 }
@@ -2913,36 +3179,8 @@ extern char g_unk009a2490[];
 QFntLoadResult *FUN_0072db00(const char **path, i32 a, i32 b);
 
 extern "C" void *NuPtrBlockFix(void *block);
-i32 Unk_AddNativeTex(void *tex);
-QFntLoadResult *FUN_0072d980(void *a, i32 b, i32 c, i32 d, void *e, i32 f);
-
-// Local view of the material at its used offsets.
-struct Mtl727b60 {
-  u16 in_use : 1;
-  u16 unk_bit1 : 1;
-  u16 flag_04 : 1;
-  u16 unk_bit3 : 1;
-  u16 sort_layer : 8;
-  u16 unk_bits12 : 4;
-  char pad0[0x30 - 2];
-  Mtl727b60 *next;
-  char pad1[0x3c - 0x34];
-  void *display_list;
-  u32 word;
-  u32 word2;
-  char pad2[0x54 - 0x48];
-  f32 diffuse_r, diffuse_g, diffuse_b;
-  char pad3[0x70 - 0x60];
-  f32 opacity;
-  i16 texture_id;
-  char pad4[0x1f0 - 0x76];
-  u32 flags1f0_lo : 18;
-  u32 is_2d : 1;
-  u32 flags1f0_hi : 13;
-  char pad5[0x2c0 - 0x1f4];
-  u16 version;
-  u16 pad6;
-};
+i32 NuTexCreateNative(void *tex);
+QFntLoadResult *NuQFntReadPS(void *a, i32 b, i32 c, i32 d, void *e, i32 f);
 
 extern Mtl727b60 *g_unk029ee864;
 extern i32 g_unk029f189c;
@@ -2951,8 +3189,6 @@ extern i32 g_unk029f44ac;
 extern Mtl727b60 **g_unk029f44b0;
 struct NUMTL_PS;
 void NuMtlCreatePS(NUMTL_PS *mtl, i32 is_3d);
-extern "C" void NuThreadCriticalSectionBegin(i32 cs);
-extern "C" void NuThreadCriticalSectionEnd(i32 cs);
 extern "C" void NuMtlUpdatePS(Mtl727b60 *material);
 void FUN_006fceb0(void);
 
@@ -3012,11 +3248,6 @@ static __declspec(noinline) Mtl727b60 *FUN_00727b60(i32 is_3d, i32 count,
   return m;
 }
 
-static inline void NuMtlUpdate(Mtl727b60 *material) {
-  NuMtlUpdatePS(material);
-  ++material->version;
-}
-
 struct QDesc {
   u32 flags;
   i32 diffuse_map_ids[1];
@@ -3054,7 +3285,7 @@ struct MtlShaderDescBlob;
 void NuMtlSetShaderDesc(MtlColourView *mtl, MtlShaderDescBlob *src);
 
 // FUNCTION: LEGOBATMAN 0x0072d980
-QFntLoadResult *FUN_0072d980(void *font, i32 texture_id, i32 flags, i32 plane,
+QFntLoadResult *NuQFntReadPS(void *font, i32 texture_id, i32 flags, i32 plane,
                              void *buffer_in, i32 end) {
   QDesc description;
   QFntW *reader = (QFntW *)font;
@@ -3107,8 +3338,8 @@ __declspec(noinline) QFntLoadResult *FUN_0072db00(const char **path, i32 a,
   *pp = tex + 0x80;
   *(i32 *)(tex + 0x74) = v;
   *(i32 *)(tex + 0x78) = 0x200000;
-  i32 id = Unk_AddNativeTex((void *)tex);
-  FUN_0072d980(font, id, 4, 0, pp, b);
+  i32 id = NuTexCreateNative((void *)tex);
+  NuQFntReadPS(font, id, 4, 0, pp, b);
   return font;
 }
 
@@ -3600,6 +3831,45 @@ void NuRndrClear(i32 clear_flags, i32 background_colour, f32 alpha) {
       (f32)(g_unk029e3aec * 0.0625 / ((f64)g_unk029f3f78 / g_unk009a1e44));
 }
 
+struct Unk029f2cbcBlur {
+  i32 enabled;
+  NUMTX previous;
+  NUMTX current;
+  f32 frame_time;
+  f32 scale;
+};
+// GLOBAL: LEGOBATMAN 0x029f2cbc
+extern Unk029f2cbcBlur g_unk029f2cbc;
+// GLOBAL: LEGOBATMAN 0x009a6ea8
+extern i32 g_unk009a6ea8;
+// GLOBAL: LEGOBATMAN 0x02a11868
+extern NUMTX g_unk02a11868;
+// GLOBAL: LEGOBATMAN 0x02a118a8
+extern NUMTX g_unk02a118a8;
+extern NUMTX vmtx;
+extern NUMTX g_unk009a6f10;
+extern f32 g_unk00adf688;
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x0072f0b0
+void NuLightSpeedBlur(i32 reuse_camera, f32 scale) {
+  Unk029f2cbcBlur *parameters = &g_unk029f2cbc;
+  f32 frame_time;
+  if (g_unk009a6ea8 == 0) {
+    return;
+  }
+  parameters->enabled = 1;
+  if (reuse_camera == 0) {
+    NuMtxMulH(&g_unk02a118a8, &parameters->current, &g_unk009a6f10);
+    NuMtxMulH(&g_unk02a11868, &vmtx, &g_unk009a6f10);
+  }
+  frame_time = g_unk00adf688;
+  parameters->previous = g_unk02a11868;
+  parameters->current = g_unk02a118a8;
+  parameters->frame_time = frame_time;
+  parameters->scale = scale;
+}
+
 NUMTX *NuCameraGetViewMtx(void);
 
 f32 NuVecNorm(NUVEC *out, NUVEC *input);
@@ -3695,9 +3965,9 @@ void Unk_006ed650(SCREENGRAB_TILE_PARAMS *params, i32 tiles, f32 b, f32 a,
 void Unk_006ed660(SCREENGRAB_TILE_PARAMS *params);
 void Unk_ClearOut_006ed670(i32 *out);
 void Unk_006ed680(i32 *out);
-void RenderPostViewportSet(f32 source_x, f32 source_y, f32 source_right,
-                           f32 source_bottom, f32 dest_x, f32 dest_y,
-                           f32 dest_right, f32 dest_bottom);
+void NuVpSetRegions(f32 source_x, f32 source_y, f32 source_right,
+                    f32 source_bottom, f32 dest_x, f32 dest_y, f32 dest_right,
+                    f32 dest_bottom);
 
 // FUNCTION: LEGOBATMAN 0x0072f1f0
 i32 NuRndrHighResScreenGrab(char *prefix, f32 scale, f32 a, f32 b, f32 c,
@@ -3797,9 +4067,9 @@ i32 NuRndrHighResScreenGrab(char *prefix, f32 scale, f32 a, f32 b, f32 c,
       f64 border_y = -0.125 * h;
       f64 sx = w * xPos * 0.75;
       f64 border_x = -0.125 * w;
-      RenderPostViewportSet((sx + border_x) / scale, (sy + border_y) / scale,
-                            (w + sx + border_x) / scale,
-                            (h + sy + border_y) / scale, 0.0f, 0.0f, w, h);
+      NuVpSetRegions((sx + border_x) / scale, (sy + border_y) / scale,
+                     (w + sx + border_x) / scale, (h + sy + border_y) / scale,
+                     0.0f, 0.0f, w, h);
     }
     return 1;
   }
@@ -3890,8 +4160,8 @@ i32 NuRndrHighResScreenGrab(char *prefix, f32 scale, f32 a, f32 b, f32 c,
     h = (f32)PS2_VREZ_H;
     y0 = h * yPos * 0.75;
     border_y = -0.125 * h;
-    RenderPostViewportSet(left, (f32)((y0 + border_y) / scale), right,
-                          (f32)((h + y0 + border_y) / scale), 0.0f, 0.0f, w, h);
+    NuVpSetRegions(left, (f32)((y0 + border_y) / scale), right,
+                   (f32)((h + y0 + border_y) / scale), 0.0f, 0.0f, w, h);
     delay = 3;
     return 1;
   }
@@ -3901,7 +4171,7 @@ i32 NuRndrHighResScreenGrab(char *prefix, f32 scale, f32 a, f32 b, f32 c,
   xTiles = yTiles = xPos = yPos = 0.0f;
   h = (f32)PS2_VREZ_H;
   w = (f32)PS2_VREZ_W;
-  RenderPostViewportSet(0.0f, 0.0f, w, h, 0.0f, 0.0f, w, h);
+  NuVpSetRegions(0.0f, 0.0f, w, h, 0.0f, 0.0f, w, h);
   NuRndrDoingScreenGrab = 0;
   return 0;
 }
@@ -4016,7 +4286,8 @@ extern f32 g_unk009a6ecc;
 extern f32 g_unk029e3b10;
 extern f32 g_unk029e3b14;
 // GLOBAL: LEGOBATMAN 0x009a7090
-static NUMTX g_unk009a7090;
+static NUMTX g_unk009a7090 = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                              0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
 
 struct Unk0072fd90Cam {
   NUMTX mtx;
@@ -4113,7 +4384,6 @@ struct Unk0072ffc0Occlusion {
   } *current_set;
 };
 
-i32 NuAtan2D(f32 dx, f32 dy);
 void Unk_006edfe0(void);
 void FUN_006ed9a0(void);
 void FUN_006922f0(NUMTX *m, NUMTX *m0);
@@ -4344,6 +4614,27 @@ void NuMtxCalcFaceOn(NUMTX *m, NUVEC *v) {
   m->m30 = v->x;
   m->m31 = v->y;
   m->m32 = v->z;
+}
+
+// from saga-pc nu2api/nu3d_includes.cpp
+// FUNCTION: LEGOBATMAN 0x007305d0
+void NuMtxCalcCheapFaceOn(NUMTX *m, NUVEC *position) {
+  NUMTX *view = &vmtx;
+
+  m->m00 = -view->m00;
+  m->m10 = view->m01;
+  m->m20 = -view->m02;
+  m->m01 = -view->m10;
+  m->m11 = view->m11;
+  m->m21 = -view->m12;
+  m->m02 = -view->m20;
+  m->m12 = view->m21;
+  m->m22 = -view->m22;
+  m->m03 = m->m13 = m->m23 = 0.0f;
+  m->m33 = 1.0f;
+  m->m30 = position->x;
+  m->m31 = position->y;
+  m->m32 = position->z;
 }
 
 // from saga-pc nu2api/nu3d_includes.cpp

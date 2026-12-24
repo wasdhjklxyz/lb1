@@ -1,6 +1,7 @@
 // nu2api/nu3d, file unknown: NuMotionFilterGen::destroyResources (RTTI
 // vtable 0x89842c slot 2; Mac releases four shader handles).
 
+#include "../numath/nuvec_api.h"
 #include <stdlib.h>
 
 #include "../nucore/common.h"
@@ -42,7 +43,6 @@ void FUN_006e84a0();
 void Unk_006fceb0();
 void FUN_006ea620();
 struct nuvec_s;
-float NuVecNorm(nuvec_s *out, nuvec_s *v);
 void Unk_006e5f60();
 i32 Unk_006e5eb0();
 void Unk_006e5fc0();
@@ -555,6 +555,7 @@ public:
   bool TestCenterExtent(const NUVEC *center, const NUVEC *extent,
                         i32 group_index);
   i32 TestCenterExtentBoxes(const NUVEC *center, const NUVEC *extent);
+  bool Unk_00729310(const NUVEC *center, const NUVEC *extent);
 };
 
 bool TestBox(const NUVEC *minimum, const NUVEC *maximum, i32 group_index);
@@ -573,6 +574,11 @@ bool PCFrustumClipSet::TestCenterExtent(const NUVEC *center,
   maximum.y = center->y + extent->y;
   maximum.z = center->z + extent->z;
   return TestBox(&minimum, &maximum, group_index);
+}
+
+// FUNCTION: LEGOBATMAN 0x00729310
+bool PCFrustumClipSet::Unk_00729310(const NUVEC *center, const NUVEC *extent) {
+  return TestCenterExtent(center, extent, *(i32 *)((u8 *)this + 0x12e8));
 }
 
 // FUNCTION: LEGOBATMAN 0x00729330
@@ -699,6 +705,46 @@ Unk7294b0Gen *Unk7294b0Gen::ScalarDelete(u32 flags) {
 // SYNTHETIC: LEGOBATMAN 0x007294d0 NuDeferredFilter::`scalar deleting destructor'
 // SYNTHETIC: LEGOBATMAN 0x007294f0 NuPostFilterGen::`scalar deleting destructor'
 
+extern NuPostFilterGen *g_unk029f3e04;
+extern NuPostFilterGen *g_unk029f3e08;
+extern NuPostFilterGen *g_unk029f3e0c;
+extern NuPostFilterGen *g_unk029f3e10;
+extern NuPostFilterGen *g_unk029f3e14;
+extern NuPostFilterGen *g_unk029f3e18;
+extern NuPostFilterGen *g_unk029f3e1c;
+extern NuPostFilterGen *g_unk029f3e20;
+extern NuPostFilterGen *g_unk029f3e24;
+extern u32 g_unk029f464c;
+// GLOBAL: LEGOBATMAN 0x029f4654
+extern u32 g_unk029f4654;
+void FUN_006e8480();
+
+static __forceinline void ShutdownPostFilter(NuPostFilterGen *filter) {
+  filter->destroyTextureResources();
+  filter->destroyResources();
+}
+
+#define DESTROY_POST_FILTER(filter)                                            \
+  if (filter != 0) {                                                           \
+    ShutdownPostFilter(filter);                                                \
+    filter = 0;                                                                \
+  }
+
+// FUNCTION: LEGOBATMAN 0x00729510
+void FUN_00729510() {
+  DESTROY_POST_FILTER(g_unk029f3e04);
+  DESTROY_POST_FILTER(g_unk029f3e0c);
+  DESTROY_POST_FILTER(g_unk029f3e10);
+  DESTROY_POST_FILTER(g_unk029f3e14);
+  DESTROY_POST_FILTER(g_unk029f3e18);
+  DESTROY_POST_FILTER(g_unk029f3e1c);
+  DESTROY_POST_FILTER(g_unk029f3e20);
+  DESTROY_POST_FILTER(g_unk029f3e08);
+  DESTROY_POST_FILTER(g_unk029f3e24);
+  FUN_006e8480();
+  g_unk029f464c = g_unk029f4654;
+}
+
 extern NuMotionAccumFilterGen *motionAccumFilter;
 extern i32 motionBlurAccumActiveThisFrame;
 // FUNCTION: LEGOBATMAN 0x00729660
@@ -712,7 +758,7 @@ i32 NuMotionAccum_Process() {
 // FUNCTION: LEGOBATMAN 0x00729680
 extern NuMotionAccumFilterGen *motionAccumFilter;
 extern i32 motionBlurAccumActiveThisFrame;
-f32 _NuPostEffectTiming(i32 *last_frame) {
+f32 NuPostEffectTiming(i32 *last_frame) {
   if (motionAccumFilter != 0 && motionBlurAccumActiveThisFrame != 0) {
     motionBlurAccumActiveThisFrame = 0;
     return motionAccumFilter->FUN_007017a0(last_frame);

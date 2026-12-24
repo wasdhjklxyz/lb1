@@ -1,6 +1,7 @@
 // gameapi/unk_0065d8a0.cpp: TU of unknown name, found by its header-static
 // copies (the functions after them are not matched yet).
 
+#include "../nu2api/nu3d/nurndr_dbg.h"
 #include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
@@ -28,6 +29,7 @@ void Unk_InlineUser_0065d8a0(f32 *v, f32 a, i32 i) {
 #include <stddef.h>
 
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/nuvec_api.h"
 
 #include "../nu2api/numath/nuvec.h"
 
@@ -120,12 +122,7 @@ struct Unk65dc50Box {
   f32 z1;
 };
 extern Unk65dc50Player *Player;
-extern void NuRndrLine3dDbg(f32 x0, f32 y0, f32 z0, f32 x1, f32 y1, f32 z1,
-                            i32 colour);
 
-struct Unk65dc50V {
-  f32 x, y, z;
-};
 // FUNCTION: LEGOBATMAN 0x0065dc50
 void FUN_0065dc50(Unk65dc50Box *b) {
   f32 cell_x = (b->x1 - b->x0) * (1.0 / 64.0);
@@ -133,8 +130,8 @@ void FUN_0065dc50(Unk65dc50Box *b) {
   f32 i;
   f64 x;
   f64 z;
-  Unk65dc50V start;
-  Unk65dc50V end;
+  nuvec_s start;
+  nuvec_s end;
   for (i = 0.0f; i < 64.0f; i++) {
     x = i * cell_x + b->x0;
     start.x = x;
@@ -483,10 +480,6 @@ void GameAntinode_UnregisterAntiNode(void *opaque_system, void *opaque_node) {
 void *GameAntinode_RegisterAntiNode(void *, NUVEC *, f32, f32, f32, u16, i32,
                                     f32);
 
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-
 extern NUVEC v000;
 void GameAntinode_FindGridPosition(void *world, NUVEC *pos, f32 w, f32 h,
                                    u8 *min_x, u8 *min_z, u8 *max_x, u8 *max_z);
@@ -566,8 +559,10 @@ void *GameAntinode_RegisterAntiNodeUsingData(void *system, NUVEC *position,
 }
 
 // FUNCTION: LEGOBATMAN 0x0065e4d0
-void *FUN_0065e4d0(void *opaque_system, ANTINODE *node, NUVEC *position,
-                   u16 angle, void *opaque_data, f32 duration, i32 disabled) {
+void *GameAntinode_UpdateAntiNodeUsingData(void *opaque_system, ANTINODE *node,
+                                           NUVEC *position, u16 angle,
+                                           void *opaque_data, f32 duration,
+                                           i32 disabled) {
   ANTINODESYS *system = (ANTINODESYS *)opaque_system;
   ANTINODE_DATA *data = (ANTINODE_DATA *)opaque_data;
   f32 size;

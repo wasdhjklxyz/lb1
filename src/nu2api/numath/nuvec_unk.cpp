@@ -12,6 +12,16 @@
 #include "nuplane.h"
 #include "nutrig_unk.h"
 
+// FUNCTION: LEGOBATMAN 0x00683f90
+f32 FUN_00683f90(f32 a, f32 b, f32 c) {
+  if (a > 0.0f) {
+    a = b;
+  } else {
+    a = c;
+  }
+  return a;
+}
+
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 // FUNCTION: LEGOBATMAN 0x00683fc0
 static f32 NuFdiv(f32 a, f32 b);
@@ -20,9 +30,12 @@ static f32 NuFabs(f32 f);
 // FUNCTION: LEGOBATMAN 0x00684000
 static f32 NuFsign(f32 f);
 // FUNCTION: LEGOBATMAN 0x00684030
-static i32 NuASin(f32 sin);
+static i16 NuASin(f32 sin);
 // FUNCTION: LEGOBATMAN 0x00684230
 static f32 NuCosApprox(i32 angle);
+
+// FUNCTION: LEGOBATMAN 0x00684170
+u16 FUN_00684170(f32 sin) { return (u16)(0x4000 - NuASin(sin)); }
 
 // FUNCTION: LEGOBATMAN 0x00684240
 f32 FUN_00684240(f32 x) {
@@ -48,6 +61,14 @@ f32 FUN_00684240(f32 x) {
   return y + term3 + term5 + term7 + term9;
 }
 
+extern const f64 g_unk00850f88;
+
+// FUNCTION: LEGOBATMAN 0x00684310
+f32 FUN_00684310(f32 x) {
+  f32 s = (f32)(x + g_unk00850f88);
+  return FUN_00684240(s);
+}
+
 // FUNCTION: LEGOBATMAN 0x00684330
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 
@@ -63,6 +84,14 @@ extern struct numtx_s vumtx_identity;
 struct NuVec4Sse {
   __m128 v;
 };
+
+// FUNCTION: LEGOBATMAN 0x00684350
+static void NuVec4SseCopy(NuVec4Sse *out, NuVec4Sse *src) { out->v = src->v; }
+
+// Keeps NuVec4SseCopy alive until its callers are in this file.
+void Unk_InlineUser_00684350(NuVec4Sse *out, NuVec4Sse *src) {
+  NuVec4SseCopy(out, src);
+}
 
 // FUNCTION: LEGOBATMAN 0x00684360
 static void NuVec4SseNegate(NuVec4Sse *out, NuVec4Sse *src) {
@@ -132,6 +161,15 @@ static void NuVec4SseNormalise(NuVec4Sse *out, NuVec4Sse *src) {
 // Keeps NuVec4SseNormalise alive and static until its caller is in this file.
 void Unk_InlineUser_00684430(NuVec4Sse *out, NuVec4Sse *src) {
   NuVec4SseNormalise(out, src);
+}
+
+// FUNCTION: LEGOBATMAN 0x006844f0
+void FUN_006844f0(nuvec_s *out, nuvec_s *v, numtx_s *m) {
+  f32 y = v->x * m->m01 + v->y * m->m11 - v->z * m->m21 + m->m31;
+  f32 z = (v->z * m->m22) + (-(v->x * m->m02) - v->y * m->m12) - m->m32;
+  out->x = v->x * m->m00 + v->y * m->m10 - v->z * m->m20 + m->m30;
+  out->y = y;
+  out->z = z;
 }
 
 // from saga-pc nu2api/numath_includes.cpp
@@ -205,7 +243,7 @@ void NuVecMtxScale(NUVEC *out, NUVEC *v, NUMTX *m) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00684810
-void NuVecInvMtxRotateTranslate(NUVEC *out, NUVEC *v, NUMTX *m) {
+void NuVecInvMtxTransform(NUVEC *out, NUVEC *v, NUMTX *m) {
   f32 x = v->x - m->m30;
   f32 y = v->y - m->m31;
   f32 z = v->z - m->m32;
@@ -286,6 +324,13 @@ void NuVecSinCosScale(f32 *out, f32 scale, i32 angle) {
   out[0] = NuSinApprox(angle) * scale;
   out[1] = 0.0f;
   out[2] = NuSinApprox(angle + 0x4000) * scale;
+}
+
+// FUNCTION: LEGOBATMAN 0x00684b80
+void FUN_00684b80(f32 *out, f32 scale, i32 angle) {
+  out[0] = NuSinApprox(angle + 0x4000) * scale;
+  out[1] = 0.0f;
+  out[2] = NuSinApprox(angle) * -scale;
 }
 
 // FUNCTION: LEGOBATMAN 0x00684bc0
@@ -1276,6 +1321,46 @@ void NuMtxInvRSS(numtx_s *inverse, numtx_s *matrix) {
   *inverse = result;
 }
 
+// FUNCTION: LEGOBATMAN 0x00686ee0
+void FUN_00686ee0(numtx_s *inverse, numtx_s *matrix) {
+  numtx_s result;
+  f32 determinant;
+  f32 inverse_determinant;
+
+  determinant =
+      (matrix->m00 * (matrix->m11 * matrix->m22 - matrix->m12 * matrix->m21)) -
+      (matrix->m01 * (matrix->m10 * matrix->m22 - matrix->m12 * matrix->m20)) +
+      (matrix->m02 * (matrix->m10 * matrix->m21 - matrix->m11 * matrix->m20));
+  inverse_determinant = determinant != 0.0f ? 1.0f / determinant : 0.0f;
+
+  result.m00 = (matrix->m11 * matrix->m22 - matrix->m12 * matrix->m21) *
+               inverse_determinant;
+  result.m01 = (matrix->m10 * matrix->m22 - matrix->m12 * matrix->m20) *
+               -inverse_determinant;
+  result.m02 = (matrix->m10 * matrix->m21 - matrix->m11 * matrix->m20) *
+               inverse_determinant;
+  result.m10 = (matrix->m01 * matrix->m22 - matrix->m02 * matrix->m21) *
+               -inverse_determinant;
+  result.m11 = (matrix->m00 * matrix->m22 - matrix->m02 * matrix->m20) *
+               inverse_determinant;
+  result.m12 = (matrix->m00 * matrix->m21 - matrix->m01 * matrix->m20) *
+               -inverse_determinant;
+  result.m20 = (matrix->m01 * matrix->m12 - matrix->m02 * matrix->m11) *
+               inverse_determinant;
+  result.m21 = (matrix->m00 * matrix->m12 - matrix->m02 * matrix->m10) *
+               -inverse_determinant;
+  result.m22 = (matrix->m00 * matrix->m11 - matrix->m01 * matrix->m10) *
+               inverse_determinant;
+  result.m03 = 0.0f;
+  result.m13 = 0.0f;
+  result.m23 = 0.0f;
+  result.m33 = 1.0f;
+  result.m30 = 0.0f;
+  result.m31 = 0.0f;
+  result.m32 = 0.0f;
+  *inverse = result;
+}
+
 void NuMtxAlignX(numtx_s *m, nuvec_s *v);
 void NuMtxAlignY(numtx_s *m, nuvec_s *v);
 void NuMtxAlignZ(numtx_s *m, nuvec_s *v);
@@ -1560,6 +1645,14 @@ void NuMtxGetTranslation(numtx_s *m, nuvec_s *t) {
   t->z = m->m32;
 }
 
+// FUNCTION: LEGOBATMAN 0x00688230
+void FUN_00688230(i32 angle, f32 x, f32 z, f32 *rx, f32 *rz) {
+  f32 sine = NuSinApprox(angle);
+  f32 cosine = NuSinApprox(angle + 0x4000);
+  *rx = x * cosine - z * sine;
+  *rz = x * sine + z * cosine;
+}
+
 // from saga-pc nu2api/numath_includes.cpp
 // FUNCTION: LEGOBATMAN 0x006876d0
 void NuMtxAlignX(numtx_s *m, nuvec_s *v) {
@@ -1613,40 +1706,42 @@ void NuMtxAlignY(numtx_s *m, nuvec_s *v) {
              (const nuvec_s *)NUMTX_GET_ROW_VEC(m, b))
 
 // from saga-pc nu2api/numath_includes.cpp
-// STUB: LEGOBATMAN 0x006878f0
+// FUNCTION: LEGOBATMAN 0x006878f0
 void NuMtxAlignZ(numtx_s *m, nuvec_s *v) {
   f32 xLenSq = (m->m00 * m->m00) + (m->m01 * m->m01) + (m->m02 * m->m02);
   f32 yLenSq = (m->m10 * m->m10) + (m->m11 * m->m11) + (m->m12 * m->m12);
   f32 zLenSq = (m->m20 * m->m20) + (m->m21 * m->m21) + (m->m22 * m->m22);
 
   f32 len = NuFsqrt(NumathIncludesFdiv(zLenSq, NuVecMagSqr(v)));
-  NuVecScale(NUMTX_GET_ROW_VEC(m, 2), v, len);
+  m->m20 = v->x * len;
+  m->m21 = v->y * len;
+  m->m22 = v->z * len;
 
   if (NumathIncludesFabs(
           NuVecDot(NUMTX_GET_ROW_VEC(m, 1), NUMTX_GET_ROW_VEC(m, 2))) >
       0.86602540378f /* cos(30 deg) */) {
     NUMTX_CROSS_ROWS(1, 2, 0);
-    len = NuFsqrt(NumathIncludesFdiv(
-        yLenSq, (m->m10 * m->m10) + (m->m11 * m->m11) + (m->m12 * m->m12)));
+    len = NuFsqrt(
+        NumathIncludesFdiv(yLenSq, NuVecMagSqr(NUMTX_GET_ROW_VEC(m, 1))));
     m->m10 = m->m10 * len;
     m->m11 = m->m11 * len;
     m->m12 = m->m12 * len;
     NUMTX_CROSS_ROWS(0, 1, 2);
-    len = NuFsqrt(NumathIncludesFdiv(xLenSq, m->m00 * m->m00 + m->m01 * m->m01 +
-                                                 m->m02 * m->m02));
+    len = NuFsqrt(
+        NumathIncludesFdiv(xLenSq, NuVecMagSqr(NUMTX_GET_ROW_VEC(m, 0))));
     m->m00 = m->m00 * len;
     m->m01 = m->m01 * len;
     m->m02 = m->m02 * len;
   } else {
     NUMTX_CROSS_ROWS(0, 1, 2);
-    len = NuFsqrt(NumathIncludesFdiv(xLenSq, m->m00 * m->m00 + m->m01 * m->m01 +
-                                                 m->m02 * m->m02));
+    len = m->m00 * m->m00 + m->m01 * m->m01 + (m->m02 * m->m02);
+    len = NuFsqrt(NumathIncludesFdiv(xLenSq, len));
     m->m00 = m->m00 * len;
     m->m01 = m->m01 * len;
     m->m02 = m->m02 * len;
     NUMTX_CROSS_ROWS(1, 2, 0);
-    len = NuFsqrt(NumathIncludesFdiv(yLenSq, m->m10 * m->m10 + m->m11 * m->m11 +
-                                                 m->m12 * m->m12));
+    len = (m->m11 * m->m11) + (m->m10 * m->m10) + (m->m12 * m->m12);
+    len = NuFsqrt(NumathIncludesFdiv(yLenSq, len));
     m->m10 = m->m10 * len;
     m->m11 = m->m11 * len;
     m->m12 = m->m12 * len;
@@ -1905,6 +2000,38 @@ void NuMtxLookAtD3D(NUMTX *mtx, NUVEC *eye, NUVEC *center, NUVEC *up) {
   mtx->m33 = 1.0f;
 }
 
+// from saga-pc nu2api/numath_includes.cpp
+// FUNCTION: LEGOBATMAN 0x00688860
+void NuMtxLookAtInverseD3D(NUMTX *mtx, NUVEC *eye, NUVEC *center, NUVEC *up) {
+  NUVEC ax;
+  NUVEC ay;
+  NUVEC az;
+
+  NuVecSub(&az, center, eye);
+  NuVecNorm(&az, &az);
+  NuVecCross(&ax, (const nuvec_s *)up, (const nuvec_s *)&az);
+  NuVecNorm(&ax, &ax);
+  NuVecCross(&ay, (const nuvec_s *)&az, (const nuvec_s *)&ax);
+  NuVecNorm(&ay, &ay);
+
+  mtx->m00 = ax.x;
+  mtx->m01 = ax.y;
+  mtx->m02 = ax.z;
+  mtx->m03 = 0.0f;
+  mtx->m10 = ay.x;
+  mtx->m11 = ay.y;
+  mtx->m12 = ay.z;
+  mtx->m13 = 0.0f;
+  mtx->m20 = az.x;
+  mtx->m21 = az.y;
+  mtx->m22 = az.z;
+  mtx->m23 = 0.0f;
+  mtx->m30 = eye->x;
+  mtx->m31 = eye->y;
+  mtx->m32 = eye->z;
+  mtx->m33 = 1.0f;
+}
+
 extern const f64 g_unk00851018;
 extern const f64 g_unk00856f30;
 extern const f64 g_unk0086a440;
@@ -1949,6 +2076,29 @@ void FUN_00688a70(NUMTX *mtx, f32 w, f32 h, f32 n, f32 f) {
   mtx->m30 = 0.0f;
   mtx->m31 = 0.0f;
   mtx->m32 = -f * n / (f - n);
+  mtx->m33 = 0.0f;
+}
+
+// FUNCTION: LEGOBATMAN 0x00688ae0
+void FUN_00688ae0(NUMTX *mtx, f32 fovy, f32 aspect, f32 zNear, f32 zFar) {
+  fovy = fovy * g_unk00851018;
+  f32 s = NuSinApprox((i32)(fovy * g_unk00856f30));
+  f32 t = s / NuSinApprox(0x4000 - (i32)(fovy * g_unk0086a440));
+  mtx->m00 = 1.0f / (t * aspect);
+  mtx->m01 = 0.0f;
+  mtx->m02 = 0.0f;
+  mtx->m03 = 0.0f;
+  mtx->m10 = 0.0f;
+  mtx->m11 = 1.0f / t;
+  mtx->m12 = 0.0f;
+  mtx->m13 = 0.0f;
+  mtx->m20 = 0.0f;
+  mtx->m21 = 0.0f;
+  mtx->m22 = (zFar + zNear) / (zFar - zNear);
+  mtx->m23 = 1.0f;
+  mtx->m30 = 0.0f;
+  mtx->m31 = 0.0f;
+  mtx->m32 = zFar * -2.0 * zNear / (zFar - zNear);
   mtx->m33 = 0.0f;
 }
 
@@ -2132,6 +2282,12 @@ void Unk_00689050(f32 value) { g_unk00969628 = value; }
 f32 NuFloorF(f32 x) {
   f32 t = (f32)(int)x;
   return (f32)(t > x ? t - 1.0 : t);
+}
+
+// FUNCTION: LEGOBATMAN 0x006890a0
+f32 FUN_006890a0(f32 value) {
+  f32 lower = NuFloorF(value);
+  return lower == value ? lower : lower + 1.0f;
 }
 
 // FUNCTION: LEGOBATMAN 0x00689100
@@ -2549,8 +2705,7 @@ void NuQuatSlerp(NUQUAT *out, NUQUAT *from, NUQUAT *to, f32 t) {
   }
 
   if (1.0f - scale > (f64)1e-05f) {
-    // The original's NuASin returns i16 here; the header copy returns i32.
-    omega = (f32)(i16)(0x4000 - ((i16 (*)(f32))NuASin)(scale));
+    omega = (f32)(i16)(0x4000 - NuASin(scale));
     sin_omega = NuSinApprox((i32)omega);
     from_factor = NuFdiv(NuSinApprox((i32)((1.0f - t) * omega)), sin_omega);
     to_factor = NuFdiv(NuSinApprox((i32)(t * omega)), sin_omega);
@@ -2657,7 +2812,14 @@ extern "C" void NuQuatNeg2(NUQUAT *out, NUQUAT *in) {
 }
 
 // from saga-pc nu2api/numath_includes.cpp
-// STUB: LEGOBATMAN 0x0068a430
+// The lerp that writes through its result pointer (NuVec4SseLerp returns it).
+static inline void NuVec4SseLerpTo(NuVec4Sse *out, const __m128 *left,
+                                   const __m128 *right, f32 factor) {
+  out->v = _mm_add_ps(
+      _mm_mul_ps(_mm_sub_ps(*right, *left), _mm_set1_ps(factor)), *left);
+}
+
+// FUNCTION: LEGOBATMAN 0x0068a430
 void VuQuatSlerpFast(NUQUAT *out, NUQUAT *from, NUQUAT *to, f32 t) {
   __m128 source = _mm_load_ps(&from->x);
   __m128 target = _mm_load_ps(&to->x);
@@ -2672,8 +2834,7 @@ void VuQuatSlerpFast(NUQUAT *out, NUQUAT *from, NUQUAT *to, f32 t) {
   }
 
   if (dot > 0.85f) {
-    ((NuVec4Sse *)out)->v =
-        _mm_add_ps(_mm_mul_ps(_mm_sub_ps(end, source), _mm_set1_ps(t)), source);
+    NuVec4SseLerpTo((NuVec4Sse *)out, &source, &end, t);
     NuVec4SseNormalise((NuVec4Sse *)out, (NuVec4Sse *)out);
   } else {
     f32 a;
@@ -2711,10 +2872,9 @@ void VuQuatSlerpFast(NUQUAT *out, NUQUAT *from, NUQUAT *to, f32 t) {
                 v;
     from_factor = sin_u * inverse_sine;
     to_factor = sin_v * inverse_sine;
-    source = _mm_load_ps(&from->x);
-    ((NuVec4Sse *)out)->v =
-        _mm_add_ps(_mm_mul_ps(_mm_load1_ps(&from_factor), source),
-                   _mm_mul_ps(_mm_load1_ps(&to_factor), end));
+    __declspec(align(16)) NUQUAT result =
+        Unk_006843c0((const __m128 *)from, &end, from_factor, to_factor);
+    _mm_store_ps(&out->x, _mm_load_ps(&result.x));
   }
 }
 
@@ -2736,6 +2896,20 @@ f32 NuPlnDist(NUVEC4 *p, NUVEC4 *v) {
   f32 d = p->x * v->x + p->y * v->y + p->z * v->z;
   d = d + p->w;
   return d;
+}
+
+// from saga-pc nu2api/numath_includes.cpp
+// FUNCTION: LEGOBATMAN 0x0068a7e0
+f32 NuPlnDist2(NUPLANE *plane, NUVEC *a, NUVEC *b) {
+  f32 da = NuVecDot(a, (NUVEC *)plane) + plane->d;
+  f32 db = NuVecDot(b, (NUVEC *)plane) + plane->d;
+  if (da < 0.0f && db < 0.0f) {
+    return da > db ? da : db;
+  }
+  if (da > 0.0f && db > 0.0f) {
+    return da < db ? da : db;
+  }
+  return 0.0f;
 }
 
 // FUNCTION: LEGOBATMAN 0x0068a8b0
@@ -3065,7 +3239,7 @@ unsigned int NuRandInt(void) {
 }
 
 // GLOBAL: LEGOBATMAN 0x0096962c
-extern int qseed;
+static int qseed = 0x1365;
 
 // FUNCTION: LEGOBATMAN 0x0068b5b0
 int qrand(void) {

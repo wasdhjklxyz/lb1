@@ -166,11 +166,14 @@ EpisodeRec *Episodes_ConfigureList(char *path, VARIPTR *buffer,
 }
 
 struct Unk00648d80Area {
-  char pad0[0x7c];
+  char pad0[0x40];
+  char name[0x20];
+  i16 levels[14];
   u32 flags;
   char pad80[4];
   u8 index;
-  char pad85[0x8c - 0x85];
+  u8 level_count;
+  char pad86[0x8c - 0x86];
   u16 time_trial_time;
   char pad8e[0xbc - 0x8e];
 };
@@ -182,10 +185,13 @@ struct Unk00648d80Obj {
 extern Unk00648d80Area *ADataList;
 
 struct EpLevelEntry {
-  i32 pad0;
+  i16 name_id;
+  i16 text_id;
   i16 levels[10];
   u8 level_count;
-  char pad19[0x20 - 0x19];
+  char pad19[0x1b - 0x19];
+  u8 flags;
+  char pad1c[0x20 - 0x1c];
 };
 extern EpLevelEntry *EDataList;
 
@@ -477,6 +483,188 @@ i32 Episode_CountOpenAreas(i32 episode_index, i32 area_index) {
     }
   }
   return open;
+}
+
+struct MENU_s;
+void GameDrawMenuEntry(MENU_s *menu, char *text);
+
+// GLOBAL: LEGOBATMAN 0x00ad11cc
+static i32 g_unk00ad11cc; // episode picked in the goto menu
+// GLOBAL: LEGOBATMAN 0x00ad11d0
+static i32 g_unk00ad11d0; // area picked in the goto menu
+
+struct MENU_s {
+  char pad0[0xa];
+  i16 selected_row; // 0x0a
+  char pad0c[2];
+  i16 first_row; // 0x0e
+  char pad10[2];
+  i16 last_row; // 0x12
+  char pad14[0x64 - 0x14];
+  i32 confirm; // 0x64
+  i32 cancel;  // 0x68
+};
+
+struct Unk00649250World {
+  char pad0[0x120];
+  i32 level; // 0x120
+  i32 area;  // 0x124
+};
+// GLOBAL: LEGOBATMAN 0x00960894
+extern Unk00649250World *WORLD;
+
+typedef struct MISSIONSYS_s MISSIONSYS;
+struct MISSIONDATA;
+MISSIONDATA *Mission_Active(MISSIONSYS *ms);
+void Mission_Clear(MISSIONSYS *ms);
+// GLOBAL: LEGOBATMAN 0x00acd7f8
+extern u8 *MissionSys;
+// GLOBAL: LEGOBATMAN 0x009629c4
+extern i32 g_unk009629c4;
+// GLOBAL: LEGOBATMAN 0x00ab084c
+extern i32 ChallengeMode;
+// GLOBAL: LEGOBATMAN 0x009630ac
+extern i32 g_unk009630ac;
+// GLOBAL: LEGOBATMAN 0x009630b0
+extern i32 g_unk009630b0;
+
+struct MENU;
+MENU *NewMenuBatte(i32 menu_id, i32 menu_y, i32 unused);
+void BackupMenu(void);
+
+struct Unk006496c0Level {
+  char pad0[0x40];
+  char name[0xd8 - 0x40];
+  i8 sd8;
+  char padd9[0x150 - 0xd9];
+};
+// GLOBAL: LEGOBATMAN 0x00aca894
+extern Unk006496c0Level *LDataList;
+
+typedef struct LEVELDATA_s LEVELDATA;
+void FUN_0060f100(LEVELDATA *cur, i32 b, i32 c, i32 d);
+
+// GLOBAL: LEGOBATMAN 0x00a957f8
+extern char **TTab;
+// GLOBAL: LEGOBATMAN 0x00a9581c
+extern i16 *g_unk00a9581c;
+
+// FUNCTION: LEGOBATMAN 0x00649250
+void Unk_00649250(MENU_s *menu) {
+  if (menu->confirm != 0) {
+    if (Mission_Active((MISSIONSYS *)MissionSys) != 0) {
+      g_unk009629c4 = -1;
+      Mission_Clear((MISSIONSYS *)MissionSys);
+    }
+    g_unk00ad11cc = menu->selected_row - menu->first_row;
+    i32 level_index;
+    if (FindEpisodeOfLevel(WORLD->area, &level_index) != g_unk00ad11cc) {
+      level_index = -1;
+    }
+    NewMenuBatte(g_unk009630ac, level_index, -1);
+  } else if (menu->cancel != 0) {
+    BackupMenu();
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x006492f0
+void MenuDrawGotoEpisode(MENU_s *menu) {
+  char text[0x100];
+  for (i32 i = 0; i < EPISODECOUNT; i++) {
+    if (EDataList[i].text_id != -1 &&
+        (g_unk00a9581c == NULL || EDataList[i].text_id != *g_unk00a9581c) &&
+        TTab[EDataList[i].text_id] != NULL) {
+      NuSPrintf(text, "%i. %s", i + 1, TTab[EDataList[i].text_id]);
+    } else if (EDataList[i].name_id != -1 &&
+               (g_unk00a9581c == NULL ||
+                EDataList[i].name_id != *g_unk00a9581c) &&
+               TTab[EDataList[i].name_id] != NULL) {
+      NuSPrintf(text, "%i. %s", i + 1, TTab[EDataList[i].name_id]);
+    } else {
+      NuSPrintf(text, "Episode %i", i + 1);
+    }
+    if (EDataList[i].flags & 1) {
+      NuStrCat(text, " ~2(Hero)");
+    } else if (EDataList[i].flags & 2) {
+      NuStrCat(text, " ~1(Villain)");
+    }
+    GameDrawMenuEntry(menu, text);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00649410
+void MenuUpdateGotoEpisodeArea(MENU_s *menu) {
+  if (menu->confirm != 0) {
+    i32 count = EDataList[g_unk00ad11cc].level_count;
+    i32 row = menu->selected_row - menu->first_row;
+    menu->last_row = (i16)(menu->first_row + count - 1);
+    if (row > count - 1) {
+      row = count - 1;
+    } else if (row < 0) {
+      row = 0;
+    }
+    if (Mission_Active((MISSIONSYS *)MissionSys) != 0) {
+      g_unk009629c4 = -1;
+      Mission_Clear((MISSIONSYS *)MissionSys);
+    }
+    g_unk00ad11d0 = EDataList[g_unk00ad11cc].levels[row];
+    i32 y;
+    if (g_unk00ad11d0 == WORLD->area) {
+      y = LDataList[WORLD->level].sd8;
+    } else {
+      y = -1;
+    }
+    NewMenuBatte(g_unk009630b0, y, -1);
+  } else if (menu->cancel != 0) {
+    BackupMenu();
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00649500
+void MenuDrawGotoEpisodeArea(MENU_s *menu) {
+  char text[0x80];
+  for (i32 i = 0; i < EDataList[g_unk00ad11cc].level_count; i++) {
+    Unk00648d80Area *area = &ADataList[EDataList[g_unk00ad11cc].levels[i]];
+    NuSPrintf(text, "%i. %s", i + 1, area->name);
+    if (area->flags & 0x4000) {
+      NuStrCat(text, " ~2(Hero)");
+    } else if (area->flags & 0x8000) {
+      NuStrCat(text, " ~1(Villain)");
+    }
+    GameDrawMenuEntry(menu, text);
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x006495f0
+void Unk_006495f0(MENU_s *menu) {
+  if (menu->confirm != 0) {
+    i32 count = ADataList[g_unk00ad11d0].level_count;
+    i32 row = menu->selected_row - menu->first_row;
+    menu->last_row = (i16)(menu->first_row + count - 1);
+    if (row > count - 1) {
+      row = count - 1;
+    } else if (row < 0) {
+      row = 0;
+    }
+    if (Mission_Active((MISSIONSYS *)MissionSys) != 0) {
+      g_unk009629c4 = -1;
+      Mission_Clear((MISSIONSYS *)MissionSys);
+    }
+    ChallengeMode = 0;
+    FUN_0060f100((LEVELDATA *)&LDataList[ADataList[g_unk00ad11d0].levels[row]],
+                 -1, -1, 1);
+  } else if (menu->cancel != 0) {
+    BackupMenu();
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x006496c0
+void Unk_006496c0(MENU_s *menu) {
+  char text[0x80];
+  for (i32 i = 0; i < ADataList[g_unk00ad11d0].level_count; i++) {
+    NuStrCpy(text, LDataList[ADataList[g_unk00ad11d0].levels[i]].name);
+    GameDrawMenuEntry(menu, text);
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x00649770

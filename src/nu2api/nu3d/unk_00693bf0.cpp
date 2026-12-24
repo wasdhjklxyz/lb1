@@ -58,17 +58,44 @@ public:
     return (u8)(filtered == 0 ? (desc->flags1b8 >> bit) & 1 : 0);
   }
   __forceinline u64 LayerFlags() const {
-    u64 flags = 0;
+    u64 flags;
     if (filtered) {
-      flags |= 0x1000;
+      memset(&flags, 0, sizeof(flags));
+      ((u32 *)&flags)[0] |= 0x1000;
     } else {
-      flags = *(const u64 *)&desc->flags1b8 & ~0x00400000000001c0ui64;
+      memcpy(&flags, &desc->flags1b8, sizeof(flags));
+      ((u32 *)&flags)[1] &= 0xffbfffff;
+      ((u32 *)&flags)[0] &= 0xfffffe3f;
     }
     return flags;
+  }
+  __forceinline u8 Flag14() const {
+    return (u8)(!filtered && !flag16 ? (desc->flags1b8 >> 14) & 1 : 0);
+  }
+  __forceinline bool NormalLayer1() const {
+    return LayerBit(1) && desc->lightmap_tid1 > parameter;
+  }
+  __forceinline bool LightLayer() const {
+    return LayerBit(20) && desc->lightmap_tid0 <= parameter;
   }
   u32 GetVertexFlags();
   bool HasLayer(i32 layer);
 };
+
+struct Unk00693c10View : PC_SHADER_MATERIAL_FILTER {
+  i32 FUN_00693c10();
+  i32 FUN_00693c40();
+};
+
+// FUNCTION: LEGOBATMAN 0x00693c10
+i32 Unk00693c10View::FUN_00693c10() {
+  return LayerBit(20) && desc->lightmap_tid0 > parameter;
+}
+
+// FUNCTION: LEGOBATMAN 0x00693c40
+i32 Unk00693c10View::FUN_00693c40() {
+  return LayerBit(20) && desc->lightmap_tid0 <= parameter;
+}
 
 struct LayerCheck {
   bool Check(i32 idx);
@@ -97,8 +124,7 @@ union Unk693c70Key { // size 0x68
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc nu2api/ShaderObjectKey_pc.cpp
-// STUB: LEGOBATMAN 0x00693c70
-// ours keeps desc in ebx (spilled, frame 0x7c); original in ebp (frame 0x78).
+// FUNCTION: LEGOBATMAN 0x00693c70
 void FUN_00693c70(u32 *out, PC_SHADER_MATERIAL_FILTER *filter,
                   i32 pixel_stage) {
   const PC_SHADER_MATERIAL_FILTER::Desc *desc = filter->desc;
@@ -108,8 +134,7 @@ void FUN_00693c70(u32 *out, PC_SHADER_MATERIAL_FILTER *filter,
   memset(&key, 0, sizeof(key));
   key.b[0x14] = 1;
   if (pixel_stage) {
-    key.words.program_hash[0] = 0;
-    key.words.program_hash[1] = 0;
+    memset(key.words.program_hash, 0, sizeof(key.words.program_hash));
   } else {
     key.words.program_hash[0] = g_unk0099a98c;
     key.words.program_hash[1] = g_unk0099a990;
@@ -135,10 +160,8 @@ void FUN_00693c70(u32 *out, PC_SHADER_MATERIAL_FILTER *filter,
   key.b[0x18] = ((LayerCheck *)filter)->Check(1) ? desc->samplers[2] : 0;
   key.b[0x19] = ((LayerCheck *)filter)->Check(2) ? desc->samplers[3] : 0;
   key.b[0x1a] = ((LayerCheck *)filter)->Check(3) ? desc->samplers[4] : 0;
-  key.b[0x1b] = filter->LayerBit(13) || (!filter->filtered && !filter->flag16 &&
-                                         ((filter->desc->flags1b8 >> 14) & 1))
-                    ? desc->samplers[5]
-                    : 0;
+  key.b[0x1b] =
+      filter->LayerBit(13) || filter->Flag14() ? desc->samplers[5] : 0;
   key.b[0x1c] = filter->HasLayer(1) ? desc->blend_ops[0] : 0;
   key.b[0x1d] = filter->HasLayer(2) ? desc->blend_ops[1] : 0;
   key.b[0x1e] = filter->HasLayer(3) ? desc->blend_ops[2] : 0;
@@ -147,18 +170,17 @@ void FUN_00693c70(u32 *out, PC_SHADER_MATERIAL_FILTER *filter,
   if (filter->LayerBit(0) && filter->desc->lightmap_tid1 > filter->parameter) {
     key.b[0x24] = 2;
   } else {
-    key.b[0x24] = (filter->LayerBit(1) &&
-                   filter->desc->lightmap_tid1 > filter->parameter) != 0;
+    key.b[0x24] = filter->NormalLayer1() != 0;
   }
   if (filter->LayerBit(20) && filter->desc->lightmap_tid0 > filter->parameter) {
     key.b[0x25] = 2;
   } else {
-    key.b[0x25] = (filter->LayerBit(20) &&
-                   filter->desc->lightmap_tid0 <= filter->parameter) != 0;
+    key.b[0x25] = filter->LightLayer() != 0;
   }
   key.b[0x26] = filter->desc->extra_texture > 0;
   key.b[0x27] = filter->desc->environment_texture > 0;
-  key.b[0x28] = (filter->filtered ? 0 : filter->desc->flags1b4 >> 7) ? 0x80 : 0;
+  *(i8 *)&key.b[0x28] =
+      (filter->filtered ? 0 : filter->desc->flags1b4 >> 7) ? -128 : 0;
   key.b[0x28] |= (filter->filtered ? 0 : (filter->desc->flags1b4 >> 4) & 7)
                  << 4;
   if (filter->filtered) {
@@ -169,7 +191,8 @@ void FUN_00693c70(u32 *out, PC_SHADER_MATERIAL_FILTER *filter,
   key.b[0x2a] = filter->filtered != 0;
   key.b[0x2b] = (filter->desc->flags1bc >> 11) & 1;
   key.b[0x2c] = filter->flag17 != 0;
-  key.bits.has_vertex_colour = (desc->flags13c & 4) || (desc->flags13c & 8);
+  key.bits.has_vertex_colour =
+      (desc->flags13c & 4) || (desc->flags13c & 8) ? 1 : 0;
   key.b[0x2d] = ((desc->flags13c >> 28) & 1) << 1 | key.bits.has_vertex_colour;
   *out = (i16)CRC16::hashInverse((const unsigned char *)&key, 0x68) << 16;
   *out |= (u16)CRC16::hash((const unsigned char *)&key, 0x68);
@@ -267,10 +290,8 @@ void PC_SHADER_PARAMETER_LOCAL::SetClassValues(i32 first_element, i32 count,
   }
 }
 
-struct numtx_s {
-  f32 m[16];
-};
-extern "C" void NuMtxTranspose(numtx_s *m, numtx_s *m0);
+#include "../numath/numtx.h"
+#include "../numath/numtx_api.h"
 
 // FUNCTION: LEGOBATMAN 0x00694140
 void PC_SHADER_PARAMETER_LOCAL::SetMatrixValues(i32 first_element, i32 count,
@@ -284,10 +305,10 @@ void PC_SHADER_PARAMETER_LOCAL::SetMatrixValues(i32 first_element, i32 count,
                          : (i8)register_count - first_element * 4;
   if ((metadata & 0xf0000000u) == 0x10000000u) {
     PCDeviceSetVertexShaderConstantsF(register_index + first_element * 4,
-                                      transposed[0].m, vector_count);
+                                      &transposed[0].m00, vector_count);
   } else {
     PCDeviceSetPixelShaderConstantsF(register_index + first_element * 4,
-                                     transposed[0].m, vector_count);
+                                     &transposed[0].m00, vector_count);
   }
 }
 
@@ -330,6 +351,54 @@ PCShaderAllocateParameter(PC_SHADER_PARAMETER_LOCAL *base, i32 index) {
 
 // FUNCTION: LEGOBATMAN 0x006942b0
 i32 Unk_006942b0(void) { return 0; }
+
+// A COM object, as far as these four release it.
+struct Unk_006942c0_Com {
+  virtual i32 __stdcall QueryInterface(const void *iid, void **out);
+  virtual u32 __stdcall AddRef();
+  virtual u32 __stdcall Release();
+};
+
+// FUNCTION: LEGOBATMAN 0x006942c0
+static __declspec(noinline) void FUN_006942c0(Unk_006942c0_Com **p) {
+  if (*p) {
+    (*p)->Release();
+    *p = 0;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x006942e0
+static __declspec(noinline) void FUN_006942e0(Unk_006942c0_Com **p) {
+  if (*p) {
+    (*p)->Release();
+    *p = 0;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00694300
+static __declspec(noinline) void FUN_00694300(Unk_006942c0_Com **p) {
+  if (*p) {
+    (*p)->Release();
+    *p = 0;
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00694320
+static __declspec(noinline) void FUN_00694320(Unk_006942c0_Com **p) {
+  if (*p) {
+    (*p)->Release();
+    *p = 0;
+  }
+}
+
+// Keeps the four releases above alive and static until their callers are in
+// this file.
+void Unk_InlineUser_006942c0(Unk_006942c0_Com **p) {
+  FUN_006942c0(p);
+  FUN_006942e0(p + 1);
+  FUN_00694300(p + 2);
+  FUN_00694320(p + 3);
+}
 
 // FUNCTION: LEGOBATMAN 0x00694340
 void Unk_00694340(void) {}

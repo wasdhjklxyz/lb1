@@ -2,6 +2,7 @@
 // copies (the functions after them are not matched yet).
 
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nutrig_unk.h"
 
 // FUNCTION: LEGOBATMAN 0x00663840
@@ -32,6 +33,92 @@ void FUN_00663910(void) { memset(lbl_00ad2198, 0, 0xe0); }
 
 #include "../nu2api/numath/nufloat.h"
 
+struct nuhspecial_s;
+i32 ActionFromName(const char *name);
+int NuStrCmp(const char *a, const char *b);
+char *NuSpecialGetName(nuhspecial_s *sp);
+int NuSpecialExistsFn(nuhspecial_s *sp);
+// GLOBAL: LEGOBATMAN 0x00851479
+extern const char g_str00851479[];
+
+struct Unk663930Elem {
+  char pad0[4];
+  char special[0x1c]; // 0x04
+  u16 flags;          // 0x20
+  char pad22[6];
+};
+struct Unk663930Scene {
+  char pad0[8];
+  u8 count; // 0x08
+  char pad9[0x24 - 9];
+  Unk663930Elem *elems; // 0x24
+};
+struct Unk663930Ref {
+  char pad0[0x34];
+  Unk663930Scene *scene;
+};
+struct Unk663930Vec {
+  u32 x, y, z;
+};
+struct Unk663930Entry {
+  Unk663930Ref *key;   // 0x00
+  Unk663930Ref *other; // 0x04
+  char pad8[8];
+  f32 rangeSqr;     // 0x10
+  void *special;    // 0x14
+  i32 action0;      // 0x18
+  i32 action1;      // 0x1c
+  i32 action2;      // 0x20
+  u8 b24;           // 0x24
+  u8 b25;           // 0x25
+  u16 w26;          // 0x26
+  u8 b28;           // 0x28
+  char pad29[3];    //
+  Unk663930Vec off; // 0x2c
+};
+
+// FUNCTION: LEGOBATMAN 0x00663930
+void Unk_00663930(Unk663930Ref *key, Unk663930Ref *other, const char *name,
+                  const char *a0, const char *a1, const char *a2,
+                  Unk663930Vec *off, u16 w, f32 range, u8 b) {
+#define T ((Unk663930Entry *)lbl_00ad2198)
+  for (i32 i = 0; i < 4; i++) {
+    if (T[i].key == 0) {
+      T[i].key = key;
+      if (other != 0) {
+        T[i].other = other;
+        for (i32 j = 0; j < T[i].other->scene->count; j++)
+          T[i].other->scene->elems[j].flags |= 8;
+      }
+      T[i].b24 = 1;
+      T[i].b25 = 0;
+      T[i].b28 = b;
+      T[i].action0 = ActionFromName(a0);
+      T[i].action1 = ActionFromName(a1);
+      T[i].action2 = ActionFromName(a2);
+      T[i].w26 = w;
+      T[i].off = *off;
+      T[i].rangeSqr = range * range;
+      Unk663930Scene *scene = T[i].key->scene;
+      if (NuStrCmp(name, g_str00851479) != 0) {
+        for (i32 j = 0; j < scene->count; j++) {
+          if (NuSpecialExistsFn((nuhspecial_s *)scene->elems[j].special) &&
+              NuStrCmp(
+                  NuSpecialGetName((nuhspecial_s *)scene->elems[j].special),
+                  name) == 0) {
+            T[i].special = scene->elems[j].special;
+            break;
+          }
+        }
+      }
+      if (T[i].special == 0)
+        T[i].special = scene->elems[0].special;
+      return;
+    }
+  }
+#undef T
+}
+
 struct Unk663ad0Msg {
   char *text;     // 0x00
   void *position; // 0x04
@@ -46,12 +133,10 @@ struct Unk663ad0Msg {
   u8 b4e;
   u8 b4f;
 };
-struct Unk663ad0Vec {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 struct Unk663ad0Obj {
   char pad0[0x5c];
-  Unk663ad0Vec pos;
+  nuvec_s pos;
   char pad68[0xa8 - 0x68];
   f32 fa8;
   char padac[0x17c - 0xac];
@@ -79,7 +164,7 @@ void *AddGameMsg(Unk663ad0Msg *message);
 
 // FUNCTION: LEGOBATMAN 0x00663ad0
 void FUN_00663ad0(Unk663ad0Obj *obj, f32 scale, f32 intensity) {
-  Unk663ad0Vec v;
+  nuvec_s v;
   f32 s;
   u16 a;
   Unk663ad0Msg msg;
@@ -119,6 +204,36 @@ void FUN_00663ad0(Unk663ad0Obj *obj, f32 scale, f32 intensity) {
   AddGameMsg(&msg);
 }
 
+struct Unk663d70Obj {
+  char pad0[0x9db];
+  u8 b9db;
+};
+struct Unk663d70Entry {
+  void *key; // 0x00
+  char pad4[4];
+  Unk663d70Obj *owner; // 0x08
+  f32 fc;              // 0x0c
+  char pad10[0x24 - 0x10];
+  u8 b24; // 0x24
+  char pad25[0x38 - 0x25];
+};
+
+// FUNCTION: LEGOBATMAN 0x00663d70
+void FUN_00663d70(void *key) {
+  Unk663d70Entry *entries = (Unk663d70Entry *)lbl_00ad2198;
+  for (i32 i = 0; i < 4; i++) {
+    if (entries[i].key == key) {
+      if (entries[i].owner != 0) {
+        entries[i].owner->b9db = 0xff;
+      }
+      entries[i].fc = 0.0f;
+      entries[i].owner = 0;
+      entries[i].key = 0;
+      entries[i].b24 = 0;
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x00663db0
 Unk663db0Entry *FUN_00663db0(void *key) {
   i32 i;
@@ -139,7 +254,7 @@ struct Unk663df0Entry {
 };
 
 // FUNCTION: LEGOBATMAN 0x00663df0
-Unk663db0Entry *FUN_00663df0(void *key) {
+Unk663db0Entry *RideObject_FindByObj(void *key) {
   i32 i;
   if (key != 0) {
     for (i = 0; i < 4; i++) {
@@ -183,7 +298,7 @@ struct Unk663e30Obj {
 };
 
 // FUNCTION: LEGOBATMAN 0x00663e30
-Unk663db0Entry *FUN_00663e30(Unk663e30Obj *obj, int flag) {
+Unk663db0Entry *RideObject_FindAvailable(Unk663e30Obj *obj, int flag) {
   int i;
   for (i = 0; i < 4; i++) {
 #define E ((Unk663e30Ent *)lbl_00ad2198)[i]
@@ -204,9 +319,6 @@ Unk663db0Entry *FUN_00663e30(Unk663e30Obj *obj, int flag) {
   return 0;
 }
 
-struct Unk664920Vec {
-  f32 x, y, z;
-};
 struct Unk664920Mtx {
   char pad0[0x30];
   f32 x, y, z;
@@ -216,17 +328,16 @@ struct Unk664920Ent {
   f32 radius;
   void *special;
   char pad18[0x2c - 0x18];
-  Unk664920Vec off;
+  nuvec_s off;
 };
 struct Unk664920Obj {
   char pad0[0x80];
-  Unk664920Vec pos;
+  nuvec_s pos;
   char pad8c[0x1fc - 0x8c];
   unsigned int flags;
 };
 extern int MiniCutCam;
 Unk664920Mtx *NuSpecialGetDrawMtx(void *sp);
-f32 NuVecDistSqr(Unk664920Vec *a, Unk664920Vec *b, Unk664920Vec *d);
 
 struct Ent00663ec0 {
   void *key;
@@ -235,13 +346,13 @@ struct Ent00663ec0 {
   char pad0c[0x14 - 0xc];
   void *special;
   char pad18[0x2c - 0x18];
-  Unk664920Vec off;
+  nuvec_s off;
 };
 struct Obj00663ec0 {
   char pad0[0x5c];
-  Unk664920Vec p5c;
+  nuvec_s p5c;
   char pad68[0x80 - 0x68];
-  Unk664920Vec p80;
+  nuvec_s p80;
   char pad8c[0x98c - 0x8c];
   f32 f98c;
   char pad990[0x9bc - 0x990];
@@ -251,7 +362,7 @@ struct Obj00663ec0 {
   char pad9da;
   char b9db;
   char pad9dc[0x1608 - 0x9dc];
-  Unk664920Vec p1608;
+  nuvec_s p1608;
 };
 extern char g_unk00960594;
 
@@ -326,14 +437,14 @@ struct Unk663fb0Ent {
   i16 rot26;
   u8 b28;
   char pad29[3];
-  Unk664920Vec off;
+  nuvec_s off;
   char pad38[0x38 - 0x38];
 };
 struct Unk663fb0Obj {
   char pad0[0x5c];
-  Unk664920Vec p5c;
+  nuvec_s p5c;
   char pad68[0x80 - 0x68];
-  Unk664920Vec pos;
+  nuvec_s pos;
   char pad8c[0xa8 - 0x8c];
   f32 fa8;
   char padac[0x1fc - 0xac];
@@ -352,7 +463,7 @@ struct Unk663fb0Obj {
   i8 b9db;
   char pad9dc[0x1098 - 0x9dc];
   char mtx1098[0x30];
-  Unk664920Vec p10c8;
+  nuvec_s p10c8;
   char pad10d4[0x112c - 0x10d4];
   Unk663fb0Pad *pad;
   char pad1130[0x1418 - 0x1130];
@@ -401,12 +512,9 @@ struct Unk663fb0World {
 // GLOBAL: LEGOBATMAN 0x00960894
 extern Unk663fb0World *g_unk00960894;
 
-void NuVecAdd(Unk664920Vec *out, Unk664920Vec *a, Unk664920Vec *b);
 Unk663fb0Anim *NuSpecialGetInstAnim(void *sp);
 void EvalAnim(void *special, f32 frame, numtx_s *m, i32 flag);
-void NuMtxPreRotateY(numtx_s *m, i32 angle);
-void SeekVec(Unk664920Vec *result, Unk664920Vec *current, Unk664920Vec *target,
-             f32 rate);
+void SeekVec(nuvec_s *result, nuvec_s *current, nuvec_s *target, f32 rate);
 f32 SeekValF(f32 current, f32 target, f32 rate);
 f32 SeekLinearF(f32 current, f32 target, f32 rate);
 void ResetAnimPacket(ANIMPACKET_s *packet, i32 animation);
@@ -418,16 +526,15 @@ void GizObstacle_SetTechnoControlled(GIZOBSTACLE_s *obstacle, f32 amount);
 GIZMO_s *GizmoFindByData(GIZMOSYS_s *sys, i32 type, void *data);
 i32 GizmoGetOutput(GIZMOSYS_s *sys, GIZMO_s *gizmo, i32 a, i32 b);
 AIAREA_s *AISysFindArea(AISYS_s *sys, char *name);
-void FUN_005d52f0(i32 id);
-void PlaySfxById(i32 sfx_id, Unk664920Vec *position);
+void Hint_SetComplete(i32 id);
+void PlaySfxById(i32 sfx_id, nuvec_s *position);
 f32 NuFmax(f32 a, f32 b);
 void ConstantRumble(Unk663fb0Obj *obj, f32 a, f32 b);
 void GameCam_NewShake(GAMECAMERA_s *camera, f32 a, f32 b, f32 c);
 void FUN_00663ad0_4(Unk663fb0Obj *obj, f32 scale, f32 intensity,
                     const char *text);
 
-static void Unk663fb0AddPos(Unk664920Vec *out, Unk664920Vec *a,
-                            Unk664920Mtx *m) {
+static void Unk663fb0AddPos(nuvec_s *out, nuvec_s *a, Unk664920Mtx *m) {
   out->x = a->x + m->x;
   out->y = a->y + m->y;
   out->z = a->z + m->z;
@@ -436,7 +543,7 @@ static void Unk663fb0AddPos(Unk664920Vec *out, Unk664920Vec *a,
 // STUB: LEGOBATMAN 0x00663fb0
 void FUN_00663fb0(void *unused, Unk663fb0Obj *obj) {
   Unk663fb0Ent *e;
-  Unk664920Vec tgt;
+  nuvec_s tgt;
   Unk664920Mtx *dm;
   if (*(i32 *)&g_unk00960594 == -1) {
     return;
@@ -447,7 +554,7 @@ void FUN_00663fb0(void *unused, Unk663fb0Obj *obj) {
       return;
     }
     dm = NuSpecialGetDrawMtx(e->special);
-    NuVecAdd(&tgt, (Unk664920Vec *)&dm->x, &e->off);
+    NuVecAdd(&tgt, (nuvec_s *)&dm->x, &e->off);
     obj->b15c2 = 5;
     EvalAnim(e->special, NuSpecialGetInstAnim(e->special)->f4c,
              (numtx_s *)obj->mtx1098, 1);
@@ -459,7 +566,7 @@ void FUN_00663fb0(void *unused, Unk663fb0Obj *obj) {
       obj->pos.y = SeekValF(obj->pos.y, tgt.y, 100.0f);
       obj->pos.z = SeekValF(obj->pos.z, tgt.z, 10.0f);
     }
-    Unk664920Vec *pp;
+    nuvec_s *pp;
     obj->p10c8 = obj->pos;
     pp = &obj->pos;
     obj->p5c = *pp;
@@ -545,7 +652,7 @@ void FUN_00663fb0(void *unused, Unk663fb0Obj *obj) {
         if (g_unk00ad2278[obj->b24c] < 0.0f) {
           g_unk00ad2278[obj->b24c] = 0.0f;
         }
-        FUN_005d52f0(g_unk00960e54);
+        Hint_SetComplete(g_unk00960e54);
         PlaySfxById(0x9f, &obj->pos);
         g_unk00ad2278[obj->b24c] =
             SeekLinearF(g_unk00ad2278[obj->b24c], 1.0f, FRAMETIME * 2.5);
@@ -629,9 +736,9 @@ void FUN_00663fb0(void *unused, Unk663fb0Obj *obj) {
     }
   } else if (obj->b9db == -1) {
     Unk664920Mtx *m;
-    Unk664920Vec dd;
+    nuvec_s dd;
     f32 d;
-    e = (Unk663fb0Ent *)FUN_00663e30((Unk663e30Obj *)obj, 1);
+    e = (Unk663fb0Ent *)RideObject_FindAvailable((Unk663e30Obj *)obj, 1);
     if ((obj->flags1fc & 0x80) == 0 || e == 0) {
       return;
     }
@@ -660,11 +767,11 @@ void FUN_00663fb0(void *unused, Unk663fb0Obj *obj) {
 int FUN_00664920(void *unused, Unk663e30Obj *o) {
   Unk664920Obj *obj = (Unk664920Obj *)o;
   f32 d;
-  Unk664920Ent *e = (Unk664920Ent *)FUN_00663e30(o, 1);
+  Unk664920Ent *e = (Unk664920Ent *)RideObject_FindAvailable(o, 1);
   if ((obj->flags & 0x80) && e && MiniCutCam == 0) {
     Unk664920Mtx *m = NuSpecialGetDrawMtx(e->special);
-    Unk664920Vec v;
-    Unk664920Vec dd;
+    nuvec_s v;
+    nuvec_s dd;
     v.x = m->x + e->off.x;
     v.y = m->y + e->off.y;
     v.z = m->z + e->off.z;

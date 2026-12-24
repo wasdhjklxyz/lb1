@@ -36,11 +36,24 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
   `return 0` at the bottom, not early returns.
 - [confirmed] **`G = 1; return 1;`** shares one `mov eax, 1` when the store comes before
   the struct copy (oaInit).
+- [confirmed] **Which `return 0` the arms jump to tells an inlined helper from open code**: a body
+  with several `return 0` written in the function itself sends its failed tests to the last
+  `xor eax, eax` tail; the same body in a `static` helper that gets inlined sends them to the first
+  (saga-pc `eduicbProcessSel`, exact written out, two `je` off with the helper; early returns,
+  `if`/`else`, `return helper();` and `helper(); return 0;` all gave the same two).
 
 ## `||`, `&&` and repeated tests
 
 - [confirmed] **`if (a) return 1; if (b) return 1; return 0;`** lays out differently from
   `if (a || b)`.
+- [confirmed] **A spilled local reloaded before the `jne`, not at the join**: the halves of the `||`
+  go through a result local, `i32 hit = A; if (hit == 0) hit = B; if (hit) f();` (0x004e29d0).
+- [confirmed] **Which copy of a repeated block VC8 keeps**: write every body out in full, no shared
+  labels. Flat `if (dir == k) { ..; goto moved; }` statements ending in `return;`, then an
+  `else if` chain for the second set, keeps the original's copy (0x00676780).
+- [confirmed] **Identical early-out arms merge into the first, the original keeps the second**: drop
+  their `return;` and let them fall out of `if (x == 0) {..} else {..}`; the test's sense matters
+  (0x006c44b0).
 - [confirmed] **`if (a && b) {...}` vs nested `if (a) { if (b) {...} }`** give different
   epilogue-tail order.
 - [confirmed] **Separate `if (x) return 0;` lines vs one `||` condition** place the shared
@@ -74,6 +87,11 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
   `c ? "A" : "B"` argument instead gives `mov eax, str` in each arm.
 - [confirmed] **A statement plus `return 0` duplicated in two branches** was written twice
   in the source.
+- [confirmed] **A float picked by a branch and stored to one field** is stored in each arm:
+  `if (c) p->f = a; else p->f = 1.0f;`. A ternary or a local spills it to the stack
+  (0x5f0650, 0x71f290); for a word it gives `movzx` instead of `mov cx` (0x4ce100).
+- [confirmed] **`if (a) Play(x); else if (b) Play(x);`**, not `if (a || b) Play(x);`, when the
+  argument is loaded on two paths before one shared call (0x5b8390; `End()` in 0x4b4a70).
 - [confirmed] **Identical if/else bodies** need the shared global store inside both
   branches, or cl merges them.
 - [confirmed] **`goto fail` into a later failure block** reproduces two failure tails
@@ -94,6 +112,9 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
 
 ## values from a condition (`sete`, `?:`, flags)
 
+- [confirmed] **`a || b` as 0 or 1 with the 1 first** (`je one; jne zero; one: mov eax,1; jmp; zero: xor
+  eax,eax`; ours has the `xor` first): an inline helper with `if ((a || b) != 0) return 1; else return 0;`.
+  `return a || b`, `?:` and a plain `if (a || b)` all put the 0 first (0x0040d7a0).
 - [confirmed] **`b = (x < 0)`** stores through `al`; `if (x < 0) b = 1; else b = 0;`
   stores immediate bytes.
 - [confirmed] **`obj = c ? x : NULL; if (obj) ...`** matches where nested early returns
@@ -116,6 +137,9 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
 
 - [confirmed] **`flags & 0x80000000`** gives `jns`; `(i32)flags < 0` gives `jge`.
 - [confirmed] **`(u32)x <= 31` and `(u32)x < 32`** compile differently.
+- [confirmed] **Two arms ending in the same float-to-short store** stay separate when both
+  write `*(u16 *)&p->field = (u16)f(...)`; with `(i16)` casts VC8 merges them
+  (0x00472a70).
 - [confirmed] **`-1 - id` and `~id`** compile differently.
 - [confirmed] **`idx = file - 0x2000`** gives `add -0x2000`; `file -= 0x2000` gives
   `sub`.
@@ -123,3 +147,9 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
 - [confirmed] **`index > -1` is `cmp -1; jle`; `index >= 0` is `test; jl`.**
 - [confirmed] **`cmp count, ebx; jle` in front of a counting loop that already tests it** is
   `if (count > 0)` around the `for` (0x45e190, 0x4641d0, 0x46eee0, 0x473510).
+- [confirmed] **Ours keeps a constant 1 in a callee-saved register and the original does not**: write empty
+  `else if (x) { }` arms, not `else if (!x && !y) { if ... }` (0x004ed2d0).
+- [confirmed] **Scratch registers of a "wrong type" arm**: set `invalid = 1` in the switch and test
+  `if (invalid) zero; else {...}` after it (0x0058c560, saga-pc's `rtlCalcLights`).
+- [confirmed] **Two bail-out tests that jump to different copies of the epilogue** are two
+  `if`s with a `return` each, not one `a || b` (0x57c890, 89 to 25 instructions off).

@@ -18,18 +18,7 @@ static f32 NuSinApprox(i32 angle);
 // FUNCTION: LEGOBATMAN 0x00648120
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 
-struct TIMER_s {
-  union {
-    struct {
-      f32 time_elapsed;
-      f32 last_time_elapsed;
-      f32 time_elapsed_mod_seconds;
-    };
-    NUVEC elapsed_components;
-  };
-  i32 update_count;
-};
-typedef struct TIMER_s TIMER;
+#include "timer_unk.h"
 
 i32 Arcade;
 
@@ -68,7 +57,14 @@ struct ARCADEITEM_s {
 
 ARCADE_MODE_s Arcade_Mode[];
 
-ARCADEITEM_s ArcadeItem;
+// GLOBAL: LEGOBATMAN 0x009cd918
+extern i16 tLEVEL;
+// GLOBAL: LEGOBATMAN 0x009cd80c
+extern i16 tMODE;
+// GLOBAL: LEGOBATMAN 0x009cd824
+extern i16 tPLAY;
+
+ARCADEITEM_s ArcadeItem = {&tLEVEL, 0, 1, 0, &tMODE, 0, 7, 0, &tPLAY, 0, 5};
 
 i32 Players_BothActive();
 
@@ -84,6 +80,15 @@ struct ArcSave {
 };
 extern signed char g_unk0093f548;
 extern ArcSave *Game_AreaSave;
+extern i32 g_unk00ad1178;
+
+// FUNCTION: LEGOBATMAN 0x00648150
+i32 FUN_00648150(void) {
+  if (g_unk00ad1178 == 0)
+    return g_unk0093f548;
+  return -1;
+}
+
 // FUNCTION: LEGOBATMAN 0x00648170
 ArcLevel *FUN_00648170(i32 *out, ArcLevel **tbl[]) {
   ArcLevel *l = *tbl[g_unk0093f548];

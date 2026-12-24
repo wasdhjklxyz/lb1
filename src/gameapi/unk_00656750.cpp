@@ -13,6 +13,13 @@ static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 // matched.
 void Unk_InlineUser_00656750(f32 *v, f32 a, i32 i) { NuVec4Set(v, a, a, a, a); }
 
+void *GameBufferAlloc(variptr_u *buf, variptr_u *buf_end, i32 size);
+
+// FUNCTION: LEGOBATMAN 0x00656770
+void *Unk_00656770(i32 size, variptr_u *buf, variptr_u *buf_end) {
+  return GameBufferAlloc(buf, buf_end, size);
+}
+
 struct Special00656990 {
   u32 v[3];
 };
@@ -209,7 +216,18 @@ struct List00656a10 {
   Entry00656a10 e[32];
 
   int Add(void *id, Special00656990 *sp);
+  int AddId(void *id);
 };
+
+// FUNCTION: LEGOBATMAN 0x006569e0
+int List00656a10::AddId(void *id) {
+  if (count >= 32) {
+    return 0;
+  }
+  e[count].id = id;
+  count += 1;
+  return 1;
+}
 
 // FUNCTION: LEGOBATMAN 0x00656a10
 int List00656a10::Add(void *id, Special00656990 *sp) {
@@ -236,6 +254,7 @@ struct ParticleView {
   f32 f3d8;
   void Init(i32 flag, i32 bit);
   void Update();
+  void SetFlag10(i32 on);
 };
 
 struct Pick00656a70 {
@@ -251,6 +270,34 @@ char *Pick00656a70::Pick() {
   if (n == 0)
     return 0;
   return slots[(int)(NuRandFloat() * n)];
+}
+
+struct Obj00656ab0Arg {
+  u8 b0;
+  char pad1[7];
+  Special00656990 sp;
+};
+
+struct Obj00656ab0 {
+  char pad0[4];
+  Special00656990 *special;
+  char pad8[0x3c8 - 8];
+  f32 f3c8;
+  f32 f3cc;
+
+  void Start(Obj00656ab0Arg *arg);
+};
+
+// FUNCTION: LEGOBATMAN 0x00656ab0
+void Obj00656ab0::Start(Obj00656ab0Arg *arg) {
+  if (NuSpecialExistsFn(&arg->sp)) {
+    special = &arg->sp;
+  }
+  NuSpecialSetVisibility(special, 1);
+  arg->b0 = 1;
+  f3c8 = 0.1f;
+  NuRandFloat();
+  f3cc = f3c8 - (f64)0.0001f;
 }
 
 // FUNCTION: LEGOBATMAN 0x00656b10
@@ -280,6 +327,50 @@ void Obj00656ba0::Set(i32 unused, i32 randomise, i32 flag) {
   }
   f2 = 0;
   f5 = flag;
+}
+
+struct Obj00656ce0 {
+  u8 b0;
+  u8 flags;
+  char pad2;
+  char count;
+  Special00656990 *cur;
+  char pad8[0xc8 - 8];
+  struct {
+    u8 on;
+    char pad1[3];
+    i32 value;
+    Special00656990 sp;
+    char pad14[4];
+  } e[16];
+  char pad248[0x3c8 - 0xc8 - 0x18 * 16];
+  f32 f3c8;
+  f32 f3cc;
+  f32 f3d0;
+  f32 f3d4;
+  u32 pad3d8;
+  void *f3dc;
+  void *f3e0;
+  i32 Unk_00656c00();
+  void Trigger();
+  void Unk_00656db0();
+  void Unk_00656f60();
+};
+
+// FUNCTION: LEGOBATMAN 0x00656c00
+i32 Obj00656ce0::Unk_00656c00() {
+  if (!b0 && f3c8 <= 0.0f && f3d0 <= 0.0f)
+    return 1;
+  return 0;
+}
+
+// FUNCTION: LEGOBATMAN 0x00656c30
+void ParticleView::SetFlag10(i32 on) {
+  if (on) {
+    flags |= 0x10;
+  } else {
+    flags &= 0xef;
+  }
 }
 
 extern f32 FRAMETIME;
@@ -323,33 +414,6 @@ extern u8 g_unk009672e4;
 extern u8 g_unk009672e8;
 void FUN_0071b100(i32 x, i32 y, i32 w, i32 h, f32 u0, f32 v0, f32 u1, f32 v1,
                   u32 colour, void *material);
-
-struct Obj00656ce0 {
-  u8 b0;
-  u8 flags;
-  char pad2;
-  char count;
-  Special00656990 *cur;
-  char pad8[0xc8 - 8];
-  struct {
-    u8 on;
-    char pad1[3];
-    i32 value;
-    Special00656990 sp;
-    char pad14[4];
-  } e[16];
-  char pad248[0x3c8 - 0xc8 - 0x18 * 16];
-  f32 f3c8;
-  f32 f3cc;
-  f32 f3d0;
-  f32 f3d4;
-  u32 pad3d8;
-  void *f3dc;
-  void *f3e0;
-  void Trigger();
-  void Unk_00656db0();
-  void Unk_00656f60();
-};
 
 // FUNCTION: LEGOBATMAN 0x00656ce0
 void Obj00656ce0::Trigger() {
@@ -462,6 +526,11 @@ void Obj00656ce0::Unk_00656f60() {
     FUN_0071b100(-0x20, -0xc, 0x2814, 0xe08, 0.0f, 0.0f, 1.0f, 1.0f,
                  (a << 24) | 0x282828, f3e0);
   }
+}
+
+// FUNCTION: LEGOBATMAN 0x00657110
+void Unk_00657110(void) {
+  ((ParticleView *)WorldInfo_CurrentlyLoading()->hidden)->flags |= 0x10;
 }
 
 // FUNCTION: LEGOBATMAN 0x00657120

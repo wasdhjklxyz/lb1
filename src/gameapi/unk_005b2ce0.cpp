@@ -3,8 +3,10 @@
 
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
 #include "../nu2api/numath/nurand.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "gizmo_unk.h"
 
@@ -110,20 +112,23 @@ typedef struct SPINNER_s {
       u16 baa_5 : 1;     // 0xaa bit 5
       u16 baa_6 : 1;     // 0xaa bit 6
       u16 baa_7 : 1;     // 0xaa bit 7
+      u16 baa_8 : 1;     // 0xaa bit 8
+      u16 baa_9 : 1;     // 0xaa bit 9
     };
     i16 flagsaa;  // 0xaa
     u16 uflagsaa; // 0xaa
   };
   i16 platform_id; // 0xac
   u8 padae[2];
-  SPINNERARM arms[8]; // 0xb0
-  f32 f2d0;           // 0x2d0
-  f32 f2d4;           // 0x2d4
-  f32 f2d8;           // 0x2d8, spring-back speed
-  i32 i2dc;           // 0x2dc, frame the animation is driven to
-  f32 output_frames[(0x304 - 0x2e0) / 4]; // 0x2e0
-  struct SpinnerAntiNode *antinode;       // 0x304
-  nuhspecial_s special308;                // 0x308
+  SPINNERARM arms[8];               // 0xb0
+  f32 f2d0;                         // 0x2d0
+  f32 f2d4;                         // 0x2d4
+  f32 f2d8;                         // 0x2d8, spring-back speed
+  i32 i2dc;                         // 0x2dc, frame the animation is driven to
+  f32 output_frames[8];             // 0x2e0
+  f32 f300;                         // 0x300
+  struct SpinnerAntiNode *antinode; // 0x304
+  nuhspecial_s special308;          // 0x308
 } SPINNER;
 
 typedef struct SPINNERPROGRESS_s {
@@ -144,7 +149,6 @@ void *Unk00603bc0(variptr_u *buf, variptr_u *buf_end, void *pool,
 extern "C" void NuSpecialGetBounds(nuhspecial_s *special, nuvec_s *min,
                                    nuvec_s *max);
 extern nuhspecial_s g_unk00ab05ac;
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 extern nuhspecial_s thingsSceneBase;
 i32 NuSpecialCompare(nuhspecial_s *a, nuhspecial_s *b);
 
@@ -203,9 +207,224 @@ static void FUN_005b2ff0(Unk5b2ff0Obj *o) {
   o->f98 = 0.0f;
 }
 
-// Keeps FUN_005b2ff0 alive and static until its caller (0x5b30f0) is in this
-// file.
-void Unk_InlineUser_005b2ff0(Unk5b2ff0Obj *o) { FUN_005b2ff0(o); }
+typedef struct SPINNERANIM_s {
+  u8 pad0[0x4c];
+  f32 frame; // 0x4c
+  u8 pad50[4];
+  f32 rate; // 0x54
+} SPINNERANIM;
+
+typedef struct SPINNERANIMOBJ_s {
+  struct SPINNERANIMOBJ_s *next; // 0x00
+  nuhspecial_s special;          // 0x04
+  SPINNERANIM *anim;             // 0x10
+  void *animation;               // 0x14
+  f32 f18;                       // 0x18
+  f32 f1c;                       // 0x1c
+} SPINNERANIMOBJ;
+
+struct GAMEANIMSET_s {
+  u8 pad0[8];
+  u8 object_count; // 0x08
+  u8 pad9;
+  u8 b0a; // 0x0a
+  u8 padb[0x18 - 0xb];
+  i32 state; // 0x18
+  u8 pad1c[0x24 - 0x1c];
+  SPINNERANIMOBJ *nodes; // 0x24
+};
+
+extern "C" void EdFileRead(void *buf, i32 len);
+extern "C" f32 EdFileReadFloat(void);
+extern "C" i32 EdFileReadInt(void);
+extern "C" i16 EdFileReadShort(void);
+extern "C" char EdFileReadChar(void);
+extern "C" void EdFileReadNuVec(nuvec_s *out);
+int NuSpecialExistsFn(nuhspecial_s *sp);
+void Unk_005b2cd0(char *name, char *special_name);
+void GameAnimSet_RemoveAllObjects(GAMEANIMSET_s *set);
+SPINNERANIMOBJ *GameAnimSet_AddObject(GAMEANIMSET_s *set, nuhspecial_s *sp,
+                                      f32 start, f32 end, i32 append,
+                                      i32 update_range);
+i32 GizmoFileReadGameAnimSet(GAMEANIMSET_s *set, void *world,
+                             void (*read_data)(SPINNERANIMOBJ *, u8),
+                             u8 version, char *prefix, char *suffix);
+static i32 SpinnerFindSpecial(WORLDINFO_s *world, nuhspecial_s *special,
+                              char *name);
+extern void *g_unk00a958ac;
+
+// FUNCTION: LEGOBATMAN 0x005b30f0
+i32 GizSpinner_Load(void *world_ptr, void *unused) {
+  WORLDINFO_s *world = (WORLDINFO_s *)world_ptr;
+  f32 longest = 0.0f;
+  if (world->spinners != NULL) {
+    NuSpecialFind((nugscn_s *)g_unk00a958ac, &thingsSceneBase,
+                  "Spinner_default_Base", 0);
+    NuSpecialFind((nugscn_s *)g_unk00a958ac, &g_unk00ab05ac,
+                  "Spinner_default_Arm", 0);
+    if (world->spinner_count == 0) {
+      i32 version = EdFileReadInt();
+      world->spinner_count = EdFileReadInt();
+      for (i32 index = 0; index < world->spinner_count; ++index) {
+        nuhspecial_s special;
+        SPINNERANIMOBJ *object;
+        i32 length;
+        i32 point;
+        f32 anim_speed = 1.0f;
+        i32 special_missing = 0;
+        i32 type = 4;
+        u32 state_flags = 0;
+        i32 flags = 0;
+        char special_name[128] = {0};
+        void *parts = world->spinners[index].parts;
+        memset(&world->spinners[index], 0, sizeof(SPINNER));
+        world->spinners[index].parts = parts;
+        length = EdFileReadChar();
+        EdFileRead(world->spinners[index].name, length);
+        EdFileReadNuVec(&world->spinners[index].position);
+        world->spinners[index].s82 = EdFileReadShort();
+        memset(special_name, 0, sizeof(special_name));
+        length = EdFileReadChar();
+        EdFileRead(special_name, length);
+        NuSpecialFind(world->scn140, &special, special_name, 0);
+        if (NuSpecialExistsFn(&special) == 0) {
+          NuSpecialFind((nugscn_s *)g_unk00a958ac, &special, special_name, 0);
+          if (NuSpecialExistsFn(&special) == 0)
+            special_missing = 1;
+        }
+        world->spinners[index].special = special;
+        i32 num_outputs = EdFileReadChar();
+        if (version >= 2) {
+          type = EdFileReadChar();
+          if (version >= 3) {
+            state_flags = (u32)EdFileReadInt() & ~0x360u;
+            world->spinners[index].f2d4 = EdFileReadFloat();
+            if (version >= 4) {
+              anim_speed = EdFileReadFloat();
+              if (version >= 11)
+                flags = EdFileReadShort();
+              else if (version >= 6)
+                flags = EdFileReadChar();
+            }
+          }
+        }
+        GameAnimSet_RemoveAllObjects(
+            (GAMEANIMSET_s *)world->spinners[index].parts);
+        if (version >= 5) {
+          GizmoFileReadGameAnimSet(
+              (GAMEANIMSET_s *)world->spinners[index].parts, world, NULL,
+              (u8)version, "Spinner", world->spinners[index].name);
+          for (object = ((GAMEANIMSET_s *)world->spinners[index].parts)->nodes;
+               object != NULL; object = object->next) {
+            if (world->spinners[index].anim_obj == NULL) {
+              if (object != NULL && object->animation != NULL) {
+                world->spinners[index].anim_obj = object;
+                longest = NuFabs(object->f1c - object->f18);
+              }
+            } else if (object != NULL && object->animation != NULL) {
+              f32 duration = NuFabs(object->f1c - object->f18);
+              if (duration > longest) {
+                longest = duration;
+                world->spinners[index].anim_obj = object;
+              }
+            }
+          }
+        } else {
+          i32 object_count = EdFileReadChar();
+          for (i32 i = 0; i < object_count; ++i) {
+            f32 start = 1.0f;
+            f32 end = 1.0e9f;
+            length = EdFileReadChar();
+            memset(special_name, 0, sizeof(special_name));
+            EdFileRead(special_name, length);
+            SpinnerFindSpecial(world, &special, special_name);
+            if (version >= 3) {
+              start = EdFileReadFloat();
+              end = EdFileReadFloat();
+            }
+            object = GameAnimSet_AddObject(
+                (GAMEANIMSET_s *)world->spinners[index].parts, &special, start,
+                end, 0, 1);
+            if (world->spinners[index].anim_obj == NULL) {
+              if (object != NULL && object->animation != NULL) {
+                world->spinners[index].anim_obj = object;
+                longest = NuFabs(object->f1c - object->f18);
+              }
+            } else if (object != NULL && object->animation != NULL) {
+              f32 duration = NuFabs(object->f1c - object->f18);
+              if (duration > longest) {
+                longest = duration;
+                world->spinners[index].anim_obj = object;
+              }
+            }
+          }
+        }
+        if (version >= 7) {
+          for (point = 0; point < num_outputs; ++point)
+            world->spinners[index].output_frames[point] = EdFileReadFloat();
+          for (point = num_outputs; point < 8; ++point)
+            world->spinners[index].output_frames[point] = -1.0f;
+        } else if (world->spinners[index].parts != NULL &&
+                   world->spinners[index].anim_obj != NULL) {
+          object = (SPINNERANIMOBJ *)world->spinners[index].anim_obj;
+          f32 start = object->f18;
+          f32 duration = object->f1c - start;
+          for (point = 0; point < num_outputs; ++point) {
+            f32 frame =
+                (i32)(point * (duration / (num_outputs - 1))) + object->f18;
+            world->spinners[index].output_frames[point] = frame;
+          }
+          for (point = num_outputs; point < 8; ++point)
+            world->spinners[index].output_frames[point] = -1.0f;
+        }
+        f32 height = version >= 8 ? EdFileReadFloat() : 0.0f;
+        f32 return_speed = version >= 9 ? EdFileReadFloat() : anim_speed;
+        if (version >= 10) {
+          length = EdFileReadChar();
+          if (length != 0) {
+            memset(special_name, 0, sizeof(special_name));
+            EdFileRead(special_name, length);
+            NuSpecialFind(world->scn140, &world->spinners[index].special308,
+                          special_name, 0);
+            if (NuSpecialExistsFn(&world->spinners[index].special308) == 0)
+              memset(&world->spinners[index].special308, 0,
+                     sizeof(nuhspecial_s));
+          }
+        }
+        f32 v300 = version >= 12 ? EdFileReadFloat() : 1.0f;
+        i32 target_frame;
+        if (version >= 13)
+          target_frame = EdFileReadInt();
+        else if (world->spinners[index].anim_obj != NULL)
+          target_frame =
+              (i32)((SPINNERANIMOBJ *)world->spinners[index].anim_obj)->f1c;
+        else
+          target_frame = 0;
+        if (special_missing) {
+          world->spinners[index].flagsaa &= ~1; // add_gizmo
+          Unk_005b2cd0(world->spinners[index].name, special_name);
+          --world->spinner_count;
+          --index;
+          continue;
+        }
+        FUN_005b2ff0((Unk5b2ff0Obj *)&world->spinners[index]);
+        world->spinners[index].type = (u8)type;
+        world->spinners[index].f78 = anim_speed;
+        world->spinners[index].f2d8 = return_speed;
+        world->spinners[index].num_outputs = (u8)num_outputs;
+        world->spinners[index].flags84 = state_flags;
+        world->spinners[index].flagsaa = (i16)flags;
+        world->spinners[index].f98 = height;
+        world->spinners[index].f300 = v300;
+        world->spinners[index].i2dc = target_frame;
+        world->spinners[index].add_gizmo = 1;
+        world->spinners[index].flagsaa &= ~0x22; // paused, baa_5
+      }
+      return 1;
+    }
+  }
+  return 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x005b39b0
 void *GizSpinner_ReserveBufferSpace(void *world_ptr) {
@@ -230,10 +449,6 @@ void *GizSpinner_ReserveBufferSpace(void *world_ptr) {
 
 i32 NuSpecialGetInstanceix(nuhspecial_s *special);
 i32 NuSpecialCompare(nuhspecial_s *a, nuhspecial_s *b);
-void NuMtxSetIdentity(numtx_s *m);
-void NuMtxSetRotationY(numtx_s *m, i32 a);
-void NuMtxRotateY(numtx_s *m, i32 a);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
 extern "C" i32 FindPlatInst(i32 instance);
 extern "C" i16 NewPlatPickupInst(numtx_s *m, i32 type);
 extern "C" void PlatInstRotate(i32 id, i32 rotate);
@@ -416,22 +631,6 @@ i32 GizSpinner_GetNumOutputs(GIZMO *gizmo) {
   return ((SPINNER *)gizmo->object)->num_outputs;
 }
 
-struct Unk_GameAnimSetNode {
-  Unk_GameAnimSetNode *next; // 0x00
-  nuhspecial_s special;      // 0x04
-};
-
-struct GAMEANIMSET_s {
-  u8 pad0[8];
-  u8 object_count; // 0x08
-  u8 pad9;
-  u8 b0a; // 0x0a
-  u8 padb[0x18 - 0xb];
-  i32 state; // 0x18
-  u8 pad1c[0x24 - 0x1c];
-  Unk_GameAnimSetNode *nodes; // 0x24
-};
-
 i32 GameAnimSet_IsAnimationReset(struct GAMEANIMSET_s *set);
 i32 GameAnimSet_GetAveragePos(struct GAMEANIMSET_s *set, nuvec_s *position,
                               i32 frame_selection, i32 include_animated,
@@ -497,21 +696,6 @@ typedef struct SPINNERSAVE_s {
 
 f32 GameAnimSet_GetAnimPos(void *object);
 
-typedef struct SPINNERANIM_s {
-  u8 pad0[0x4c];
-  f32 frame; // 0x4c
-  u8 pad50[4];
-  f32 rate; // 0x54
-} SPINNERANIM;
-
-typedef struct SPINNERANIMOBJ_s {
-  u8 pad0[0x10];
-  SPINNERANIM *anim; // 0x10
-  u8 pad14[0x18 - 0x14];
-  f32 f18; // 0x18
-  f32 f1c; // 0x1c
-} SPINNERANIMOBJ;
-
 static inline SPINNERANIMOBJ *SpinnerAnimObj(SPINNER *spinner) {
   return (SPINNERANIMOBJ *)spinner->anim_obj;
 }
@@ -543,7 +727,7 @@ static i32 GizSpinner_WithinOutput(SPINNER *spinner) {
   return -1;
 }
 
-i32 GameAnimSet_StopUnk00604a80(GAMEANIMSET_s *set);
+i32 GameAnimSet_Stop(GAMEANIMSET_s *set);
 void GameAnimSet_JumpToPosUnk00604b80(void *set, f32 pos);
 i32 GameAnimSet_Play(GAMEANIMSET_s *set, f32 speed, i32 evaluate_state);
 
@@ -576,7 +760,7 @@ static void SpinnerSeekOutput(SPINNER *spinner, i32 output) {
   f32 frequency = NuFabs(60.0 * spinner->f78 * rate / length);
   f32 difference = NuFabs((f64)target - spinner->f70);
   if (difference < 0.001f) {
-    GameAnimSet_StopUnk00604a80((GAMEANIMSET_s *)spinner->parts);
+    GameAnimSet_Stop((GAMEANIMSET_s *)spinner->parts);
     GameAnimSet_JumpToPosUnk00604b80(spinner->parts, target);
     f32 rotation = (f64)duration * 30.0;
     rotation = rotation / length;
@@ -824,9 +1008,7 @@ i32 GizSpinner_FillRingPoints(char *obj, f32 *out, f32 *out2) {
   return i;
 }
 
-static inline u32 SpinnerFlags(SPINNER *spinner) { return spinner->uflagsaa; }
-
-// STUB: LEGOBATMAN 0x005b4b20
+// FUNCTION: LEGOBATMAN 0x005b4b20
 // differs: the 0x7e copy loads with `mov ax`, orig `movzx eax`; the two later
 // argument loads pick another register.
 void GizSpinner_StoreProgressData(void *world_ptr, void *unused,
@@ -842,12 +1024,12 @@ void GizSpinner_StoreProgressData(void *world_ptr, void *unused,
     return;
   }
   for (index = 0; index < world->current_level->max_spinners; ++index) {
-    if (world->spinners[index].uflagsaa & 1) {
+    if (world->spinners[index].flagsaa & 1) {
       spinner = &world->spinners[index];
       progress[index].stored = 1;
       progress[index].s7e = spinner->s7e;
-      progress[index].b6_2 = !(SpinnerFlags(spinner) & 2);
-      progress[index].b6_1 = !(SpinnerFlags(spinner) & 4);
+      progress[index].b6_2 = (spinner->flagsaa & 2) == 0;
+      progress[index].b6_1 = (spinner->flagsaa & 4) == 0;
       if (GameAnimSet_IsAnimationReset(
               (struct GAMEANIMSET_s *)spinner->parts)) {
         progress[index].anim_pos = 0.0f;
@@ -877,8 +1059,6 @@ void Unk00604b40(void *parts);
 
 i32 GameAnimSet_JumpToEnd(void *set);
 void GameAnimSet_JumpToPosUnk00604b80(void *set, f32 pos);
-void NuMtxSetRotationY(numtx_s *m, i32 a);
-void NuMtxTranslate(numtx_s *m, nuvec_s *v);
 extern "C" void NewTerrPlatformsOff(void);
 extern "C" i32 ShadowInfo(void);
 int NuSpecialExistsFn(nuhspecial_s *sp);
@@ -1045,7 +1225,7 @@ i32 GizSpinner_UsingSpecial(GIZMO **out, void *world_ptr, i32 max, char *name) {
       break;
     if (world->spinners[i].add_gizmo) {
       i32 searching = 1;
-      for (Unk_GameAnimSetNode *node = ((GAMEANIMSET_s *)spinner->parts)->nodes;
+      for (SPINNERANIMOBJ *node = ((GAMEANIMSET_s *)spinner->parts)->nodes;
            node != NULL && searching; node = node->next) {
         if (NuSpecialCompare(&special, &node->special) != 0) {
           GIZMO *gizmo = GizmoFindByName(world->gizmoSys2b0c, type_id, name);
@@ -1061,10 +1241,20 @@ i32 GizSpinner_UsingSpecial(GIZMO **out, void *world_ptr, i32 max, char *name) {
   return count;
 }
 
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
+// The bolt-type fields the spinners' bolt hit and auto-aim read.
+struct BoltTypeKw_s {
+  u8 pad0[0x58];
+  u64 flags58; // 0x58
+  u8 pad60[0x64 - 0x60];
+  f32 near_distance_squared; // 0x64
+  f32 mid_distance_squared;  // 0x68
+  u16 near_angle;            // 0x6c
+  u16 mid_angle;             // 0x6e
+  u16 far_angle;             // 0x70
+};
 
 struct BOLT_s {
-  void *type;
+  BoltTypeKw_s *type;
   GameObject_s *owner; // 0x04
   u8 pad8[0x88 - 8];
   nuvec_s position; // 0x88
@@ -1097,13 +1287,18 @@ static void FUN_005b5230(SPINNER *spinner, BOLT_s *bolt, u8 *hit_flags) {
   Bolt_PlayHitSfx(bolt);
 }
 
-// Keeps FUN_005b5230 alive and static until its caller (0x005b52c0) is in this
-// file.
-i32 Unk_InlineUser_005b5230(WORLDINFO_s *world, void *unused, BOLT_s *bolt,
-                            u8 *hit_flags) {
+// FUNCTION: LEGOBATMAN 0x005b52c0
+i32 FUN_005b52c0(WORLDINFO_s *world, void *unused, BOLT_s *bolt,
+                 u8 *hit_flags) {
   SPINNER *spinner = world->spinners;
-  for (i32 i = 0; i < world->spinner_count; i++, spinner++) {
-    if (spinner != NULL && spinner->add_gizmo) {
+  i32 count = world->spinner_count;
+  for (i32 i = 0; i < count; i++, spinner++) {
+    if (spinner != NULL && spinner->add_gizmo && !spinner->baa_2) {
+      if (spinner->paused || spinner->baa_5 ||
+          (spinner->baa_9 && !(bolt->type->flags58 & 0x200000000ULL))) {
+        if ((u16)spinner->platform_id == bolt->platform_id)
+          return 1;
+      }
       if ((u16)spinner->platform_id == bolt->platform_id) {
         FUN_005b5230(spinner, bolt, hit_flags);
         return 1;
@@ -1119,35 +1314,10 @@ i32 Unk_InlineUser_005b5230(WORLDINFO_s *world, void *unused, BOLT_s *bolt,
   return 0;
 }
 
-// The bolt-type fields the spinners' auto-aim reads.
-struct BoltTypeKw_s {
-  u8 pad0[0x64];
-  f32 near_distance_squared; // 0x64
-  f32 mid_distance_squared;  // 0x68
-  u16 near_angle;            // 0x6c
-  u16 mid_angle;             // 0x6e
-  u16 far_angle;             // 0x70
-};
 struct BTWorld_s;
 BoltTypeKw_s *BoltType_FindByID(i32 id, BTWorld_s *world);
 
-typedef struct GIZMOSET_s {
-  struct GIZMOTYPE_s *type; // 0x00
-  i32 count;                // 0x04
-  i32 max_count;            // 0x08
-  GIZMO *gizmos;            // 0x0c
-  void *data;               // 0x10
-} GIZMOSET;
-
-struct GIZMOSYS_s {
-  GIZMOSET *sets; // 0x00
-};
-
 WORLDINFO_s *WorldInfo_CurrentlyActive(void);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-i32 NuAtan2D(f32 dx, f32 dy);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-f32 NuVecDot(nuvec_s *a, nuvec_s *b);
 extern nuvec_s v000;
 extern nuvec_s v001;
 extern i32 spinner_gizmotype_id;
@@ -1306,7 +1476,6 @@ i32 GizSpinner_GetOutput(GIZMO *gizmo, i32 output, i32 b) {
   return 0;
 }
 
-i32 NuAtan2D(f32 dx, f32 dy);
 extern "C" f32 NuFsqrt(f32 f);
 i32 qrand(void);
 f32 GameAnimSet_GetCompletionRatio(GAMEANIMSET_s *set);
@@ -1331,7 +1500,7 @@ void GizSpinner_Update(SPINNER *spinner) {
   spinner->flags84 = flags;
   i32 stopped = 0;
   if (flags & 0x20) {
-    GameAnimSet_StopUnk00604a80((GAMEANIMSET_s *)spinner->parts);
+    GameAnimSet_Stop((GAMEANIMSET_s *)spinner->parts);
     stopped = 1;
   }
   nuvec_s minimum;
@@ -1408,7 +1577,7 @@ void GizSpinner_Update(SPINNER *spinner) {
       spinner->f90 = remaining;
       if (remaining <= 0.0f) {
         spinner->s7c = spinner->s7e;
-        GameAnimSet_StopUnk00604a80((GAMEANIMSET_s *)spinner->parts);
+        GameAnimSet_Stop((GAMEANIMSET_s *)spinner->parts);
         spinner->f90 = 0.0f;
       } else {
         f32 phase = (f32)(1.0 - remaining * 4.0);
@@ -1439,7 +1608,7 @@ void GizSpinner_Update(SPINNER *spinner) {
       if (play_speed != 0.0f)
         GameAnimSet_Play((GAMEANIMSET_s *)spinner->parts, play_speed, 1);
       else
-        GameAnimSet_StopUnk00604a80((GAMEANIMSET_s *)spinner->parts);
+        GameAnimSet_Stop((GAMEANIMSET_s *)spinner->parts);
     } else if (spinner->b89 != 0xff && MiniCutCam == 0) {
       if ((spinner->b89 == 0x1e && !(spinner->flags84 & 4)) ||
           (spinner->b89 != 0x1e && (spinner->flags84 & 4)))
@@ -1453,14 +1622,14 @@ void GizSpinner_Update(SPINNER *spinner) {
       if (play_speed != 0.0f)
         GameAnimSet_Play((GAMEANIMSET_s *)spinner->parts, play_speed, 1);
       else
-        GameAnimSet_StopUnk00604a80((GAMEANIMSET_s *)spinner->parts);
+        GameAnimSet_Stop((GAMEANIMSET_s *)spinner->parts);
     } else if ((spinner->uflagsaa & 0x10) &&
                (!(spinner->flags84 & 0x400) ||
                 ((GAMEANIMSET_s *)spinner->parts)->state != 2) &&
                spinner->f90 <= 0.0f) {
       if (spinner->f90 > -0.0f) {
         spinner->f90 -= FRAMETIME;
-        GameAnimSet_StopUnk00604a80((GAMEANIMSET_s *)spinner->parts);
+        GameAnimSet_Stop((GAMEANIMSET_s *)spinner->parts);
       } else {
         if (GameAnimSet_IsAnimationReset((GAMEANIMSET_s *)spinner->parts)) {
           play_speed = 0.0f;
@@ -1476,11 +1645,11 @@ void GizSpinner_Update(SPINNER *spinner) {
         if (play_speed != 0.0f)
           GameAnimSet_Play((GAMEANIMSET_s *)spinner->parts, play_speed, 1);
         else
-          GameAnimSet_StopUnk00604a80((GAMEANIMSET_s *)spinner->parts);
+          GameAnimSet_Stop((GAMEANIMSET_s *)spinner->parts);
       }
     } else if ((((GAMEANIMSET_s *)spinner->parts)->b0a & 1) ||
                (spinner->flags84 & 0x40)) {
-      GameAnimSet_StopUnk00604a80((GAMEANIMSET_s *)spinner->parts);
+      GameAnimSet_Stop((GAMEANIMSET_s *)spinner->parts);
       spinner->flags84 &= ~0x40;
     }
     numtx_s matrix;
@@ -1530,8 +1699,6 @@ static GameObject_s *FUN_005b2f60(void *key) {
   return 0;
 }
 
-extern void *g_unk00a958ac;
-
 // FUNCTION: LEGOBATMAN 0x005b2fa0
 static i32 SpinnerFindSpecial(WORLDINFO_s *world, nuhspecial_s *special,
                               char *name) {
@@ -1559,8 +1726,6 @@ struct HINT_s;
 // GLOBAL: LEGOBATMAN 0x00a95fe0
 extern f32 FRAMETIME;
 
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
 i32 FUN_005b49d0(SPINNER *s, nuvec_s *p, nuvec_s *d);
 
 struct SpinnerDebris {

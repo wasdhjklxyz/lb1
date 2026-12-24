@@ -2,6 +2,7 @@
 // copies (the functions after them are not matched yet).
 
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include <stddef.h>
 
@@ -41,11 +42,9 @@ struct Unk631040Obj {
   char pad1a8[0x246 - 0x1a8];
   u16 rot;
 };
-struct nuvec_s {
-  f32 x, y, z;
-};
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
+#include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
+#include "gameapi_types.h"
 
 // FUNCTION: LEGOBATMAN 0x00631040
 void Unk631040(Unk631040Obj *obj, f32 *m, nuvec_s *out) {
@@ -192,8 +191,8 @@ extern f32 g_unk00965078;
 // GLOBAL: LEGOBATMAN 0x0096507c
 extern f32 g_unk0096507c;
 
-i32 FUN_005cfd10(char *obj);
-void FUN_005d52f0(i32 id);
+i32 ObjLandReady(char *obj);
+void Hint_SetComplete(i32 id);
 f32 *AnimPlaying(ANIMPACKET_s *packet, i32 animation, i32 target, i32 source);
 void GameAudio_PlaySfx(i32 sfx, nuvec_s *position, i32 flags, i32 volume);
 void NewRumble(nupad_s *pad, f32 strength, i32 frames);
@@ -211,7 +210,7 @@ void FUN_00631120(Unk631120Obj *obj) {
     return;
   u32 cls = obj->mid->cls->flags14c;
   i32 sel = (cls & 0x2000) && g_unk00960574 != -1 && obj->kind == g_unk00960574;
-  i32 held = (cls & 0x4000) && FUN_005cfd10((char *)obj);
+  i32 held = (cls & 0x4000) && ObjLandReady((char *)obj);
   if (obj->kind == g_unk00960588) {
     if (obj->anims->loaded[obj->anim] != 0 &&
         AnimPlaying((ANIMPACKET_s *)obj->packet, obj->anim, 1, 0) == 0)
@@ -265,7 +264,7 @@ void FUN_00631120(Unk631120Obj *obj) {
   } else if (sel == 0 && held == 0) {
     if (obj->b24d == held)
       return;
-    if (FUN_005cfd10((char *)obj) == 0)
+    if (ObjLandReady((char *)obj) == 0)
       return;
   }
   if (obj->f1fc & 0x80)
@@ -305,7 +304,39 @@ void FUN_00631120(Unk631120Obj *obj) {
     obj->f9e4 &= ~0x200u;
   }
   if ((obj->f1fc & 0x80) && g_unk00960de0 != -1)
-    FUN_005d52f0(g_unk00960de0);
+    Hint_SetComplete(g_unk00960de0);
+}
+
+struct Area00631610 {
+  char pad0[0x7c];
+  u32 flags;
+};
+struct WORLDINFO_s {
+  char pad0[0x12c];
+  void *f12c;
+  Area00631610 *area; // 0x130
+};
+// GLOBAL: LEGOBATMAN 0x00960894
+extern WORLDINFO_s *g_unk00960894;
+// GLOBAL: LEGOBATMAN 0x00ab3960
+extern Unk631120Obj *Player[8];
+
+struct Unk00631610Obj {
+  char pad0[0x16];
+  u8 b16;
+};
+
+// FUNCTION: LEGOBATMAN 0x00631610
+i32 FUN_00631610(Unk00631610Obj *obj) {
+  if (g_unk00960894->area != NULL && (g_unk00960894->area->flags & 0x40))
+    return 0;
+  if (obj->b16 != 0)
+    return 0;
+  for (i32 i = 0; i < 8; i++) {
+    if (Player[i] != 0 && (Player[i]->f1310 & 0x4000000))
+      return 1;
+  }
+  return 0;
 }
 
 struct Unk631670Rec {
@@ -391,8 +422,6 @@ void NewBuzz(nupad_s *pad, f32 duration, i32 mode);
 void PlayHurtSfx(Unk631670Obj *o);
 void FUN_0043eab0(Unk631670Obj *o, i32 a, f32 b);
 void KillPlayer(Unk631670Obj *o, i32 a, i32 b, nuvec_s *c);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-i32 NuAtan2D(f32 dx, f32 dy);
 i32 qrand(void);
 
 // FUNCTION: LEGOBATMAN 0x00631670
@@ -462,18 +491,8 @@ i32 FUN_00631670(Unk631670Obj *a, Unk631670Obj *b) {
   return 0;
 }
 
-struct CHARCONTEXTINFO_s {
-  u8 pad0[8];
-  unsigned __int64 flags;
-};
 typedef struct CHARCONTEXTINFO_s CHARCONTEXTINFO;
-struct WORLDINFO_s {
-  char pad0[0x12c];
-  void *f12c;
-};
 extern CHARCONTEXTINFO *CInfo;
-// GLOBAL: LEGOBATMAN 0x00960894
-extern WORLDINFO_s *g_unk00960894;
 // GLOBAL: LEGOBATMAN 0x009ca8cc
 extern void *g_unk009ca8cc;
 // GLOBAL: LEGOBATMAN 0x00ab364c
@@ -487,10 +506,6 @@ i32 ObjHitObj(GameObject_s *attacker, GameObject_s *target, i32 damage, i32 a,
               i32 b, i32 c);
 void FUN_005cf760(char *obj, i32 type, i32 sfx);
 void NewRumble(nupad_s *pad, f32 strength, i32 frames);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, float s);
-float NuVecNorm(nuvec_s *out, nuvec_s *v);
-float NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 
 // FUNCTION: LEGOBATMAN 0x00631960
 void FUN_00631960(Unk631670Obj *object) {

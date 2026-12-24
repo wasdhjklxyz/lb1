@@ -3,6 +3,8 @@
 
 #include "../nucore/common.h"
 #include "../numath/nuinline_unk.h"
+#include "../numath/numtx.h"
+#include "../numath/nuvec.h"
 #include "nu3d_types.h"
 #include <stddef.h>
 
@@ -14,7 +16,7 @@ static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 u8 PS2_SCRATCH_BASE[0x8000];
 
 // GLOBAL: LEGOBATMAN 0x0094d4a0
-static u8 *ps2_scratch_free;
+static u8 *ps2_scratch_free = PS2_SCRATCH_BASE;
 
 // FUNCTION: LEGOBATMAN 0x005286b0
 void Unk_005286b0(void) {}
@@ -59,6 +61,8 @@ struct BGPROC_HANDLER {
 extern i32 PcHandlersRunning;
 // GLOBAL: LEGOBATMAN 0x009d5808
 extern BGPROC_HANDLER *PcFrameHandlers;
+// GLOBAL: LEGOBATMAN 0x009d580c
+extern i32 g_unk009d580c;
 // GLOBAL: LEGOBATMAN 0x009d5810
 extern i32 PcVBlankHandlersEnabled;
 // GLOBAL: LEGOBATMAN 0x009d5818
@@ -110,6 +114,20 @@ void Unk_00528840(void) {}
 
 // FUNCTION: LEGOBATMAN 0x00528850
 void Unk_00528850(void) {}
+
+// FUNCTION: LEGOBATMAN 0x00528860
+void Unk_00528860(void) {
+  if (PcVBlankHandlersEnabled) {
+    PcRunVBlankHandlers();
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00528870
+void Unk_00528870(void) {
+  if (g_unk009d580c) {
+    BgProcRunHandlers();
+  }
+}
 
 // FUNCTION: LEGOBATMAN 0x00528880
 void Unk_00528880(void) {}
@@ -230,6 +248,15 @@ void Unk_00528a20(void) {}
 // FUNCTION: LEGOBATMAN 0x00528a30
 void Unk_00528a30(void) {}
 
+// name is a pairing hint (saga-pc-guess): verify
+// FUNCTION: LEGOBATMAN 0x00528a40
+u32 *FUN_00528a40(u32 *end) {
+  *(u16 *)g_dmaPacket009d57b0 =
+      (u16)((u32)((u8 *)end - (u8 *)g_dmaPacket009d57b0) / 16 - 1);
+  g_dmaPacket009d57b0 = 0;
+  return end;
+}
+
 // from saga-pc nu2api/nuwin32/Stubs.cpp
 // FUNCTION: LEGOBATMAN 0x00528a70
 u32 *FUN_00528a70(u32 *packet, u32 vif_code0, u32 vif_code1) {
@@ -262,6 +289,22 @@ extern i32 g_unk009d5834;
 
 // FUNCTION: LEGOBATMAN 0x00528af0
 void Unk_00528af0(void) { g_unk009d5834 = 1; }
+
+// GLOBAL: LEGOBATMAN 0x009d57b8
+extern NUMTX g_unk009d57b8;
+
+// FUNCTION: LEGOBATMAN 0x00528b00
+void Unk_00528b00(NUVEC *out, NUVEC *in) {
+  out->x = in->z * g_unk009d57b8.m20 +
+           (in->x * g_unk009d57b8.m00 + in->y * g_unk009d57b8.m10) +
+           g_unk009d57b8.m30;
+  out->y = in->z * g_unk009d57b8.m21 +
+           (in->x * g_unk009d57b8.m01 + in->y * g_unk009d57b8.m11) +
+           g_unk009d57b8.m31;
+  out->z = in->z * g_unk009d57b8.m22 +
+           (in->x * g_unk009d57b8.m02 + in->y * g_unk009d57b8.m12) +
+           g_unk009d57b8.m32;
+}
 
 // FUNCTION: LEGOBATMAN 0x00528b80
 i32 Unk_00528b80(void) { return 0; }

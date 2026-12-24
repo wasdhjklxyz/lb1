@@ -179,19 +179,15 @@ static void SetupMainPoolPtrs(RIPPLE_NODE *nodes, i32 count) {
   }
 }
 
-static RIPPLE_SET *RippleAllocSet(VARIPTR *buffer) {
-  RIPPLE_SET *set = (RIPPLE_SET *)((buffer->addr + 3) & ~3u);
-  buffer->addr = (u32)(set + 1);
-  return set;
-}
-
+// FUNCTION: LEGOBATMAN 0x00655f40
 static RIPPLE_NODE *RippleAllocNodes(VARIPTR *buffer, i32 count) {
   RIPPLE_NODE *nodes = (RIPPLE_NODE *)((buffer->addr + 127) & ~127u);
   buffer->addr = (u32)nodes + count * sizeof(*nodes);
   return nodes;
 }
 
-static RIPPLE_NODE **RippleAllocEraseList(VARIPTR *buffer, i32 count) {
+// FUNCTION: LEGOBATMAN 0x00655f50
+RIPPLE_NODE **__fastcall RippleAllocEraseList(VARIPTR *buffer, i32 count) {
   RIPPLE_NODE **erase_list = (RIPPLE_NODE **)((buffer->addr + 3) & ~3u);
   buffer->addr = (u32)(erase_list + count);
   return erase_list;
@@ -226,6 +222,13 @@ void RippleReset(RippleResetView *v) {
   v->head = v->nodes;
 }
 
+// FUNCTION: LEGOBATMAN 0x00655f90
+RIPPLE_SET *__fastcall RippleAllocSet(VARIPTR *buffer) {
+  RIPPLE_SET *set = (RIPPLE_SET *)((buffer->addr + 3) & ~3u);
+  buffer->addr = (u32)(set + 1);
+  return set;
+}
+
 // from saga-pc legoapi/ripples.cpp
 // FUNCTION: LEGOBATMAN 0x00655fa0
 void InitRipples(RIPPLE_SET **result, VARIPTR *buffer, VARIPTR *unused_end,
@@ -246,31 +249,32 @@ void InitRipples(RIPPLE_SET **result, VARIPTR *buffer, VARIPTR *unused_end,
   (*result)->oldest = NULL;
 }
 
-// STUB: LEGOBATMAN 0x00656040
+// FUNCTION: LEGOBATMAN 0x00656040
 static RIPPLE_NODE *RippleAllocNode(RIPPLE_SET *set) {
-  RIPPLE_NODE *node = set->free_head;
+  RIPPLE_NODE *free_head = set->free_head;
   RIPPLE_NODE *newest = set->newest;
   if (set->active_count < set->capacity) {
-    RIPPLE_NODE *free_head;
-    if (node->next == node) {
+    RIPPLE_NODE *node = free_head;
+    if (free_head->next == free_head) {
       free_head = NULL;
     } else {
-      node->next->previous = node->previous;
-      node->previous->next = node->next;
-      free_head = node->next;
+      free_head->next->previous = free_head->previous;
+      free_head->previous->next = free_head->next;
+      free_head = free_head->next;
     }
     if (newest != NULL) {
       node->next = newest->next;
-      newest->next->previous = node;
+      node->next->previous = node;
       node->previous = newest;
       newest->next = node;
     } else {
       node->next = node;
       node->previous = node;
     }
+    newest = node;
     set->active_count++;
     set->free_head = free_head;
-    set->newest = node;
+    set->newest = newest;
     if (set->active_count == set->capacity) {
       set->free_head = NULL;
     }
@@ -314,6 +318,7 @@ static void RippleFreeNode(RIPPLE_SET *set, RIPPLE_NODE *node) {
 extern f32 FRAMETIME;
 
 /* Frees an expired node, moving the oldest mark past it first. */
+// FUNCTION: LEGOBATMAN 0x00656200
 static void RippleErase(RIPPLE_SET *set, RIPPLE_NODE *node) {
   if (set != NULL && node != NULL) {
     if (node == set->oldest) {
@@ -322,6 +327,14 @@ static void RippleErase(RIPPLE_SET *set, RIPPLE_NODE *node) {
     RippleFreeNode(set, node);
   }
 }
+
+// Keeps the out-of-line copy of RippleErase alive and static (UpdateRippleSet
+// inlines it); no caller of 0x00656200 is known.
+#pragma inline_depth(0)
+void Unk_InlineUser_00656200(RIPPLE_SET *set, RIPPLE_NODE *node) {
+  RippleErase(set, node);
+}
+#pragma inline_depth()
 
 // FUNCTION: LEGOBATMAN 0x00656220
 void UpdateRippleSet(RIPPLE_SET *set) {
@@ -385,7 +398,7 @@ void UpdateRippleSet(RIPPLE_SET *set) {
 }
 
 void NuMtlDestroy(void *material);
-void FUN_00728460(int);
+void NuTexDestroy(int);
 
 struct RippleMtlEntry {
   char pad0[0x24];
@@ -471,7 +484,7 @@ void FUN_00656610(RippleMtlOwner *owner) {
   for (i = 0; i < owner->count; i++) {
     char *m = owner->entries[i].mtl;
     if (m != NULL) {
-      FUN_00728460(*(short *)(m + 0x74));
+      NuTexDestroy(*(short *)(m + 0x74));
       NuMtlDestroy(owner->entries[i].mtl);
     }
   }

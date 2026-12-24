@@ -75,6 +75,20 @@ struct __declspec(align(16)) Vec3At514820 {
   Vec3At514820 Add(const Vec3At514820 &o);
 };
 
+// FUNCTION: LEGOBATMAN 0x005145d0
+static void NuMtxSetDiagonal(f32 *m, f32 *v) {
+  m[0] = v[0];
+  m[5] = v[1];
+  m[10] = v[2];
+  m[15] = v[3];
+}
+
+// Keeps NuMtxSetDiagonal alive and static until its caller is in this file.
+void Unk_InlineUser_005145d0(f32 *m, i32 i) {
+  NuMtxSetDiagonal(m + 16, m + i);
+  NuMtxSetDiagonal(m + 32, m);
+}
+
 // FUNCTION: LEGOBATMAN 0x005145f0
 static void NuMtxMulInline(f32 *dst, f32 *a, f32 *b) {
   __declspec(align(16)) f32 t[16];
@@ -114,7 +128,6 @@ Vec3At514820 Vec3At514820::Add(const Vec3At514820 &o) {
 }
 
 extern f32 SeekValF(f32 current, f32 target, f32 rate);
-extern const f32 g_c85caec;
 
 struct SeekSixAt514880 {
   f32 cur[6];
@@ -141,19 +154,16 @@ struct Unk_00514870_s {
 // FUNCTION: LEGOBATMAN 0x00514870
 f32 Unk_00514870_s::Get() { return value; }
 
-// STUB: LEGOBATMAN 0x00514880
+// FUNCTION: LEGOBATMAN 0x00514880
 void SeekSixAt514880::Update(f32 dt) {
   f32 bestVal = 0.0f;
-  f32 diff;
   i32 i;
   dt = dt * 100.0;
   best = 0;
   for (i = 0; i < 6; i++) {
-    diff = SeekValF(cur[i], tgt[i], dt);
-    cur[i] = diff;
-    diff = diff - tgt[i];
-    f32 mag;
-    if ((mag = NuFabs(diff)) < g_c85caec) {
+    cur[i] = SeekValF(cur[i], tgt[i], dt);
+    f32 d = NuFabs(cur[i] - tgt[i]);
+    if (d < 0.001f) {
       tgt[i] = NuRandFloat();
     }
     if (cur[i] > bestVal) {
@@ -174,6 +184,35 @@ i32 Unk_00514950_s::Get() { return value; }
 
 // FUNCTION: LEGOBATMAN 0x00514960
 i32 Unk_00514960(void) { return 6; }
+
+struct Unk_00514970_s {
+  f32 Get(i32 idx);
+};
+
+// FUNCTION: LEGOBATMAN 0x00514970
+f32 Unk_00514970_s::Get(i32 idx) { return ((f32 *)this)[idx]; }
+
+struct Unk_005149e0_s {
+  i32 *values; // 0x0
+  i32 Get(i32 idx);
+};
+
+struct Unk_00514980_s {
+  u8 pad0[8];
+  f32 f8;
+  u8 padc[0x1c - 0xc];
+  f32 f1c;
+  void Set(i32 on);
+};
+
+// FUNCTION: LEGOBATMAN 0x00514980
+void Unk_00514980_s::Set(i32 on) {
+  f1c = on ? 1.0f : 0.0f;
+  f8 = on ? 0.0f : 1.0f;
+}
+
+// FUNCTION: LEGOBATMAN 0x005149e0
+i32 Unk_005149e0_s::Get(i32 idx) { return values[idx]; }
 
 // FUNCTION: LEGOBATMAN 0x005149f0
 void FloatAt8::SetIndex(i32 idx, i32 update_ratio) {
@@ -241,6 +280,15 @@ struct Unk_00514a90_s {
 // FUNCTION: LEGOBATMAN 0x00514a90
 i32 Unk_00514a90_s::Get() { return value; }
 
+struct Unk_00514aa0_s {
+  u8 unk_00[0x10];
+  f32 *values; // 0x10
+  f32 Get(i32 idx);
+};
+
+// FUNCTION: LEGOBATMAN 0x00514aa0
+f32 Unk_00514aa0_s::Get(i32 idx) { return values[idx]; }
+
 // FUNCTION: LEGOBATMAN 0x00514ab0
 bool Unk00514ab0::IsMode1Or3() { return mode == 1 || mode == 3; }
 
@@ -258,6 +306,44 @@ struct Unk_00514ad0_s {
 
 // FUNCTION: LEGOBATMAN 0x00514ad0
 void Unk_00514ad0_s::Set(i32 v) { value = v; }
+
+struct Unk_00514ae0_s {
+  u8 unk_00[8];
+  f32 v8; // 0x08
+  u8 unk_0c[0x1c - 0xc];
+  f32 v1c; // 0x1c
+  i32 Check();
+};
+
+// FUNCTION: LEGOBATMAN 0x00514ae0
+i32 Unk_00514ae0_s::Check() { return v1c < 0.001f && v8 > (f64)0.999f; }
+
+struct Unk00514b20 {
+  char pad0[8];
+  f32 v;
+  i32 IsAboveEpsilon();
+};
+
+// FUNCTION: LEGOBATMAN 0x00514b20
+i32 Unk00514b20::IsAboveEpsilon() { return v > 0.001f; }
+
+i32 GetUnk009ccce8();
+i32 GetUnk009ccbd4();
+
+struct Unk00514b40 {
+  u8 pad0[0x38c];
+  u8 unk_38c[0x4a4 - 0x38c];
+  void *current; // 0x4a4
+  i32 Get();
+};
+
+// FUNCTION: LEGOBATMAN 0x00514b40
+i32 Unk00514b40::Get() {
+  if (current == unk_38c) {
+    return GetUnk009ccce8();
+  }
+  return GetUnk009ccbd4();
+}
 
 // FUNCTION: LEGOBATMAN 0x00514b80
 u8 Unk00514b80::ScaledByte() {

@@ -3,7 +3,10 @@
 
 #include "../nucore/numem.h"
 #include "../numath/nuinline_unk.h"
+#include "../numath/numtx_api.h"
 #include "../numath/nutrig_unk.h"
+#include "../numath/nuvec4_state.h"
+#include "shader_alloc_unk.h"
 #include <stddef.h>
 
 // FUNCTION: LEGOBATMAN 0x006951b0
@@ -56,27 +59,6 @@ struct NuShaderObject {
   NuShaderObject();
   ~NuShaderObject();
   void AddRef() { refs++; }
-};
-
-struct ShaderCompilerBufferAllocator {
-  char *data;
-  i32 length;
-  i32 capacity;
-  char pad[4];
-  ShaderCompilerBufferAllocator(i32 size, bool owns);
-  ~ShaderCompilerBufferAllocator();
-};
-
-struct VirtualStackAllocator { // size 0x10
-  char *start;
-  char *cursor;
-  char *end;
-  char pad0c[4];
-  void *Alloc(i32 size) {
-    char *memory = (char *)((u32)(cursor + 0xf) & 0xfffffff0);
-    cursor = memory + size;
-    return memory;
-  }
 };
 
 struct Unk69a610VSA;
@@ -227,10 +209,8 @@ struct Unk6954e0Ent {
   char data[0x40];
 };
 extern Unk6954e0Ent g_unk0099af10[];
-char *FUN_006930a0(void);
 void ShaderParamSetValuesByIndex(void *table, i32 index, i32 first, i32 count,
                                  const f32 *values);
-extern "C" void NuMtxTranspose(void *m, void *m0);
 extern "C" void PCDeviceSetVertexShaderConstantsF(u32 reg, const f32 *data,
                                                   u32 count);
 extern "C" void PCDeviceSetPixelShaderConstantsF(u32 reg, const f32 *data,
@@ -258,7 +238,7 @@ void Unk695430Mgr::FUN_006954e0(u32 idx, f32 *data) {
   f32 transposed[16];
   const f32 *submitted;
   if (uniform->kind == 4) {
-    NuMtxTranspose(transposed, data);
+    NuMtxTranspose((numtx_s *)transposed, (numtx_s *)data);
     submitted = transposed;
   } else {
     submitted = data;
@@ -299,7 +279,7 @@ void Unk695430Mgr::FUN_00695610(u32 idx, u32 off, f32 *data) {
   }
   f32 *src;
   if (e->kind == 4) {
-    NuMtxTranspose(tmp, data);
+    NuMtxTranspose((numtx_s *)tmp, (numtx_s *)data);
     src = tmp;
   } else {
     src = data;
@@ -342,7 +322,7 @@ void Unk695430Mgr::FUN_00695760(u32 idx, u32 first, i32 count, f32 *data) {
   if (e->kind == 4) {
     f32 *matrices = data;
     for (i32 i = 0; i < count; i++) {
-      NuMtxTranspose(tmp[i], matrices);
+      NuMtxTranspose((numtx_s *)tmp[i], (numtx_s *)matrices);
       matrices += 16;
     }
     first *= 4;
@@ -496,8 +476,45 @@ struct Unk_00695c30_s {
   i32 Get();
 };
 
+// FUNCTION: LEGOBATMAN 0x00695c10
+static void NuVec4Set695c10(f32 *v, f32 x, f32 y, f32 z, f32 w) {
+  v[0] = x;
+  v[1] = y;
+  v[2] = z;
+  v[3] = w;
+}
+
+// Keeps NuVec4Set695c10 alive and static until its caller is matched.
+void Unk_InlineUser_00695c10(f32 *v, f32 a) { NuVec4Set695c10(v, a, a, a, a); }
+
 // FUNCTION: LEGOBATMAN 0x00695c30
 i32 Unk_00695c30_s::Get() { return value >= 0; }
+
+struct NUNATIVETEX {
+  u8 pad0[0x7c];
+  i32 value; // 0x7c
+};
+NUNATIVETEX *NuTextureGetDimensions(i32 tex_id);
+
+struct Unk00695c40Obj {
+  u8 pad0[0x74];
+  i16 tex74; // 0x74
+  u8 pad76[0xb8 - 0x76];
+  i32 tex[1]; // 0xb8
+};
+
+// FUNCTION: LEGOBATMAN 0x00695c40
+i32 __fastcall FUN_00695c40(Unk00695c40Obj *obj, u8 layer) {
+  NUNATIVETEX *tex;
+  if (layer == 0 && obj->tex74 != 0) {
+    tex = NuTextureGetDimensions(obj->tex74);
+  } else {
+    if (obj->tex[layer] == 0)
+      return 0;
+    tex = NuTextureGetDimensions(obj->tex[layer]);
+  }
+  return tex->value;
+}
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc nu2api/nushaderobject.cpp
@@ -816,3 +833,12 @@ void NuShaderObjectInit(NUSHADEROBJECT *shader, const u32 *key, i32 index,
   NuShaderObjectBaseInit((NUSHADEROBJECTBASE *)shader, key, index);
   shader->version = version;
 }
+
+// GLOBAL: LEGOBATMAN 0x009d0920
+extern u32 g_unk009d0920;
+
+// FUNCTION: LEGOBATMAN 0x00696140
+u32 Unk_00696140(void) { return (g_unk009d0920 & 0x400) != 0 ? 3 : 2; }
+
+// FUNCTION: LEGOBATMAN 0x00696160
+u32 Unk_00696160(void) { return (g_unk009d0920 & 0x4000000) != 0 ? 3 : 2; }

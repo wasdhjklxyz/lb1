@@ -6,6 +6,10 @@ Same-TU inlining, header statics, what VC8 knows about the rest of the TU, and T
 
 ## inlined helpers and `__forceinline`
 
+- [confirmed] **Calls whose result is thrown away (`call NuVecDistSqr; fstp st(0)`) in the middle of a loop**:
+  a big function of the same file inlined with NULL for its outputs. Call that function and mark it
+  `__forceinline`; a forwarding wrapper around a shared body adds an `fstp`/`fld` pair (0x0065f4b0 inlines
+  0x0065f200 twice).
 - [confirmed] **Callees from another file that appear inlined** (`NuStrCpy`, small file
   readers) match when copied in as a `static inline` helper or an open-coded
   loop; large ones need `__forceinline`.
@@ -81,6 +85,15 @@ Same-TU inlining, header statics, what VC8 knows about the rest of the TU, and T
   of byte-identical functions (calls masked) and names the copy already matched,
   so each remaining copy is an annotation in its own TU. A prototype used from C
   and C++ TUs wants `struct tag` parameter types (NuVecNorm).
+- [confirmed] **A 10-byte `mov eax, offset global; jmp copy`** is `NuMtxCopyInline(dst, global)`
+  with `dst` passed on untouched in `ecx`. So the function itself takes `dst` in `ecx`: a
+  member function (0x00499ff0), `__fastcall` (0x005c71c0, and 0x00728910 with `NuMtxCopyRaw`),
+  or a `static __declspec(noinline)` with an `Unk_InlineUser_` caller (0x00426fc0, 0x004fe0b0).
+- [confirmed] **One inline constructor, two bodies**: a base constructor defined `inline` in its own
+  .cpp is inlined there and called from every other file, so the derived constructor's copies
+  differ and the linker keeps the first file's. A small constructor in the original that calls its
+  base while ours inlines it: declare the base one in the header, define it in the .cpp (saga-pc
+  `EdOutputStream`: the copy of NetworkObjectManager.obj is the original's, edlevelall.obj's is not).
 
 ## VC8's own STL
 
@@ -100,6 +113,10 @@ Do not write them by hand: one explicit instantiation under the annotation match
 - [confirmed] **A forwarder that loads an argument early only to fill a tag slot**
   (`mov ecx, [dest]`) is the inlined chain: call an inline wrapper with `_Move_cat(dest)`,
   which takes `T *const &`, as an unused argument (0x006fb740, 0x006fb770, 0x006fa5d0).
+- [confirmed] **A 7-byte `push ecx; mov al, [esp+3]; pop ecx; ret`** returns an empty tag struct
+  nobody set: instantiate `std::_Ptr_cat<T *, T *>` (0x0069df40, 0x0069df90) or `std::_Move_cat`
+  (0x0069e040). With no STL type known, `struct Cat {}; Cat f(void) { Cat c; return c; }`
+  gives the same bytes (0x006f3440, 0x006f3450).
 
 ## translation unit boundaries
 

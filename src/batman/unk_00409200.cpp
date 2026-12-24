@@ -1,8 +1,10 @@
 // batman/unk_00409200.cpp: TU of unknown name, found by its header-static
 // copies (the functions after them are not matched yet).
 
+#include "../gameapi/ai/aisys_alloc.h"
 #include "../nu2api/nucore/numem.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 
 // FUNCTION: LEGOBATMAN 0x00409200
@@ -20,9 +22,12 @@ struct Obj004099f0 {
 };
 
 struct AITriggerSetView00409230 { // size 0x254
-  u8 pad0[0x244];
+  i32 owner;                      // 0x00
+  u8 pad4[0x244 - 4];
   i8 trigger_indices[8]; // 0x244
-  u8 pad24c[0x254 - 0x24c];
+  u8 pad24c[0x250 - 0x24c];
+  u16 flags; // 0x250
+  u8 pad252[0x254 - 0x252];
 };
 struct AITriggerSetSys00409230 { // size 0x4b04
   AITriggerSetView00409230 sets[32];
@@ -30,6 +35,27 @@ struct AITriggerSetSys00409230 { // size 0x4b04
   i8 assigned_trigger[64]; // 0x4ac0
   u8 pad4b00[4];
 };
+
+// FUNCTION: LEGOBATMAN 0x004092a0
+static AITriggerSetView00409230 *FUN_004092a0(AITriggerSetSys00409230 *system,
+                                              i32 index, i32 owner) {
+  if (system != 0 && (u32)index <= 31) {
+    AITriggerSetView00409230 *set = &system->sets[index];
+    if (!(set->flags & 1)) {
+      set->flags |= 1;
+      set->owner = owner;
+    }
+    return set;
+  }
+  return 0;
+}
+
+// Keeps FUN_004092a0 alive and static; the exe has no reference to it.
+i32 Unk_InlineUser_004092a0(AITriggerSetSys00409230 *system, i32 *index,
+                            i32 *owner) {
+  return FUN_004092a0(system, index[0], owner[0])->owner +
+         FUN_004092a0(system, index[1], owner[1])->owner;
+}
 
 // FUNCTION: LEGOBATMAN 0x00409230
 void FUN_00409230(char *p) {
@@ -54,9 +80,8 @@ extern u32 g_unk00960048, obstacle_gizmotype_id, spinner_gizmotype_id,
 char *FindGameObjectByOwner(char *a, char *skip, i32 c);
 i32 FUN_005a7b30(char *obj);
 
-struct nuvec_s {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec_api.h"
 struct GameObject_s;
 struct GIZMO_s;
 struct AISYS_s;
@@ -68,7 +93,6 @@ char *GizmoGetName(GIZMO_s *gizmo);
 AILOCATOR_s *AIPathFindLocator(AISYS_s *sys, char *name);
 void AISysGetPathPos2(AISYS_s *sys, nuvec_s *pos, AIPATHINFO_s *info,
                       nuvec_s *out, AIPATHSET_s *path, i32 a);
-i32 NuAtan2D(f32 dx, f32 dy);
 f32 GameShadow(GameObject_s *object, nuvec_s *position, f32 probe_height,
                i32 terrain_mask);
 extern f32 g_unk009ca98c;
@@ -303,7 +327,6 @@ struct TechnoViewWorld;
 struct TechnoViewTech;
 i32 Lever_BeingPulled(LEVER_s *lever);
 i32 Techno_CheckFlag(TechnoViewWorld *world, TechnoViewTech *techno);
-extern "C" f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
 i32 FUN_0040202c(char *obj, char *force);
 i32 FUN_004014d8(char *force);
 
@@ -506,8 +529,10 @@ void FUN_00409a20(char *sys) {
             U409_UNASSIGN(i);
         }
       }
-      i32 count = players;
-      for (i = 0; i < *(u8 *)(s + 0x24c) && *(u8 *)(s + 0x24c) > count; i++) {
+      i32 count = 0;
+      for (i = 0;
+           i < *(u8 *)(s + 0x24c) && *(u8 *)(s + 0x24c) > count + players;
+           i++) {
         if (!(U409_OCC & (1 << i)) && (u8)U409_TRIG(i) == 0xff &&
             FUN_004098e0(*(Gizmo004092e0 **)(s + 4 + i * 4))) {
           f32 best_dist = g_unk00851344;
@@ -586,7 +611,6 @@ void FUN_00409a20(char *sys) {
   }
 }
 
-extern "C" void *AISysBufferAlloc(void *a, void *b, u32 size);
 extern "C" void FUN_004016d1(void *p);
 
 struct FlowBoxData0040a6b0 {
@@ -666,7 +690,7 @@ void FUN_0040a6b0(char *a, char *objs) {
 
 // FUNCTION: LEGOBATMAN 0x0040a820
 void *FUN_0040a820(void *a, void *b) {
-  void *p = AISysBufferAlloc(a, b, 0x4b04);
+  void *p = AISysBufferAlloc((VARIPTR *)a, (VARIPTR *)b, 0x4b04);
   FUN_004016d1(p);
   return p;
 }

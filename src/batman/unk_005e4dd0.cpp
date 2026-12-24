@@ -1,13 +1,15 @@
-
 // The rest of this TU is the Mac's Tubes file (Tubes_Load ..
 // Tubes_RegisterGizmo 0x5e5d70); callbacks named by their RegisterGizmo slot.
 
 #include "../gameapi/anim_unk.h"
 #include "../gameapi/gameapi_types.h"
 #include "../gameapi/gizmo_unk.h"
+#include "../gameapi/headtarget.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
+#include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nurand.h"
+#include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "leveldata_unk.h"
 #include "worldinfo_unk.h"
@@ -141,6 +143,29 @@ void Tube_SetVisibility(GIZMO *gizmo, i32 visible) {
   if (gizmo != NULL)
     ((TUBE *)gizmo->object)->visible = visible != 0;
 }
+
+struct Unk005e5230Obj {
+  u8 pad00[0x20];
+  f32 f20;
+  u8 pad24[0x2c - 0x24];
+  f32 f2c;
+  f32 f30;
+  u8 pad34[4];
+  f32 f38;
+  f32 f3c;
+  u8 pad40[4];
+  u8 flags; // 0x44
+};
+
+// FUNCTION: LEGOBATMAN 0x005e5230
+static __declspec(noinline) void Unk_005e5230(Unk005e5230Obj *obj) {
+  obj->flags |= 3;
+  obj->f38 = obj->f2c + obj->f20;
+  obj->f3c = obj->f30 * obj->f30;
+}
+
+// Keeps Unk_005e5230 alive and static until its caller is in this file.
+void Unk_InlineUser_005e5230(Unk005e5230Obj *obj) { Unk_005e5230(obj); }
 
 // FUNCTION: LEGOBATMAN 0x005e5250
 void Tubes_Reset(void *world_ptr, void *unused, void *progress_ptr) {
@@ -325,25 +350,27 @@ struct Unk5e5570Obj {
   f32 radius;
 };
 
-// operator-'s result: a 16-aligned vector, so the temporary can share dir's
-// slot
-struct __declspec(align(16)) NUVEC3A : nuvec_s {};
 struct __declspec(align(16)) NUVEC4 {
   f32 x, y, z, w;
 
+  NUVEC4() {}
   f32 Length() const;
-  NUVEC3A operator-(const NUVEC4 &o) const;
+  NUVEC4 operator-(const NUVEC4 &o) const;
 };
 
-struct Unk4b8340Vec {
-  f32 x, y, z;
-};
-Unk4b8340Vec *FUN_004b8380(Unk4b8340Vec *out, f32 s, Unk4b8340Vec *v);
+// Header inline (its out-of-line copy is 0x004b8380).
+inline NUVEC4 operator*(f32 s, const NUVEC4 &v) {
+  NUVEC4 r;
+  r.x = v.x * s;
+  r.y = v.y * s;
+  r.z = v.z * s;
+  return r;
+}
 
 // GLOBAL: LEGOBATMAN 0x00851130
 extern const f64 g_unk00851130;
 
-// STUB: LEGOBATMAN 0x005e5570
+// FUNCTION: LEGOBATMAN 0x005e5570
 i32 FUN_005e5570(Unk5e5570Obj *player, TUBE *tube, f32 *out, i32 force) {
   if (tube == 0 || player == 0) {
     return 0;
@@ -373,20 +400,18 @@ i32 FUN_005e5570(Unk5e5570Obj *player, TUBE *tube, f32 *out, i32 force) {
     return 1;
   }
   NUVEC4 pos;
+  NUVEC4 p;
   NUVEC4 delta;
   NUVEC4 dir;
   pos.x = tube->position.x;
   pos.y = tube->position.y;
   pos.z = tube->position.z;
-  {
-    NUVEC4 p;
-    p.x = player->x80;
-    p.y = player->y80;
-    p.z = player->z80;
-    delta.x = p.x - pos.x;
-    delta.y = p.y - pos.y;
-    delta.z = p.z - pos.z;
-  }
+  p.x = player->x80;
+  p.y = player->y80;
+  p.z = player->z80;
+  delta.x = p.x - pos.x;
+  delta.y = p.y - pos.y;
+  delta.z = p.z - pos.z;
   dir.x = NuSinApprox((i32)(tube->f28 * (f64)182.04445f));
   dir.y = 0.0f;
   dir.z = NuSinApprox(0x4000 - (i32)(tube->f28 * (f64)-182.04445f));
@@ -395,14 +420,28 @@ i32 FUN_005e5570(Unk5e5570Obj *player, TUBE *tube, f32 *out, i32 force) {
   if (dot < 0.0f || tube->height < dot) {
     return 0;
   }
-  f32 dist =
-      ((NUVEC4 &)(delta - *(NUVEC4 *)FUN_004b8380((Unk4b8340Vec *)&pos, dot,
-                                                  (Unk4b8340Vec *)&dir)))
-          .Length();
+  f32 dist = (delta - dot * dir).Length();
   if (dist > tube->radius) {
     return 0;
   }
   return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x005e5790
+TUBE *FUN_005e5790(WORLDINFO_s *world, Unk5e5570Obj *object,
+                   i32 ignore_height) {
+  TUBE *tube = world->tubes;
+  i32 index;
+
+  if (tube != NULL) {
+    for (index = 0; index < world->tube_count; ++index, ++tube) {
+      if (tube->visible && tube->active && !tube->b2 &&
+          FUN_005e5570(object, tube, NULL, ignore_height) != 0) {
+        return tube;
+      }
+    }
+  }
+  return NULL;
 }
 
 // FUNCTION: LEGOBATMAN 0x005e57f0
@@ -561,7 +600,6 @@ extern GAMECHARACTERDATA_s *GCDataList;
 struct CableTargetView;
 extern CableTargetView *g_unk00ab364c;
 extern i32 HIGHGAMEOBJECT;
-i32 NuAtan2D(f32 dx, f32 dy);
 i32 GameAudio_GetPlrSfxBits(void *object_ptr);
 nuvec_s *NuSpecialGetDrawPos(nuhspecial_s *sp);
 
@@ -681,9 +719,8 @@ ADDGIZMOTYPE *Tubes_RegisterGizmo(i32 type_id) {
   return &addtype;
 }
 
-struct HeadMtx {
-  f32 m[16];
-};
+#include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
 struct HeadAnimCfg {
   u32 pad0;
   u32 flags; // 0x04
@@ -747,7 +784,7 @@ struct HeadObj {
   u8 pad9d8[3];
   i8 context; // 0x9db
   u32 pad9dc[0x6f];
-  HeadMtx loc[32]; // 0xb98
+  numtx_s loc[32]; // 0xb98
   u32 pad1398[30];
   u32 flags1410; // 0x1410
   u32 pad1414[23];
@@ -766,6 +803,13 @@ struct HeadObj {
 // GLOBAL: LEGOBATMAN 0x00a94740
 extern HeadApiCharSys *g_headApiCharSys;
 void PlayFootStepSfx(HeadObj *object);
+
+// FUNCTION: LEGOBATMAN 0x005e5e90
+static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
+
+// Keeps the header-static NuVec4Set copy above alive until its real callers are
+// matched.
+void Unk_InlineUser_005e5e90(f32 *v, f32 a) { NuVec4Set(v, a, a, a, a); }
 
 // FUNCTION: LEGOBATMAN 0x005e5eb0
 void AddFootSteps(HeadObj *object) {
@@ -868,8 +912,8 @@ void AddFootSteps(HeadObj *object) {
 
 // FUNCTION: LEGOBATMAN 0x005e6150
 extern double g_unk008514b0;
-void FUN_005e6150(HeadObj *o, nuvec_s *target, i8 prio, f32 a4, f32 a5,
-                  f32 a6) {
+void SetHeadTarget(HeadObj *o, nuvec_s *target, i8 prio, f32 a4, f32 a5,
+                   f32 a6) {
   if (target != 0) {
     if (o->target == 0 || (target != o->target && prio >= o->prio)) {
       i32 q = qrand();
@@ -900,14 +944,17 @@ struct Unk5e6220B {
 };
 
 // FUNCTION: LEGOBATMAN 0x005e6220
-void FUN_005e6220(HeadObj *a, Unk5e6220B *b) {
+void SetObjAsHeadTarget(GameObject_s *object, GameObject_s *target,
+                        i32 priority, f32, f32, f32) {
+  HeadObj *a = (HeadObj *)object;
+  Unk5e6220B *b = (Unk5e6220B *)target;
   if (a != 0 && b != 0 && b->p54 != 0) {
     i32 idx = (i8)b->p54->p24[0x214];
     if (idx != -1)
-      FUN_005e6150(a, (nuvec_s *)((char *)b + idx * 64 + 0xbc8), 3, 1.0f, 0.0f,
-                   0.0f);
+      SetHeadTarget(a, (nuvec_s *)((char *)b + idx * 64 + 0xbc8), 3, 1.0f, 0.0f,
+                    0.0f);
     else
-      FUN_005e6150(a, (nuvec_s *)((char *)b + 0x80), 3, 1.0f, 0.0f, 0.0f);
+      SetHeadTarget(a, (nuvec_s *)((char *)b + 0x80), 3, 1.0f, 0.0f, 0.0f);
   }
 }
 
@@ -916,7 +963,6 @@ extern f32 FRAMETIME;
 // GLOBAL: LEGOBATMAN 0x00961b34
 static f32 HeadMovementThreshold = 0.0017453294f;
 f32 NuAtan2(f32 x, f32 y);
-void NuVecInvMtxRotateTranslate(nuvec_s *out, nuvec_s *v, HeadMtx *m);
 
 // FUNCTION: LEGOBATMAN 0x005e6280
 static void HeadMovementLegacy(HeadObj *object) {
@@ -958,8 +1004,8 @@ static void HeadMovementLegacy(HeadObj *object) {
   }
   if (object->target != NULL && object->f151c >= object->f1520 &&
       object->cdata->gc->head_locator != -1 && allowed) {
-    NuVecInvMtxRotateTranslate(&direction, &object->pos,
-                               &object->loc[object->cdata->gc->head_locator]);
+    NuVecInvMtxTransform(&direction, &object->pos,
+                         &object->loc[object->cdata->gc->head_locator]);
     if (direction.z < 0.0f) {
       f32 yaw = NuAtan2(-direction.x, -direction.z);
       first = object->ovr[object->count].rx - yaw;
@@ -1062,8 +1108,8 @@ static void HeadMovementAlternate(HeadObj *object) {
     if (object->target != NULL && object->f151c >= object->f1520 &&
         object->cdata->gc->head_locator != -1 && allowed) {
       object->flags1410 |= 0x100000u;
-      NuVecInvMtxRotateTranslate(&direction, &object->pos,
-                                 &object->loc[object->cdata->gc->head_locator]);
+      NuVecInvMtxTransform(&direction, &object->pos,
+                           &object->loc[object->cdata->gc->head_locator]);
       if (direction.z < 0.0f) {
         f32 pitch = NuAtan2(-direction.y, NuFsqrt(direction.x * direction.x +
                                                   direction.z * direction.z));
@@ -1170,8 +1216,8 @@ static void HeadMovementOrdinary(HeadObj *object) {
     if (object->target != NULL && object->f151c >= object->f1520 &&
         object->cdata->gc->head_locator != -1 && allowed) {
       object->flags1410 |= 0x100000u;
-      NuVecInvMtxRotateTranslate(&direction, &object->pos,
-                                 &object->loc[object->cdata->gc->head_locator]);
+      NuVecInvMtxTransform(&direction, &object->pos,
+                           &object->loc[object->cdata->gc->head_locator]);
       if (direction.z < 0.0f) {
         f32 pitch = NuAtan2(-direction.y, NuFsqrt(direction.x * direction.x +
                                                   direction.z * direction.z));

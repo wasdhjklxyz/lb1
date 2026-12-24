@@ -19,6 +19,7 @@ void Unk_InlineUser_00603a30(f32 *v, f32 a, i32 i) { NuVec4Set(v, a, a, a, a); }
 #include "../batman/worldinfo_unk.h"
 #include "../nu2api/nucore/nulist.h"
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
 #include <stddef.h>
 
 typedef struct nuinstanim_s {
@@ -113,8 +114,6 @@ i32 MatrixReflection(numtx_s *mtx, i32 axis, f32 plane, f32 y, numtx_s *out);
 extern "C" void NuRndrStartReflectionRender(i32 a);
 extern "C" void NuRndrEndReflectionRender(void);
 void EvalAnim(nuhspecial_s *special, f32 frame, numtx_s *matrix, i32 flag);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
 // GLOBAL: LEGOBATMAN 0x009ca98c
 extern f32 g_unk009ca98c;
 void EvalAnim2(nuhspecial_s *special, f32 frame);
@@ -159,7 +158,7 @@ u8 *GameAnimSys_GetProgressData(i32 index) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00603b40
-void GameAnimSys_ClearProgressUnk00603b40(i32 index) {
+void GameAnimSys_ClearProgress(i32 index) {
   u8 *progress;
   i32 i;
 
@@ -225,7 +224,7 @@ static void GameAnimSet_RestoreVisiTestUnk00603c60(GAMEANIMSET *set) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00603c90
-static void GameAnimSet_StopUnk00603c90(GAMEANIMSET *set) {
+static void GameAnimSet_SetStoppedThisFrame(GAMEANIMSET *set) {
   if (set != NULL && set->system != NULL) {
     if (set->flags & 4) {
       NuListRemove(&set->system->active, &set->links);
@@ -540,7 +539,6 @@ i32 GameAnimSet_GetAveragePos(GAMEANIMSET *set, nuvec_s *position,
 }
 
 void NuSpecialGetRadius(nuhspecial_s *sp, nuvec_s *center, float *radius);
-void NuVecMtxTransform(nuvec_s *out, nuvec_s *v, numtx_s *m);
 extern "C" f32 NuFsqrt(f32 f);
 
 // FUNCTION: LEGOBATMAN 0x00604320
@@ -697,7 +695,7 @@ i32 GameAnimSet_Play(GAMEANIMSET *set, f32 speed, i32 evaluate_state) {
 }
 
 // FUNCTION: LEGOBATMAN 0x006048f0
-i32 GameAnimSet_PlayUnk006048f0(GAMEANIMSET *set, f32 target, f32 a, f32 b) {
+i32 GameAnimSet_PlayToFrame(GAMEANIMSET *set, f32 target, f32 a, f32 b) {
   GAMEANIMOBJ *obj;
   f32 direction;
   f32 speed;
@@ -749,11 +747,11 @@ i32 GameAnimSet_PlayUnk006048f0(GAMEANIMSET *set, f32 target, f32 a, f32 b) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00604a80
-i32 GameAnimSet_StopUnk00604a80(GAMEANIMSET *set) {
+i32 GameAnimSet_Stop(GAMEANIMSET *set) {
   GAMEANIMOBJ *obj;
 
   if (set != NULL && (set->state == 1 || set->state == 3)) {
-    GameAnimSet_StopUnk00603c90(set);
+    GameAnimSet_SetStoppedThisFrame(set);
     for (obj = set->objects; obj != NULL; obj = obj->next) {
       if (obj->instance_anim != NULL)
         obj->instance_anim->flags &= ~1;
@@ -808,7 +806,7 @@ i32 GameAnimSet_JumpToStart(GAMEANIMSET *set) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00604c50
-i32 GameAnimSet_AllPlayingUnk00604c50(GAMEANIMSET *set) {
+i32 GameAnimSet_Playing(GAMEANIMSET *set) {
   GAMEANIMOBJ *obj;
 
   if (set != NULL) {
@@ -834,14 +832,14 @@ f32 GameAnimSet_GetCurrentFrame(GAMEANIMSET *set) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00604cb0
-f32 GameAnimSet_GetMinFrameUnk00604cb0(GAMEANIMSET *set) {
+f32 GameAnimSet_GetStartFrame(GAMEANIMSET *set) {
   if (set != NULL)
     return set->min_frame;
   return 0.0f;
 }
 
 // FUNCTION: LEGOBATMAN 0x00604cc0
-f32 GameAnimSet_GetMaxFrameUnk00604cc0(GAMEANIMSET *set) {
+f32 GameAnimSet_GetEndFrame(GAMEANIMSET *set) {
   if (set != NULL)
     return set->max_frame;
   return 0.0f;
@@ -1030,7 +1028,7 @@ void GameAnimSet_DrawReflection(GAMEANIMSET *set, i32 axis, f32 offset,
   NuRndrEndReflectionRender();
 }
 
-// STUB: LEGOBATMAN 0x006050c0
+// FUNCTION: LEGOBATMAN 0x006050c0
 void GameAnimSys_Update(GAMEANIMSYS *system) {
   GAMEANIMSET *set;
   GAMEANIMSET *next_set;
@@ -1051,7 +1049,8 @@ void GameAnimSys_Update(GAMEANIMSYS *system) {
   while (set != NULL) {
     next_set = (GAMEANIMSET *)NuListGetNext(&system->active, &set->links);
     i32 was_playing = set->flags & 1;
-    set->flags &= ~3;
+    set->flags &= ~1;
+    set->flags &= ~2;
     set->state = 0;
     i32 any_no_visi_test = 0;
     i32 all_forward = 1;
@@ -1063,8 +1062,7 @@ void GameAnimSys_Update(GAMEANIMSYS *system) {
       if (NuSpecialGetNoVisiTestFn(&obj->special))
         any_no_visi_test = 1;
       if (obj->instance_anim != NULL) {
-        f32 start = obj->start_frame;
-        direction = start > obj->end_frame ? -1.0f : 1.0f;
+        direction = obj->start_frame > obj->end_frame ? -1.0f : 1.0f;
         previous = obj->instance_anim->ltime;
         if (obj->instance_anim->ltime * direction >=
             obj->end_frame * direction) {
@@ -1125,7 +1123,7 @@ void GameAnimSys_Update(GAMEANIMSYS *system) {
       else if (!all_at_start)
         set->state = 4;
       if (was_playing)
-        GameAnimSet_StopUnk00603c90(set);
+        GameAnimSet_SetStoppedThisFrame(set);
       else
         GameAnimSet_RemoveFromSystemListUnk00603db0(set);
     }
@@ -1134,7 +1132,7 @@ void GameAnimSys_Update(GAMEANIMSYS *system) {
 }
 
 // FUNCTION: LEGOBATMAN 0x006054d0
-void FUN_006054d0(GAMEANIMSYS *system, i32 index) {
+void GameAnimSys_ReStoreProgress(GAMEANIMSYS *system, i32 index) {
   if (system == NULL || system->sets == NULL || index < 0 ||
       index >= gameanimsysprogress.count)
     return;

@@ -12,8 +12,25 @@ static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 // matched.
 void Unk_InlineUser_00593480(f32 *v, f32 a, i32 i) { NuVec4Set(v, a, a, a, a); }
 
+struct Unk_005934a0_s {
+  u8 flag; // 0x0
+  void Clear();
+};
+
+// FUNCTION: LEGOBATMAN 0x005934a0
+void Unk_005934a0_s::Clear() { flag = 0; }
+
+// GLOBAL: LEGOBATMAN 0x02a1790c
+extern void(__stdcall *g_unk02a1790c)(u32); // imported Sleep
+
+// FUNCTION: LEGOBATMAN 0x005934b0
+static __declspec(noinline) void Unk_005934b0(u32 ms) { g_unk02a1790c(ms); }
+
+// Keeps Unk_005934b0 alive and static; no caller of it is known.
+void Unk_InlineUser_005934b0(u32 ms) { Unk_005934b0(ms); }
+
 // GLOBAL: LEGOBATMAN 0x0095e610
-static i32 g_unk0095e610[3] = {-1, -1, -1};
+static i32 g_unk0095e610[3] = {-1};
 
 struct Unk5934Mtl {
   char pad0[0x40];
@@ -21,21 +38,43 @@ struct Unk5934Mtl {
   char pad44[0x70 - 0x44];
   f32 opacity;
 };
-struct Unk5934Slot {
+// The movie's memory block and video stream, and the two movie slots.
+struct Unk5936Slot {
+  virtual bool Init(void *start, i32 size, i32 flag);
+  virtual void Close();
+  virtual void *Alloc(i32 size, i32 align);
+  virtual void Free(void *p);
+  u8 used;
+};
+struct Unk5936Stream {
+  virtual bool Open(const char *name, i32 language, Unk5936Slot *buf, void *mtl,
+                    i32 flags);
+  virtual bool ReOpen(const char *name);
+  virtual void Close();
+  virtual void Start();
+  virtual void Stop();
+  virtual void SetVolume(f32 volume);
+  virtual i32 GetState();
+  virtual i32 Update(void *mtl, f32 sx, f32 sy, f32 alpha);
+  u8 open;
+};
+struct Unk593ff0 {
   Unk5934Mtl *mtl;
-  u8 flag;
-  char pad[11];
+  u8 open;               // 0x4
+  Unk5936Slot *buf;      // 0x8
+  Unk5936Stream *stream; // 0xc
 };
 extern Unk5934Mtl *g_unk00a94000;
-extern Unk5934Slot g_unk00a94004[2];
+// GLOBAL: LEGOBATMAN 0x00a94004
+extern Unk593ff0 g_unk00a94004[2];
 Unk5934Mtl *NuMtlCreateEx(i32 count, u32 plane);
 Unk5934Mtl *NuMtlCreateEx3D(i32 count, u32 plane);
 void NuMtlUpdate(Unk5934Mtl *mtl);
 
 // FUNCTION: LEGOBATMAN 0x005934c0
 void FUN_005934c0(void) {
-  g_unk00a94004[0].flag = 0;
-  g_unk00a94004[1].flag = 0;
+  g_unk00a94004[0].open = 0;
+  g_unk00a94004[1].open = 0;
   g_unk00a94000 = NuMtlCreateEx(1, 10);
   g_unk00a94004[0].mtl = NuMtlCreateEx3D(1, 10);
   g_unk00a94004[1].mtl = NuMtlCreateEx3D(1, 10);
@@ -57,6 +96,16 @@ void FUN_005934c0(void) {
     NuMtlUpdate(m);
   }
 }
+
+i32 NuFileExists(char *name);
+
+// FUNCTION: LEGOBATMAN 0x00593560
+static __declspec(noinline) bool Unk_00593560(char *name) {
+  return NuFileExists(name) ? true : false;
+}
+
+// Keeps Unk_00593560 alive and static; no caller of it is known.
+bool Unk_InlineUser_00593560(char *name) { return Unk_00593560(name); }
 
 // FUNCTION: LEGOBATMAN 0x00593570
 void NuFmvLock(i32 index, i32 lock) {
@@ -86,26 +135,6 @@ typedef void (*Unk5936Draw)(void);
 class NuFmvStreamPCBink;
 struct FmvSlot18;
 bool NuFmvAllocSlots(i32 unused, NuFmvStreamPCBink **stream, FmvSlot18 **slot);
-
-struct Unk5936Slot {
-  virtual bool Init(void *start, void *end, i32 flag);
-  virtual void Close();
-  virtual void *Alloc(i32 size, i32 align);
-  virtual void Free(void *p);
-  u8 used;
-};
-struct Unk5936Stream {
-  virtual bool Open(const char *name, i32 language, Unk5936Slot *buf, void *mtl,
-                    i32 flags);
-  virtual void ReOpen();
-  virtual void Close();
-  virtual void Start();
-  virtual void Stop();
-  virtual void SetVolume(f32 volume);
-  virtual void Unk6();
-  virtual i32 Update(void *mtl, f32 sx, f32 sy, f32 alpha);
-  u8 open;
-};
 
 void NuSoundMgrStopAllWait(i32 wait);
 char *NuStrIStr(char *text, char *substring);
@@ -278,7 +307,7 @@ i32 NuFmvPlayV(i32 option, ...) {
   }
   Unk5936Stream *stream = (Unk5936Stream *)stream_raw;
   Unk5936Slot *slot = (Unk5936Slot *)slot_raw;
-  if (!slot->Init(buf_start, buf_end, 1)) {
+  if (!slot->Init(buf_start, (i32)buf_end, 1)) {
     Unk_FmvUnlockAll();
     stream->open = 0;
     slot->used = 0;
@@ -363,8 +392,84 @@ i32 NuFmvPlayV(i32 option, ...) {
   return 1;
 }
 
+extern "C" __declspec(dllimport) void __stdcall Sleep(unsigned long ms);
+
+// FUNCTION: LEGOBATMAN 0x00593da0
+Unk593ff0 *Unk_00593da0(char *name, void *start, i32 end) {
+  char path[0x200];
+  if (name == 0)
+    return 0;
+  if (NuStrIStr(name, ".bik") != 0 && NuFileExists(name))
+    NuStrCpy(path, name);
+  else
+    NuFileExtConvert(path, name, 0x200);
+  if (!NuFileExists(path))
+    return 0;
+  Unk593ff0 *movie =
+      g_unk00a94004[0].open ? &g_unk00a94004[1] : &g_unk00a94004[0];
+  movie->open = 1;
+  if (!NuFmvAllocSlots((i32)path, (NuFmvStreamPCBink **)&movie->stream,
+                       (FmvSlot18 **)&movie->buf)) {
+    movie->open = 0;
+    return 0;
+  }
+  movie->buf->Init(start, end, 0);
+  i32 lang = NuLanguageGet();
+  if (lang == 3)
+    lang = 2;
+  if (!movie->stream->Open(path, lang, movie->buf, movie->mtl, 9)) {
+    movie->stream->open = 0;
+    movie->buf->Close();
+    movie->buf->used = 0;
+    movie->open = 0;
+    return 0;
+  }
+  movie->stream->Start();
+  return movie;
+}
+
+// FUNCTION: LEGOBATMAN 0x00593ef0
+void Unk_00593ef0(Unk593ff0 *movie, char *name) {
+  char path[0x200];
+  if (NuStrIStr(name, ".bik") != 0 && NuFileExists(name))
+    NuStrCpy(path, name);
+  else
+    NuFileExtConvert(path, name, 0x200);
+  if (!movie->stream->ReOpen(path)) {
+    movie->stream->Stop();
+    while (movie->stream->GetState() != 3)
+      Sleep(1);
+    movie->stream->Close();
+    i32 lang = NuLanguageGet();
+    if (lang == 3)
+      lang = 2;
+    movie->stream->Open(path, lang, movie->buf, movie->mtl, 0x19);
+    movie->stream->Start();
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x00593ff0
+void Unk_00593ff0(Unk593ff0 *movie) {
+  movie->stream->Stop();
+  while (movie->stream->GetState() != 3)
+    Sleep(1);
+  movie->stream->Close();
+  movie->stream->open = 0;
+  movie->buf->Close();
+  movie->buf->used = 0;
+  movie->open = 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x00594060
 void Unk_00594060(void) {}
+
+// FUNCTION: LEGOBATMAN 0x00594070
+i32 Unk_00594070(Unk593ff0 *movie) {
+  i32 state = movie->stream->GetState();
+  if (state == 3)
+    return 1;
+  return state == 2 ? 3 : 0;
+}
 
 // FUNCTION: LEGOBATMAN 0x005940a0
 void Unk_005940a0(void) {}

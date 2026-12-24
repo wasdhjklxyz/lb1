@@ -6,6 +6,7 @@
 // takes an argument in ebx, which <xmmintrin.h> rules out. The globals are
 // the Mac's file statics (local bss names; Opt paired by elimination).
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -220,7 +221,7 @@ extern "C" int oaGetNextCommand(struct oaCommand *command) {
 // Replaces every find in str with repl, into a new malloc'd string. The
 // search restarts repl's length past each hit, and strcpy_s gets the whole
 // buffer size: both as shipped.
-// STUB: LEGOBATMAN 0x00533710
+// FUNCTION: LEGOBATMAN 0x00533710
 static char *ReplaceAllUnk00533710(const char *find, const char *repl,
                                    const char *str) {
   size_t str_len = strlen(str);
@@ -233,14 +234,16 @@ static char *ReplaceAllUnk00533710(const char *find, const char *repl,
   size_t size = (repl_len - find_len) * count + str_len;
   char *buf = (char *)malloc(size + 1);
   char *out = buf;
-  for (p = strstr(str, find); p != NULL; p = strstr(str, find)) {
-    size_t n = p - str;
-    memcpy(out, str, n);
-    str = p + find_len;
-    memcpy(out + n, repl, repl_len);
-    out += n + repl_len;
+  const char *cur = str;
+  for (p = strstr(cur, find); p != NULL; p = strstr(cur, find)) {
+    size_t n = p - cur;
+    memcpy(out, cur, n);
+    cur = p + find_len;
+    out += n;
+    memcpy(out, repl, repl_len);
+    out += repl_len;
   }
-  strcpy_s(out, size + 1, str);
+  strcpy_s(out, size + 1, cur);
   return buf;
 }
 
@@ -279,6 +282,17 @@ static int LoadPluginUnk00533810() {
     return 0;
   }
   return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x00533980
+extern "C" void oaAddFrameValue(const oaChar *name, oaOptionDataType type,
+                                const union oaValue *value) {
+  if (!InitFlag) {
+    OaError("OA not initialized.");
+    return;
+  }
+  if (FuncTable.AddFrameValue)
+    FuncTable.AddFrameValue(name, type, value);
 }
 
 // Splits "path;init" (with %20 decoded) into the two buffers. The decoded
@@ -346,6 +360,15 @@ extern "C" oaBool oaInit(const oaChar *init_str, oaVersion *version) {
   *version = HarnessVersion;
   return 1;
 }
+
+// FUNCTION: LEGOBATMAN 0x00533bf0
+float Unk_00533bf0(float value) { return log10f(value); }
+
+// FUNCTION: LEGOBATMAN 0x00533c10
+int NuSoundAbs(int value) { return abs(value); }
+
+// FUNCTION: LEGOBATMAN 0x00533c20
+float Unk_00533c20(float value) { return log10f(value); }
 
 // FUNCTION: LEGOBATMAN 0x00533c40
 void Unk_00533c40(void) {}

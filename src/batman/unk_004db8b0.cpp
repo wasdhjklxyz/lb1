@@ -51,6 +51,14 @@ i32 NetCharMatches(NetCharView *p, i32 v) {
   return 0;
 }
 
+// FUNCTION: LEGOBATMAN 0x004db990
+void Unk_004db990(NetCharView *p, i32 v) {
+  if (p) {
+    p->v9db = g_unk0096053c;
+    p->v9d0 = v;
+  }
+}
+
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc legoapi/netplay.cpp
 // FUNCTION: LEGOBATMAN 0x004db9c0
@@ -91,6 +99,7 @@ public:
 
     MessageData();
     ~MessageData();
+    i32 IsReferenced() const;
   };
 };
 
@@ -118,16 +127,28 @@ NETMESSAGE::MessageData::MessageData() { references = 0; }
 // FUNCTION: LEGOBATMAN 0x004dbaa0
 NETMESSAGE::MessageData::~MessageData() {}
 
+// FUNCTION: LEGOBATMAN 0x004dbab0
+i32 NETMESSAGE::MessageData::IsReferenced() const { return references > 0; }
+
 // The static at 0x9cb360: its destructor drops every message's references.
 struct MessageDataPool {
   NETMESSAGE::MessageData items[4];
 
+  MessageDataPool();
   void ReleaseAll();
   ~MessageDataPool();
 };
 
 // FUNCTION: LEGOBATMAN 0x004dbac0
 void Unk_004dbac0(void) {}
+
+// FUNCTION: LEGOBATMAN 0x004dbad0
+MessageDataPool::MessageDataPool() {}
+
+// SYNTHETIC: LEGOBATMAN 0x004dbb00 NETMESSAGE::MessageData::`scalar deleting destructor'
+
+// The explicit destructor call that leaves the deleting destructor above.
+void Unk_InlineUser_004dbb00(NETMESSAGE::MessageData *p) { p->~MessageData(); }
 
 struct Unk_004dbb20_s {
   u8 unk_00[0x4b0];

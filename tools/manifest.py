@@ -155,7 +155,7 @@ def text_bounds(pe, base):
 # Data pointers don't cut: SEH scope tables point at __except blocks inside
 # functions.
 CUTS = ("ghidra", "call", "ilt", "post-int3", "extra")
-ILT = (0x401005, 0x402996)  # the re-link's incremental-link jmp thunks
+ILT = (0x401005, 0x402996)  # the exe's incremental-link jmp thunks
 
 
 def starts(pe, base):
@@ -434,6 +434,8 @@ ALLOWED = {
 ASM = {
     0x005318c0:  # CpuDetectFeatures: pushfd/popfd, `shr edi, 0`, a flag stored twice
         "de9a2fe24b1292bbd52c21612a581521072da736dd7e7ad5037ed5df768b48f3",
+    0x006f22c0:  # PCVecMtxTransformClipBlocks: SSE, saves esi/edi/ebx/ecx/edx inside the body
+        "aa828eaac471142391ce8503691d1e95165a69db52af608231cbdaa39e11b39c",
 }
 NO_ASM = "a function C can't match stays a // STUB: in C (docs/manifest.md, \"Asm\")"
 
@@ -576,8 +578,6 @@ LAYOUT_EXEMPT = {
         "18 matched functions in 2 runs of the exe with 5 functions of 1 other file between them",
     "src/batman/unk_0067a810.cpp":
         "7 matched functions in 2 runs of the exe with 1 functions of 1 other file between them",
-    "src/gameapi/ai/aistate_unk.cpp":
-        "71 matched functions in 2 runs of the exe with 69 functions of 1 other file between them",
     "src/gameapi/area_unk.cpp":
         "24 matched functions in 3 runs of the exe with 24 functions of 3 other files between them",
     "src/gameapi/cutscene/gcutscn.cpp":
@@ -712,7 +712,9 @@ def verify(argv):
     man = load()
     good = bad = other = stub_good = stub_bad = 0  # bad: functions; other: LINT, DUP, LAYOUT
     fails = []
-    every = sorted(match.SRC.rglob("*"))
+    # all of src/, or the files asked for and every header they could include
+    every = [p for p in sorted(match.SRC.rglob("*"))
+             if not files or p.suffix not in (".c", ".cpp") or p.resolve() in files]
     for src in every:  # lint first, headers included: they get compiled too
         # a symlink could pull any file on the machine into a build log
         why = f"{src.relative_to(ROOT)}: no symlinks in src/" if src.is_symlink() else lint(src) if src.is_file() else None

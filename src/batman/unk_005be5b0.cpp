@@ -11,6 +11,7 @@
 #include "../nu2api/numath/nufloat.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nutrig.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "batman_types.h"
@@ -311,8 +312,6 @@ GameObject_s *FindNearestGameObject(nuvec_s *position, GameObject_s *exclude,
   return nearest;
 }
 
-f32 NuVecXZDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-
 // FUNCTION: LEGOBATMAN 0x005bef30
 GameObject_s *FindNearestBoss(nuvec_s *position, f32 range,
                               GameObject_s *exclude) {
@@ -388,9 +387,6 @@ extern volatile f32 FRAMETIME;
 // A character-context id (saga LEGOCONTEXT_*; which one is not proven).
 // GLOBAL: LEGOBATMAN 0x00960494
 extern i32 g_unk00960494;
-
-void NuVecMtxRotate(nuvec_s *out, nuvec_s *v, numtx_s *m);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 
 // Mac order between GameObjectToCameraDistances and PortalGameObject; saga
 // body, but Batman's origin is always position + previous_velocity * dt.
@@ -597,10 +593,6 @@ void FUN_005adf10(char *obj, f32 *out);
 void FindAnglesZX(nuvec_s *normal, u16 *x_rotation, u16 *z_rotation);
 i32 RotDiff(u16 current, u16 target);
 u16 SeekRot(u16 current, u16 target, f32 rate);
-void NuVecSub(nuvec_s *out, nuvec_s *a, nuvec_s *b);
-void NuVecScale(nuvec_s *out, nuvec_s *v, f32 s);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecCross(nuvec_s *out, const nuvec_s *left, const nuvec_s *right);
 
 // GLOBAL: LEGOBATMAN 0x00aca574
 extern i32 VehicleArea;
@@ -1160,11 +1152,7 @@ struct Unk_WorldApiObjSys {
   unsigned __int64 line_of_sight[64]; // 0x8, bit per object index
 };
 
-i32 Unk0062f3e0(GameObject_s *object);
-f32 NuVecDistSqr(nuvec_s *a, nuvec_s *b, nuvec_s *d);
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
-f32 NuVecDot(nuvec_s *a, nuvec_s *b);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
+i32 SpecialMove_VictimIgnoreAttacks(GameObject_s *object);
 
 // Mac order (GameObjectSetCanUse, GameObj_GetName, TargetGameObject,
 // GameObjectGetRealPos) and Mac signature (12 parameters); saga body with
@@ -1252,7 +1240,7 @@ GameObject_s *TargetGameObject(GameObject_s *object, nuvec_s *position,
               ->line_of_sight[object->b259] &
           ((unsigned __int64)1 << target->b259)))
       continue;
-    if (Unk0062f3e0(target))
+    if (SpecialMove_VictimIgnoreAttacks(target))
       continue;
     if (target->v80.x < min.x || target->v80.x > max.x ||
         target->v80.z < min.z || target->v80.z > max.z)

@@ -5,8 +5,10 @@ Help is welcome: humans, AI agents, or both. The goal right now is getting to
 
 ## 1. set up
 
-You need your own copy of the game (Steam app 21000). Nothing from the game is
-in this repo and nothing ever will be. Full details are in `docs/setup.md`;
+You need your own copy of the game (Steam app 21000). The GOG version's exe is a
+different build and does not work yet
+([#341](https://github.com/wasdhjklxyz/lb1/issues/341)). Nothing from the game
+is in this repo and nothing ever will be. Full details are in `docs/setup.md`;
 the minimum to match functions is:
 
 ```
@@ -32,7 +34,9 @@ Ghidra (`make ghidra-import`, 30-60 min) is optional: `make new` and
 For anything bigger than a quick function, open a
 [claim](https://github.com/wasdhjklxyz/lb1/issues/new?template=claim.yml):
 function addresses, address ranges or `src/` files, in the title or the first
-answer of the form. Take as many as you mean to work on now.
+answer of the form. Take as many as you mean to work on now. Opening it with
+`gh` or the API instead? Title it `claim: …`: GitHub drops your label, and
+Alfred adds it.
 
 - A claim is a notice, not a lock: it never blocks a PR. Matched something
   someone else claimed? Send it anyway, it's welcome.
@@ -45,8 +49,15 @@ answer of the form. Take as many as you mean to work on now.
 - Alfred links the overlaps: on your PR, the claims and other open PRs with
   the same functions; on your claim, the claims and PRs it overlaps. Settle it
   there. Nobody has to withdraw, and no PR has to be a draft for it.
-- Your PR says `Closes #<claim>`; merging it closes the claim.
-- 14 quiet days marks it stale, 3 more frees it. Any comment keeps it.
+- A claim holds each function until anyone matches it, or until a merged PR of
+  yours has worked on it (its code or its `brain/fn/` note) and left it a
+  stub. To keep such a stub, open a new claim after the merge.
+- It closes itself: when nothing is left, or after 3 days with nothing from
+  you (a comment on it, a PR of yours that mentions it, or a merged one that
+  works on its functions). Alfred's note on the claim lists what is still held
+  and the date.
+- In your PR write `#<claim>`, not `Closes #<claim>`: that drops the whole
+  claim. GitHub reads "doesn't close #<claim>" the same way.
 
 ## 3. match
 
@@ -154,7 +165,7 @@ What his comment can say, and what to do:
 | welcome | your first PR here | nothing |
 | "nobody need review them" | only `src/` and `brain/` changed (label `src-only`); he merges it when `check` is green | wait |
 | "marked a draft" | he will not merge a draft | mark it ready when it is |
-| "reaches beyond `src/` and `brain/`" | it touches tools, CI, docs or the site; he adds `needs-human` and a maintainer merges it | wait for review |
+| "reaches beyond `src/` and `brain/`" | it touches tools, CI, docs or the site; he requests a maintainer's review, and they merge it | wait for review |
 | "the title wants attention" | not `area: what changed`; the `pr` check stays red | `gh pr edit N --title "area: what changed"` |
 | "no longer merges cleanly" | conflict with main | `git fetch origin && git rebase origin/main`, fix, `git push --force-with-lease` |
 | "`check` did not pass" | CI failed; he names the step and quotes the lines | see below |
@@ -179,7 +190,7 @@ The lines he quotes from a red `check` are `make check`'s own:
 
 The section disappears when the next run passes. He also runs the nightly
 audit against the real exe (commit status `exe`, `docs/pipeline.md`) and
-reminds stale claims (`.github/workflows/claims.yml`).
+closes claims that are done or quiet (`.github/workflows/claims.yml`).
 
 ### no test files
 
@@ -196,7 +207,7 @@ Struct layouts and globals live in shared headers (`*_unk.h` etc.), and a
 wrong field can break functions you never touched. Edit them freely, but
 always run a full `make match` after (the hook does this when a header is
 staged). If a function is blocked on a type nobody has worked out yet, open an
-issue with the `blocked` label naming the type and the functions waiting on
+issue with the `struct` label naming the type and the functions waiting on
 it.
 
 ## AI agents
@@ -213,7 +224,7 @@ brain/fn/ note for anything unfinished. Open one PR.
 
 One hard rule, for transparency: a commit an AI helped write ends with a
 trailer naming it, e.g. `Co-Authored-By: Claude <noreply@anthropic.com>`.
-PRs with one get the `ai` label automatically
+The site's credits read it
 (`.github/agent-trailers.txt`; add your tool's if it's missing).
 
 ## never commit

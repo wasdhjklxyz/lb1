@@ -6,6 +6,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "../nu2api/numath/nuvec_api.h"
 #include "worldinfo_unk.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
@@ -43,9 +44,33 @@ struct WMMTL_s {
 void NuMtlUpdate(WMMTL_s *mtl);
 void NuGScnRemove(nugscn_s *scene);
 
+// Mac: class VuVec (16-byte aligned).
+struct __declspec(align(16)) VuVec {
+  f32 x, y, z, w;
+  VuVec() {}
+  VuVec(f32 x, f32 y, f32 z) : x(x), y(y), z(z) {}
+  VuVec &operator=(const VuVec &v) {
+    x = v.x;
+    y = v.y;
+    z = v.z;
+    w = v.w;
+    return *this;
+  }
+  VuVec &operator+=(const VuVec &v) {
+    x += v.x;
+    y += v.y;
+    z += v.z;
+    return *this;
+  }
+  f32 Length() const { return NuVecMagInline((f32 *)this); }
+  VuVec DividedBy(f32 s) const;
+  VuVec &operator-=(const VuVec &v);
+};
+
 // Mac WorldMapLocation, see src/batman/unk_00679840.cpp.
 struct WMLOCATION_s {
-  u8 pad00[0x20];
+  VuVec pos; // 0x00
+  u8 pad10[0x20 - 0x10];
   void *area; // 0x20
   u8 pad24[0x30 - 0x24];
   i32 open;     // 0x30
@@ -167,6 +192,13 @@ struct VuVec;
 class WorldMap : public InteractiveDisplay {
 public:
   virtual f32 Slot17(); // 17, called by RenderFadeLayer for the quad width
+  virtual void Slot18();
+  virtual void Slot19();
+  virtual void Slot20();
+  virtual void Slot21();
+  virtual void Slot22();
+  virtual void Slot23();
+  virtual f32 Slot24(); // 24, radius of the ring around the pointer
   char *GetPointerSpecialName(WORLDINFO_s *world, int pointer) const;
   void InitializePerm(char *name, variptr_u *buf, variptr_u *end);
   void InitializeLevel(WORLDINFO_s *world);
@@ -182,25 +214,28 @@ public:
   i32 IsBeaconVisible(int index) const;
   void ToggleInteractive(int on, int instant); // WorldMapBase
   WMLOCATION_s *GetLocation(const void *area);
+  f32 GetPointerRadius() const { return pointer_radius; }
+  const VuVec &GetPointerPos() const { return pointer_pos; }
   void FUN_005c40b0(void *out, WMLOCATION_s *loc);
-  void FUN_005c4b20(VuVec *pos, f32 w, f32 h, u32 *color, WMSquareMtl *mtl,
-                    f32 depth);
+  void RenderRectangle(VuVec *pos, f32 w, f32 h, u32 *color, WMSquareMtl *mtl,
+                       f32 depth);
   void RenderTrueHeroInfo(f32 dt);
   void FUN_005c5070(void *c, f32 r, f32 w, i32 segs, WMMTL_s *mtl, u32 colour);
-  void FUN_005c5220(void *v, f32 r, i32 segs, WMMTL_s *mtl, u32 colour);
+  void RenderSolidCircle(void *v, f32 r, i32 segs, WMMTL_s *mtl, u32 colour);
   void FUN_005c5660(void *v, i32 a, i32 b, f32 w, f32 one, WMMTL_s *mtl,
                     u32 colour, i32 z0, i32 z1, i32 z2, i32 z3);
   void FUN_0067abf0(f32 a, f32 b);
-  void FUN_005c7400(const VuVec *a, const VuVec *b, f32 w);
-  void FUN_004016a9(VuVec *v, i32 n, f32 s);
-  void FUN_004019d8(VuVec *v, i32 a, i32 b, f32 s);
-  void FUN_004027f7(VuVec *v, i32 flag, f32 s);
-  i32 FUN_005c6020(char *text, void *v, f32 s, i32 a, i32 b, i32 c, i32 d,
-                   i32 e, i32 f, i32 g);
-  void RenderSquare(const void *pos, f32 size, u32 *color, WMMTL_s *mtl,
+  void FUN_005c7400(const VuVec &a, const VuVec &b, f32 w, u32 colour,
+                    WMMTL_s *mtl, i32 z, const VuVec &dir);
+  void FUN_004016a9(const VuVec &v, i32 n, f32 s);
+  void FUN_004019d8(const VuVec &v, i32 a, i32 b, f32 s);
+  void FUN_004027f7(const VuVec &v, i32 flag, f32 s);
+  i32 RenderText(char *text, void *v, f32 s, i32 a, u8 b, u8 c, u8 d, u8 e,
+                 i32 f, i32 g);
+  void RenderSquare(const VuVec &pos, f32 size, u32 *color, WMMTL_s *mtl,
                     f32 depth);
-  u32 FUN_00401776(u32 a);
-  u32 FUN_004028bf(u32 a);
+  u32 FUN_00401776(u8 a);
+  u32 FUN_004028bf(u8 a);
 
   u8 pad004[0x10 - 4];
   char level_name[0x40]; // 0x010, WorldMapBase
@@ -218,7 +253,11 @@ public:
   u8 pad364[0x370 - 0x364];
   WMLOCATION_s locations[0x10]; // 0x370, 0x50 each (count unproven)
   i32 location_count;           // 0x870
-  u8 pad874[0x954 - 0x874];
+  u8 pad874[0x888 - 0x874];
+  f32 pointer_radius; // 0x888
+  u8 pad88c[0x930 - 0x88c];
+  VuVec pointer_pos; // 0x930
+  u8 pad940[0x954 - 0x940];
   void *area954;      // 0x954
   nugscn_s *scene958; // 0x958
   u8 pad95c[0x968 - 0x95c];
@@ -248,12 +287,6 @@ public:
 // GLOBAL: LEGOBATMAN 0x009cf69c
 extern char g_unk009cf69c[]; // shared name buffer
 
-// Mac: class VuVec (16-byte aligned).
-struct __declspec(align(16)) VuVec {
-  f32 x, y, z, w;
-  VuVec DividedBy(f32 s) const;
-};
-
 // FUNCTION: LEGOBATMAN 0x00518470
 VuVec VuVec::DividedBy(f32 s) const {
   VuVec r;
@@ -262,6 +295,26 @@ VuVec VuVec::DividedBy(f32 s) const {
   r.y = y * inv;
   r.z = z * inv;
   return r;
+}
+
+// FUNCTION: LEGOBATMAN 0x005184c0
+VuVec &VuVec::operator-=(const VuVec &v) {
+  x -= v.x;
+  y -= v.y;
+  z -= v.z;
+  return *this;
+}
+
+static inline VuVec operator+(const VuVec &a, const VuVec &b) {
+  return VuVec(a.x + b.x, a.y + b.y, a.z + b.z);
+}
+
+static inline VuVec operator-(const VuVec &a, const VuVec &b) {
+  return VuVec(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+static inline VuVec operator*(const VuVec &a, f32 s) {
+  return VuVec(a.x * s, a.y * s, a.z * s);
 }
 
 struct ThisRet_00518560 {
@@ -291,6 +344,15 @@ i32 Unk_005184f0_s::Get() { return value; }
 
 // FUNCTION: LEGOBATMAN 0x00518500
 void Depth_00518500::StepDepth() { depth = (f32)(depth - (f64)0.05f); }
+
+struct Unk_00518520_s {
+  u8 unk_00[0x338];
+  f32 value; // 0x338
+  void Clear();
+};
+
+// FUNCTION: LEGOBATMAN 0x00518520
+void Unk_00518520_s::Clear() { value = 0.0f; }
 
 // FUNCTION: LEGOBATMAN 0x00518530
 bool Field20_00518530::Has20() { return field20 != 0; }
@@ -340,6 +402,18 @@ struct Unk_00518580_s {
 // FUNCTION: LEGOBATMAN 0x00518580
 i32 *Unk_00518580_s::Get() { return &value; }
 
+struct Unk_00518590_s {
+  struct Item {
+    u8 unk_00[0x50];
+  };
+  u8 unk_00[0x370];
+  Item items[1]; // 0x370
+  Item *Get(i32 index);
+};
+
+// FUNCTION: LEGOBATMAN 0x00518590
+Unk_00518590_s::Item *Unk_00518590_s::Get(i32 index) { return &items[index]; }
+
 // FUNCTION: LEGOBATMAN 0x005185b0
 int Field870_005185b0::Get870() { return field870; }
 
@@ -361,6 +435,15 @@ struct Unk_005185c0_s {
 
 // FUNCTION: LEGOBATMAN 0x005185c0
 i32 Unk_005185c0_s::Get() { return value; }
+
+static __forceinline u32 Unk_Pack(i32 r, i32 g, i32 b, i32 a) {
+  return ((((a & 0xff) << 8 | (b & 0xff)) << 8 | (g & 0xff)) << 8) | (r & 0xff);
+}
+
+// FUNCTION: LEGOBATMAN 0x005185d0
+u32 __stdcall Unk_005185d0(f32 r, f32 g, f32 b, u8 a) {
+  return Unk_Pack((i32)(r * 255.0), (i32)(g * 255.0), (i32)(b * 255.0), a);
+}
 
 // FUNCTION: LEGOBATMAN 0x00518630
 u32 Color_00518630::Pack(u32 a) {
@@ -392,9 +475,53 @@ u32 Color_005186c0::Pack(u32 a) {
           ((u32)(i64)(c.r * 255.0) & 0xff));
 }
 
+extern f32 FRAMETIME;
+
+struct Unk_00518750_s {
+  i32 value; // 0x0
+  f32 f4;    // 0x4
+  f32 f8;    // 0x8
+  f32 fc;    // 0xc
+  i32 f10;   // 0x10
+  void FUN_00518750(i32 unused);
+};
+
+// FUNCTION: LEGOBATMAN 0x00518750
+void Unk_00518750_s::FUN_00518750(i32 unused) {
+  f32 rest = (f32)(1.0 - f4 * (1.0 - (f64)0.15f));
+  f4 += rest * FRAMETIME;
+  f8 += FRAMETIME;
+  if (f4 > 1.0f) {
+    f4 = 0.0f;
+    if (f10 < 2) {
+      f32 t = f10 == 1 ? f8 : fc;
+      f10++;
+      fc = t;
+    }
+    f8 = 0.0f;
+  }
+}
+
 f32 SeekValF(f32 current, f32 target, f32 rate);
 void GameAudio_PlaySfx(i32 sfx, void *position, i32 flags, i32 volume);
 i32 GetMenuID();
+
+struct Unk_005187e0_s {
+  i32 value; // 0x0
+  f32 scale; // 0x4
+  f32 f8;    // 0x8
+  f32 fc;    // 0xc
+  i32 f10;   // 0x10
+  void Init(i32 v, f32 s);
+};
+
+// FUNCTION: LEGOBATMAN 0x005187e0
+void Unk_005187e0_s::Init(i32 v, f32 s) {
+  f8 = fc = 0.0f;
+  f10 = 0;
+  value = v;
+  scale = s;
+}
 
 struct Unk_00518810_s {
   i32 value; // 0x0
@@ -404,6 +531,18 @@ struct Unk_00518810_s {
 // FUNCTION: LEGOBATMAN 0x00518810
 i32 Unk_00518810_s::Get() { return value; }
 
+struct Unk_00518820_s {
+  u8 unk_00[0x4];
+  f32 value; // 0x4
+  f32 Scale(f32 scale);
+};
+
+// FUNCTION: LEGOBATMAN 0x00518820
+f32 Unk_00518820_s::Scale(f32 scale) {
+  scale *= value;
+  return scale;
+}
+
 struct Unk_00518840_s {
   u8 unk_00[0x4];
   f32 value; // 0x4
@@ -412,6 +551,19 @@ struct Unk_00518840_s {
 
 // FUNCTION: LEGOBATMAN 0x00518840
 f32 Unk_00518840_s::Get() { return value; }
+
+struct Unk_00518850_s {
+  u8 unk_00[0x8];
+  f32 f8; // 0x8
+  f32 fc; // 0xc
+  f32 Ratio();
+};
+
+// FUNCTION: LEGOBATMAN 0x00518850
+f32 Unk_00518850_s::Ratio() {
+  f32 r = fc > 0.0f ? f8 / fc : 0.0f;
+  return r;
+}
 
 // FUNCTION: LEGOBATMAN 0x00519f60
 void WorldMap::RenderTrueHeroInfo(f32 dt) {
@@ -490,148 +642,25 @@ struct WMGrid {
   WMSquareMtl *mtl9c8;
   WMSquareMtl *mtl9cc;
   WMSquareMtl *mtl9d0;
-  void FUN_005c47e0(f32 *a, f32 *b, u32 colour, void *mtl, f32 depth, i32 z);
-  void RenderSquare(f32 *pos, f32 size, u32 *color, WMSquareMtl *mtl,
+  void FUN_005c47e0(const VuVec &a, const VuVec &b, u32 colour, void *mtl,
+                    f32 depth, i32 z);
+  void RenderSquare(const VuVec &pos, f32 size, u32 *color, WMSquareMtl *mtl,
                     f32 depth);
-  void FUN_0051a1e0(const f32 *pos, i32 count, f32 alpha);
+  void FUN_0051a1e0(const VuVec &pos, i32 count, f32 alpha);
 };
 
-// GLOBAL: LEGOBATMAN 0x0085caec
-extern const f32 g_unk0085caec;
 // GLOBAL: LEGOBATMAN 0x0085f90c
 extern const f32 g_unk0085f90c;
 // GLOBAL: LEGOBATMAN 0x00945e70
-extern f32 g_unk00945e70[3];
+extern VuVec g_unk00945e70;
 // GLOBAL: LEGOBATMAN 0x00945e80
-extern f32 g_unk00945e80[3];
+extern VuVec g_unk00945e80;
 // GLOBAL: LEGOBATMAN 0x00945f2c
 extern f32 g_unk00945f2c;
 // GLOBAL: LEGOBATMAN 0x00945f30
 extern f32 g_unk00945f30;
 
 typedef f32(__thiscall *WMGridVFn)(void *self);
-
-// 2x5 grid of small squares along the pointer frame; count lit squares use the
-// bright material.
-// STUB: LEGOBATMAN 0x0051a1e0
-void WMGrid::FUN_0051a1e0(const f32 *pos, i32 count, f32 alpha) {
-  static f32 s = g_unk0085f90c;
-  const f32 *R = g_unk00945e70;
-  const f32 *U = g_unk00945e80;
-  u8 a0 = (u8)(alpha * g_unk00851438);
-  f32 inv =
-      (f32)(g_unk00945f28 / (f64)(*(WMGridVFn *)(*(char **)this + 0x44))(this));
-  f32 step = (f32)((s - inv) / 5.0);
-  f32 hw = (f32)(g_unk00945f30 * 0.5);
-  f32 h[3];
-  f32 v1[3];
-  f32 w[3];
-  f32 base[3];
-  f32 b0[3];
-  f32 c1;
-  i32 i;
-  i32 j;
-  h[0] = (f32)(U[0] * 0.5);
-  h[1] = (f32)(U[1] * 0.5);
-  h[2] = (f32)(U[2] * 0.5);
-  v1[0] = h[0] * g_unk00945f30;
-  v1[1] = h[1] * g_unk00945f30;
-  v1[2] = h[2] * g_unk00945f30;
-  c1 = (f32)(s * 0.5 - inv);
-  w[0] = c1 * R[0];
-  w[1] = c1 * R[1];
-  w[2] = c1 * R[2];
-  base[0] = pos[0] - w[0];
-  base[1] = pos[1] - w[1];
-  base[2] = pos[2] - w[2];
-  b0[0] = base[0] - v1[0];
-  b0[1] = base[1] - v1[1];
-  b0[2] = base[2] - v1[2];
-  for (i = 0; i < 2; ++i) {
-    f64 row = i * (f64)hw;
-    for (j = 0; j < 5; ++j) {
-      __declspec(align(16)) f32 va[4];
-      __declspec(align(16)) f32 vb[4];
-      f32 d = (f32)(row - g_unk00945f2c);
-      f32 e = j * step - g_unk00945f2c;
-      f32 f = hw - (g_unk00945f2c + g_unk00945f2c);
-      f32 g = step - (g_unk00945f2c + g_unk00945f2c);
-      f32 q0 = (e * R[0] + b0[0]) + d * U[0];
-      f32 q1 = (e * R[1] + b0[1]) + d * U[1];
-      WMSquareMtl *mtl;
-      u8 alp;
-      u8 r = 0xff;
-      u8 gr = 0xff;
-      u8 b = 0xff;
-      va[0] = q0;
-      va[1] = q1;
-      va[2] = 0.0f;
-      va[3] = 0.0f;
-      vb[0] = (g * R[0] + q0) + f * U[0];
-      vb[1] = (g * R[1] + q1) + f * U[1];
-      vb[2] = 1.0f;
-      vb[3] = 1.0f;
-      if (count > 0) {
-        mtl = mtl9d0;
-        alp = a0;
-      } else {
-        mtl = mtl9cc;
-        alp = (u8)(a0 * (f64)0.4f);
-      }
-      if (mtl != 0 &&
-          !DynamicMaterialManager::IsDynamicMaterial((numtl_s *)mtl)) {
-        r = (u8)(mtl->r * 255.0);
-        gr = (u8)(mtl->g * 255.0);
-        b = (u8)(mtl->b * 255.0);
-      }
-      FUN_005c47e0(va, vb, (((alp << 8 | b) << 8 | gr) << 8) | r, mtl, depth,
-                   0);
-      count -= 1;
-    }
-  }
-  {
-    __declspec(align(16)) f32 v100[4];
-    f32 v2[3];
-    f32 t[3];
-    f32 k1 = inv + (g_unk00945f2c + g_unk00945f2c);
-    f32 k2 = g_unk00945f28 - (g_unk00945f2c + g_unk00945f2c);
-    f32 D = g_unk00945f30 - g_unk00945f28;
-    f32 s80[3];
-    f32 s50[3];
-    WMSquareMtl *mtl;
-    u32 color;
-    u8 r = 0xff;
-    u8 gr = 0xff;
-    u8 b = 0xff;
-    h[0] = (f32)(U[0] * 0.5);
-    h[1] = (f32)(U[1] * 0.5);
-    h[2] = (f32)(U[2] * 0.5);
-    v2[0] = h[0] * D;
-    v2[1] = h[1] * D;
-    v2[2] = h[2] * D;
-    t[0] = (b0[0] - k1 * R[0]) + v2[0];
-    t[1] = (b0[1] - k1 * R[1]) + v2[1];
-    t[2] = (b0[2] - k1 * R[2]) + v2[2];
-    s80[0] = R[0] * inv + t[0];
-    s80[1] = R[1] * inv + t[1];
-    s80[2] = R[2] * inv + t[2];
-    s50[0] = s80[0] + U[0] * k2;
-    s50[1] = s80[1] + U[1] * k2;
-    s50[2] = s80[2] + U[2] * k2;
-    v100[0] = (f32)((t[0] + s50[0]) * 0.5);
-    v100[1] = (f32)((t[1] + s50[1]) * 0.5);
-    v100[2] = (f32)((t[2] + s50[2]) * 0.5);
-    mtl = count >= 0 ? mtl9c8 : mtl9c4;
-    if (mtl != 0 &&
-        !DynamicMaterialManager::IsDynamicMaterial((numtl_s *)mtl)) {
-      r = (u8)(mtl->r * 255.0);
-      gr = (u8)(mtl->g * 255.0);
-      b = (u8)(mtl->b * 255.0);
-    }
-    color = (((a0 << 8 | b) << 8 | gr) << 8) | r;
-    RenderSquare(v100, g_unk00945f28, &color, mtl, depth);
-  }
-}
 
 // The material's colour scaled by k, or r, g, b if it cannot be read.
 static __forceinline u32 MtlColour(WMSquareMtl *mtl, u8 r, u8 g, u8 b, u8 a,
@@ -643,6 +672,47 @@ static __forceinline u32 MtlColour(WMSquareMtl *mtl, u8 r, u8 g, u8 b, u8 a,
     b = (u8)(mtl->b * k);
   }
   return (((a << 8) | b) << 8 | g) << 8 | r;
+}
+
+// 2x5 grid of small squares along the pointer frame; count lit squares use the
+// bright material.
+// FUNCTION: LEGOBATMAN 0x0051a1e0
+void WMGrid::FUN_0051a1e0(const VuVec &pos, i32 count, f32 alpha) {
+  static f32 width = g_unk0085f90c;
+  const VuVec &right = g_unk00945e70;
+  const VuVec &up = g_unk00945e80;
+  u8 a = (u8)(alpha * g_unk00851438);
+  f32 size =
+      (f32)(g_unk00945f28 / (f64)(*(WMGridVFn *)(*(char **)this + 0x44))(this));
+  f32 step = (width - size) / 5.0f;
+  f32 height = g_unk00945f30 * 0.5f;
+  VuVec corner =
+      pos - right * (width * 0.5f - size) - up * 0.5f * g_unk00945f30;
+  for (i32 i = 0; i < 2; i++) {
+    for (i32 j = 0; j < 5; j++) {
+      VuVec lo = corner + right * (j * step - g_unk00945f2c) +
+                 up * (i * height - g_unk00945f2c);
+      lo.z = lo.w = 0.0f;
+      VuVec hi = lo + right * (step - g_unk00945f2c * 2.0f) +
+                 up * (height - g_unk00945f2c * 2.0f);
+      hi.z = hi.w = 1.0f;
+      WMSquareMtl *mtl = count > 0 ? mtl9d0 : mtl9cc;
+      u8 al = count > 0 ? a : (u8)(a * 0.4f);
+      f32 d = depth;
+      FUN_005c47e0(lo, hi, MtlColour(mtl, 0xff, 0xff, 0xff, al, 255.0), mtl, d,
+                   0);
+      count--;
+    }
+  }
+  VuVec p = corner - right * (size + g_unk00945f2c * 2.0f) +
+            up * 0.5f * (g_unk00945f30 - g_unk00945f28);
+  VuVec q = p + right * size + up * (g_unk00945f28 - g_unk00945f2c * 2.0f);
+  VuVec centre = (p + q) * 0.5f;
+  WMSquareMtl *mtl = count >= 0 ? mtl9c8 : mtl9c4;
+  {
+    u32 color = MtlColour(mtl, 0xff, 0xff, 0xff, a, 255.0);
+    RenderSquare(centre, g_unk00945f28, &color, mtl, depth);
+  }
 }
 
 // FUNCTION: LEGOBATMAN 0x0051ab80
@@ -682,7 +752,7 @@ void WorldMap::RenderFadeLayer() {
     u32 color = MtlColour(mtl, 0, 0, 0, al, 0.0);
     WMSquareMtl *m2 = mtl2cc;
     f32 depth_ = depth;
-    FUN_005c4b20(&pos, Slot17(), 1.0f, &color, m2, depth_);
+    RenderRectangle(&pos, Slot17(), 1.0f, &color, m2, depth_);
   }
 }
 
@@ -917,7 +987,7 @@ void WorldMap::RenderLocations() {
     }
     u32 haz = hi;
     u32 c3 = loc->complete != 0 ? FUN_004028bf(haz) : FUN_00401776(haz);
-    RenderSquare(loc, 0.06f, &c3, mtl998, d1);
+    RenderSquare(loc->pos, 0.06f, &c3, mtl998, d1);
     depth = (f32)(depth - 0.05f);
 
     f32 q = b->fc > 0.0f ? b->f8 / b->fc : 0.0f;
@@ -934,16 +1004,16 @@ void WorldMap::RenderLocations() {
     } else {
       c4 = FUN_004028bf((u32)(u8)(i32)(hi * v));
     }
-    RenderSquare(loc, 0.09f, &c4, mtl99c, depth);
+    RenderSquare(loc->pos, 0.09f, &c4, mtl99c, depth);
 
     f32 d2 = depth;
     depth = (f32)(depth + 0.05f);
-    FUN_005c5220(loc, (f32)(b->f4 * 0.35f), 0x40, mtl974, col1);
+    RenderSolidCircle(loc, (f32)(b->f4 * 0.35f), 0x40, mtl974, col1);
     char buf[16];
     NuIToA(((i32)((i8)((u8 *)loc->area)[0x8f])) + 1, buf, 10);
     depth = f988;
     f32 s = (f32)(v * 0.012f * u + 0.03f);
-    FUN_005c6020(buf, loc, s, 0, 0xff, 0xff, 0xff, hi, 0, 0);
+    RenderText(buf, loc, s, 0, 0xff, 0xff, 0xff, hi, 0, 0);
     depth = (f32)(d2 + 0.05f);
   }
   depth = (f32)(depth + 0.05f);
@@ -963,145 +1033,84 @@ char *WorldMap::GetPointerSpecialName(WORLDINFO_s *world, int pointer) const {
   return g_unk009cf69c;
 }
 
-f32 NuVecNorm(nuvec_s *out, nuvec_s *v);
 typedef f32(__thiscall *WMVFn)(WorldMap *self);
+
+struct WMVec2 {
+  f32 x, y;
+};
 
 // STUB: LEGOBATMAN 0x005193e0
 void WorldMap::RenderPointer() {
-  VuVec placed[16];
-  VuVec h;
-  VuVec m;
-  VuVec n;
-  VuVec v;
-  VuVec c;
-  WMSquareMtl *mtl;
-  VuVec *pos = (VuVec *)((char *)this + 0x930);
-  f32 a = *(f32 *)((char *)this + 0x888);
-  f32 size;
-  f32 t;
-  f32 len1;
-  f32 len2;
-  f32 yy;
-  f32 saved;
-  f32 t3;
-  i32 count = 0;
-  i32 i;
-  i32 k;
-  u32 color;
-  u8 r;
-  u8 g;
-  u8 b;
-  i32 dyn;
-  WMVFn *vt = *(WMVFn **)this;
-
-  size = (f32)((vt[0x18](this) - a) * (f64)1.3f + a);
-  mtl = (WMSquareMtl *)mtl994;
-  r = 0xff;
-  dyn = DynamicMaterialManager::IsDynamicMaterial((numtl_s *)mtl);
-  g = r;
-  b = r;
-  if (mtl != 0 && !dyn) {
-    r = (u8)(mtl->r * 255.0);
-    g = (u8)(mtl->g * 255.0);
-    b = (u8)(mtl->b * 255.0);
+  VuVec line[2];
+  {
+    f32 size = GetPointerRadius() + (Slot24() - GetPointerRadius()) * 1.3f;
+    u32 color = MtlColour((WMSquareMtl *)mtl994, 0xff, 0xff, 0xff, 0x3c, 255.0);
+    RenderSquare(GetPointerPos(), size * 2.0f, &color, mtl994, depth);
   }
-  color = (((0x3c00 | b) << 8 | g) << 8) | r;
-  RenderSquare(pos, size + size, &color, mtl994, depth);
-  depth = (f32)(depth + (f64)0.05f);
+  depth += 0.05f;
   FUN_0067abf0(1.0f, 1.0f);
-  for (i = 0; i < location_count; i++) {
-    WMLOCATION_s *loc = beacons[i].location;
-    if (loc->area != 0 && i != current_location &&
-        (loc->open != 0 || loc->complete != 0)) {
-      v.x = ((f32 *)loc)[0] - pos->x;
-      v.y = ((f32 *)loc)[1] - pos->y;
-      v.z = 0.0f;
-      v.w = 0.0f;
-      NuVecNorm((nuvec_s *)&v, (nuvec_s *)&v);
-      v.w = 1.0f;
-      t = (f32)(a + (f64)0.0075f);
-      m.x = v.x * t;
-      m.y = v.y * t;
-      m.z = v.z * t;
-      m.x = (f32)((f64)m.x / (f64)Slot17());
-      len1 = NuFsqrt(m.x * m.x + m.y * m.y + m.z * m.z);
-      m.x = pos->x + m.x;
-      m.y = pos->y + m.y;
-      m.z = pos->z + m.z;
-      t = (f32)(vt[0x18](this) - (f64)0.0075f);
-      n.x = v.x * t;
-      n.y = v.y * t;
-      n.z = v.z * t;
-      n.x = (f32)((f64)n.x / (f64)Slot17());
-      len2 = NuFsqrt(n.x * n.x + n.y * n.y + n.z * n.z);
-      n.x = pos->x + n.x;
-      n.y = pos->y + n.y;
-      n.z = pos->z + n.z;
-      if (len1 < len2) {
-        mtl = (WMSquareMtl *)mtl974;
-        r = 0xff;
-        dyn = DynamicMaterialManager::IsDynamicMaterial((numtl_s *)mtl);
-        g = r;
-        b = r;
-        if (mtl != 0 && !dyn) {
-          r = (u8)(mtl->r * 255.0);
-          g = (u8)(mtl->g * 255.0);
-          b = (u8)(mtl->b * 255.0);
-        }
-        color = (((0x5a00 | b) << 8 | g) << 8) | r;
-        c.x = n.x + m.x;
-        c.y = n.y + m.y;
-        c.z = n.z + m.z;
-        h.x = (f32)(c.x * 0.5);
-        h.y = (f32)(c.y * 0.5);
-        h.z = (f32)(c.z * 0.5);
-        t3 = (f32)((vt[0x18](this) - a) * 0.5 - (f64)0.0075f);
-        if (count > 0) {
-          f64 s = t3 + t3;
-          for (k = 0; k < count; k++) {
-            f32 dx = h.x - placed[k].x;
-            f32 dy = h.y - placed[k].y;
-            f32 dz = h.z - placed[k].z;
-            if (NuFsqrt(dx * dx + dy * dy + dz * dz) < s) {
-              depth = (f32)(depth + (f64)0.05f);
+  {
+    VuVec placed[10];
+    i32 count = location_count;
+    f32 aspect = Slot17();
+    i32 placed_count = 0;
+    for (i32 i = 0; i < count; i++) {
+      if (IsBeaconVisible(i)) {
+        WMLOCATION_s *loc = beacons[i].location;
+        VuVec dir;
+        dir = loc->pos - GetPointerPos();
+        dir.z = dir.w = 0.0f;
+        NuVec4NormInline(&dir.x, &dir.x);
+        line[0] = dir * (GetPointerRadius() + 0.0075f);
+        line[0].x /= Slot17();
+        f32 inner_len = line[0].Length();
+        line[0] += GetPointerPos();
+        line[1] = dir * (Slot24() - 0.0075f);
+        line[1].x /= Slot17();
+        f32 outer_len = line[1].Length();
+        line[1] += GetPointerPos();
+        if (outer_len > inner_len) {
+          u32 color =
+              MtlColour((WMSquareMtl *)mtl974, 0xff, 0xff, 0xff, 0x5a, 255.0);
+          VuVec mid = (line[1] + line[0]) * 0.5f;
+          f32 r = (Slot24() - GetPointerRadius()) * 0.5f - 0.0075f;
+          for (i32 k = 0; k < placed_count; k++) {
+            if ((mid - placed[k]).Length() < r * 2.0f) {
+              depth += 0.05f;
               break;
             }
           }
+          RenderSolidCircle(&mid, r, 16, mtl974, color);
+          placed[placed_count] = mid;
+          placed_count++;
         }
-        FUN_005c5220(&h, t3, 16, mtl974, color);
-        placed[count] = h;
-        count++;
       }
     }
   }
-  mtl = (WMSquareMtl *)mtl974;
-  r = 0xff;
-  dyn = DynamicMaterialManager::IsDynamicMaterial((numtl_s *)mtl);
-  g = r;
-  b = r;
-  if (mtl != 0 && !dyn) {
-    r = (u8)(mtl->r * 255.0);
-    g = (u8)(mtl->g * 255.0);
-    b = (u8)(mtl->b * 255.0);
-  }
-  color = (((0x2000 | b) << 8 | g) << 8) | r;
-  yy = (f32)(vt[0x18](this) + (f64)0.01f);
-  saved = depth;
-  if (area954 != 0) {
-    depth = location_depth;
-  }
-  c = *pos;
-  c.y = pos->y - yy;
-  FUN_005c5660(&c, 2, 1, 0.0025f, 1.0f, mtl974, color, 0, 0, 0, 0);
-  c.y = (f32)(yy + yy + c.y);
-  FUN_005c5660(&c, 2, 1, 0.0025f, 1.0f, mtl974, color, 0, 0, 0, 0);
-  c = *pos;
-  c.x = (f32)(pos->x - (f64)yy / (f64)Slot17());
-  FUN_005c5660(&c, 2, 1, 0.0025f, 1.0f, mtl974, color, 0, 0, 0, 0);
-  c.x = (f32)(((f64)yy + yy) / (f64)Slot17() + c.x);
-  FUN_005c5660(&c, 2, 1, 0.0025f, 1.0f, mtl974, color, 0, 0, 0, 0);
-  if (area954 != 0) {
-    depth = saved;
+  {
+    u32 color = MtlColour((WMSquareMtl *)mtl974, 0xff, 0xff, 0xff, 0x20, 255.0);
+    f32 r = Slot24() + 0.01f;
+    f32 saved = depth;
+    if (area954 != 0) {
+      depth = location_depth;
+    }
+    line[0] = line[1] = GetPointerPos();
+    line[0].y -= r;
+    line[1].y = 0.0f;
+    FUN_005c5660(line, 2, 1, 0.0025f, 1.0f, mtl974, color, 0, 0, 0, 0);
+    line[0].y += r * 2.0f;
+    line[1].y = 1.0f;
+    FUN_005c5660(line, 2, 1, 0.0025f, 1.0f, mtl974, color, 0, 0, 0, 0);
+    line[1] = line[0] = GetPointerPos();
+    line[0].x -= r / Slot17();
+    line[1].x = 0.0f;
+    FUN_005c5660(line, 2, 1, 0.0025f, 1.0f, mtl974, color, 0, 0, 0, 0);
+    line[0].x += r * 2.0f / Slot17();
+    line[1].x = 1.0f;
+    FUN_005c5660(line, 2, 1, 0.0025f, 1.0f, mtl974, color, 0, 0, 0, 0);
+    if (area954 != 0) {
+      depth = saved;
+    }
   }
 }
 
@@ -1109,115 +1118,122 @@ void WorldMap::RenderPointer() {
 extern u8 *g_unk009c59cc;
 // GLOBAL: LEGOBATMAN 0x00a957f8
 extern char **g_unk00a957f8;
-u32 FUN_004017ee(i32 r, i32 g, i32 b, i32 a, void *mtl, i32 z);
-i32 FUN_00653000(i32 id, void *obj, i32 scale);
+// GLOBAL: LEGOBATMAN 0x00ab096c
+extern struct SUPERCOUNTER *g_unk00ab096c;
+u32 FUN_004017ee(u8 r, u8 g, u8 b, u8 a, void *mtl, i32 z);
+i32 SuperCounter_AreaStatus(i32 id, struct SUPERCOUNTER *obj, u16 *mask);
 
-// STUB: LEGOBATMAN 0x0051b900
+struct WMAREA_s {
+  u8 pad00[0x78];
+  i16 name; // 0x78, string index
+  u8 pad7a[0x84 - 0x7a];
+  u8 id; // 0x84
+};
+
+// One area's progress in the save block (g_unk009c59cc + 0x77d8).
+struct WMAREASAVE_s {
+  u8 b0;
+  u8 b1;
+  u8 pad2[5 - 2];
+  u8 b5;
+  u8 pad6;
+  u8 b7;
+  u8 pad8[0xc - 8];
+};
+
+// Passes a constant through, so that a static's initialiser is not folded into
+// its image and runs on first use.
+static inline f32 AtRunTime(f32 v) { return v; }
+
+// FUNCTION: LEGOBATMAN 0x0051b900
 void WorldMap::RenderSelectedLocationInfo() {
-  static f32 s_main = 0.7f;
-  static f32 s_w = 0.15f;
-  static f32 s_line = 0.004f;
-  static f32 s_off = 0.045f;
-  VuVec ref;
-  VuVec p;
-  VuVec d;
-  VuVec q;
-  VuVec r;
-  VuVec c;
-  VuVec tv;
-  VuVec *pos = (VuVec *)((char *)this + 0x930);
-  VuVec *ref0 = (VuVec *)((char *)this + 0x910);
-  WMVFn *vt = *(WMVFn **)this;
-  WMLOCATION_s *loc = loc9b0;
-  u8 *area;
-  f32 sc;
-  f32 t_;
-  f32 y;
-  f32 len;
-  f32 inv;
-  u32 color;
-  i32 flags;
-  u8 *tab;
-
+  static f32 width = AtRunTime(0.7f);
+  static f32 height = AtRunTime(0.15f);
+  static f32 line = AtRunTime(0.004f);
+  static f32 text = AtRunTime(0.045f);
   f988 = depth;
-  if (!(g_unk0085caec > f9ac) && loc != 0 && (area = (u8 *)loc->area) != 0 &&
-      *(i16 *)(area + 0x78) >= 0) {
-    ref = *ref0;
-    t_ = 1.0f - pos->y;
-    sc = t_ * t_ * 3.3f + 0.9f;
-    y = pos->y;
-    if (0.5f > ((f32 *)loc)[1])
-      y = s_w * sc + y;
-    else
-      y = -s_w * sc + y;
-    p = *pos;
-    d.x = ref.x - p.x;
-    d.y = ref.y - p.y;
-    d.z = ref.z - p.z;
-    NuVecNorm((nuvec_s *)&d, (nuvec_s *)&d);
-    d.z = 1.0f;
-    inv = 1.0f / Slot17();
-    d.x = d.x * inv;
-    len = vt[0x18](this);
-    d.x = d.x * len;
-    d.y = d.y * len;
-    d.z = d.z * len;
-    p.x = p.x + d.x;
-    p.y = p.y + d.y;
-    p.z = p.z + d.z;
-    depth = (f32)(depth + (f64)0.05f);
-    color = FUN_004017ee(0xff, 0xff, 0xff, (i32)(f9ac * 32.0), mtl974, 0);
-    q.x = p.x - d.x * s_main;
-    q.y = p.y - d.y * s_main;
-    q.z = p.z - d.z * s_main;
-    FUN_005c7400(&p, &q, s_line);
-    depth = (f32)(depth - (f64)0.05f);
-    FUN_005c4b20(&c, s_w, s_main, &color, (WMSquareMtl *)mtl974, depth);
-    depth = (f32)(depth + 0.1);
-    r.x = g_unk00945e70[0] * s_main + g_unk00945e80[0] * s_w;
-    r.y = g_unk00945e70[1] * s_main + g_unk00945e80[1] * s_w;
-    r.z = g_unk00945e70[2] * s_main + g_unk00945e80[2] * s_w;
-    tv.x = r.x - d.x * s_line * 2.0f;
-    tv.y = r.y - d.y * s_line * 2.0f;
-    tv.z = r.z - d.z * s_line * 2.0f;
-    tv.x = (f32)((f64)tv.x / (f64)Slot17());
-    if (*(i32 *)((char *)loc + 0x34) != 0)
-      color = FUN_004028bf((u32)(i32)(f9ac * 64.0));
-    else
-      color = FUN_00401776((u32)(i32)(f9ac * 64.0));
-    FUN_005c5660(&tv, 4, 1, s_line, 1.0f, mtl974, color, 1, 1, 0, 0);
-    depth = (f32)(depth + 0.1);
-    static f32 s_icon = 0.02f;
-    static f32 s_gap = 0.035f;
-    tab = g_unk009c59cc + 0x7e10;
-    flags = FUN_00653000(*(u8 *)((char *)area + 0x84), tab,
-                         (i32)(f9ac * (f64)0.65f * 128.0));
-    if (flags & 2) {
-      color = FUN_004017ee(0x80, 0x80, 0x80, (i32)(f9ac * (f64)0.65f * 128.0),
-                           mtl9a4, 0);
-      RenderSquare(&tv, s_gap, &color, mtl9a4, depth);
-    } else if (flags & 1) {
-      color = FUN_004017ee(0x80, 0x80, 0x80, (i32)(f9ac * (f64)0.65f * 128.0),
-                           mtl9a0, 0);
-      RenderSquare(&tv, s_gap, &color, mtl9a0, depth);
-    }
-    depth = (f32)(depth + (f64)0.05f);
-    c.x = tv.x;
-    c.y = tv.y;
-    c.z = tv.z - s_gap * 0.5 + s_off;
-    FUN_005c6020(g_unk00a957f8[*(i16 *)(area + 0x78)], &c, (f32)(f9ac * 100.0),
-                 0, 0x80, 0x80, 0x80, (i32)(f9ac * 100.0), 0, 0);
-    c.x = s_gap * 0.5 + c.x - s_off;
-    c.y = c.y - s_main * (f64)0.2f;
-    FUN_004016a9(&c, g_unk009c59cc[*(u8 *)(area + 0x84) * 12 + 0x77dd],
-                 (f32)(f9ac * 100.0 * 0.0078125));
-    FUN_004019d8(&c, g_unk009c59cc[*(u8 *)(area + 0x84) * 12 + 0x77d8],
-                 g_unk009c59cc[*(u8 *)(area + 0x84) * 12 + 0x77d9],
-                 (f32)(f9ac * 100.0 * 0.0078125));
-    c.y = (f32)(s_main * (f64)0.2f + c.y);
-    FUN_004027f7(&c, g_unk009c59cc[*(u8 *)(area + 0x84) * 12 + 0x77df] & 1,
-                 (f32)(f9ac * 100.0 * 0.0078125));
+  if (f9ac < 0.001f)
+    return;
+  WMLOCATION_s *loc = loc9b0;
+  if (loc == 0)
+    return;
+  WMAREA_s *area = (WMAREA_s *)loc->area;
+  if (area == 0 || area->name < 0)
+    return;
+  const VuVec &pos = *(VuVec *)((char *)this + 0x930);
+  VuVec ref = *(VuVec *)((char *)this + 0x910);
+  f32 t = 1.0f - pos.y;
+  f32 lo = 0.9f;
+  f32 hi = 4.2f;
+  t = t * t * (hi - lo) + lo;
+  ref.y = pos.y;
+  ref.y += ((VuVec *)loc)->y < 0.5f ? height * t : -height * t;
+  VuVec p = pos;
+  VuVec d = ref - p;
+  NuVecNorm((nuvec_s *)&d, (nuvec_s *)&d);
+  d.w = 1.0f;
+  d = FUN_0051a0e0(d, 1.0f / Slot17());
+  p += d * Slot24();
+  depth += 0.05f;
+  u8 glow = (u8)(f9ac * 32.0);
+  u32 color = FUN_004017ee(0xff, 0xff, 0xff, glow, mtl974, 0);
+  f32 k = height * 0.5f / NuFabs(d.y);
+  VuVec end = ref - d * k;
+  FUN_005c7400(p, end, line, color, mtl974, 0, g_unk00945e70);
+  depth -= 0.05f;
+  RenderRectangle(&ref, width, height, &color, (WMSquareMtl *)mtl974, depth);
+  depth += 0.05f;
+  depth += 0.05f;
+  VuVec half = g_unk00945e70 * width + g_unk00945e80 * height;
+  half -= (g_unk00945e70 + g_unk00945e80) * (line * 2.0f);
+  half.x = half.x / Slot17();
+  VuVec v[4];
+  v[0] = ref - half * 0.5f;
+  v[2] = ref + half * 0.5f;
+  v[1] = v[0];
+  v[1].x = v[2].x;
+  v[3] = v[2];
+  v[3].x = v[0].x;
+  u8 al = (u8)(f9ac * 64.0);
+  FUN_005c5660(v, 4, 1, line, 1.0f, mtl974,
+               loc->complete != 0 ? FUN_004028bf(al) : FUN_00401776(al), 1, 1,
+               0, 0);
+  depth += 0.05f;
+  f988 = depth;
+  depth += 0.05f;
+  static f32 along = AtRunTime(0.02f);
+  static f32 size = AtRunTime(0.035f);
+  VuVec icon = p + d * along;
+  WMAREA_s *where = (WMAREA_s *)loc->area;
+  u8 a = (u8)(f9ac * 0.65f * 128.0);
+  i32 status = SuperCounter_AreaStatus(where->id, g_unk00ab096c,
+                                       (u16 *)(g_unk009c59cc + 0x7e10));
+  if (status & 2) {
+    u32 color = FUN_004017ee(0x80, 0x80, 0x80, a, mtl9a4, 0);
+    RenderSquare(icon, size, &color, mtl9a4, depth);
+  } else if (status & 1) {
+    u32 color = FUN_004017ee(0x80, 0x80, 0x80, a, mtl9a0, 0);
+    RenderSquare(icon, size, &color, mtl9a0, depth);
   }
+  depth += 0.05f;
+  VuVec c;
+  c.x = ref.x;
+  c.y = ref.y - height * 0.5f + text;
+  c.z = 0.0f;
+  c.w = 1.0f;
+  RenderText(g_unk00a957f8[area->name], &c, text, 0, 0x80, 0x80, 0x80,
+             (u8)(f9ac * 100.0), 0, 0);
+  f32 alpha = (f32)(f9ac * 100.0 * 0.0078125);
+  c.y = height * 0.5f + ref.y - text;
+  c.x = ref.x - width * 0.2f;
+  FUN_004016a9(c, ((WMAREASAVE_s *)(g_unk009c59cc + 0x77d8))[area->id].b5,
+               alpha);
+  c.x = ref.x;
+  FUN_004019d8(c, ((WMAREASAVE_s *)(g_unk009c59cc + 0x77d8))[area->id].b0,
+               ((WMAREASAVE_s *)(g_unk009c59cc + 0x77d8))[area->id].b1, alpha);
+  c.x = width * 0.2f + ref.x;
+  FUN_004027f7(c, ((WMAREASAVE_s *)(g_unk009c59cc + 0x77d8))[area->id].b7 & 1,
+               alpha);
 }
 
 // GLOBAL: LEGOBATMAN 0x00aca560

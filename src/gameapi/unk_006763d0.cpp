@@ -4,6 +4,7 @@
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nurand.h"
 #include "../nu2api/numath/nutrig_unk.h"
+#include "../nu2api/numath/nuvec_api.h"
 #include "gizmo_unk.h"
 
 // FUNCTION: LEGOBATMAN 0x006763d0
@@ -106,8 +107,6 @@ extern "C" u16 EdFileReadUnsignedShort(void);
 extern "C" f32 EdFileReadFloat(void);
 extern "C" void EdFileRead(void *buf, i32 len);
 extern "C" void EdFileReadNuVec(nuvec_s *out);
-void NuVecRotateY(nuvec_s *v, nuvec_s *v0, i32 a);
-void NuVecAdd(nuvec_s *out, nuvec_s *a, nuvec_s *b);
 
 extern nuvec_s ShadNorm;
 extern f32 g_unk009ca98c;
@@ -181,6 +180,26 @@ void Puzzle_InitShadow(PUZZLE *puzzle) {
   }
 }
 
+// FUNCTION: LEGOBATMAN 0x00678420
+void Puzzles_Reset(void *world_ptr, void *unused, void *progress_ptr) {
+  WORLDINFO_s *world = (WORLDINFO_s *)world_ptr;
+  PUZZLEPROGRESS *progress = (PUZZLEPROGRESS *)progress_ptr;
+  if (world == NULL)
+    return;
+  PUZZLE *puzzle = world->puzzle_sys->puzzles;
+  if (puzzle != NULL) {
+    for (i32 i = 0; i < world->puzzle_sys->count; i++, puzzle++) {
+      Puzzle_InitShadow(puzzle);
+      if (progress != NULL && i < 4) {
+        i32 word = i / 32;
+        u32 bit = 1 << (i & 31);
+        puzzle->visible = (progress->visible[word] & bit) != 0;
+        puzzle->active = (progress->active[word] & bit) != 0;
+      }
+    }
+  }
+}
+
 // FUNCTION: LEGOBATMAN 0x006784c0
 i32 Puzzles_Load(void *world_ptr, void *unused) {
   WORLDINFO_s *world = (WORLDINFO_s *)world_ptr;
@@ -225,6 +244,29 @@ i32 Puzzles_Load(void *world_ptr, void *unused) {
     puzzle->visible = 1;
   }
   return 1;
+}
+
+// FUNCTION: LEGOBATMAN 0x00678680
+void *Puzzles_ReserveBufferSpace(void *world_ptr) {
+  WORLDINFO_s *world = (WORLDINFO_s *)world_ptr;
+  VARIPTR start = world->buf104;
+  world->puzzle_sys = NULL;
+  if (world->current_level->max_puzzles > 0) {
+    world->buf104.addr = (world->buf104.addr + 0xf) & ~0xf;
+    world->puzzle_sys = (PUZZLESYS *)world->buf104.void_ptr;
+    world->buf104.addr += sizeof(PUZZLESYS);
+    if (world->puzzle_sys != NULL) {
+      memset(world->puzzle_sys, 0, sizeof(PUZZLESYS));
+      world->buf104.addr = (world->buf104.addr + 0xf) & ~0xf;
+      world->puzzle_sys->puzzles = (PUZZLE *)world->buf104.void_ptr;
+      world->buf104.addr += world->current_level->max_puzzles * sizeof(PUZZLE);
+      memset(world->puzzle_sys->puzzles, 0,
+             world->current_level->max_puzzles * sizeof(PUZZLE));
+      return world->puzzle_sys->puzzles;
+    }
+    world->buf104 = start;
+  }
+  return NULL;
 }
 
 // FUNCTION: LEGOBATMAN 0x00678740
@@ -393,6 +435,54 @@ static __forceinline void Unk_PuzzleScramble(Unk676780Obj *o, i32 count) {
   }
 }
 
+struct Unk006788a0Item {
+  i16 type; // 0x00
+  char pad2[0x16 - 2];
+  u8 b16; // 0x16
+};
+struct Unk006788a0Obj {
+  char pad0[0x1fc];
+  u8 f1fc;
+  char pad1fd[0x9db - 0x1fd];
+  signed char b9db;
+  char pad9dc[0x1310 - 0x9dc];
+  u32 f1310;
+};
+
+extern GameObject_s *Player[8];
+unsigned __int64 PlayerItems_GetAllCarriedItemFlags(GameObject_s *object);
+// GLOBAL: LEGOBATMAN 0x00960564
+extern i32 g_unk00960564;
+// GLOBAL: LEGOBATMAN 0x00960e20
+extern i32 g_unk00960e20;
+// GLOBAL: LEGOBATMAN 0x00960e24
+extern i32 g_unk00960e24;
+// GLOBAL: LEGOBATMAN 0x00960e28
+extern i32 g_unk00960e28;
+
+// FUNCTION: LEGOBATMAN 0x006788a0
+i32 Unk_006788a0(Unk006788a0Item *item) {
+  if (item->b16 != 0 || item->type == -1)
+    return 0;
+  for (i32 i = 0; i < 8; i++) {
+    Unk006788a0Obj *o = (Unk006788a0Obj *)Player[i];
+    if (o != NULL && (o->f1fc & 0x80) != 0) {
+      if (g_unk00960564 != -1 && o->b9db == g_unk00960564) {
+        if (item->type == g_unk00960e28)
+          return 1;
+      } else if (o->f1310 & 0x100) {
+        if (PlayerItems_GetAllCarriedItemFlags((GameObject_s *)o) & 0x100000) {
+          if (item->type == g_unk00960e24)
+            return 1;
+        } else if (item->type == g_unk00960e20) {
+          return 1;
+        }
+      }
+    }
+  }
+  return 0;
+}
+
 // FUNCTION: LEGOBATMAN 0x00678950
 void Unk_00678950(void *unused, Unk676780Obj *o) {
   if (o != NULL) {
@@ -401,6 +491,58 @@ void Unk_00678950(void *unused, Unk676780Obj *o) {
     o->f54 &= 0xfffb;
     o->f50 = 0.0f;
     Unk_PuzzleScramble(o, 0x40);
+  }
+}
+
+// Stand-in for 0x00676520 (lives in sfx_unk.cpp): gives
+// Puzzles_PostLoadUnk006789c0 its register convention.
+static void Unk_FindGridEight(Unk676780Obj *o) {
+  if (o != NULL) {
+    int row, col, idx = 0;
+    for (row = 0; row < 3; row++) {
+      for (col = 0; col < 3; col++) {
+        if (o->grid[idx] == 8) {
+          o->f8a = idx;
+          o->f8d = row;
+          o->f8f = row;
+          o->f8c = col;
+          o->f8e = col;
+          o->f91 = -1;
+          return;
+        }
+        idx++;
+      }
+    }
+  }
+}
+
+// FUNCTION: LEGOBATMAN 0x006789c0
+void Puzzles_PostLoadUnk006789c0(void *world_ptr, void *unused) {
+  WORLDINFO_s *world = (WORLDINFO_s *)world_ptr;
+  if (world == NULL)
+    return;
+  PUZZLESYS *sys = world->puzzle_sys;
+  if (sys == NULL)
+    return;
+  PUZZLE *puzzle = sys->puzzles;
+  for (i32 i = 0; i < sys->count; i++, puzzle++) {
+    puzzle->b6 = 1;
+    switch (puzzle->b6) {
+    case 1:
+      break;
+    default: {
+      Unk676780Obj *o = (Unk676780Obj *)puzzle;
+      o->f8a = 8;
+      o->f8c = 2;
+      o->f8d = 2;
+      o->f8e = 2;
+      o->f8f = 2;
+      o->f91 = -1;
+      o->f54 &= 0xbfff;
+      Unk_00678950(world, o);
+      Unk_FindGridEight(o);
+    }
+    }
   }
 }
 

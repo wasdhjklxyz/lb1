@@ -5,6 +5,7 @@
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/nufile/nufpar.h"
 #include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/numtx_api.h"
 
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 // FUNCTION: LEGOBATMAN 0x00657e40
@@ -15,11 +16,7 @@ typedef struct nufpar_s NUFPAR;
 i32 NuFParGetInt(NUFPAR *parser);
 f32 NuFParGetFloat(NUFPAR *parser);
 
-struct nuhspecial_s {
-  void *scene;
-  void *special;
-  void *display_special;
-};
+#include "../nu2api/nu3d/nuhspecial.h"
 
 i32 NuFParGetWord(NUFPAR *parser);
 char *NuSpecialGetName(nuhspecial_s *sp);
@@ -202,7 +199,7 @@ void Unk_InlineUser_backdrop_unk(f32 *v, f32 a, i32 i) {
 }
 
 // FUNCTION: LEGOBATMAN 0x00658200
-i32 Backdrop_platformList(NUFPAR *parser) {
+i32 BackdropIsCurrentPlatform(NUFPAR *parser) {
   i32 n = 0;
   while (NuFParGetWord(parser) != 0) {
     n++;
@@ -254,7 +251,7 @@ void BackdropSys_Configure(BDWORLD_s *world, char *config) {
           NuFParInterpretWord(parser);
         }
       } else if (NuStrICmp(parser->word_buf, "backdrop_start") == 0 &&
-                 Backdrop_platformList(parser)) {
+                 BackdropIsCurrentPlatform(parser)) {
         g_unk00ad1bfc =
             &world->backdrop_sys->backdrops[world->backdrop_sys->count];
         inside = 1;
@@ -326,12 +323,9 @@ extern "C" NULISTLNK *NuListGetTail(NULISTHDR *list);
 extern "C" void NuListRemove(NULISTHDR *list, NULISTLNK *node);
 extern "C" i32 NuSpecialDrawAt(void *sp, void *mtx);
 extern "C" void NuSpecialGetBounds(nuhspecial_s *special, void *min, void *max);
-extern "C" void NuMtxSetTranslation(void *m, void *v);
 i32 qrand(void);
 
-struct BDVec3 {
-  f32 x, y, z;
-};
+#include "../nu2api/numath/nuvec.h"
 
 // A live piece instance: list link, piece template, owner and draw matrix.
 struct BDNODE_s {
@@ -362,10 +356,10 @@ static BDNODE_s *FUN_006584f0(BACKDROP_s *bd, BDSYS_s *sys) {
   if (node != 0) {
     NULISTHDR *list = (NULISTHDR *)((u8 *)bd + 0x4b0);
     BDNODE_s *tail = (BDNODE_s *)NuListGetTail(list);
-    BDVec3 pos;
+    nuvec_s pos;
     f32 prev_size;
     f32 size;
-    BDVec3 mx, mn;
+    nuvec_s mx, mn;
     i32 mode;
     if (tail != 0) {
       i32 idx = ((u8 *)tail->piece - (u8 *)bd) / 100;
@@ -447,7 +441,7 @@ static BDNODE_s *FUN_006584f0(BACKDROP_s *bd, BDSYS_s *sys) {
     NuListRemove((NULISTHDR *)((u8 *)sys + 0x3160), (NULISTLNK *)node);
     memset(node, 0, 0x50);
     NuListAppend(list, (NULISTLNK *)node);
-    BDVec3 t;
+    nuvec_s t;
     mode = *(i32 *)((u8 *)sys + 0x316c);
     if (mode == 0 || mode == 1) {
       t.x = pos.x;
@@ -462,7 +456,7 @@ static BDNODE_s *FUN_006584f0(BACKDROP_s *bd, BDSYS_s *sys) {
       t.y = bd->posy;
       t.z = pos.z;
     }
-    NuMtxSetTranslation(&node->m, &t);
+    NuMtxSetTranslation((numtx_s *)&node->m, &t);
     node->backdrop = bd;
     node->piece = next;
   }
@@ -603,3 +597,6 @@ void Unk00658dc0(u8 *obj) {
     }
   }
 }
+
+// FUNCTION: LEGOBATMAN 0x00658e30
+void FUN_00658e30(void) {}

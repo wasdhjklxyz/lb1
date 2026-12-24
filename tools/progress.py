@@ -17,8 +17,12 @@
                                  (.github/workflows/progress.yml);
                                  nothing generated is committed.
         [--claims FILE]          open claims from a `gh issue list --json
-                                 number,author,title,body` dump (default: ask
-                                 gh, if it's installed and logged in)
+                                 number,author,title,body,labels,createdAt`
+                                 dump (default: ask gh, if it's installed and
+                                 logged in)
+        [--merged FILE]          merged PRs, from a `gh pr list -s merged
+                                 --json author,mergedAt,mergeCommit` dump
+                                 (default: ask gh the same way)
         [--contributors FILE]    a `gh api repos/OWNER/REPO/contributors` dump,
                                  for the site's contributor wall (default: ask
                                  gh the same way)
@@ -48,12 +52,12 @@ Inputs (all tracked, so this works on a fresh clone, without the exe):
 
 Library functions (FID/EH-named by ghidra) are excluded from the denominator.
 """
-import bisect, colorsys, csv, datetime, hashlib, json, os, re, shutil, subprocess, sys
+import ast, bisect, colorsys, csv, datetime, hashlib, json, os, re, shutil, subprocess, sys
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 
-from claims import files, spans, text_of
+from claims import ANNOT, REPO, holders, holdings
 
 ROOT = Path(__file__).resolve().parent.parent
 # Game code in .text (docs/recon.md). The CRT and the other static libraries
@@ -62,9 +66,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # and main() says so.
 GAME = ((0x00401000, 0x0073C8FB), (0x007958E0, 0x007A4DE8))
 FUNCS = ROOT / "tools/symbols/functions.tsv"
-REPO = "wasdhjklxyz/lb1"  # claims live here, also for forks
 SITE = "https://lb1.dev"
-ANNOT = re.compile(r"//\s*(FUNCTION|STUB|SYNTHETIC):\s*LEGOBATMAN\s+0x([0-9a-fA-F]+)")
 EXE = Path(os.environ.get("EXE", ROOT / "orig/LEGOBatman.exe"))
 SIZES = ROOT / "tools/symbols/sizes.tsv"
 FUZZY = ROOT / "tools/symbols/fuzzy.tsv"
@@ -73,6 +75,10 @@ MATCHED, STUB, NAMED, UNKNOWN = "matched", "stub", "named", "unknown"
 METHOD = {}                   # addr -> how its name was paired (tools/macnames.py)
 WEAK = ("order", "gapfill", "saga-pc-guess")
 SAGAPC_NAMES = ROOT / "tools/symbols/sagapc-names.csv"
+# Static-library code inside GAME that ghidra left as FUN_:
+# 0x532846 NvAPI_Initialize of NVIDIA's nvapi.lib. Hand-written asm (pushad,
+# popad) that fills the table at 0x94e8d0 through nvapi_QueryInterface.
+LIBRARY = {0x00532846}
 
 
 def in_game(a):
@@ -82,13 +88,22 @@ def in_game(a):
 def refresh_functions(dump):
     """FUNCS = the rows of ghidra's dump (addr, size, calling convention,
     name) that lie in GAME. Ghidra's project is local and unpinned: FUNCS is
-    tracked, so a different analysis shows up as a diff here."""
-    rows = []
+    tracked, so a different analysis shows up as a diff here.
+
+    Refuses a dump without a function FUNCS lists and src/ annotates: ghidra is
+    seeded with src/'s starts, so that dump is from a project older than FUNCS."""
+    rows, found = [], set()
     for line in open(dump):
         if not line.startswith("#"):
             a, s, _, n = line.rstrip("\n").split("\t")
             if in_game(int(a, 16)):
+                found.add(int(a, 16))
                 rows.append(f"{a}\t{s}\t{n}\n")
+    listed = {int(line.split("\t")[0], 16) for line in open(FUNCS) if not line.startswith("#")}
+    lost = (listed - found) & {int(a, 16) for _, text in sources() for _, a in ANNOT.findall(text)}
+    if lost:
+        sys.exit(f"progress: {dump} is stale: it lacks {len(lost)} function(s) that src/ annotates and "
+                 f"{FUNCS.name} lists, first 0x{min(lost):08x}. Rebuild the project: make ghidra-import")
     FUNCS.write_text("# addr\tsize\tghidra_name  (game code of orig/LEGOBatman.exe as ghidra found it: "
                      "make ghidra-import, then make refresh writes this)\n" + "".join(rows))
 
@@ -110,7 +125,7 @@ def load(refresh=False):
             continue
         a, s, n = line.rstrip("\n").split("\t")
         funcs[int(a, 16)] = (int(s), n)
-    lib = {a for a, (_, n) in funcs.items() if not n.startswith(("FUN_", "thunk_"))}
+    lib = {a for a, (_, n) in funcs.items() if a in LIBRARY or not n.startswith(("FUN_", "thunk_"))}
 
     names = {}
     for r in csv.DictReader(open(ROOT / "tools/symbols/pc-names.csv")):
@@ -440,57 +455,6 @@ def fuzzy_scores(stale=False):
     return out
 
 
-# --- claims (#6): open issues labelled `claim`, tools/claims.py ---------------
-def fetch_claims(path=None):
-    """[(issue, login, text)] for open claims, from a gh JSON dump or gh
-    itself; None when there's no way to know (offline, no gh)."""
-    try:
-        raw = Path(path).read_text() if path else subprocess.run(
-            ["gh", "issue", "list", "-R", REPO, "-l", "claim", "-s", "open", "-L", "1000",
-             "--json", "number,author,title,body"],
-            capture_output=True, text=True, check=True, timeout=30).stdout
-        return [(i["number"], i["author"]["login"], text_of(i)) for i in json.loads(raw)]
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-        return None
-
-
-def claimed(funcs, claims):
-    """{addr: (issue, login)} of claimed functions: the oldest claim that
-    lists one has it, then the oldest that names its file. A file covers its
-    own annotated functions and the unannotated ones that follow one of them,
-    not every address between its first and last: one stray function would
-    otherwise claim the files in between."""
-    claims = sorted(claims or ())
-    starts = sorted(funcs)
-    out = {}
-    for n, who, text in claims:
-        for lo, hi in spans(text):
-            i = bisect.bisect_right(starts, lo) - 1
-            if i >= 0 and lo < starts[i] + max(funcs[starts[i]][0], 1):
-                lo = starts[i]  # an address inside a function claims all of it
-            for a in starts[bisect.bisect_left(starts, lo):bisect.bisect_left(starts, hi)]:
-                out.setdefault(a, (n, who))
-    named = {}  # file -> the oldest claim on it
-    for n, who, text in claims:
-        for f in files(text):
-            named.setdefault(f, (n, who))
-    if named:
-        have, owner = defaultdict(list), {}
-        for f, text in sources():
-            for _, a in ANNOT.findall(text):
-                have[f].append(int(a, 16))
-                owner[int(a, 16)] = f
-        for f, claim in named.items():
-            if not have[f]:
-                continue
-            last = f  # file of the nearest annotated function before this one
-            for a in starts[bisect.bisect_left(starts, min(have[f])):bisect.bisect_right(starts, max(have[f]))]:
-                last = owner.get(a, last)
-                if last == f:
-                    out.setdefault(a, claim)
-    return out
-
-
 # --- stubs: what each one waits on --------------------------------------------
 # From the last finding in brain/fn/<addr>.md, by keyword; the first group that
 # fits wins. The site counts them, so the habit that would free the most stubs
@@ -639,8 +603,9 @@ def authors(path=None):
         return {}, {}
 
 
-# Plain-words areas for the site: the first pattern found in a file's path wins
-# (src/ is organised by the original engine layers, not by what a player sees).
+# Plain-words areas for the site: a file listed in AREA_FILES goes where it says,
+# else the first pattern found in its path wins (src/ is organised by the
+# original engine layers, not by what a player sees).
 AREAS = (
     ("Sound and music", "playing sound effects and music", r"nusound|numusic|/sfx|radio|libvorbis|libogg|pc/nusound"),
     ("Rendering", "drawing the 3D world: models, textures, lighting, effects", r"nu3d|nulgt|nuvp|nuportal|d3d|nuspecial|nuqfnt|lighting|fade|ripples|screen_|backdrop"),
@@ -657,8 +622,137 @@ AREAS = (
 )
 AREA_REST = ("Everything else", "game code nobody has sorted yet")
 
+# Files whose name says nothing, sorted by what their functions, their classes
+# and their strings say (noted after each). A file with no one clear subject
+# stays in AREA_REST.
+AREA_FILES = {
+    "Sound and music": (
+        "batman/unk_0053a4b0",  # SoundQueue, WavReader
+        "batman/unk_0053ac00",  # OggReader, pc\oggreader.cpp
+        "batman/unk_004e3870",  # SetLevelSfxBits, sound effect names
+        "gameapi/unk_00674d10",  # SpecialSfxLoad, UpdateSpecialSfx
+    ),
+    "Rendering": (
+        "gameapi/unk_0058b6d0",  # real-time lights and fog: rtl*, EdRefRTL, EdRefFog
+        "gameapi/unk_00584780",  # PART particle effects and emitters
+        "gameapi/unk_005f7790",  # InitPartDebris, InitPartTable
+        "batman/game_deb_unk",  # Debris* particle system
+        "gameapi/unk_006710d0",  # cross fades and wipes between screens
+        "gameapi/unk_005d77c0",  # motion streaks
+        "batman/unk_0067c070",  # NuWind*: swaying foliage
+        "batman/unk_0067b780",  # NuFadeObj*
+        "batman/job_occlusion",  # JobOcc*: occlusion culling
+        "batman/unk_0067a810",  # DynamicMaterialManager, HiresTextureManager
+        "batman/unk_00512060",  # LightFlickerOverlay, LoadScreenDisplay
+    ),
+    "Maths": (
+        "gameapi/utilities_unk",  # mostly angles, lines, splines, sphere overlaps
+    ),
+    "Files and saves": (
+        "batman/unk_0067aeb0",  # saveload*, SaveGame
+    ),
+    "Engine core": (
+        "batman/unk_0051e910",  # PC_INPUT_RUNTIME: keyboard, mouse and pad mappings
+        "batman/unk_00524ff0",  # NuInitHardware, pcapi.cpp
+        "batman/unk_005262c0",  # command line and window options
+        "batman/unk_00529c30",  # PcDestroyPlatform, d3dApiCalls.cpp
+        "gameapi/unk_005912b0",  # MemoryManager, ThingManager, NuStreamProcessManager
+    ),
+    "Enemies and AI": (
+        "batman/unk_004117f0",  # Batman_GameAISysInit: AI path link types
+        "gameapi/unk_00639330",  # SelectOpponent
+        "gameapi/unk_0065d8a0",  # GameAntinode: what AI steers round
+    ),
+    "Cutscenes and credits": (
+        "gameapi/unk_00651200",  # Credits_*
+        "gameapi/unk_00670260",  # GizMiniCut_*, MiniCut_*
+        "gameapi/unk_00674840",  # movie playback: movies\, .bik, .sub
+    ),
+    "Levels and hubs": (
+        "batman/unk_0050bda0",  # per-level Reset/Update: ChemicalWorks, RooftopFlight, Slums
+        "batman/unk_00506e80",  # EvilDocks, EvilHarbour, NastySewers
+        "batman/unk_00501900",  # Cathedral levels
+        "batman/unk_00511810",  # fairground level
+        "batman/unk_00679840",  # WorldMapBase
+        "batman/unk_0060d0d0",  # Levels_ConfigureList
+        "gameapi/unk_00648950",  # Episodes
+        "gameapi/unk_005fa140",  # Areas_Configure
+        "gameapi/unk_0063feb0",  # Collection_Configure
+        "gameapi/unk_0062d7c0",  # Missions
+        "gameapi/objectsall_unk",  # LevelObjects_InitForLevel
+    ),
+    "Menus and text": (
+        "batman/unk_004b18d0",  # MenuDraw*, save slots
+        "batman/unk_004b69c0",  # MenuDrawMissions
+        "batman/unk_004dbbc0",  # DrawPanel, Panel_Clear, button prompts
+        "batman/unk_004782f0",  # status screen: MiniKit, TrueHero
+        "batman/unk_00477dd0",  # hint alpha
+        "batman/unk_004f9850",  # Text_SetLanguage
+        "batman/unk_0059d680",  # Text_SetLanguage
+        "gameapi/unk_005d4570",  # HintSys
+        "gameapi/unk_00671b30",  # CustomiserInternal: the character customiser
+    ),
+    "Puzzles and gadgets": (
+        "batman/unk_0040a860",  # Attracto_*
+        "batman/unk_00481b80",  # GizAction_*
+        "batman/unk_00485150",  # GizBombGen_*
+        "batman/unk_0048a7c0",  # GizmoSys_*
+        "batman/unk_0048eee0",  # GizPanel_*
+        "batman/unk_004916c0",  # GizTorpMachine
+        "batman/unk_004efef0",  # Signal_*
+        "batman/unk_005a63c0",  # Techno_*
+        "batman/unk_005b9e30",  # Lever_*
+        "batman/unk_00608b00",  # PushBlock_*
+        "gameapi/unk_005b2ce0",  # GizSpinner_*
+        "gameapi/unk_005b6c50",  # GizObstacle_*
+        "gameapi/unk_005c9ac0",  # Shard_*
+        "gameapi/unk_005caa40",  # GizBuildIt_*
+        "gameapi/unk_005dfcf0",  # Ledge_*
+        "gameapi/unk_005fcc40",  # ZipUp_*
+        "gameapi/unk_00603a30",  # GameAnimSet_*: what gizmos animate
+        "gameapi/unk_00605640",  # Whipper_*
+        "gameapi/unk_00629750",  # SecurityDoor_*
+        "gameapi/unk_006334f0",  # GizmoPickup_*
+        "gameapi/unk_00649780",  # TightRope_*
+        "gameapi/unk_006573a0",  # Pulses_*
+        "gameapi/unk_00662a10",  # GizSpecial_*
+        "gameapi/unk_0066c280",  # Teleport_*
+        "gameapi/unk_0066e490",  # Plug_*
+        "gameapi/unk_0066f160",  # Portal_*
+        "gameapi/unk_0066f570",  # edGizShadow
+        "gameapi/unk_0066fa90",  # GizRandom_*
+        "gameapi/unk_0066fe30",  # GizTimer_*
+        "gameapi/unk_006763d0",  # Puzzle_*
+    ),
+    "Characters and movement": (
+        "batman/unk_0041d1c0",  # player and creature reset, movement, drawing
+        "batman/unk_0042f290",  # ElectricShock_MoveCode
+        "batman/unk_004d5280",  # Move_JEDI, Move_VEHICLE, Move_BEAST, DodgeCode
+        "batman/unk_004fbc90",  # vehicle torpedoes
+        "batman/unk_005be5b0",  # the game object list: add, find, snap, flicker
+        "batman/gameobjects_unk",  # TakeOver*, Tag*: swapping characters
+        "gameapi/apiobject_unk",  # APICharacter*, APIObject*: models, animation
+        "gameapi/unk_005a2950",  # GamePad rumble
+        "gameapi/unk_005cf5c0",  # JumpCode, StartBigJump
+        "gameapi/unk_005e23d0",  # ClimbObj_*, ledge terrain
+        "gameapi/unk_006320d0",  # MovePlayer_Rails
+        "gameapi/unk_00637650",  # Tag_*, take-over objects
+        "gameapi/unk_00642690",  # SuperCarry_*
+        "gameapi/unk_00663840",  # RideObject_*
+    ),
+    "Level editor tools": (
+        "gameapi/unk_0058f4b0",  # rtleditor.cpp
+        "gameapi/unk_0065e670",  # edSpline
+        "gameapi/unk_0066ddd0",  # edbobs
+    ),
+}
+
 
 def area_of(path):
+    stem = (path or "").removeprefix("src/").removesuffix(".cpp")
+    for i, (name, _, _) in enumerate(AREAS):
+        if stem in AREA_FILES.get(name, ()):
+            return i
     for i, (_, _, pat) in enumerate(AREAS):
         if re.search(pat, path or "", re.I):
             return i
@@ -847,6 +941,14 @@ def badge(path, label, done, size):
 
 
 # --- data.json: everything the GitHub Pages site needs ------------------------
+def split_files():
+    """The files of manifest.py's LAYOUT_EXEMPT. Read, not imported: manifest
+    needs pefile, which the workflows that build the site do not install."""
+    tree = ast.parse((ROOT / "tools/manifest.py").read_text())
+    return sorted(next(ast.literal_eval(n.value) for n in tree.body
+                       if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) == "LAYOUT_EXEMPT"))
+
+
 def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist, who, paid):
     where, src_name = {}, {}
     # the declarator after the annotation: past comments, #if 0 and statements
@@ -886,7 +988,12 @@ def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist
         while row[-1] is None:
             row.pop()
         rows.append(row)
-    areas = [[n, d, 0, 0, 0, 0, 0] for n, d in [a[:2] for a in AREAS] + [AREA_REST]]
+    areas = [[n, d, 0, 0, 0, 0, 0, []] for n, d in [a[:2] for a in AREAS] + [AREA_REST]]
+    for i, u in enumerate(units):
+        areas[area_of(u)][7].append(i)
+    gone = [f for fs in AREA_FILES.values() for f in fs if not (ROOT / f"src/{f}.cpp").exists()]
+    if gone:
+        print(f"STALE: AREA_FILES in tools/progress.py names no such file: {', '.join(gone)}")
     for a, (size, _) in funcs.items():
         if a not in lib:
             r = areas[area_of(where.get(a) or home.get(a))]
@@ -914,13 +1021,15 @@ def write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, hist
         # claim issue, stub's blocker, unit it probably belongs to, 1 when the
         # fuzzy % is from before its file last changed; trailing nulls dropped
         "units": units,
+        # the files that are not one run of addresses
+        "split": split_files(),
         "functions": rows,
         "blockers": [list(b[:3]) for b in BLOCKERS],
         "notes": {a: n for a, (_, n) in notes.items() if n},
         "history": hist,
         "people": who[0],
         "machines": who[1],
-        # [name, what it is, functions, matched, bytes, matched bytes, stub bytes]
+        # [name, what it is, functions, matched, bytes, matched bytes, stub bytes, [units]]
         "areas": areas,
         # [who, GitHub login or null, functions, bytes, models], most bytes first
         "credits": paid[0],
@@ -1032,8 +1141,9 @@ def main(argv):
         out.mkdir(parents=True, exist_ok=True)
         saga = saga_bodies()
         pc = saga_pc()
-        path = argv[argv.index("--claims") + 1] if "--claims" in argv else None
-        claims = claimed(funcs, fetch_claims(path))
+        dump = argv[argv.index("--claims") + 1] if "--claims" in argv else None
+        merged = argv[argv.index("--merged") + 1] if "--merged" in argv else None
+        claims = holders(holdings(funcs, state, sources(), dump, merged)) or {}
         who = crew(argv[argv.index("--contributors") + 1] if "--contributors" in argv else None)
         accounts = authors(argv[argv.index("--authors") + 1] if "--authors" in argv else None)
         write_site(out, funcs, lib, names, state, saga, total, by, pct, claims, history(funcs, lib), who,

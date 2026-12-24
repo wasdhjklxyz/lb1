@@ -2,6 +2,7 @@
 // copies (the functions after them are not matched yet).
 
 #include "../nu2api/nu2api_types.h"
+#include "../nu2api/nu3d/nurndr_dbg.h"
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
 
@@ -48,8 +49,30 @@ i32 GetAnimDirection(NUINSTANIM *animation) {
   return -1;
 }
 
-void NuRndrLine3dDbg(f32 x0, f32 y0, f32 z0, f32 x1, f32 y1, f32 z1,
-                     i32 colour);
+struct numtl_cross_s {
+  u8 pad0[0x54];
+  f32 r; // 0x54
+  f32 g; // 0x58
+  f32 b; // 0x5c
+};
+
+// from saga-pc legoapi/edbobs.cpp
+// FUNCTION: LEGOBATMAN 0x0066de30
+extern "C" void DrawCross(NUVEC *position, f32 size, numtl_cross_s *material,
+                          i32 colour) {
+  if (material != NULL) {
+    colour =
+        ((u8)(i32)(material->b * 255.0) << 8 | (u8)(i32)(material->g * 255.0))
+            << 8 |
+        (u8)(i32)(material->r * 255.0);
+  }
+  NuRndrLine3dDbg(position->x - size, position->y, position->z,
+                  position->x + size, position->y, position->z, colour);
+  NuRndrLine3dDbg(position->x, position->y - size, position->z, position->x,
+                  position->y + size, position->z, colour);
+  NuRndrLine3dDbg(position->x, position->y, position->z - size, position->x,
+                  position->y, position->z + size, colour);
+}
 
 // from saga-pc legoapi/edbobs.cpp
 // FUNCTION: LEGOBATMAN 0x0066dfd0
@@ -122,9 +145,9 @@ void GameAnimSet_GetFrameRangeUnk00603ea0(GAMEANIMSET *set);
 
 // from saga-pc legoapi/edbobs.cpp (GizmoFileReadGameAnimSet)
 // FUNCTION: LEGOBATMAN 0x0066e2e0
-i32 FUN_0066e2e0(GAMEANIMSET *set, char *world,
-                 void (*read_data)(GAMEANIMOBJ *, u8), u8 version, char *prefix,
-                 char *suffix) {
+i32 GizmoFileReadGameAnimSet(GAMEANIMSET *set, char *world,
+                             void (*read_data)(GAMEANIMOBJ *, u8), u8 version,
+                             char *prefix, char *suffix) {
   i32 success = 1;
   i32 i;
   u8 file_version = EdFileReadChar();
