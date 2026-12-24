@@ -3122,21 +3122,6 @@ void *GizmoBufferAlloc(variptr_u *buffer, variptr_u *buffer_end, i32 size) {
   return ptr;
 }
 
-typedef struct GIZMOTYPE_s {
-  char name[0x20];   // 0x00
-  char prefix[8];    // 0x20
-  i16 progress_size; // 0x28
-  u16 pad2a;
-  GIZMOFNS fns;  // 0x2c
-  void **buffer; // 0x9c
-} GIZMOTYPE;
-
-typedef struct GIZMOTYPES_s {
-  i32 count;        // 0x00
-  i32 unk4;         // 0x04
-  GIZMOTYPE *types; // 0x08
-} GIZMOTYPES;
-
 // GLOBAL: LEGOBATMAN 0x00ab07f4
 extern GIZMOTYPES *gizmotypes;
 
