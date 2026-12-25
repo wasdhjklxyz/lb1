@@ -30,6 +30,8 @@ exe="$PREFIX/dist/$NAME"
 if [ ! -f "$exe" ]; then
   echo ">> downloading $NAME (262 MB) from microsoft.com"
   curl -fL --retry 3 -C - -o "$exe.part" "$URL"
+  # a bad download is deleted: resuming it would fail the same way for ever
+  echo "$SHA1  $exe.part" | sha1sum -c - || { rm "$exe.part"; exit 1; }
   mv "$exe.part" "$exe"
 fi
 echo ">> verifying $NAME"
