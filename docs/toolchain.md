@@ -28,6 +28,13 @@ Every load-bearing binary is pinned in `tools/compiler.sha256`, so two
 contributors can prove they hold the same bytes. Compilers are not
 redistributable, so the repo holds hashes, never the files.
 
+**One file is built with VC8 RTM** (14.00.50727.42, `RTM_SRCS` in
+`tools/match.py`): `batman/pc/unk_00531ff0.cpp`, where SP1 turns a
+`mov eax, 1` into `lea eax, [ebx+1]`. The exe's Rich header records build
+50727 for both, so only matching tells them apart. `make vc8` puts its `Bin/`
+in `toolchain/vc8-rtm/`, taken from Microsoft's VC++ 2005 Express ISO; headers
+and libs are SP1's. `tools/c2trace.py` still traces SP1's `c2.dll`.
+
 One non-Microsoft file: `Bin/msvcr80.dll` is Wine's reimplementation (from
 `encounter/winedll`, LGPL). Microsoft's own `msvcr80.dll` aborts with R6034
 unless loaded through a side-by-side activation context, which wibo does not
@@ -39,6 +46,13 @@ the script downloads the original installer from the Internet Archive and
 refuses it unless its SHA-1 is the one Microsoft published, i.e.
 byte-identical to Microsoft's file. Headers and x86 libs land in
 `toolchain/dxsdk/`; the build and clangd put them ahead of the Windows SDK.
+
+**Steam's C runtime** (optional): `make steam-crt` (`tools/steamcrt.sh`, 262 MB
+from Microsoft). Steam's exe was linked with a later `libcmt.lib` than SP1's,
+which GOG's exe has: 25 CRT functions differ, and all 25 are exact in the
+library of Microsoft's update KB2538218 (#566). It lands in
+`toolchain/steam-crt/`. Only a real link of Steam's exe needs it, so nothing
+uses it yet and CI does not fetch it.
 
 ## flags
 
