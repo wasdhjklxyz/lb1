@@ -34,6 +34,9 @@ CRT_CAB=Setup/WinSDK-WinSDK_BIN_VC8_Runtime_X86_CRT-common.0.cab
 CRT_ID=98CB24AD_52FB_DB5F_FF1F_C8B3B9A1E18E
 WINEDLL_URL=https://github.com/encounter/winedll/releases/download/2026-07-10/msvcr80.dll
 WINEDLL_SHA256=0cb555399211443705cb5d5229029253954ba0062e10ce42d5d5028792d4c18e
+RTM_URL=https://download.microsoft.com/download/A/9/1/A91D6B2B-A798-47DF-9C7E-A97854B7DD18/VC.iso
+RTM_RANGE=2111488-69213367 # Ixpvc.exe, a cabinet in the ISO's root
+RTM_SHA1=ce0da62b5649f33c7a150de276d799fb2d68d12a
 
 mkdir -p "$PREFIX/dist"
 iso="$PREFIX/dist/$ISO_NAME"
@@ -43,6 +46,17 @@ if [ ! -f "$iso" ]; then
 fi
 echo ">> verifying ISO"
 echo "$ISO_SHA1  $iso" | sha1sum -c -
+
+# Both downloads are fetched and checked before anything installed is removed;
+# one that fails its check is deleted, so the next run fetches it again.
+rtm="$PREFIX/dist/Ixpvc.exe"
+if [ ! -f "$rtm" ]; then
+  echo ">> downloading the RTM compiler (64 MB) from microsoft.com"
+  curl -fL --retry 3 -r "$RTM_RANGE" -o "$rtm.part" "$RTM_URL"
+  echo "$RTM_SHA1  $rtm.part" | sha1sum -c - || { rm "$rtm.part"; exit 1; }
+  mv "$rtm.part" "$rtm"
+fi
+echo "$RTM_SHA1  $rtm" | sha1sum -c -
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -72,16 +86,6 @@ cp "$work/crt/nosxs_msvcr80.dll.$CRT_ID" "$PREFIX/vc8/Bin/msvcr80.dll.ms"
 curl -fsSL --retry 3 -o "$PREFIX/vc8/Bin/msvcr80.dll" "$WINEDLL_URL"
 echo "$WINEDLL_SHA256  $PREFIX/vc8/Bin/msvcr80.dll" | sha256sum -c -
 
-RTM_URL=https://download.microsoft.com/download/A/9/1/A91D6B2B-A798-47DF-9C7E-A97854B7DD18/VC.iso
-RTM_RANGE=2111488-69213367 # Ixpvc.exe, a cabinet in the ISO's root
-RTM_SHA1=ce0da62b5649f33c7a150de276d799fb2d68d12a
-rtm="$PREFIX/dist/Ixpvc.exe"
-if [ ! -f "$rtm" ]; then
-  echo ">> downloading the RTM compiler (64 MB) from microsoft.com"
-  curl -fL --retry 3 -r "$RTM_RANGE" -o "$rtm.part" "$RTM_URL"
-  mv "$rtm.part" "$rtm"
-fi
-echo "$RTM_SHA1  $rtm" | sha1sum -c -
 cabextract -q -d "$work/rtm" "$rtm"
 msiextract -C "$work/rtm/tree" "$work/rtm/vcsetup.msi" > /dev/null
 rtmbin=$(dirname "$(find "$work/rtm/tree" -type f -name c2.dll | head -1)")

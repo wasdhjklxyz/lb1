@@ -244,7 +244,10 @@ def cl(src, *args):
 
 def cl_command(src, *args, compiler=None):
     """The command line of cl(); compiler: a copy of VC8's Bin to run instead."""
-    return ["wibo", str((compiler or vc8_bin(src)) / "cl.exe")] + cflags(src) + [
+    cl_exe = (compiler or vc8_bin(src)) / "cl.exe"
+    if not cl_exe.exists():
+        die(f"{cl_exe} is missing: run make vc8")
+    return ["wibo", str(cl_exe)] + cflags(src) + [
         f"/IZ:{VC8 / 'INCLUDE'}", f"/IZ:{DXSDK / 'Include'}", f"/IZ:{WINSDK6 / 'Include'}",
         *args, f"Z:{src}"]
 
