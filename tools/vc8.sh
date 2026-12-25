@@ -14,9 +14,14 @@
 # Needs: curl, 7z (p7zip), msiextract (msitools), cabextract, sha1sum,
 # sha256sum. All in the nix devshell.
 #
+# A few files need the RTM compiler (14.00.50727.42, RTM_SRCS in
+# tools/match.py): it is one cabinet inside Microsoft's VC++ 2005 Express ISO,
+# fetched alone with a range request and verified like the rest.
+#
 # Result (default: <repo>/toolchain, gitignored; override with LB1_TOOLCHAIN):
-#   $PREFIX/dist/     the ISO, kept so re-runs do not re-download
+#   $PREFIX/dist/     the ISO and cabinet, kept so re-runs do not re-download
 #   $PREFIX/vc8/      Bin/ INCLUDE/ LIB/   (VC compiler, CRT headers + libs)
+#   $PREFIX/vc8-rtm/  Bin/                 (RTM compiler only)
 #   $PREFIX/winsdk6/  Include/ Lib/        (Win32 headers + import libs)
 set -euo pipefail
 
@@ -34,7 +39,7 @@ mkdir -p "$PREFIX/dist"
 iso="$PREFIX/dist/$ISO_NAME"
 if [ ! -f "$iso" ]; then
   echo ">> downloading $ISO_NAME (1.2 GB) from microsoft.com"
-  curl -L --retry 3 -C - -o "$iso" "$ISO_URL"
+  curl -fL --retry 3 -C - -o "$iso" "$ISO_URL"
 fi
 echo ">> verifying ISO"
 echo "$ISO_SHA1  $iso" | sha1sum -c -
@@ -64,8 +69,28 @@ echo ">> installing CRT DLLs next to cl.exe"
 cp "$work/crt/nosxs_msvcp80.dll.$CRT_ID" "$PREFIX/vc8/Bin/msvcp80.dll"
 cp "$work/crt/nosxs_msvcm80.dll.$CRT_ID" "$PREFIX/vc8/Bin/msvcm80.dll"
 cp "$work/crt/nosxs_msvcr80.dll.$CRT_ID" "$PREFIX/vc8/Bin/msvcr80.dll.ms"
-curl -sSL --retry 3 -o "$PREFIX/vc8/Bin/msvcr80.dll" "$WINEDLL_URL"
+curl -fsSL --retry 3 -o "$PREFIX/vc8/Bin/msvcr80.dll" "$WINEDLL_URL"
 echo "$WINEDLL_SHA256  $PREFIX/vc8/Bin/msvcr80.dll" | sha256sum -c -
+
+RTM_URL=https://download.microsoft.com/download/A/9/1/A91D6B2B-A798-47DF-9C7E-A97854B7DD18/VC.iso
+RTM_RANGE=2111488-69213367 # Ixpvc.exe, a cabinet in the ISO's root
+RTM_SHA1=ce0da62b5649f33c7a150de276d799fb2d68d12a
+rtm="$PREFIX/dist/Ixpvc.exe"
+if [ ! -f "$rtm" ]; then
+  echo ">> downloading the RTM compiler (64 MB) from microsoft.com"
+  curl -fL --retry 3 -r "$RTM_RANGE" -o "$rtm.part" "$RTM_URL"
+  mv "$rtm.part" "$rtm"
+fi
+echo "$RTM_SHA1  $rtm" | sha1sum -c -
+cabextract -q -d "$work/rtm" "$rtm"
+msiextract -C "$work/rtm/tree" "$work/rtm/vcsetup.msi" > /dev/null
+rtmbin=$(dirname "$(find "$work/rtm/tree" -type f -name c2.dll | head -1)")
+rm -rf "$PREFIX/vc8-rtm"
+mkdir -p "$PREFIX/vc8-rtm/Bin/1033"
+cp "$rtmbin"/{cl.exe,c1.dll,c1xx.dll,c2.dll} "$PREFIX/vc8-rtm/Bin/"
+cp "$rtmbin/1033/clui.dll" "$PREFIX/vc8-rtm/Bin/1033/"
+cp "$(find "$work/rtm/tree" -type f -name mspdb80.dll | head -1)" "$PREFIX/vc8-rtm/Bin/"
+cp "$PREFIX/vc8/Bin/msvcr80.dll" "$PREFIX/vc8-rtm/Bin/"
 
 echo ">> verifying compiler binaries"
 ( cd "$PREFIX/vc8" && sha256sum -c "$HERE/compiler.sha256" )
