@@ -87,7 +87,10 @@ Proton, with the prefix at `steamapps/compatdata/21000`:
 
 `make hybrid` runs the game on our code: `tools/hybrid.py` links `src/` into
 `play/game/LB1.exe`, a copy of your exe with the bodies of matched functions
-erased, stubs jumped to and everything else left as the original.
+erased, stubs jumped to and everything else left as the original. It needs your
+exe: `src/` does not link into a game on its own yet (issue #468).
+With `VERSION=gog` it does this to GOG's exe, in `play/gog/`; logs, recordings
+and `SKIP=` keep Steam's addresses.
 Each session writes `play/logs/<time>.log` (the first call of every stub and
 original function, the levels, a crash with its callers) and `<time>.rec`, the
 pad and mapped keys frame by frame (`CRASH=1`, `STUBS=0`, `SKIP=0x...`; see the

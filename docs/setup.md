@@ -18,7 +18,8 @@ gitignored directories (`toolchain/`, `ghidra/`, `play/`, `build/`).
 | Ghidra extensions | ReVa 7.3.0, delinker 0.8.0, MachineLearning (bundled) | MCP for AI clients, `.obj` export, function finder |
 | binutils (`objdump`, `strings`) | any | quick looks at PE files |
 | objdiff | 3.8.2 | per-object diffing (optional) |
-| wine (WoW64 or multilib) + winetricks + a Vulkan driver | wine 11.0 | `make play` only |
+| wine (WoW64 or multilib) + winetricks + a Vulkan driver | wine 11.0 | `make play`, `make hybrid`, `make playtest` |
+| gamescope | 3.17 | `make playtest` only |
 | DepotDownloader | 3.4.0 (.NET 9) | optional, Steam depots |
 
 The compiler (VC8 SP1) and the DirectX SDK (August 2007) are not packages
@@ -74,8 +75,8 @@ make ghidra                   # open the GUI (see "one-time ghidra GUI setup")
 The devshell also exports `ANALYZE_HEADLESS`/`GHIDRA_RUN` (nix wraps ghidra
 in exec shims), `GHIDRA_INSTALL_DIR`/`JAVAC` (what `make ghidra` builds its
 plugin with) and `LB1_TOOLCHAIN`, `VC8`, `WINSDK6`, `DXSDK`. Wine lives in a separate shell
-(`nix develop .#play`) that `make play` enters by itself, so nobody else
-downloads it.
+(`nix develop .#play`, with gamescope) that `make play`, `make hybrid` and
+`make playtest` enter by themselves, so nobody else downloads it.
 
 ## path B: manual
 
@@ -100,7 +101,8 @@ downloads it.
 5. Then the commands in `CONTRIBUTING.md` section 1, minus `nix develop`, and
    `make ghidra-import`.
 6. For `make play`: wine with 32-bit support (a WoW64 build, or multilib),
-   winetricks, cabextract and a working Vulkan driver.
+   winetricks, cabextract and a working Vulkan driver. `make playtest` also
+   needs gamescope.
 7. Optional: [objdiff](https://github.com/encounter/objdiff/releases),
    [DepotDownloader](https://github.com/SteamRE/DepotDownloader/releases).
 
@@ -170,6 +172,9 @@ Why each default exists:
 The Steam install is never written; anything you put next to
 `play/game/LEGOBatman.exe` (e.g. a test DLL) stays in `play/`. All settings:
 `tools/play.sh help`.
+
+To run the same copy of the game on the code in `src/`, see `make hybrid`
+(`docs/toolchain.md`, "trying the game").
 
 ## the ghidra project
 
