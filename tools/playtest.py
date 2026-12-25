@@ -6,8 +6,9 @@
 
 The game runs for --secs in gamescope's headless backend, fed the recording of
 --replay (a play/logs/*.rec) and after it, or without one, a pad that taps
-through menus and walks around. --secs is 120, or half as long again as the
-recorded session if that is more. Verdict, from the session's log:
+through menus and walks around. --secs is 240 without a recording (the first
+level starts after about two minutes), else half as long again as the recorded
+session, 120 at least. Verdict, from the session's log:
 
   crashed        a fault, with the function and its callers
   hung           no frame and no pad read for a minute; the function it stalls
@@ -56,9 +57,12 @@ def run(build, secs, replay, skip=(), no_stubs=False):
 
 
 def seconds_for(replay):
-    """Time enough to get through `replay`: loading is slower some runs than others."""
-    log = pathlib.Path(replay).with_suffix(".log") if replay else None
-    times = re.findall(r" t=([0-9.]+)", log.read_text(errors="replace")) if log and log.exists() else []
+    """Time enough to get through `replay` (loading is slower some runs than
+    others); without one, for the autopilot to reach the first level."""
+    if not replay:
+        return 240
+    log = pathlib.Path(replay).with_suffix(".log")
+    times = re.findall(r" t=([0-9.]+)", log.read_text(errors="replace")) if log.exists() else []
     return max(120, int(1.5 * float(times[-1])) + 30 if times else 0)
 
 

@@ -20,7 +20,7 @@ and logged in.
 prototypes exist in src/. It says nothing about struct layouts nobody has
 worked out yet; brain/ notes and `struct` issues do.
 """
-import bisect, re, sys
+import bisect, os, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -209,9 +209,10 @@ def brief(w, a):
 
 
 def reached():
-    """{addr: level it was first called in}, from the logs in play/logs/."""
+    """{addr: level it was first called in}, from the logs in play/logs/ (PLAY=)."""
     out = {}
-    for log in sorted([*(ROOT / "play/logs").glob("*.log"), *(ROOT / "play/gog/logs").glob("*.log")]):
+    plays = [Path(os.environ["PLAY"])] if os.environ.get("PLAY") else [ROOT / "play", ROOT / "play/gog"]
+    for log in sorted(log for play in plays for log in (play / "logs").glob("*.log")):
         level = "startup"
         for line in log.read_text(errors="replace").splitlines():
             if line.startswith("level "):

@@ -46,7 +46,9 @@ extern int __cdecl lb1_menu_id(void);         /* GetMenuID */
 #define SIXTIETH 0x3c888889 /* 1.0f / 60 */
 #define DEVICES 14
 #define KEYBOARD 11 /* the one device there is without a gamepad */
-#define PAD_SIZE (4 << 20) /* loops that read pads without ending a frame */
+/* The movie loop reads the pads once per screen swap and ends no frame, and the
+   recorder never checks buf_end: room for 99 s of it at thousands a second. */
+#define PAD_SIZE (32 << 20)
 
 struct Chunk {
   DWORD loop, size; /* then the size bytes the recorder used in one frame */

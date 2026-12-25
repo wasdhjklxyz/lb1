@@ -250,7 +250,10 @@ def write_exe(pe, data, blob, entry):
 
 
 def wine_path(p):
-    return "Z:" + str(Path(p).resolve()).replace("/", "\\")
+    path = "Z:" + str(Path(p).resolve()).replace("/", "\\")
+    if any(ord(c) > 0xff for c in path):
+        match.die(f"{path}: the game cannot open a path with such characters")
+    return path
 
 
 def session():
@@ -348,8 +351,10 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
             match.die(f"{addr:08x} {name} no longer matches, run make match [{tu.src.relative_to(match.ROOT)}]")
         k = bisect.bisect_right(zero, addr)
         home = there(addr)
-        # no room for a jmp, a catch block, or asked for. FRAME moves regardless: see below
-        if n < 5 or (k < len(zero) and zero[k] < addr + n) or (addr in skip and addr != FRAME):
+        # no room for a jmp, a catch block, a __try (its scope table points into
+        # the original body), or asked for. FRAME moves regardless: see below
+        seh = any(r.symbol.name.startswith("__sehtable$") for _, r in relocs)
+        if n < 5 or (k < len(zero) and zero[k] < addr + n) or seh or (addr in skip and addr != FRAME):
             in_place += 1
             ranges.append((home, home + n, label(addr)))
             rows.append((home, addr, n, "in-place", name))
