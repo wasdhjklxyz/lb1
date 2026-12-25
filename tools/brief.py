@@ -211,7 +211,7 @@ def brief(w, a):
 def reached():
     """{addr: level it was first called in}, from the logs in play/logs/."""
     out = {}
-    for log in sorted((ROOT / "play/logs").glob("*.log")):
+    for log in sorted([*(ROOT / "play/logs").glob("*.log"), *(ROOT / "play/gog/logs").glob("*.log")]):
         level = "startup"
         for line in log.read_text(errors="replace").splitlines():
             if line.startswith("level "):

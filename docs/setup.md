@@ -55,8 +55,8 @@ differs between the two has one annotation and an `#ifdef LB1_GOG` inside its
 body. `make check`, `make refresh` and the Ghidra targets need Steam's exe or
 none.
 
-For `make play`, which needs Steam's exe, `game` (gitignored) should point at
-the installed game directory, the one with `GAME.DAT`:
+For `make play`, `game` (gitignored) should point at the installed game
+directory, the one with `GAME.DAT`:
 `ln -s ~/.local/share/Steam/steamapps/common/'Lego Batman' game`, or pass
 `GAME_DIR=...`.
 
@@ -131,6 +131,10 @@ Runs the game under wine from `play/` (a test copy: data symlinked from
 Steam needed. Nothing from the game is in this repo; it only works with your
 own copy. `make play-setup` builds it; `make play` does so on first use.
 
+GOG's build plays the same way. Put its exe at `orig/LEGOBatman.exe`, or keep
+it as `orig/LEGOBatmanGOG.exe` and add `VERSION=gog`; point `GAME_DIR` at
+GOG's install. With GOG, `play/` below is `play/gog/`.
+
 ```
 make play                          # windowed 1280x720: maximize / fullscreen from the title bar
 WINDOW=1600x900 make play          # another window size
@@ -145,7 +149,7 @@ Bring your own pieces instead of the defaults:
 | `WINE=/path/to/wine` | `wine` on `PATH`, else the nix `.#play` shell | a wine/Proton build you already have (`PATH=... make play` works too) |
 | `WINETRICKS=...` | `winetricks` on `PATH` | only used once, to install DXVK |
 | `DXVK=0` | DXVK installed into the prefix | you handle Direct3D yourself (or want wine's wined3d) |
-| `D3DX9_DLL=/path/d3dx9_35.dll` | extracted from the game's `DirectX/*d3dx9_35_x86.cab` | your own copy of Microsoft's DLL |
+| `D3DX9_DLL=/path/d3dx9_35.dll` | extracted from the game's `DirectX/*d3dx9_35_x86.cab` (GOG: `__redist/DirectX/`) | your own copy of Microsoft's DLL |
 | `PLAY_PREFIX=/path` | `play/prefix` | an existing wine prefix |
 | `GAME_DIR=/path` | `./game` | where the installed game data is |
 

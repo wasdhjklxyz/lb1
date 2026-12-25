@@ -28,6 +28,9 @@ or hang happened in) and <time>.rec (the pad of every frame). --replay plays a
 tools/hybrid_rt.c is the part that runs inside the exe. `make hybrid` builds
 and starts it; tools/playtest.py runs it unattended. This is for looking at;
 only matching bytes count.
+
+With GOG's exe (VERSION=gog) it is play/gog/ and build/gog/. Addresses given to
+--skip and written to logs, recordings and the map's second column stay Steam's.
 """
 import argparse, bisect, csv, os, re, struct, sys, time
 from collections import Counter, defaultdict
@@ -40,7 +43,8 @@ import match  # noqa: E402
 import reloccheck  # noqa: E402
 import pefile  # noqa: E402
 
-PLAY = Path(os.environ.get("PLAY", match.ROOT / "play"))
+# GOG's build has a directory of its own: its copy of the game and its sessions
+PLAY = Path(os.environ.get("PLAY", match.ROOT / ("play/gog" if match.VERSION == "gog" else "play")))
 OUT = PLAY / "game/LB1.exe"
 LOGS = PLAY / "logs"
 MAP = match.BUILD / "hybrid.map"
@@ -48,6 +52,9 @@ SYMBOLS = match.ROOT / "tools/symbols"
 SKIP = match.ROOT / "tools/hybrid-skip.txt"
 RUNTIME = match.ROOT / "tools/hybrid_rt.c"
 FRAME = 0x6e0240  # NuFrameEnd: the runtime gets in front of it
+# what hybrid_rt.c uses of the original's, at Steam's addresses
+RUNTIME_USES = {"_lb1_pad_record": 0xadf69c, "_lb1_frame_time": 0xadf688, "_lb1_forced_time": 0xadf690,
+                "_lb1_world": 0x960894, "_lb1_menu_id": 0x60cee0}
 EXEC, WRITE = 0x20000000, 0x80000000  # section flags
 RELOCS = (coff.DIR32, coff.REL32)
 # a symbol whose name says where the original has it
@@ -120,6 +127,8 @@ class Resolver:
 
     def __init__(self, tus, exe, matched, stubs):
         self.base, self.exe, self.matched = exe.base, exe, matched
+        # where the exe being linked has Steam's address, or None: GOG's build moved (tools/gog.py)
+        self.there = getattr(exe.pe, "gog", lambda va: va)
         self.statics = {a for a, (_, _, fs) in matched.items() if fs.storage_class == coff.STATIC}
         for addr, (tu, name) in stubs.items():
             try:
@@ -161,7 +170,7 @@ class Resolver:
         return self.imports.get(key) or self.imports.get(re.sub(r"@\d+$", "", key).removeprefix("_"))
 
     def external(self, tu, sym, kind):
-        """For link(): a stub's symbol, outside the sections already pulled in."""
+        """For link(): where the exe has a stub's symbol, outside the sections already pulled in."""
         readonly = sym.section_idx > 0 and not tu.secs[sym.section_idx - 1].flags & WRITE
         if readonly and sym.name.startswith(("__real@", "??_C@", "$SG")):
             return True
@@ -176,7 +185,7 @@ class Resolver:
                         return None
                 elif sym.section_idx > 0 and self.exe.thunk(at) not in self.matched:
                     return None
-            return self.thunks.get(at, at) if kind == coff.DIR32 else at
+            return self.there(self.thunks.get(at, at) if kind == coff.DIR32 else at)
         # ours to place if constant; a variable of our own would split the game's state
         return True if readonly else None
 
@@ -212,15 +221,14 @@ def jmp(at, to):
     return b"\xe9" + struct.pack("<I", (to - at - 5) & 0xffffffff)
 
 
-def write_exe(exe, data, blob, entry):
+def write_exe(pe, data, blob, entry):
     """data (the original, patched) plus blob as section .lb1, entered at entry."""
-    pe = exe.pe
     opt, head = pe.OPTIONAL_HEADER, pe.FILE_HEADER
     slot = (head.get_file_offset() + head.sizeof() + head.SizeOfOptionalHeader + 40 * head.NumberOfSections)
     if slot + 40 > opt.SizeOfHeaders or any(data[slot:slot + 40]):
         match.die("no room in the exe's header for another section")
     up = lambda n, a: (n + a - 1) // a * a
-    rva = blob.va - exe.base
+    rva = blob.va - opt.ImageBase
     data += bytes(up(len(data), 0x1000) - len(data))
     raw = up(len(blob.data), 0x1000)
     struct.pack_into("<8sIIIIIIHHI", data, slot, b".lb1", len(blob.data), rva, raw, len(data), 0, 0, 0, 0, 0xE0000060)
@@ -229,7 +237,7 @@ def write_exe(exe, data, blob, entry):
     struct.pack_into("<I", data, text.get_field_absolute_offset("Characteristics"), text.Characteristics | WRITE)
     struct.pack_into("<H", data, head.get_field_absolute_offset("NumberOfSections"), head.NumberOfSections + 1)
     for field, value in (("SizeOfImage", up(rva + len(blob.data), opt.SectionAlignment)),
-                         ("CheckSum", 0), ("AddressOfEntryPoint", entry - exe.base)):
+                         ("CheckSum", 0), ("AddressOfEntryPoint", entry - opt.ImageBase)):
         struct.pack_into("<I", data, opt.get_field_absolute_offset(field), value)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     part = OUT.with_name(f"{OUT.name}.{os.getpid()}")
@@ -302,6 +310,14 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
     if replay is not None and not Path(replay).is_file():
         match.die(f"no recording {replay}")
 
+    # addresses of functions are Steam's, as in src/; there() is where this exe has one
+    there = b.resolver.there
+    pe = getattr(exe.pe, "real", exe.pe)  # the file itself, where gog.View stands in for it
+    data = bytearray(match.EXE.read_bytes())
+
+    def offset(va):  # in data, of the exe's address
+        return pe.get_offset_from_rva(va - exe.base)
+
     blob = Blob(exe.base + exe.pe.OPTIONAL_HEADER.SizeOfImage)
     jumps = {}     # original address -> (where to, bytes of the body to erase)
     watched = []   # (address, log line, its entry once called, stop there instead)
@@ -327,13 +343,15 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
         if match.mask(code, offs) != match.mask(exe.read(addr, n), offs):
             match.die(f"{addr:08x} {name} no longer matches, run make match [{tu.src.relative_to(match.ROOT)}]")
         k = bisect.bisect_right(zero, addr)
+        home = there(addr)
         # no room for a jmp, a catch block, or asked for. FRAME moves regardless: see below
         if n < 5 or (k < len(zero) and zero[k] < addr + n) or (addr in skip and addr != FRAME):
             in_place += 1
-            ranges.append((addr, addr + n, label(addr)))
-            rows.append((addr, addr, n, "in-place", name))
+            ranges.append((home, home + n, label(addr)))
+            rows.append((home, addr, n, "in-place", name))
             continue
         at = blob.add(code)
+        start = offset(home)
         for off, r in relocs:
             if r.type not in RELOCS:
                 match.die(f"{addr:08x} {name}: relocation type {r.type:#x}")
@@ -343,7 +361,7 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
             if r.symbol.section_idx == fs.section_idx and r.symbol.name != fs.name:
                 target = at - fs.value + r.symbol.value + addend(sec.content, r)
             else:
-                target = exe.operand(addr, n, off, rel)
+                target = struct.unpack_from("<I", data, start + off)[0] + (home + off + 4 if rel else 0)
             blob.put(at + off, target - (at + off + 4) if rel else target)
         jumps[addr] = at, n
         ranges.append((at, at + n, label(addr)))
@@ -368,7 +386,7 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
             continue
         linked.add(addr)
         text = label(addr, f" (stub, {scores[addr]}%)" if addr in scores else " (stub)")
-        watched.append((addr, text, jmp(addr, placed[fs.section_idx] + fs.value), False))
+        watched.append((addr, text, jmp(there(addr), placed[fs.section_idx] + fs.value), False))
         for i, at in placed.items():
             if tu.secs[i - 1].flags & EXEC:
                 ranges.append((at, at + len(tu.secs[i - 1].content), text))
@@ -392,9 +410,17 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
         "_lb1_replay_path": cstr(wine_path(replay) if replay is not None else ""),
         "_lb1_time_limit": blob.add(struct.pack("<I", limit), 4),
     }
+    defined |= {name: there(va) for name, va in RUNTIME_USES.items()}
+
+    def runtime_symbol(sym, kind):
+        if at := defined.get(sym.name):
+            return at
+        at = b.resolver.imported(sym.name)
+        return at and there(at)
+
     placed, bad = link(blob, rt.sections,
                        [i + 1 for i, s in enumerate(rt.sections) if not s.name.startswith((".debug", ".drectve"))],
-                       lambda sym, kind: defined.get(sym.name) or b.resolver.imported(sym.name))
+                       runtime_symbol)
     if bad:
         match.die(f"{RUNTIME.name}: unresolved {bad.name}")
     runtime = {s.name: placed[s.section_idx] + s.value for s in rt.symbols if s.section_idx in placed}
@@ -413,16 +439,18 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
                and a % 16 == 0 and sizes[a] >= 5]
     for addr in missing:
         text = label(addr, " (not decompiled)" if addr not in stubs else " (stub, not linked)")
-        ranges.append((addr, addr + sizes[addr], text))
-        rows.append((addr, addr, sizes[addr], "missing", names.get(addr, f"FUN_{addr:08x}")))
+        home = there(addr)
+        ranges.append((home, home + sizes[addr], text))
+        rows.append((home, addr, sizes[addr], "missing", names.get(addr, f"FUN_{addr:08x}")))
         if addr not in logged:
-            watched.append((addr, text, exe.read(addr, 5), crash))
+            watched.append((addr, text, bytes(data[offset(home):offset(home) + 5]), crash))
     for addr, text, head, crash in watched:
-        record = blob.add(struct.pack("<III8s", addr, cstr(text), crash, head), 4)
+        home = there(addr)
+        record = blob.add(struct.pack("<III8s", home, cstr(text), crash, head), 4)
         # pushfd; pushad; push record; call lb1_first_call; add esp,4; popad; popfd; jmp addr
         at = blob.add(b"\x9c\x60\x68" + struct.pack("<I", record) + b"\xe8\0\0\0\0\x83\xc4\x04\x61\x9d\xe9\0\0\0\0")
         blob.put(at + 8, runtime["_lb1_first_call"] - (at + 12))
-        blob.put(at + 18, addr - (at + 22))
+        blob.put(at + 18, home - (at + 22))
         jumps[addr] = at, 5
 
     ranges.sort()
@@ -433,11 +461,10 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
     blob.put(entry + 11, runtime["_lb1_init"] - (entry + 15))
     blob.put(entry + 19, exe.base + exe.pe.OPTIONAL_HEADER.AddressOfEntryPoint - (entry + 23))
 
-    data = bytearray(match.EXE.read_bytes())
     for addr, (to, erase) in jumps.items():
-        off = exe.pe.get_offset_from_rva(addr - exe.base)
-        data[off:off + erase] = jmp(addr, to) + b"\xcc" * (erase - 5)
-    write_exe(exe, data, blob, entry)
+        home = there(addr)
+        data[offset(home):offset(home) + erase] = jmp(home, to) + b"\xcc" * (erase - 5)
+    write_exe(pe, data, blob, entry)
     MAP.write_text("".join(f"{new:08x} {old:08x} {n:6d} {kind:8s} {name}\n" for new, old, n, kind, name in sorted(rows)))
     if not quiet:
         print(f"hybrid: {len(moved)} matched functions moved, {in_place} matched in place, {len(linked)} stubs linked, "

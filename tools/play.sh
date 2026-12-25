@@ -2,9 +2,11 @@
 # Run the game under wine from a private test copy, outside Steam (no DRM).
 # Needs your own copy of the game: orig/LEGOBatman.exe (verified) and the
 # installed game data in GAME_DIR. Nothing from the game is in this repo.
+# GOG's build works too, there or as orig/LEGOBatmanGOG.exe with VERSION=gog:
+# it then has play/gog/ to itself.
 #
 #   tools/play.sh setup     build play/game (symlinks to GAME_DIR, a copy of
-#                           orig/LEGOBatman.exe) and the wine prefix
+#                           the exe) and the wine prefix
 #   tools/play.sh run [...] start the game (extra args go to the game)
 #
 # Settings (environment):
@@ -30,7 +32,15 @@
 # only in play/game; the Steam install is never written.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-PLAY=${PLAY:-$ROOT/play}
+# which build of the game, picked as tools/match.py picks it
+if [ -z "${EXE:-}" ]; then
+  EXE=$ROOT/orig/LEGOBatman.exe
+  [ "${LB1_VERSION:-}" = gog ] && [ -f "$ROOT/orig/LEGOBatmanGOG.exe" ] && EXE=$ROOT/orig/LEGOBatmanGOG.exe
+fi
+sum=$(sha1sum "$EXE" 2>/dev/null | cut -d' ' -f1 || true)
+BUILD=$(awk -v sum="$sum" '$1 == sum { print $2 == "orig/LEGOBatmanGOG.exe" ? "gog" : "steam" }' "$ROOT/orig/checksum.sha1")
+# GOG's has a directory of its own, as in tools/hybrid.py
+if [ "$BUILD" = gog ]; then PLAY=${PLAY:-$ROOT/play/gog}; else PLAY=${PLAY:-$ROOT/play}; fi
 GAME_DIR=$(readlink -f "${GAME_DIR:-$ROOT/game}")
 export WINEPREFIX=${PLAY_PREFIX:-$PLAY/prefix}
 export WINEDEBUG=${WINEDEBUG:--all}
@@ -56,9 +66,12 @@ install_d3dx9() {
     cp -f "$D3DX9_DLL" "$dst"
     echo "play: d3dx9_35 from $D3DX9_DLL"
   else
-    cab=$(ls "$GAME_DIR"/DirectX/*d3dx9_35_x86.cab 2>/dev/null | head -1)
+    for cab in "$GAME_DIR"/{,__redist/}DirectX/*d3dx9_35_x86.cab; do # Steam, GOG
+      [ -f "$cab" ] && break
+      cab=
+    done
     if [ -z "$cab" ]; then
-      echo "play: no d3dx9_35 cab in $GAME_DIR/DirectX and no D3DX9_DLL; shaders will likely fail" >&2
+      echo "play: no d3dx9_35 cab in $GAME_DIR/DirectX or __redist/DirectX and no D3DX9_DLL; shaders will likely fail" >&2
       return
     fi
     command -v cabextract >/dev/null || { echo "play: need cabextract (or set D3DX9_DLL)" >&2; exit 1; }
@@ -73,19 +86,17 @@ install_d3dx9() {
 
 setup() {
   [ -f "$GAME_DIR/GAME.DAT" ] || { echo "play: GAME_DIR=$GAME_DIR has no GAME.DAT" >&2; exit 1; }
-  sums=$(cd "$ROOT" && sha1sum -c orig/checksum.sha1 2>/dev/null || true)
-  [[ $sums == *"orig/LEGOBatman.exe: OK"* ]] ||
-    { echo "play: orig/LEGOBatman.exe missing or not verified (make verify)" >&2; exit 1; }
+  [ -n "$BUILD" ] || { echo "play: $EXE is missing or not verified (make verify)" >&2; exit 1; }
   mkdir -p "$PLAY/game"
   for f in "$GAME_DIR"/*; do
     n=$(basename "$f")
     case "$n" in *.exe|*.EXE|dinput8.dll) continue ;; esac
     ln -sfn "$f" "$PLAY/game/$n"
   done
-  cp -f "$ROOT/orig/LEGOBatman.exe" "$PLAY/game/LEGOBatman.exe"
+  cp -f "$EXE" "$PLAY/game/LEGOBatman.exe"
   echo "play: game copy in $PLAY/game (data symlinked from $GAME_DIR)"
   "$WINE" wineboot -u >/dev/null 2>&1 || true
-  # what the Steam install script (21000_install.vdf) sets up
+  # what the install scripts set up: Steam's (21000_install.vdf) and GOG's, same keys
   reg /v PathVal /t REG_SZ /d "$("$WINE" winepath -w "$PLAY/game")"
   reg /v SilentVal /t REG_DWORD /d 0
   reg /v LanguageVal /t REG_DWORD /d 1033
@@ -118,7 +129,10 @@ run() {
   if [ "${HEADLESS:-0}" = 1 ]; then
     # start wine's services outside gamescope, which would wait for them to end
     "$WINE" cmd /c exit >/dev/null 2>&1 || true
-    exec gamescope --backend headless -W "${size%x*}" -H "${size#*x}" -- "$WINE" "$GAME_EXE" -Windowed "$@"
+    # a desktop of its own: the one that command left is on the host's display,
+    # and the game dies with BadWindow if it joins it
+    exec gamescope --backend headless -W "${size%x*}" -H "${size#*x}" -- \
+      "$WINE" explorer "/desktop=headless,$size" "$GAME_EXE" -Windowed "$@"
   fi
   exec "$WINE" "$GAME_EXE" -Windowed "$@"
 }

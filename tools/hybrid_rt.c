@@ -24,7 +24,7 @@ extern const char lb1_rec_path[];
 extern const char lb1_replay_path[]; /* "": nothing to replay */
 extern const DWORD lb1_time_limit;   /* seconds; 0: someone is playing */
 
-/* The engine's own pad recorder, nuapi.pad_record at 0x00adf69c
+/* The engine's own pad recorder, nuapi.pad_record
    (src/nu2api/nucore/nuapi_unk.h). Nothing in the exe calls NuPadRecordInit, so
    we set the fields. Each frame NuFrameEnd reads or writes the frame time, then
    NuPadUpdatePads every device: u32 valid, if valid 8 analog bytes and u32
@@ -33,11 +33,17 @@ struct PadRec {
   int mode; /* 0 off, 1 record, 2 play */
   BYTE *buf_start, *buf_end, *record;
 };
-#define PADREC ((volatile struct PadRec *)0x00adf69c)
-#define FRAME_TIME (*(DWORD *)0x00adf688)   /* nuapi.frametime, f32 */
-#define FORCED_TIME (*(DWORD *)0x00adf690)  /* nuapi.forced_frame_time */
-#define WORLD (*(BYTE **)0x00960894)        /* ->current_level at 0x12c */
-#define SIXTIETH 0x3c888889                 /* 1.0f / 60 */
+/* The original's own: hybrid.py says where this build of it has them. */
+extern volatile struct PadRec lb1_pad_record; /* nuapi.pad_record */
+extern DWORD lb1_frame_time;                  /* nuapi.frametime, f32 */
+extern DWORD lb1_forced_time;                 /* nuapi.forced_frame_time */
+extern BYTE *lb1_world;                       /* ->current_level at 0x12c */
+extern int __cdecl lb1_menu_id(void);         /* GetMenuID */
+#define PADREC (&lb1_pad_record)
+#define FRAME_TIME lb1_frame_time
+#define FORCED_TIME lb1_forced_time
+#define WORLD lb1_world
+#define SIXTIETH 0x3c888889 /* 1.0f / 60 */
 #define DEVICES 14
 #define KEYBOARD 11 /* the one device there is without a gamepad */
 #define PAD_SIZE (4 << 20) /* loops that read pads without ending a frame */
@@ -348,8 +354,8 @@ static DWORD held_buttons(void) {
 static void press_enter(DWORD buttons) {
   typedef UINT(WINAPI * Send)(UINT, INPUT *, int);
   static int held;
-  /* GetMenuID; "press a key" is menu 0 */
-  int down = (buttons & 0x840) && ((int (*)(void))0x0060cee0)() == 0;
+  /* "press a key" is menu 0 */
+  int down = (buttons & 0x840) && lb1_menu_id() == 0;
   INPUT in;
   Send send;
   if (down == held)
