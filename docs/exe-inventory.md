@@ -197,8 +197,8 @@ In order.
    - wine 11.0 (`wineWow64Packages.minimal`, Microsoft's `msvcr80.dll` beside
      `link.exe`): `/INCREMENTAL /DEBUG` with a PDB links and the exe runs. The
      original has a debug directory, so the final link needs wine.
-2. **Reproducing the incremental layout.** The mechanism is confirmed; the
-   whole layout is not reproduced yet.
+2. **Reproducing the incremental layout.** The mechanism is confirmed, and so is
+   what our objects lack: the original's `static`s and function order.
    - 1,309 `jmp` thunks at `0x401005..0x402996`, targets
      `0x404420..0x51c580`. `[confirmed]`
    - int3 is 20.3% of `.text` below `0x540000`, 3.9% from there to `0x73c8fb`;
@@ -213,9 +213,26 @@ In order.
      annotated functions of one file in the direct part, 1,556 of 2,094 pairs
      (74%) are exactly as far apart as in the exe; with `/INCREMENTAL:NO` 595 of
      2,779 (21%). So the linker's padding is the original's. `[confirmed]`
-   - That link makes 2,571 thunks, not 1,309, and 422 of the 538 pairs that
-     differ are out by 200 B or more, so their functions come out in another
-     order. Why is `[open]`.
+   - That link makes 2,571 thunks, not 1,309. `link.exe` gives one to every
+     external function of a directly linked object and none to a `static` one, so
+     the exe says which functions were `static`. 984 of our external functions
+     below `0x51c5a0` are `static` there, 2 the other way round (`0x415f80`,
+     `0x415fb0`), 1,830 agree. Another 231 thunks are inline copies and
+     stand-ins with no address in `src/`. With the exe's linkage patched into
+     copies of the objects: 1,263 thunks. `[confirmed]`
+   - 688 functions of the direct part come out of their object in another place
+     than in the exe `[confirmed]`:
+     - 563 are out of address order in our `.cpp`;
+     - 90 are copies of header helpers. The exe has them in one fixed order,
+       `NuFabs NuFdiv NuFsign NuASin NuSinApprox NuCosApprox NuVec4Copy
+       NuVec4Set NuVecAdd NuVecSub NuVecScale NuVecMag NuMtxCopy`; our headers
+       define them in another;
+     - 35 are moved by `cl`, which holds a function back to the end of the file
+       when it calls a template or a `static` defined further down
+       (`brain/vc8/inlining-and-tu.md`).
+   - With the exe's order patched in too, and the functions the exe lacks taken
+     out, 2,177 of 2,274 pairs (96%) are spaced exactly as in the exe. Nothing
+     about the linker is left to find there; the rest is in `src/`. `[confirmed]`
    - The last padded stretch ends at `0x51c580`. 69 files of `src/batman/` lie
      below it, 4 on both sides, 41 wholly above. Those 41 are either filed in
      the wrong tree or the reading is incomplete. `[open]`
@@ -227,6 +244,9 @@ In order.
    `LAYOUT_EXEMPT` lists 44 files that interleave with others, holding 3,349
    annotated functions. The Rich header fixes the object counts the link must
    reproduce, libraries included: 315 VC8 C++, 183 VC8 C, 54 MASM, 6 VC7.1.
+   Two signs of a wrong file boundary: a `static` function called from another
+   of our files (13 pairs of files), and header helpers out of the fixed order
+   above (18 files, each likely two originals).
    2 functions are still stubs.
 6. **Unattributed vendor code.** `nvapi.lib` (240 B), 1,287 B unknown, 1,523 B of
    unlisted code. Steam's `libcmt.lib` is found but `make vc8` does not fetch it.
