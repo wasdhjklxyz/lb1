@@ -80,10 +80,11 @@ Same-TU inlining, header statics, what VC8 knows about the rest of the TU, and T
   callee 0x420680 `static`. A direct call from another of our files to a `static` one means the two files
   were one. Library code (above) has no thunks, so this says nothing there.
 - [confirmed] **VC8 emits a function once everything it calls in the file is defined**: in source order,
-  except that a function calling a template (`At<f32>(obj, 8)`, 0x41db30) or a `static` defined further
-  down moves to the end of the object. `inline`, `__forceinline`, member functions, constructors and
-  operators defined above do not move their callers. The exe has a file's functions in the order its
-  object did, so one we emit late has a helper the original did not write that way.
+  except that a function calling a template (`At<f32>(obj, 8)`, 0x41db30) or any function defined further
+  down, `static` or external (0x504740), moves to the end of the object, and so does a caller of a moved
+  function. `inline`, `__forceinline`, member functions, constructors and operators defined above do not
+  move their callers. The exe has a file's functions in the order its object did, so when `cl` moves one
+  of ours that the exe has in place, look for a template helper or a callee defined too late.
 
 ## header statics and stand-ins
 

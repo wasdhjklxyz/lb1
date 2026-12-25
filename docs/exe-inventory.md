@@ -2,7 +2,8 @@
 
 Goal: one `make` compiles `src/`, links it with Microsoft's `link.exe` (no bytes
 of the original pasted into code), and the result has the SHA-1 of
-`orig/LEGOBatman.exe`. This is an inventory at `1e6d078f`, plus trial links with
+`orig/LEGOBatman.exe`. This is an inventory at `1e6d078f` (byte counts updated
+for 0x00532160, matched since), plus trial links with
 the missing names stubbed (section 5). No working exe was linked.
 Steam's exe unless said otherwise. Tags as in [`brain/`](../brain/README.md).
 
@@ -25,19 +26,19 @@ No legal conclusions are drawn here.
 
 | class | bytes | produced today | how a build obtains it | what the repo holds |
 |---|---:|---:|---|---|
-| decompiled code (incl. libvorbis, libogg) | 3,096,657 | 3,086,956 | compiled from `src/` | the source (already) |
-| SDK libraries, code | 365,910 | 0 | `make vc8 dxsdk` and, for Steam, a later `libcmt.lib` (section 2), then the link | nothing |
+| decompiled code (incl. libvorbis, libogg) | 3,096,657 | 3,087,124 | compiled from `src/` | the source (already) |
+| SDK libraries, code | 365,910 | 0 | `make vc8 dxsdk` and, for Steam, `make steam-crt` (section 2), then the link | nothing |
 | SDK libraries, data | 366,136 | 0 | same | nothing |
 | unattributed code in the library ranges | 2,563 | 0 | 1,276 B: import thunks, from the link; 1,287 B: unknown (section 2) | nothing if a library turns up, else source |
-| NVIDIA code in the game ranges, and `CONST` | 571 | 0 | NVIDIA's `nvapi.lib`, in no downloaded SDK | nothing |
-| code in the game ranges that no function listing covers | 1,523 | 0 | `[open]` | `[open]` |
+| NVIDIA code in the game ranges, and `CONST` | 1,543 | 0 | NVIDIA's `nvapi.lib`, in no downloaded SDK | nothing |
+| code in the game ranges that no function listing covers | 551 | 0 | `[open]` | `[open]` |
 | media resources: icons, GDF, two SPAFILE blobs | 1,516,106 | 0 | extracted from the user's exe into a gitignored `.res` | a `.rc` or an extractor |
 | version and manifest resources | 1,386 | 0 | same `.res`, or written by hand | a `.rc` or nothing |
-| game data: strings, vtables, tables, shaders | 1,126,156 | 116,943 | see below | see below |
+| game data: strings, vtables, tables, shaders | 1,126,156 | 116,951 | see below | see below |
 | `.shr` section | 260 | 0 | `[open]` (owner unknown) | `[open]` |
 | linker and compiler output: headers, thunks, padding, `.idata`, EH tables, debug directory, resource directory, checksum | 1,083,948 | 2,932 | produced by the compile and link | nothing |
 | runtime game files (`*.DAT`, `Audio/`, `Movies/`, `binkw32.dll`) | 0 | 0 | not inputs to the exe | nothing |
-| **file** | **7,561,216** | **3,206,831** | | |
+| **file** | **7,561,216** | **3,207,007** | | |
 
 Linker and compiler output includes the 671,163 B int3 gap from `0x7a5d15` and
 6,297 B of `.text$x`.
@@ -46,8 +47,8 @@ The choice for game data (1,126,156 B of initialised data, plus `.shr`):
 
 | choice | bytes in the repo | what it takes |
 |---|---:|---|
-| transcribe into `src/` (decided) | all 1,126,156; 116,943 are there now | TT's content in the repo |
-| extract at build time into gitignored objects | 0 new; the 116,943 and the literals above would have to leave | an extractor that emits COFF objects with the names `src/` refers to; still a real `link.exe` link |
+| transcribe into `src/` (decided) | all 1,126,156; 116,951 are there now | TT's content in the repo |
+| extract at build time into gitignored objects | 0 new; the 116,951 and the literals above would have to leave | an extractor that emits COFF objects with the names `src/` refers to; still a real `link.exe` link |
 
 | game data by kind | `.rdata` | `.data` |
 |---|---:|---:|
@@ -92,7 +93,9 @@ download.microsoft.com carry a later one:
 | KB2538218 / MS11-025 (2011), 8.0.50727.6195 | 25 | 0 |
 
 - `[confirmed]` So a GOG link needs the toolchain's library and a Steam link one
-  of the updates'. The compiler is not in question: game code matches.
+  of the updates'. The compiler is not in question: game code matches with
+  SP1's, except `src/batman/pc/unk_00531ff0.cpp`, which needs VC8 RTM's
+  (14.00.50727.42).
 - `[confirmed]` The two updates' `libcmt.lib` (and `libcpmt.lib`) have the same
   members in the same order and differ only in `.debug$T`, type info that goes
   to the PDB. Either should give the same exe bytes. `[likely]`
@@ -104,6 +107,7 @@ download.microsoft.com carry a later one:
 The library sits in the `.msp` inside the update's `.exe`:
 `7z x` twice, then `cabextract` of
 `FL_libcmt_lib_____X86.3643236F_FC70_11D3_A536_0090278A1BB8`.
+`make steam-crt` does this for KB2538218 v2.
 
 | update | size | SHA-1 of the download | SHA-1 of its x86 `libcmt.lib` |
 |---|---:|---|---|
@@ -130,7 +134,8 @@ compiler emits for the game's own objects. `[likely]`
 
 - `CONST` (331 B) holds `nvapi.dll`, `nvapi_QueryInterface`, `nvpmapi.dll` and
   `NVPMQueryInterface`. `[confirmed]`
-- Two nvapi functions (`0x53249a`, `0x532846`, 240 B) are hand-written asm that
+- Two nvapi functions (`0x53249a`, `0x532846`, 240 B, plus 972 B of `jmp` stubs
+  after them) are hand-written asm that
   fill a function table, in two copies. No downloaded SDK has `nvapi.lib`.
   `[confirmed]` C cannot produce them.
 - The OpenAutomate client glue is already decompiled in
@@ -171,8 +176,8 @@ The tree is that of the first file that refers to the symbol.
 
 | section | area | size | from `src/` | from SDK libs | remaining |
 |---|---|---:|---:|---:|---:|
-| `.rdata` | strings | 418,462 | 41,913 | 130,499 | 246,050 |
-| `.rdata` | vtables, function pointers | 264,306 | 4,214 | 180,546 | 79,546 |
+| `.rdata` | strings | 418,462 | 41,917 | 130,499 | 246,046 |
+| `.rdata` | vtables, function pointers | 264,306 | 4,218 | 180,546 | 79,542 |
 | `.rdata` | EH tables | 3,183 | 2,932 | 237 | 14 |
 | `.rdata` | debug directory | 408 | 0 | 0 | 408 |
 | `.rdata` | other | 244,047 | 9,311 | 50,285 | 184,451 |
@@ -225,13 +230,17 @@ In order.
      - 563 are out of address order in our `.cpp`;
      - 90 are copies of header helpers. The exe has them in one fixed order,
        `NuFabs NuFdiv NuFsign NuASin NuSinApprox NuCosApprox NuVec4Copy
-       NuVec4Set NuVecAdd NuVecSub NuVecScale NuVecMag NuMtxCopy`; our headers
-       define them in another;
-     - 35 are moved by `cl`, which holds a function back to the end of the file
-       when it calls a template or a `static` defined further down
-       (`brain/vc8/inlining-and-tu.md`).
-   - With the exe's order patched in too, and the functions the exe lacks taken
-     out, 2,177 of 2,274 pairs (96%) are spaced exactly as in the exe. Nothing
+       NuVec4Set NuVecAddInline NuVecSubInline NuVecScaleInline NuVecMagInline
+       NuMtxCopyInline`; our headers define them in another;
+     - 26 are moved by `cl`, which holds a function back to the end of the file
+       when it calls a template or a function defined further down
+       (`brain/vc8/inlining-and-tu.md`);
+     - 9 come out in source order; only the header copies around them are
+       elsewhere.
+   - With the exe's order patched in instead (our linkage kept) and the functions
+     the exe lacks taken out, 2,177 of 2,274 pairs (96%) are spaced exactly as in
+     the exe. With linkage and order both patched, 1,172 of 1,198 (98%) are;
+     1,615 functions are then not in the map and cannot be compared. Nothing
      about the linker is left to find there; the rest is in `src/`. `[confirmed]`
    - The last padded stretch ends at `0x51c580`. 69 files of `src/batman/` lie
      below it, 4 on both sides, 41 wholly above. Those 41 are either filed in
@@ -239,17 +248,19 @@ In order.
 3. **One name and prototype per symbol** (#35, #55): 2,312 functions and 295
    data symbols are `spelled`.
 4. **Definitions.** 7,767 data symbols and 522 functions are undefined (478 of
-   the functions with no known address); 1,126,156 B of game data.
+   the functions with no known address); 1,009,205 B of game data (of 1,126,156).
 5. **One `.cpp` per original translation unit, in link order** (#12).
    `LAYOUT_EXEMPT` lists 44 files that interleave with others, holding 3,349
    annotated functions. The Rich header fixes the object counts the link must
    reproduce, libraries included: 315 VC8 C++, 183 VC8 C, 54 MASM, 6 VC7.1.
    Two signs of a wrong file boundary: a `static` function called from another
-   of our files (13 pairs of files), and header helpers out of the fixed order
+   of our files (12 pairs of files), and header helpers out of the fixed order
    above (18 files, each likely two originals).
-   2 functions are still stubs.
-6. **Unattributed vendor code.** `nvapi.lib` (240 B), 1,287 B unknown, 1,523 B of
-   unlisted code. Steam's `libcmt.lib` is found but `make vc8` does not fetch it.
+   1 function is still a stub (0x4208f0).
+6. **Unattributed vendor code.** `nvapi.lib` (1,212 B), 1,287 B unknown, 551 B of
+   unlisted code: 90 five-byte `jmp`s and three functions (`0x4087a0`,
+   `0x529bd0`, `0x590b70`). Steam's `libcmt.lib` comes from `make steam-crt`; no
+   link uses it yet.
 7. **`.res` from the user's exe**: 34 resources, 1,517,492 B.
 8. **Post-link stamp**: TimeDateStamp, PDB path and GUID, checksum.
 
