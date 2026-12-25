@@ -7,7 +7,8 @@
 #
 #   tools/play.sh setup     build play/game (symlinks to GAME_DIR, a copy of
 #                           the exe) and the wine prefix
-#   tools/play.sh run [...] start the game (extra args go to the game)
+#   tools/play.sh prepare   setup if that is not done yet, and DXVK; no game
+#   tools/play.sh run [...] prepare, then start the game (extra args go to it)
 #
 # Settings (environment):
 #   WINDOW=1280x720    window size (default), the game's own -Windowed mode:
@@ -37,7 +38,7 @@ WINE=${WINE:-wine}
 WINETRICKS=${WINETRICKS:-winetricks}
 
 case "${1:-run}" in
-  setup|run) ;;
+  setup|prepare|run) ;;
   *) sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac
 
@@ -93,15 +94,15 @@ setup() {
     case "$n" in *.exe|*.EXE|dinput8.dll) continue ;; esac
     ln -sfn "$f" "$PLAY/game/$n"
   done
-  cp -f "$EXE" "$PLAY/game/LEGOBatman.exe"
-  echo "play: $BUILD game copy in $PLAY/game (data symlinked from $GAME_DIR)"
   "$WINE" wineboot -u >/dev/null 2>&1 || true
   # what the install scripts set up: Steam's (21000_install.vdf) and GOG's, same keys
   reg /v PathVal /t REG_SZ /d "$("$WINE" winepath -w "$PLAY/game")"
   reg /v SilentVal /t REG_DWORD /d 0
   reg /v LanguageVal /t REG_DWORD /d 1033
   install_d3dx9
-  echo "play: prefix ready in $WINEPREFIX"
+  # last: with the exe there, prepare takes setup as done
+  cp -f "$EXE" "$PLAY/game/LEGOBatman.exe"
+  echo "play: $BUILD game copy in $PLAY/game (data symlinked from $GAME_DIR), prefix in $WINEPREFIX"
 }
 
 config() {   # pcconfig.txt: the game writes it on first run; pin our sizes in it
@@ -111,13 +112,17 @@ config() {   # pcconfig.txt: the game writes it on first run; pin our sizes in i
   sed -i -E "s/^($1 +)[0-9]+/\\1$2/" "$cfg"
 }
 
-run() {
+prepare() {
   [ -f "$PLAY/game/LEGOBatman.exe" ] || setup
   [ -f "$PLAY/.dxvk" ] && mv -f "$PLAY/.dxvk" "$WINEPREFIX/.lb1-dxvk"   # older marker location
   if [ "${DXVK:-1}" = 1 ] && [ ! -f "$WINEPREFIX/.lb1-dxvk" ]; then
     command -v "$WINETRICKS" >/dev/null || { echo "play: need winetricks for DXVK (or DXVK=0)" >&2; exit 1; }
     WINE="$WINE" "$WINETRICKS" -q dxvk && touch "$WINEPREFIX/.lb1-dxvk"
   fi
+}
+
+run() {
+  prepare
   cd "$PLAY/game"
   if [ "${FULLSCREEN:-0}" = 1 ]; then
     res=${RES:-1920x1080}
@@ -139,5 +144,6 @@ run() {
 
 case "${1:-run}" in
   setup) setup ;;
+  prepare) prepare ;;
   run) shift || true; run "$@" ;;
 esac

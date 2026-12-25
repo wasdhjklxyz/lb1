@@ -516,15 +516,27 @@ static DWORD WINAPI watchdog(void *unused) {
       suspend(game_thread);
       x.ContextFlags = CONTEXT_CONTROL;
       l.n = 0;
-      add(&l, "hang at frame ");
-      add_dec(&l, seen);
+      add(&l, "hang ");
       if (context(game_thread, &x)) {
+        /* as in a crash line: the function it is in, or the nearest caller */
+        const char *text = range_text(x.Eip);
+        DWORD sp = x.Esp;
+        for (; !text && sp >= (DWORD)game_tib->StackLimit &&
+               sp < (DWORD)game_tib->StackBase;
+             sp += 4)
+          text = range_text(*(const DWORD *)sp);
+        add(&l, text ? text : "?");
         add(&l, " eip=");
         add_hex(&l, x.Eip);
+        add(&l, " frame ");
+        add_dec(&l, seen);
         emit(&l);
         callers(x.Esp, game_tib);
-      } else
+      } else {
+        add(&l, "? frame ");
+        add_dec(&l, seen);
         emit(&l);
+      }
       ResumeThread(game_thread);
       if (lb1_time_limit)
         quit(1);

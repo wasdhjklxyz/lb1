@@ -10,7 +10,8 @@ through menus and walks around. --secs is 120, or half as long again as the
 recorded session if that is more. Verdict, from the session's log:
 
   crashed        a fault, with the function and its callers
-  hung           no frame and no pad read for a minute
+  hung           no frame and no pad read for a minute; the function it stalls
+                 in, or the nearest caller, and its callers
   alive          still running at the time limit
   exited early   the process ended by itself (see build/playtest.out)
 
@@ -33,6 +34,9 @@ def run(build, secs, replay, skip=(), no_stubs=False):
     """(verdict, the log's lines, log path, stubs linked in, matched moved) of one run."""
     log, linked, moved = hybrid.link_exe(build, skip, no_stubs, replay=replay, limit=secs, quiet=True)
     env = os.environ | {"HEADLESS": "1", "GAME_EXE": "LB1.exe"}
+    # a first run makes the prefix: not on the game's time, and never killed halfway
+    if subprocess.run([match.ROOT / "tools/play.sh", "prepare"], env=env).returncode:
+        sys.exit("playtest: tools/play.sh prepare failed")
     with open(OUT, "wb") as out:
         game = subprocess.Popen([match.ROOT / "tools/play.sh", "run"], env=env, stdout=out,
                                 stderr=subprocess.STDOUT, start_new_session=True)

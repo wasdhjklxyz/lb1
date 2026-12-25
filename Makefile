@@ -10,9 +10,9 @@ endif
 # the exe the ghidra and refresh targets read: Steam's, or the demo
 EXE         ?= $(ORIG)/LEGOBatman.exe
 # fails unless file $(1) is Steam's exe
-steam_exe    = EXE=$(1) LB1_VERSION=steam tools/builds.py --verify >/dev/null
+steam_exe    = EXE="$(1)" LB1_VERSION=steam tools/builds.py --verify >/dev/null
 # the flags of make hybrid and make playtest
-HYBRID_OPTS  = $(if $(filter 0,$(STUBS)),--no-stubs) $(if $(SKIP),--skip $(SKIP)) $(if $(REPLAY),--replay $(REPLAY))
+HYBRID_OPTS  = $(if $(filter 0,$(STUBS)),--no-stubs) $(if $(SKIP),--skip $(SKIP)) $(if $(REPLAY),--replay "$(REPLAY)")
 
 # --- ghidra ------------------------------------------------------------------
 # Manual installs: set GHIDRA_INSTALL_DIR to the dir containing ghidraRun and
@@ -55,7 +55,9 @@ all: verify
 verify:
 	@tools/builds.py --verify
 
-# the Ghidra project and the tracked tables are made from Steam's only
+# the Ghidra project and the tracked tables are made from Steam's only, whatever
+# VERSION says
+refresh ghidra-import ghidra-sync: export LB1_VERSION := steam
 verify-steam:
 	@$(call steam_exe,$(ORIG)/LEGOBatman.exe)
 
