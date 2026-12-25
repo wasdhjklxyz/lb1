@@ -44,10 +44,10 @@ build (`docs/recon.md`), and `make match`, `make new` and `tools/lb.py` work
 with it too:
 
 - With only GOG's, put it at `orig/LEGOBatman.exe` or
-  `orig/LEGOBatmanGOG.exe` (then pass `VERSION=gog`). The tools tell the two
-  apart by sha1.
+  `orig/LEGOBatmanGOG.exe`. The tools tell the two apart by sha1.
 - With both, Steam's is `orig/LEGOBatman.exe`, GOG's `orig/LEGOBatmanGOG.exe`,
   and `VERSION=gog` (`LB1_VERSION=gog` for a script in `tools/`) picks GOG.
+  Running the game goes by the installed one instead (below).
 
 It is still Steam's address you write and pass: `tools/symbols/gog.tsv` says
 where each one is in GOG's exe (`make refresh-gog` rebuilds it; needs both).
@@ -56,7 +56,7 @@ differs between the two has one annotation and an `#ifdef LB1_GOG` inside its
 body. `make check`, `make refresh` and the Ghidra targets need Steam's exe or
 none.
 
-For `make play`, `game` (gitignored) should point at the installed game
+To run the game, `game` (gitignored) should point at the installed game
 directory, the one with `GAME.DAT`:
 `ln -s ~/.local/share/Steam/steamapps/common/'Lego Batman' game`, or pass
 `GAME_DIR=...`.
@@ -129,13 +129,14 @@ clang is stricter than 2005 MSVC, so an occasional red squiggle in code that
 ## playing the game: `make play`
 
 Runs the game under wine from `play/` (a test copy: data symlinked from
-`game/`, your verified `orig/LEGOBatman.exe` copied, its own wine prefix), no
+`game/`, your verified exe from `orig/` copied, its own wine prefix), no
 Steam needed. Nothing from the game is in this repo; it only works with your
 own copy. `make play-setup` builds it; `make play` does so on first use.
 
-GOG's build plays the same way. Put its exe at `orig/LEGOBatman.exe`, or keep
-it as `orig/LEGOBatmanGOG.exe` and add `VERSION=gog`; point `GAME_DIR` at
-GOG's install. With GOG, `play/` below is `play/gog/`.
+Steam's build and GOG's both play. The installed game says which: the build
+of the exe in `GAME_DIR`, if `orig/` has that one too, else the one `orig/`
+has (Steam's first). `VERSION=steam` or `VERSION=gog` asks for one. With GOG,
+`play/` below is `play/gog/`.
 
 ```
 make play                          # windowed 1280x720: maximize / fullscreen from the title bar
@@ -173,8 +174,9 @@ The Steam install is never written; anything you put next to
 `play/game/LEGOBatman.exe` (e.g. a test DLL) stays in `play/`. All settings:
 `tools/play.sh help`.
 
-To run the same copy of the game on the code in `src/`, see `make hybrid`
-(`docs/toolchain.md`, "trying the game").
+To run the same copy of the game on the code in `src/`, see `make hybrid`,
+`make steam-hybrid` and `make gog-hybrid` (`docs/toolchain.md`, "trying the
+game").
 
 ## the ghidra project
 

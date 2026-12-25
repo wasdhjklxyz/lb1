@@ -29,8 +29,9 @@ tools/hybrid_rt.c is the part that runs inside the exe. `make hybrid` builds
 and starts it; tools/playtest.py runs it unattended. This is for looking at;
 only matching bytes count.
 
-With GOG's exe (VERSION=gog) it is play/gog/ and build/gog/. Addresses given to
---skip and written to logs, recordings and the map's second column stay Steam's.
+The exe is the one of the installed game (tools/builds.py; VERSION= asks for
+one). With GOG's it is play/gog/ and build/gog/. Addresses given to --skip and
+written to logs, recordings and the map's second column stay Steam's.
 """
 import argparse, bisect, csv, os, re, struct, sys, time
 from collections import Counter, defaultdict
@@ -38,13 +39,16 @@ from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import builds  # noqa: E402
 import coff  # noqa: E402
+
+# playing takes the build of the installed game, and so must all that is imported below
+os.environ["LB1_VERSION"] = builds.pick(installed=True)[0]
 import match  # noqa: E402
 import reloccheck  # noqa: E402
 import pefile  # noqa: E402
 
-# GOG's build has a directory of its own: its copy of the game and its sessions
-PLAY = Path(os.environ.get("PLAY", match.ROOT / ("play/gog" if match.VERSION == "gog" else "play")))
+PLAY = builds.play_dir(match.VERSION)
 OUT = PLAY / "game/LB1.exe"
 LOGS = PLAY / "logs"
 MAP = match.BUILD / "hybrid.map"
@@ -266,12 +270,12 @@ class Build:
 
 def load():
     b = Build()
+    b.exe = reloccheck.Exe()  # first: it fails at once without the exe
     srcs = reloccheck.sources()
     match.compile_all(srcs)
     tus = [reloccheck.TU(src, match.compile_tu(src)) for src in srcs]
     match.demangle(sorted({s.name for tu in tus for s in tu.obj.symbols}))  # one llvm-undname for all
 
-    b.exe = reloccheck.Exe()
     b.sizes = match.orig_sizes()
     b.zero = sorted(int(a, 16) for a, n, *_ in listed(SYMBOLS / "sizes.tsv") if n == "0")  # no function there
     b.nowhere = set(b.zero)
@@ -467,7 +471,8 @@ def link_exe(b, skip=(), no_stubs=False, crash=False, replay=None, limit=0, quie
     write_exe(pe, data, blob, entry)
     MAP.write_text("".join(f"{new:08x} {old:08x} {n:6d} {kind:8s} {name}\n" for new, old, n, kind, name in sorted(rows)))
     if not quiet:
-        print(f"hybrid: {len(moved)} matched functions moved, {in_place} matched in place, {len(linked)} stubs linked, "
+        print(f"hybrid: {builds.NAMES[match.VERSION]} build: {len(moved)} matched functions moved, "
+              f"{in_place} matched in place, {len(linked)} stubs linked, "
               f"{len(stubs.keys() - matched.keys() - linked)} fall back, {len(missing)} not decompiled -> "
               f"{os.path.relpath(OUT)}")
     return log, linked, moved

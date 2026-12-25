@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run the game under wine from a private test copy, outside Steam (no DRM).
-# Needs your own copy of the game: orig/LEGOBatman.exe (verified) and the
-# installed game data in GAME_DIR. Nothing from the game is in this repo.
-# GOG's build works too, there or as orig/LEGOBatmanGOG.exe with VERSION=gog:
-# it then has play/gog/ to itself.
+# Needs your own copy of the game: its exe in orig/ and the installed game data
+# in GAME_DIR. Nothing from the game is in this repo.
+# Steam's build and GOG's both work: the installed game says which
+# (tools/builds.py; VERSION=steam|gog asks for one). GOG's has play/gog/.
 #
 #   tools/play.sh setup     build play/game (symlinks to GAME_DIR, a copy of
 #                           the exe) and the wine prefix
@@ -21,7 +21,8 @@
 #   WINETRICKS=...     a specific winetricks (only used to install DXVK)
 #   D3DX9_DLL=...      your own d3dx9_35.dll instead of the one extracted
 #                      from the game's DirectX redist cab
-#   PLAY_PREFIX=...    wine prefix to use (default play/prefix)
+#   PLAY_PREFIX=...    wine prefix to use (default play/prefix, GOG's
+#                      play/gog/prefix)
 #   GAME_DIR=...       installed game directory (default ./game)
 #   GAME_EXE=LEGOBatman.exe
 #                      the exe in play/game to start (make hybrid: LB1.exe)
@@ -32,27 +33,27 @@
 # only in play/game; the Steam install is never written.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-# which build of the game, picked as tools/match.py picks it
-if [ -z "${EXE:-}" ]; then
-  EXE=$ROOT/orig/LEGOBatman.exe
-  [ "${LB1_VERSION:-}" = gog ] && [ -f "$ROOT/orig/LEGOBatmanGOG.exe" ] && EXE=$ROOT/orig/LEGOBatmanGOG.exe
+WINE=${WINE:-wine}
+WINETRICKS=${WINETRICKS:-winetricks}
+
+case "${1:-run}" in
+  setup|run) ;;
+  *) sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac
+
+if ! command -v "$WINE" >/dev/null || ! command -v python3 >/dev/null ||
+  { [ "${HEADLESS:-0}" = 1 ] && ! command -v gamescope >/dev/null; }; then
+  command -v nix >/dev/null || { echo "play: need python3, wine (or set WINE=/path/to/wine), and gamescope for HEADLESS=1" >&2; exit 1; }
+  exec nix develop "$ROOT#play" --command "$0" "$@"
 fi
-sum=$(sha1sum "$EXE" 2>/dev/null | cut -d' ' -f1 || true)
-BUILD=$(awk -v sum="$sum" '$1 == sum { print $2 == "orig/LEGOBatmanGOG.exe" ? "gog" : "steam" }' "$ROOT/orig/checksum.sha1")
-# GOG's has a directory of its own, as in tools/hybrid.py
-if [ "$BUILD" = gog ]; then PLAY=${PLAY:-$ROOT/play/gog}; else PLAY=${PLAY:-$ROOT/play}; fi
+
+# which build of the game, and where it is played from
+picked=$("$ROOT/tools/builds.py" --installed)
+{ read -r BUILD; read -r EXE; read -r PLAY; } <<<"$picked"
 GAME_DIR=$(readlink -f "${GAME_DIR:-$ROOT/game}")
 export WINEPREFIX=${PLAY_PREFIX:-$PLAY/prefix}
 export WINEDEBUG=${WINEDEBUG:--all}
-WINE=${WINE:-wine}
-WINETRICKS=${WINETRICKS:-winetricks}
 GAME_EXE=${GAME_EXE:-LEGOBatman.exe}
-
-if ! command -v "$WINE" >/dev/null ||
-  { [ "${HEADLESS:-0}" = 1 ] && ! command -v gamescope >/dev/null; }; then
-  command -v nix >/dev/null || { echo "play: need wine (or set WINE=/path/to/wine), and gamescope for HEADLESS=1" >&2; exit 1; }
-  exec nix develop "$ROOT#play" --command "$0" "$@"
-fi
 
 reg() {   # the game is a 32-bit exe: write the 32-bit registry view
   "$WINE" reg add 'HKLM\SOFTWARE\Warner Bros Interactive Entertainment\LEGOBatman' /reg:32 /f "$@" >/dev/null
@@ -86,7 +87,6 @@ install_d3dx9() {
 
 setup() {
   [ -f "$GAME_DIR/GAME.DAT" ] || { echo "play: GAME_DIR=$GAME_DIR has no GAME.DAT" >&2; exit 1; }
-  [ -n "$BUILD" ] || { echo "play: $EXE is missing or not verified (make verify)" >&2; exit 1; }
   mkdir -p "$PLAY/game"
   for f in "$GAME_DIR"/*; do
     n=$(basename "$f")
@@ -94,7 +94,7 @@ setup() {
     ln -sfn "$f" "$PLAY/game/$n"
   done
   cp -f "$EXE" "$PLAY/game/LEGOBatman.exe"
-  echo "play: game copy in $PLAY/game (data symlinked from $GAME_DIR)"
+  echo "play: $BUILD game copy in $PLAY/game (data symlinked from $GAME_DIR)"
   "$WINE" wineboot -u >/dev/null 2>&1 || true
   # what the install scripts set up: Steam's (21000_install.vdf) and GOG's, same keys
   reg /v PathVal /t REG_SZ /d "$("$WINE" winepath -w "$PLAY/game")"
@@ -140,5 +140,4 @@ run() {
 case "${1:-run}" in
   setup) setup ;;
   run) shift || true; run "$@" ;;
-  *) sed -n '2,32p' "$0"; exit 1 ;;
 esac
