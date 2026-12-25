@@ -327,6 +327,21 @@ void FUN_0070c860(Unk0072e970Anim *anim, f32 t, Unk0072e970Buf *buf, i32 a,
                   i32 b, Unk0072e970Obj *obj);
 void FUN_0072d000(Unk0072e970Buf *buf, Unk0072e970Obj *obj, void *a, void *b,
                   f32 *v, void *c);
+struct NUHGOBJ_EVAL;
+i32 findrange(NUHGOBJ_EVAL *object, i32 first_joint);
+
+// Joints to play from first_joint on: its subtree, or all of them for 0
+// (as FUN_0072d530 counts them).
+static __forceinline i32 JointRangeCount(Unk0072e970Obj *obj, i32 first_joint) {
+  i32 count;
+  if (first_joint != 0) {
+    count = findrange((NUHGOBJ_EVAL *)obj, first_joint) + 1;
+  } else {
+    count = obj->f168;
+  }
+  count -= first_joint;
+  return count;
+}
 
 // FUNCTION: LEGOBATMAN 0x0072e970
 void FUN_0072e970(Unk0072e970Obj *obj, Unk0072e970Anim *anim, f32 time,
@@ -343,9 +358,8 @@ void FUN_0072e970(Unk0072e970Obj *obj, Unk0072e970Anim *anim, f32 time,
   buffer.joint_flags = (u8 *)NuScratchAlloc32(buffer.max_joints);
   buffer.joint_count = anim->count;
   adjusted_time = time - 1.0;
-  // FUN_0072d530's joint range, with no first joint.
   i32 first_joint = 0;
-  i32 count = first_joint != 0 ? first_joint + 1 : obj->f168;
+  i32 count = JointRangeCount(obj, first_joint);
   FUN_0070c860(anim, adjusted_time, &buffer, count, first_joint, obj);
   if (a4 != NULL && JointProcAnimFn != NULL) {
     JointProcAnimFn(&buffer, obj, a4, a5);
@@ -358,7 +372,6 @@ void FUN_0072e970(Unk0072e970Obj *obj, Unk0072e970Anim *anim, f32 time,
 struct nuanimbuff_s;
 void NuAnimBuffCreateScratch(nuanimbuff_s *buffer);
 void NuAnimBuffDestroyScratch(nuanimbuff_s *buffer);
-struct NUHGOBJ_EVAL;
 struct numtx_s;
 void FUN_00713060(NUHGOBJ_EVAL *object, i32 override_count, void *override_data,
                   numtx_s *matrices);
@@ -389,9 +402,8 @@ i32 FUN_0072ea60(Unk0072e970Obj *obj, Unk0072e970Anim *anim, f32 time,
   NuAnimBuffCreateScratch((nuanimbuff_s *)&buffer);
   buffer.joint_count = anim->count;
   f32 adjusted_time = time - 1.0;
-  // FUN_0072d530's joint range, with no first joint (as in FUN_0072e970).
   i32 first_joint = 0;
-  i32 joints = first_joint != 0 ? first_joint + 1 : obj->f168;
+  i32 joints = JointRangeCount(obj, first_joint);
   FUN_0070c860(anim, adjusted_time, &buffer, joints, first_joint, obj);
   FUN_0072d000(&buffer, obj, matrices, NULL, &root_translation.x, NULL);
   NuAnimBuffDestroyScratch((nuanimbuff_s *)&buffer);
@@ -530,7 +542,7 @@ void FUN_0072d530(Unk0072e970Buf *buf, Unk0072ee60Anim *anim, f32 t, i32 a,
 void FUN_0070d900(Unk0072ee60Anim *anim, f32 t, Unk0072e970Buf *buf, f32 w,
                   i32 a, i32 b, f32 *out, Unk0072e970Obj *obj);
 
-// STUB: LEGOBATMAN 0x0072ee60
+// FUNCTION: LEGOBATMAN 0x0072ee60
 void FUN_0072ee60(Unk0072e970Obj *obj, Unk0072ee60Anim *a1, f32 t1,
                   Unk0072ee60Anim *a2, f32 t2, f32 w, void *a4, void *a5,
                   void *a6, void *a7, void *a8) {
@@ -551,9 +563,11 @@ void FUN_0072ee60(Unk0072e970Obj *obj, Unk0072ee60Anim *a1, f32 t1,
   } else {
     NuErrorUnk006fceb0();
   }
-  FUN_0072d530(&buf, a1, t1, 1, 0.0f, 0, obj, blend);
+  i32 first_joint = 0;
+  FUN_0072d530(&buf, a1, t1, 1, 0.0f, first_joint, obj, blend);
   buf.joint_count = a2->count;
-  FUN_0070d900(a2, t2 - 1.0f, &buf, w, obj->f168, 0, blend, obj);
+  i32 joints = JointRangeCount(obj, first_joint);
+  FUN_0070d900(a2, t2 - 1.0f, &buf, w, joints, first_joint, blend, obj);
   if (a4 != NULL && JointProcAnimFn != NULL) {
     JointProcAnimFn(&buf, obj, a4, a5);
   }
@@ -1507,7 +1521,7 @@ void FUN_007317d0(Unk007317d0Scene *s);
 void FUN_006f0da0(Unk00731b70Scene *scene);
 
 // GLOBAL: LEGOBATMAN 0x029f4004
-extern i32 g_unk029f4004;
+extern volatile i32 g_unk029f4004;
 // GLOBAL: LEGOBATMAN 0x029f3f4c
 extern Unk00731b70Node *g_unk029f3f4c;
 // GLOBAL: LEGOBATMAN 0x029f3f50
@@ -1517,7 +1531,7 @@ extern i32 g_unk009a6ddc;
 // GLOBAL: LEGOBATMAN 0x00adf6d8
 extern i32 g_unk00adf6d8;
 // GLOBAL: LEGOBATMAN 0x029f3f48
-extern Unk00731b70Prog *g_texAnmProgs;
+static Unk00731b70Prog *g_texAnmProgs = 0;
 // GLOBAL: LEGOBATMAN 0x00adf6d4
 extern int DAT_00adf6d4;
 
@@ -1544,19 +1558,23 @@ static __forceinline void QfntTexAnimAddList(Unk00731b70Anim *anims) {
   NuThreadCriticalSectionEnd(g_unk009a6ddc);
 }
 
-// STUB: LEGOBATMAN 0x00731b70
+// FUNCTION: LEGOBATMAN 0x00731b70
 static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, variptr_u end,
                                       u32 *data) {
   char converted_path[1024 + 1];
   Unk00731b70Scene *scene;
   i32 file;
-  i32 size = 0;
+  i32 size;
   i32 version;
   i32 max_version;
   i32 i;
-  u32 start = 0;
+  u32 start;
   u32 data_start;
   g_unk029f4004 = 0;
+  start = 0;
+  // Exact, but this spelling is a guess: `size` is 0 on both paths and the
+  // compiler only sees that late, so it keeps the zero in edi for the open.
+  size = data != 0 ? (i32)start : 0;
   if (data == 0) {
     u32 magic;
     u32 file_version;
@@ -1567,8 +1585,9 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, variptr_u end,
     }
     start = *buf;
     file = NuFileOpen(converted_path, 0);
-    if (file == 0) {
+    if (file == size) { // a guess too: 0, compared in edi
       FUN_006fcec0(converted_path);
+      file = 0;
       goto fail;
     }
     magic = NuFileReadUnsignedInt(file);
@@ -1580,7 +1599,6 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, variptr_u end,
       i32 uploaded;
       i32 done;
       i32 chunk;
-      i32 k;
       char *dest;
       u32 *header;
       NuFileClose(file);
@@ -1602,7 +1620,7 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, variptr_u end,
       }
       done = 0;
       dest = (char *)header;
-      for (k = 0; k < remaining; k += 0x100000) {
+      for (i = 0; i < remaining; i += 0x100000) {
         chunk = 0x100000;
         if (done + 0x100000 > remaining) {
           chunk = remaining - done;
@@ -1619,12 +1637,9 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, variptr_u end,
       version = header[0];
       header += 4;
       scene = *(Unk00731b70Scene **)NuPtrBlockFix(header);
-      NuFileClose(file);
-      file = -1;
     } else {
       i32 done;
       i32 chunk;
-      i32 k;
       i32 remaining;
       char *dest;
       if (gfx_offset == 0) {
@@ -1643,7 +1658,7 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, variptr_u end,
       dest = (char *)data_start + 16;
       remaining = size - 16;
       done = 0;
-      for (k = 0; k < remaining; k += 0x100000) {
+      for (i = 0; i < remaining; i += 0x100000) {
         chunk = 0x100000;
         if (done + 0x100000 > remaining) {
           chunk = size - done - 16;
@@ -1692,7 +1707,7 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, variptr_u end,
     goto fail;
   }
   memset((void *)scene->dl->local_state, 0, 0x29c);
-  scene->f1d4 = start;
+  scene->f1d4 = data_start;
   if (data == 0) {
     scene->f1d8 = size;
   } else {
@@ -1713,7 +1728,12 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, variptr_u end,
       }
     }
   }
-  FUN_007317d0((Unk007317d0Scene *)scene);
+  // Exact, but this spelling is a guess: both arms make the same call.
+  if (version < 2) {
+    FUN_007317d0((Unk007317d0Scene *)scene);
+  } else {
+    FUN_007317d0((Unk007317d0Scene *)scene);
+  }
   {
     i32 texture_count = 0;
     i32 last;
@@ -1730,7 +1750,7 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, variptr_u end,
   }
   for (i = 0; i < scene->nanim; i++) {
     Unk00731b70Anim *anim = &scene->anims[i];
-    Unk00731b70Prog *prog;
+    Unk00731b70Prog *prog = g_texAnmProgs;
     const char *name;
     anim->next = 0;
     anim->prev = 0;
@@ -1738,7 +1758,6 @@ static Unk00731b70Scene *FUN_00731b70(char *path, u32 *buf, variptr_u end,
     anim->flags = 0;
     anim->mtl = scene->mtls[anim->mtl];
     name = anim->progname;
-    prog = g_texAnmProgs;
     while (prog != 0) {
       if (NuStrICmp(name, prog->name) == 0) {
         break;
@@ -5655,6 +5674,11 @@ void FUN_00738df0() {
 
 struct __declspec(align(16)) ClipV4 {
   f32 x, y, z, w;
+  void SumTo(ClipV4 *r, const ClipV4 *o) const {
+    r->x = x + o->x;
+    r->y = y + o->y;
+    r->z = z + o->z;
+  }
   void Set(f32 v) {
     x = v;
     y = v;
@@ -5749,12 +5773,23 @@ static inline void ClipSubTo(NUVEC *r, const NUVEC *a, const NUVEC *b) {
   r->y = a->y - b->y;
   r->z = a->z - b->z;
 }
+static inline void ClipAddTo(NUVEC *r, const NUVEC *a, const NUVEC *b) {
+  r->x = a->x + b->x;
+  r->y = a->y + b->y;
+  r->z = a->z + b->z;
+}
+static inline void ClipHalf(NUVEC *r, const NUVEC *a) {
+  r->x = a->x * 0.5;
+  r->y = a->y * 0.5;
+  r->z = a->z * 0.5;
+}
 static inline f32 ClipLenSq(const NUVEC *a) {
-  return a->x * a->x + a->y * a->y + a->z * a->z;
+  return (a->x * a->x) + (a->y * a->y) + (a->z * a->z);
 }
 static inline f32 ClipFabs(f32 v) {
-  u32 bits = *(u32 *)&v & 0x7fffffff;
-  return *(f32 *)&bits;
+  f32 rv;
+  *(i32 *)&rv = *(i32 *)&v & 0x7fffffff;
+  return rv;
 }
 
 struct ClipShadowItem { // stride 0x2d0
@@ -5781,7 +5816,7 @@ struct ClipSpotLight { // ClipLight738e60 of type 1
 
 // Finds or makes the shadow frustum of a point light that covers the box a-b;
 // returns the bit of the frustum used, 0 when there is none.
-// STUB: LEGOBATMAN 0x00735180
+// FUNCTION: LEGOBATMAN 0x00735180
 int ClipLight738e60::FUN_00735180(ClipV4 *a, ClipV4 *b) {
   ClipSpotLight *light = (ClipSpotLight *)this;
   ClipV4 corner[8];
@@ -5822,9 +5857,9 @@ int ClipLight738e60::FUN_00735180(ClipV4 *a, ClipV4 *b) {
   i32 i;
   bool in_range = false;
   for (i = 0; i != 8; i++) {
-    NUVEC d;
-    ClipSubTo(&d, (NUVEC *)&corner[i], &light->pos);
-    f32 dist_sq = ClipLenSq(&d);
+    ClipV4 d;
+    ClipSubTo((NUVEC *)&d, (NUVEC *)&corner[i], &light->pos);
+    f32 dist_sq = ClipLenSq((NUVEC *)&d);
     if (dist_sq < range_sq) {
       in_range = true;
       break;
@@ -5836,13 +5871,9 @@ int ClipLight738e60::FUN_00735180(ClipV4 *a, ClipV4 *b) {
 
   {
     ClipV4 sum;
-    sum.x = a->x + b->x;
-    sum.y = a->y + b->y;
-    sum.z = a->z + b->z;
+    ClipAddTo((NUVEC *)&sum, (NUVEC *)a, (NUVEC *)b);
     ClipV4 centre;
-    centre.x = sum.x * 0.5;
-    centre.y = sum.y * 0.5;
-    centre.z = sum.z * 0.5;
+    ClipHalf((NUVEC *)&centre, (NUVEC *)&sum);
     ClipV4 dir;
     dir.x = centre.x - light->pos.x;
     dir.y = centre.y - light->pos.y;
@@ -5888,22 +5919,18 @@ int ClipLight738e60::FUN_00735180(ClipV4 *a, ClipV4 *b) {
     ClipShadowItem *it = &light->items[i];
     ClipV4 t0;
     ClipV4 t1;
-    ClipV4 *lo = ClipVec4Min(&t0, &it->mn, a);
-    ClipV4 *hi = ClipVec4Max(&t1, &it->mx, b);
     ClipV4 sum;
-    sum.x = lo->x + hi->x;
-    sum.y = lo->y + hi->y;
-    sum.z = lo->z + hi->z;
+    ClipVec4Max(&t1, &it->mx, b)->SumTo(&sum, ClipVec4Min(&t0, &it->mn, a));
     ClipV4 at;
     at.x = sum.x * 0.5;
     at.y = sum.y * 0.5;
     at.z = sum.z * 0.5;
-    ClipV4 up;
+    NUVEC up;
     up.x = 0.0f;
     up.y = 1.0f;
     up.z = 0.0f;
     NUMTX view;
-    NuMtxLookAtD3D(&view, &light->pos, (NUVEC *)&at, (NUVEC *)&up);
+    NuMtxLookAtD3D(&view, &light->pos, (NUVEC *)&at, &up);
     NUMTX proj;
     FUN_006889b0(&proj, fov, 1.0f, 1.0f, 100.0f);
     NUMTX viewproj;
@@ -5996,11 +6023,11 @@ int ClipLight738e60::FUN_00735180(ClipV4 *a, ClipV4 *b) {
     }
     f32 mw = MAX(MAX(mx2.x, mx.x), MAX(ClipFabs(mn2.x), ClipFabs(mn.x)));
     f32 mh = MAX(MAX(mx2.y, mx.y), MAX(ClipFabs(mn2.y), ClipFabs(mn.y)));
-    f32 tw = mw * tangent;
-    f32 th = mh * tangent;
+    f32 w = mw * tangent;
+    f32 h = mh * tangent;
     f32 zn = MAX(0.05f, MIN(mn2.w, mn.w));
-    f32 w = tw * zn;
-    f32 h = th * zn;
+    w *= zn;
+    h *= zn;
     f32 zf = MAX(mx2.w, mx.w);
     FUN_00688a70(&proj, w * 2.0, h * 2.0, zn, zf);
     if (best >= 0) {
@@ -6016,28 +6043,27 @@ int ClipLight738e60::FUN_00735180(ClipV4 *a, ClipV4 *b) {
     NuMtxMulH(&best_viewproj, &best_view, &best_proj);
   }
 
-  ClipShadowItem *it;
   if (best == -1) {
     best = light->count++;
     if (light->count >= 6) {
       light->count--;
       return 0;
     }
-    it = &light->items[best];
-    ClipV4 sum;
-    sum.x = a->x + b->x;
-    sum.y = a->y + b->y;
-    sum.z = a->z + b->z;
-    ClipV4 at;
-    at.x = sum.x * 0.5;
-    at.y = sum.y * 0.5;
-    at.z = sum.z * 0.5;
-    ClipV4 up;
-    up.x = 0.0f;
-    up.y = 1.0f;
-    up.z = 0.0f;
-    NuMtxLookAtD3D(&light->items[best].view, &light->pos, (NUVEC *)&at,
-                   (NUVEC *)&up);
+    {
+      ClipV4 sum;
+      sum.x = a->x + b->x;
+      sum.y = a->y + b->y;
+      sum.z = a->z + b->z;
+      ClipV4 at;
+      at.x = sum.x * 0.5;
+      at.y = sum.y * 0.5;
+      at.z = sum.z * 0.5;
+      NUVEC up;
+      up.x = 0.0f;
+      up.y = 1.0f;
+      up.z = 0.0f;
+      NuMtxLookAtD3D(&light->items[best].view, &light->pos, (NUVEC *)&at, &up);
+    }
     ClipV4 mn;
     ClipV4 mx;
     mn.Set(3.4028234663852886e+38f);
@@ -6068,11 +6094,12 @@ int ClipLight738e60::FUN_00735180(ClipV4 *a, ClipV4 *b) {
     light->items[best].fc0 = g_unk009a2338;
     light->items[best].fc4 = g_unk009a233c;
   } else {
-    it = &light->items[best];
+    ClipShadowItem *it = &light->items[best];
     it->view = best_view;
     it->proj = best_proj;
     it->viewproj = best_viewproj;
   }
+  ClipShadowItem *it = &light->items[best];
   {
     ClipV4 lo;
     it->mn = *ClipVec4Min(&lo, &it->mn, a);
@@ -6323,7 +6350,8 @@ struct Unk739020Light {
   nuvec_s dir;
   u32 pad2c;
   f32 f30, f34, f38, f3c, f40;
-  f32 i44, i48, i4c, i50;
+  i32 i44;
+  nuvec_s colour;
   f32 f54, f58, f5c;
   numtx_s m60;
   char pad_a0[0x180 - 0xa0];
@@ -6331,13 +6359,16 @@ struct Unk739020Light {
   i32 count;
 };
 
+struct Vec4_739020 {
+  f32 x, y, z, w;
+};
+
 struct Unk739020Out {
   i32 type;
   u8 b4, b5, pad6[2];
   nuvec_s pos;
   nuvec_s dir;
-  nuvec_s tpos;
-  u32 pad2c;
+  Vec4_739020 tpos;
   nuvec_s tdir;
   u32 pad3c;
   f32 f40, f44, f48, f4c, f50;
@@ -6345,10 +6376,10 @@ struct Unk739020Out {
   numtx_s inv;
   u8 b98;
   u8 pad99[3];
-  f32 i9c, ia0, ia4;
+  nuvec_s colour;
   f32 fa8, fac, fb0;
-  nuvec_s v_b4;
-  f32 fc0, fc4, fc8, fcc, fd0, fd4, fd8, fdc, fe0;
+  Vec4_739020 v_b4;
+  f32 fc4, fc8, fcc, fd0, fd4, fd8, fdc, fe0;
   numtx_s sm;
   i32 count;
   i32 *arr;
@@ -6356,7 +6387,10 @@ struct Unk739020Out {
 };
 
 struct Src007396f0;
-void FUN_00707840(Unk739020Out *d, int arg);
+struct Unk707840Dest;
+struct Unk707840Light;
+static __declspec(noinline) void FUN_00707840(Unk707840Dest *dest,
+                                              Unk707840Light *light, i32 face);
 extern "C++" int NuCameraClipTestSphere(nuvec_s *v, f32 r, numtx_s *m);
 void NuVecMtxTransform(nuvec_s *out, nuvec_s *v, numtx_s *m);
 void NuVecMtxRotate(nuvec_s *out, nuvec_s *v, numtx_s *m);
@@ -6367,11 +6401,18 @@ extern f64 g_unk00851018;
 // GLOBAL: LEGOBATMAN 0x00856f30
 extern f64 g_unk00856f30;
 
-// STUB: LEGOBATMAN 0x00739020
+static inline void SetCorner739020(nuvec_s *v, f32 x, f32 y, f32 z) {
+  v->x = x;
+  v->y = y;
+  v->z = z;
+}
+
+// FUNCTION: LEGOBATMAN 0x00739020
 void FUN_00739020(Unk739020Light *l, char **cursor, i32 arg, void **arr,
                   i32 *out) {
   *out = 0;
-  if (NuCameraClipTestSphere(&l->pos, l->f34, &numtx_identity)) {
+  f32 radius = l->f34;
+  if (NuCameraClipTestSphere(&l->pos, radius, &numtx_identity)) {
     return;
   }
   if (l->b5 != 0) {
@@ -6383,70 +6424,52 @@ void FUN_00739020(Unk739020Light *l, char **cursor, i32 arg, void **arr,
     d->b4 = 1;
     d->b5 = 0;
     d->pos = l->pos;
-    NuVecMtxTransform(&d->tpos, &l->pos, &l->m60);
+    NuVecMtxTransform((nuvec_s *)&d->tpos, &l->pos, &l->m60);
     d->f40 = l->f30;
     d->f44 = l->f34;
-    *(i32 *)&d->i9c = *(i32 *)&l->i48;
-    *(i32 *)&d->ia0 = *(i32 *)&l->i4c;
-    *(i32 *)&d->ia4 = *(i32 *)&l->i50;
+    d->colour = l->colour;
     d->fa8 = l->f54;
     d->fac = l->f58;
     d->fb0 = l->f5c;
     d->v_b4 = d->tpos;
-    d->fc0 = 1.0f / (d->f44 - d->f40);
-    d->fc4 = d->i9c;
-    d->fc8 = d->ia0;
-    d->fcc = d->ia4;
+    d->v_b4.w = 1.0f / (d->f44 - d->f40);
+    d->fc4 = d->colour.x;
+    d->fc8 = d->colour.y;
+    d->fcc = d->colour.z;
     d->fd0 = d->f40;
     d->fd4 = d->fb0;
     d->fd8 = d->fa8;
     d->fdc = d->fac;
     d->fe0 = 0.0f;
   }
-  if (g_unk0094c0a4 != 0 && g_shadowMethod == 2 && l->b6 != 0 &&
-      l->count != 0) {
-    Item739020 *item = l->items;
-    for (i32 i = 0; i != l->count; i++, item++) {
+  u8 shadow = l->b6;
+  if (g_unk0094c0a4 == 0 || g_shadowMethod != 2) {
+    shadow = 0;
+  }
+  if (shadow != 0) {
+    for (i32 i = 0; i != l->count; i++) {
+      Item739020 *item = &l->items[i];
       numtx_s invm;
       f32 fovy, aspect, zn, zf;
       NuMtxInv(&invm, &item->m0);
       NuMtxGetPerspectiveD3D(&item->proj, &fovy, &aspect, &zn, &zf);
-      f32 half = (f32)(fovy * g_unk00851018);
-      i32 ang = (i32)(half * g_unk00856f30);
-      f64 t = NuSinApprox(ang) * zn;
-      f32 h = (f32)(t / NuSinApprox(ang + 0x4000));
+      i32 ang = (i32)((f32)(fovy * g_unk00851018) * g_unk00856f30);
+      f32 h = (f32)((NuSinApprox(ang) * zn) / NuSinApprox(ang + 0x4000));
       f32 w = h * aspect;
       f32 r = zf / zn;
       nuvec_s pts[8];
-      pts[0].x = -w;
-      pts[0].y = -h;
-      pts[0].z = zn;
-      pts[1].x = -w;
-      pts[1].y = h;
-      pts[1].z = zn;
-      pts[2].x = w;
-      pts[2].y = h;
-      pts[2].z = zn;
-      pts[3].x = w;
-      pts[3].y = -h;
-      pts[3].z = zn;
-      pts[4].x = -w * r;
-      pts[4].y = -h * r;
-      pts[4].z = zf;
-      pts[5].x = -w * r;
-      pts[5].y = h * r;
-      pts[5].z = zf;
-      pts[6].x = w * r;
-      pts[6].y = h * r;
-      pts[6].z = zf;
-      pts[7].x = w * r;
-      pts[7].y = -h * r;
-      pts[7].z = zf;
+      SetCorner739020(&pts[0], -w, -h, zn);
+      SetCorner739020(&pts[1], -w, h, zn);
+      SetCorner739020(&pts[2], w, h, zn);
+      SetCorner739020(&pts[3], w, -h, zn);
+      SetCorner739020(&pts[4], -w * r, -h * r, zn * r);
+      SetCorner739020(&pts[5], -w * r, h * r, zn * r);
+      SetCorner739020(&pts[6], w * r, h * r, zn * r);
+      SetCorner739020(&pts[7], w * r, -h * r, zn * r);
       if (FUN_00716930(pts, 8, &invm)) {
         continue;
       }
-      Unk739020Out *d = (Unk739020Out *)(((u32)*cursor + 0xf) & ~0xf);
-      *cursor = (char *)d + 0x23c;
+      Unk739020Out *d = (Unk739020Out *)new (cursor) u8[0x23c];
       arr[*out] = d;
       *out += 1;
       d->type = 2;
@@ -6456,27 +6479,25 @@ void FUN_00739020(Unk739020Light *l, char **cursor, i32 arg, void **arr,
       d->dir.x = *(f32 *)((u8 *)item + 0x00);
       d->dir.y = *(f32 *)((u8 *)item + 0x10);
       d->dir.z = *(f32 *)((u8 *)item + 0x20);
-      NuVecMtxTransform(&d->tpos, &l->pos, &l->m60);
+      NuVecMtxTransform((nuvec_s *)&d->tpos, &l->pos, &l->m60);
       NuVecMtxRotate(&d->tdir, &d->dir, &l->m60);
       d->f40 = l->f30;
       d->f44 = l->f34;
-      *(i32 *)&d->i9c = *(i32 *)&l->i48;
-      *(i32 *)&d->ia0 = *(i32 *)&l->i4c;
-      *(i32 *)&d->ia4 = *(i32 *)&l->i50;
+      d->colour = l->colour;
       d->fa8 = l->f54;
       d->fac = l->f58;
       d->fb0 = l->f5c;
-      d->f48 = h;
-      d->f4c = aspect;
-      d->f50 = r;
+      d->f48 = fovy;
+      d->f50 = aspect;
+      d->f4c = zn;
       d->i54 = -1;
       d->inv = invm;
       d->v_b4 = d->tpos;
       d->b98 = 1;
-      d->fc0 = 1.0f / (d->f44 - d->f40);
-      d->fc4 = d->i9c;
-      d->fc8 = d->ia0;
-      d->fcc = d->ia4;
+      d->v_b4.w = 1.0f / (d->f44 - d->f40);
+      d->fc4 = d->colour.x;
+      d->fc8 = d->colour.y;
+      d->fcc = d->colour.z;
       d->fd0 = d->f40;
       d->fd4 = d->fb0;
       d->fd8 = d->fa8;
@@ -6487,12 +6508,10 @@ void FUN_00739020(Unk739020Light *l, char **cursor, i32 arg, void **arr,
       NuMtxMulH(&d->sm, &d->sm, &item->proj);
       NuMtxTranspose(&d->sm, &d->sm);
       d->count = 1;
-      i32 *p = (i32 *)(((u32)*cursor + 0xf) & ~0xf);
-      *cursor = (char *)(p + 1);
-      d->arr = p;
+      d->arr = (i32 *)new (cursor) u32[d->count];
       *d->arr = (i32)FUN_00737320((Src00737320 *)l, (Item00737320 *)item,
                                   cursor, arg);
-      FUN_00707840(d, arg);
+      FUN_00707840((Unk707840Dest *)d, (Unk707840Light *)l, i);
     }
   }
 }
@@ -6930,7 +6949,7 @@ static inline void Move739a50(void *stream, VUFNT *font, f32 x, f32 y, f32 z) {
 }
 
 // from saga-pc nu2api/nu3d_includes.cpp (NuQFntPrintJustifiedRSW)
-// STUB: LEGOBATMAN 0x00739a50
+// FUNCTION: LEGOBATMAN 0x00739a50
 f32 NuQFntPrintJustifiedRSW(void *stream, VUFNT *font, u16 *text, f32 x, f32 y,
                             f32 z, f32 sx, f32 sy, f32 width, f32 line_spacing,
                             u32 colour, NUMTX *matrix) {
@@ -6966,8 +6985,14 @@ f32 NuQFntPrintJustifiedRSW(void *stream, VUFNT *font, u16 *text, f32 x, f32 y,
   if (matrix != NULL) {
     SetMtx739a50(stream, font, matrix);
   }
-  line_height = font->height * *font->y_scale * g_NuSpecialF_009a6dcc;
-  hyphen = UnicodeToIndexFast(font->unicode_map, font->unicode_count, '-');
+  // Exact, but this spelling is a guess: a release assert that compiles to
+  // __assume keeps `y_scale` a variable of its own, so it is loaded first.
+  f32 *y_scale = font->y_scale;
+  __assume(y_scale != 0);
+  i32 unicode_count = font->unicode_count;
+  VUCHARIDX *unicode_map = font->unicode_map;
+  line_height = font->height * *y_scale * g_NuSpecialF_009a6dcc;
+  hyphen = UnicodeToIndexFast(unicode_map, unicode_count, '-');
   do {
     words = 0;
     words_width = 0.0f;
@@ -7951,47 +7976,48 @@ i32 FUN_0073c990(f32 value);
 void *NuScratchAlloc128(i32 size);
 extern "C" void NuScratchRelease(void);
 
-// STUB: LEGOBATMAN 0x0073ab20
+// FUNCTION: LEGOBATMAN 0x0073ab20
 i32 FUN_0073ab20(Unk73ab20Hier *hier, NUMTX *world, i32 render_count,
                  i16 *render_indices, NUMTX *joints, void **weights,
                  i32 flags) {
   NUMTX matrix;
   NUVEC min, max;
   i32 scratch_depth = 0;
-  void *blend = NULL;
-  void *skin = NULL;
-  i32 drawn = 0;
-  i32 index = 0;
+  void *blend;
+  void *skin;
+  i32 drawn;
+  i32 index;
   i32 shadow;
   i32 clip;
   i32 old_clip;
-  i32 remap = 0;
   Unk73ab20Hier *src = hier;
+  i32 remap = 0;
   u8 *remap_table = NULL;
   i32 i;
 
-  clip = nuspecial_clip_state;
-  if (clip == -1) {
+  if (nuspecial_clip_state != -1) {
+    clip = nuspecial_clip_state;
+  } else {
     clip = FUN_00719db0((NUHGOBJ_EVAL *)hier, world, joints);
   }
   if (nuspecial_nshadowlights <= 0) {
     shadow = 0;
   } else {
-    min.x = min.y = min.z = 3.402823466e+38f;
-    max.x = max.y = max.z = -3.402823466e+38f;
+    min.z = min.y = min.x = 3.402823466e+38f;
+    max.z = max.y = max.x = -3.402823466e+38f;
     for (i = 0; i < hier->joint_count; i++) {
       NuMtxMulVU0(&matrix, &joints[i], world);
-      if (matrix.m30 <= min.x)
+      if (!(min.x < matrix.m30))
         min.x = matrix.m30;
-      if (matrix.m31 <= min.y)
+      if (!(min.y < matrix.m31))
         min.y = matrix.m31;
-      if (matrix.m32 <= min.z)
+      if (!(min.z < matrix.m32))
         min.z = matrix.m32;
-      if (matrix.m30 >= max.x)
+      if (!(matrix.m30 < max.x))
         max.x = matrix.m30;
-      if (matrix.m31 >= max.y)
+      if (!(matrix.m31 < max.y))
         max.y = matrix.m31;
-      if (matrix.m32 >= max.z)
+      if (!(matrix.m32 < max.z))
         max.z = matrix.m32;
     }
     const f64 grid = 0.2f;
@@ -8028,6 +8054,7 @@ i32 FUN_0073ab20(Unk73ab20Hier *hier, NUMTX *world, i32 render_count,
         }
       }
     }
+    drawn = 0;
     for (index = 0; index < render_count; index++) {
       i32 layer;
       if (render_indices != NULL) {
@@ -8081,17 +8108,21 @@ i32 FUN_0073ab20(Unk73ab20Hier *hier, NUMTX *world, i32 render_count,
         wcopy = *world;
         h = hier->parts[layer].smooth;
         if (h != NULL) {
-          drawn |= (h->scene != NULL && h->display_special != NULL)
-                       ? NuDisplayListRndrSpecial(h, &wcopy, 2, (int)skin,
-                                                  (int)blend)
-                       : 0;
+          drawn |= (h->scene == NULL)
+                       ? 0
+                       : ((h->display_special == NULL)
+                              ? 0
+                              : NuDisplayListRndrSpecial(
+                                    h, &wcopy, 2, (int)skin, (int)blend));
         }
         h = hier->parts[layer].alt_smooth;
         if (h != NULL) {
-          drawn |= (h->scene != NULL && h->display_special != NULL)
-                       ? NuDisplayListRndrSpecial(h, &wcopy, 2, (int)skin,
-                                                  (int)blend)
-                       : 0;
+          drawn |= (h->scene == NULL)
+                       ? 0
+                       : ((h->display_special == NULL)
+                              ? 0
+                              : NuDisplayListRndrSpecial(
+                                    h, &wcopy, 2, (int)skin, (int)blend));
         }
       }
       if (scratch_depth > 0) {
@@ -8100,9 +8131,11 @@ i32 FUN_0073ab20(Unk73ab20Hier *hier, NUMTX *world, i32 render_count,
       }
     }
     nuspecial_clip_state = old_clip;
+    nuspecial_shadowLightHaveClipOverrides = 0;
+    return drawn;
   }
   nuspecial_shadowLightHaveClipOverrides = 0;
-  return drawn;
+  return 0;
 }
 
 struct Unk73b110Entry {

@@ -1916,7 +1916,7 @@ extern char g_unk029dddf0[];
 // GLOBAL: LEGOBATMAN 0x029dde70
 extern NuTexBmpColour g_unk029dde70[256];
 
-// STUB: LEGOBATMAN 0x006e6490
+// FUNCTION: LEGOBATMAN 0x006e6490
 i32 _NuTexReadBitmapMM2(char *path, i32 mips, NuTexBmp *bitmap) {
   i32 file;
   NuTexBmpFileHeader file_header;
@@ -1987,10 +1987,11 @@ i32 _NuTexReadBitmapMM2(char *path, i32 mips, NuTexBmp *bitmap) {
       levels = mips + 1;
       size = 0;
       do {
-        levels--;
-        size += NuTexFormatBpp(bitmap->type) * height * width / 8;
+        i32 level_size = NuTexFormatBpp(bitmap->type) * height * width / 8;
         width >>= 1;
         height >>= 1;
+        levels--;
+        size += level_size;
       } while (levels != 0);
       bitmap->data = (u8 *)NuMemAllocFn(
           size,
@@ -2122,7 +2123,7 @@ extern "C" void PCDeviceCreateTextureFromMemoryEx(
     i32 format, i32 pool, u32 filter, u32 mip_filter, u32 colour_key,
     void *information, void *palette, void **resource);
 
-// STUB: LEGOBATMAN 0x006e6920
+// FUNCTION: LEGOBATMAN 0x006e6920
 void FUN_006e6920(Unk6e6920Info *info, Unk6e6920Tex *tex, u32 size,
                   IDirect3DTexture9 **out) {
   *out = 0;
@@ -2133,8 +2134,8 @@ void FUN_006e6920(Unk6e6920Info *info, Unk6e6920Tex *tex, u32 size,
     if (g_unk0094c074 == 0) {
       skip = 1;
     }
+    const char *data = tex->data;
     u32 levels = tex->mips < 1 ? 1 : tex->mips;
-    const char *src = tex->data;
     switch (type) {
     case 1:
     case 2:
@@ -2158,6 +2159,7 @@ void FUN_006e6920(Unk6e6920Info *info, Unk6e6920Tex *tex, u32 size,
     if (bgProcIsBgThread() != 0 && PcGetFlag009d58f8() != 0) {
       Sleep(10);
     }
+    const char *src = data;
     u32 hh = tex->h;
     u32 ww = tex->w;
     for (u32 i = 0; i != levels; i++) {
@@ -2173,7 +2175,7 @@ void FUN_006e6920(Unk6e6920Info *info, Unk6e6920Tex *tex, u32 size,
         NudxFw_D3DEndCriticalSection();
         if (hr >= 0) {
           char *dst = (char *)lr.pBits;
-          for (u32 n = 0; n < bw; n++) {
+          for (u32 n = 0; n != bw; n++) {
             memcpy(dst, src, row);
             src += row;
             dst += lr.Pitch;
@@ -2183,8 +2185,8 @@ void FUN_006e6920(Unk6e6920Info *info, Unk6e6920Tex *tex, u32 size,
           NudxFw_D3DEndCriticalSection();
         }
       }
-      hh = hh >> 1 < 1 ? 1 : hh >> 1;
-      ww = ww >> 1 < 1 ? 1 : ww >> 1;
+      hh = hh >> 1 >= 1 ? hh >> 1 : 1;
+      ww = ww >> 1 >= 1 ? ww >> 1 : 1;
     }
   } else {
     NudxFw_D3DBeginCriticalSection();

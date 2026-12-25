@@ -36,9 +36,10 @@ starts `nix develop` itself if it has to.
 
 | Step | Command |
 |---|---|
-| everything to know before writing: name, calls, globals and how `src/` declares them, the file and its types, the note, the twin's body, where the twin differs, disassembly | `tools/lb.py row 0x...` (several addresses at once for small ones) |
+| everything to know before writing: name, calls, globals and how `src/` declares them, the file and its types, the note, the twin's body, where the twin differs, disassembly; `--body` adds the body `src/` has now | `tools/lb.py row 0x...` (several addresses at once for small ones) |
 | types, functions, globals and macros by name, whole | `tools/lb.py def src/FILE NAME NAME...` |
-| score, structure, every differing spot with the source line behind it | `tools/lb.py why 0x...` |
+| score, structure, the differing spots grouped by source line, in under 40 lines (`--all`: every one) | `tools/lb.py why 0x...` |
+| the original's instructions from one offset to another | `tools/lb.py asm 0x... [FROM [TO]]` |
 | before you commit: manifest, call targets, format | `tools/lb.py end src/FILE...` |
 
 1. `row`. If its last line names more pages, fetch them all in one response.
@@ -52,7 +53,11 @@ starts `nix develop` itself if it has to.
    - `NOT exact in their game either`: some spelling in the twin is wrong too.
 3. Edit and run `why` in the same response. One hypothesis per round. Keep the
    change if the distance falls, or if it stays and the score rises; put back a
-   change that raises the distance, whatever the score did.
+   change that raises the distance, whatever the score did. From the second round
+   `why` says first which spots are gone, new or changed, and marks them `!`.
+   Spots that are one register rename or one stack slot shift share a line. It
+   checks call targets and globals only when both sides have the same number of
+   instructions.
 4. `why` says `STOP` when the rounds no longer help: mark it `// STUB:`, write a
    note of at most three tagged lines, take the next function. Rows worked on
    past that point cost half of one run and almost none closed.
@@ -78,14 +83,25 @@ For a stub above about 85%, where only registers, slots or order are left:
 
 - `tools/lb.py puzzle 0x...`: our body, its spots, wrong targets, and matched
   functions that have the original's instructions at each spot, with the
-  source that made them (`tools/like.py`). Copy that spelling.
+  source that made them (`tools/like.py`). Copy that spelling. From an exact
+  sibling, copy all its forms at once: forms noted as "no gain" alone closed
+  0x70cbb0 from 57.8 together.
 - `tools/spell.py 0x... <<'E'`: scores many spellings in one call, and every
-  combination of them. Put ten ideas in one call, not one idea in ten. Five
+  combination of them, mostly in one compile. Put ten ideas in one call, not
+  one idea in ten. `--show N` prints row N's differing instructions. Five
   calls without a gain: stop.
 - `tools/statics.py src/FILE`: tries the file's `extern` globals as defined
   here or `static`. VC8 orders loads and stores by that. `EXACT` with nothing
   lost is a match.
+- `tools/mac.py 0x...`: the Mac twin's names, source file and disassembly.
+  Reading it closed DoInput (80.1), RenderPointer (49.3) and DebrisDraw; where
+  the two differ, the PC exe decides. The find is from discussion #526.
 - `tools/permute.py 0x...`: run it unattended, after you are done.
+  `tools/permute.py --all` sweeps every stub with edits that have closed a
+  function before (0x5193e0 went from 49.3 to 81.7). Most of the first sweep's
+  higher scores (0x521f40, 0x6137e0, 0x593600, 0x5394e0, 0x42ad10) were refused
+  because they changed behaviour or store order: check every gain against the
+  disassembly.
 
 Then the card in `brain/vc8/` for the kind of diff
 ([index](../brain/vc8/README.md)), first [`near-miss.md`](../brain/vc8/near-miss.md).

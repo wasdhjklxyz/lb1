@@ -252,15 +252,25 @@ def has_memory_operand(instruction):
     return any(read(operand + 8, 1) in (2, 5, 6) for operand in operands(instruction))
 
 
+# The class a symbol's number comes from, by its kind: each class takes numbers in blocks of 32 (one pool each)
+NUMBER_CLASS = {1: "temporary", 2: "temporary", 3: "temporary", 6: "temporary", 4: "local", 5: "local", 13: "local",
+                7: "global", 8: "global"}
+
+
 def user_symbols():
-    """[kind, number, name] of every parameter, local, global and static the back end holds now."""
-    table, result = read(BE_SYMTAB), []
+    """([kind, number, name] of every parameter, local, global and static the back end holds now,
+    [first number, class] of every block of 32 numbers handed out so far)."""
+    table, result, blocks = read(BE_SYMTAB), [], []
     pool = read(table + 0x10)
     for _ in range(256):
         if not pool:
             break
         size = read(pool + 4) - pool - 0xC
         data = bytes(gdb.selected_inferior().read_memory(pool + 0xC, size)) if 0 < size <= 0x10000 else b""
+        owners = [(int.from_bytes(data[o + 0x1C:o + 0x20], "little"), NUMBER_CLASS.get(data[o + 4]))
+                  for o in range(0, len(data) - 0x5F, 0x60)]
+        if owner := next((owner for owner in owners if owner[1]), None):
+            blocks.append([owner[0] & ~31, owner[1]])
         for offset in range(0, len(data) - 0x5F, 0x60):
             kind = data[offset + 4]
             if kind in (4, 5, 7, 8):
@@ -268,7 +278,7 @@ def user_symbols():
                 result.append([kind, int.from_bytes(data[offset + 0x1C:offset + 0x20], "little"),
                                symbol_name(symbol)])
         pool = read(pool)
-    return result
+    return result, sorted(blocks)
 
 
 def block_lines(block):
@@ -282,6 +292,9 @@ def block_lines(block):
             lines.append(line)
         instruction = read(instruction)
     return lines
+
+
+VIEWS = ("registers", "slots", "operands")
 
 
 class Tracer:
@@ -298,7 +311,9 @@ class Tracer:
                     LOW_BENEFIT]
         if self.view == "slots":
             return [COLOR_STACK, ELEMENTAL, HOME, UNDO, *SORT]
-        return [COMPARE, ENTERED, *PHASES]
+        if self.view == "operands":
+            return [COMPARE, ENTERED, *PHASES]
+        return [address for view in VIEWS for address in Tracer(None, None, view).addresses()]  # "all"
 
     # Stops that only matter for some candidates: gdb tests these itself, without a Python round trip.
     CONDITIONS = {address: "*(unsigned char *)(*(unsigned int *)$ebp + 4) == 13" for address in BENEFIT}
@@ -324,9 +339,12 @@ class Tracer:
             self.active = active
 
     def stop(self, pc):
-        if self.view == "registers":
+        view = self.view
+        if view == "all":
+            view = next(v for v in VIEWS if pc in Tracer(None, None, v).addresses())
+        if view == "registers":
             self.registers(pc)
-        elif self.view == "slots":
+        elif view == "slots":
             self.slots(pc)
         else:
             self.operands(pc)
@@ -437,7 +455,8 @@ class Tracer:
 
     def operands(self, pc):
         if pc in PHASES:
-            self.emit(e="phase", name=PHASES[pc], symbols=user_symbols())
+            symbols, blocks = user_symbols()
+            self.emit(e="phase", name=PHASES[pc], symbols=symbols, blocks=blocks)
             return
         if pc == ENTERED:
             sources = []
@@ -461,12 +480,23 @@ class Tracer:
 
 
 def leaves(pointer, factor=1, depth=0):
-    """[(kind, number, factor)]: the variables and table entries in a tree, with what the hash in its key
-    multiplies their own by: 256 under a memory reference, 2**i as operand i of an operator."""
-    if not pointer or depth > 6 or not factor & 0xFFFF:
+    """[(kind, number, weight)]: the symbols whose numbers count in the hash in an operand's key, with what
+    each is multiplied by: 64 for a temporary or table entry, 32 for a variable, 1 for its address; times 256
+    under a memory reference and 2**i as operand i of an operator (OptHashNode 0x10bb6720). A symbol with a
+    single definition counts as that definition, whatever its own number, and so does a memory reference
+    through one, without the 256 (OptLeftWeightTree 0x10bb64b0). A call's result has key 0."""
+    if not pointer or depth > 12 or not factor & 0xFFFF:
         return []
     kind = read(pointer + 8, 1)
-    if kind in (1, 2, 3, 4):
+    parts = (pointer,) if kind in (1, 2) else (read(pointer + 0x2C), read(pointer + 0x30)) if kind in (5, 6) else ()
+    for part in parts:
+        if part and read(part + 8, 1) in (1, 2) and (definition := read(read(part + 0x18) + 0x14)):
+            return leaves(definition, factor, depth + 1) if read(definition + 0x10) else []
+    if kind in (1, 2):
+        symbol = read(pointer + 0x18)
+        of = read(symbol + 4, 1)
+        return [(of, read(symbol + 0x1C), factor * (0x40 if of == 3 else 0x20))]
+    if kind == 3:
         symbol = read(pointer + 0x18)
         return [(read(symbol + 4, 1), read(symbol + 0x1C), factor)]
     if kind in (5, 6):

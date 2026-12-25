@@ -195,7 +195,15 @@ extern CNuConsole g_nuConsole;
 struct NUVEC4 {
   f32 x, y, z, w;
   void SetXYZW(f32 nx, f32 ny, f32 nz, f32 nw);
+  void Set(const NUVEC4 &v) { NuVec4Copy(&x, (f32 *)&v.x); }
 };
+
+// Leaves w unwritten, and Set copies that word too.
+static inline NUVEC4 operator*(f32 scale, const NUVEC4 &v) {
+  NUVEC4 result;
+  NuVecScaleInline(&result.x, (f32 *)&v.x, scale);
+  return result;
+}
 
 // FUNCTION: LEGOBATMAN 0x00529f70
 void NUVEC4::SetXYZW(f32 nx, f32 ny, f32 nz, f32 nw) {
@@ -1364,7 +1372,7 @@ extern f64 g_unk00851018;
 // GLOBAL: LEGOBATMAN 0x00856f30
 extern f64 g_unk00856f30;
 
-// STUB: LEGOBATMAN 0x0052b470
+// FUNCTION: LEGOBATMAN 0x0052b470
 void CD3DCore::FUN_0052b470(f32 *mtx, f32 fov, f32 width, f32 depth,
                             f32 farDepth, char flag) {
   f32 *lock;
@@ -1392,28 +1400,14 @@ void CD3DCore::FUN_0052b470(f32 *mtx, f32 fov, f32 width, f32 depth,
     ((NUVEC4 *)v)[1].SetXYZW(-w, half, depth, 1.0f);
     ((NUVEC4 *)v)[2].SetXYZW(w, half, depth, 1.0f);
     ((NUVEC4 *)v)[3].SetXYZW(w, -half, depth, 1.0f);
-    {
-      f32 t0[4];
-      NuVecScaleInline(t0, v, r);
-      NuVec4Copy(v + 0x10, t0);
-    }
-    {
-      f32 t1[4];
-      t1[0] = r * v[4];
-      t1[1] = v[5] * r;
-      t1[2] = v[6] * r;
-      NuVec4Copy(v + 0x14, t1);
-    }
-    {
-      f32 t2[4];
-      NuVecScaleInline(t2, v + 8, r);
-      NuVec4Copy(v + 0x18, t2);
-    }
-    {
-      f32 t3[4];
-      NuVecScaleInline(t3, v + 0xc, r);
-      NuVec4Copy(v + 0x1c, t3);
-    }
+    NUVEC4 far_0 = r * ((NUVEC4 *)v)[0];
+    ((NUVEC4 *)v)[4].Set(far_0);
+    NUVEC4 far_1 = r * ((NUVEC4 *)v)[1];
+    ((NUVEC4 *)v)[5].Set(far_1);
+    NUVEC4 far_2 = r * ((NUVEC4 *)v)[2];
+    ((NUVEC4 *)v)[6].Set(far_2);
+    NUVEC4 far_3 = r * ((NUVEC4 *)v)[3];
+    ((NUVEC4 *)v)[7].Set(far_3);
     p = v;
     n = 8;
     do {
@@ -2072,7 +2066,7 @@ extern u16 g_unk00866a80[36];
 // Rebuilds the device-dependent resources: back buffer, depth surface, the
 // effect textures, and the fullscreen-triangle, grid, ring, box and sphere
 // vertex/index buffers.
-// STUB: LEGOBATMAN 0x0052c230
+// FUNCTION: LEGOBATMAN 0x0052c230
 void CD3DCore::FUN_0052c230() {
   u8 *p = (u8 *)this;
   IUnknown **r;
@@ -2122,17 +2116,23 @@ void CD3DCore::FUN_0052c230() {
       *(u16 *)(p + 0x71c) = 4;
     }
   }
-  IDirect3DSurface9 **surfaces = (IDirect3DSurface9 **)(p + 0x6fc);
   for (i = 0; i != *(u16 *)(p + 0x71c); i++) {
+    IDirect3DSurface9 **surface = (IDirect3DSurface9 **)(p + 0x6fc + i * 4);
     void **slot = (void **)(p + 0x6ec + i * 4);
-    IDirect3DSurface9 **surface = &surfaces[i];
-    switch (*(i32 *)(p + 0x70c + i * 4)) {
+    // The four formats (0x70c) sit right behind the four surfaces.
+    switch (*(i32 *)(surface + 4)) {
     case -1:
       Unk_00529dd0();
       break;
     case 0:
+      *slot = Unk006f38d0(1, 1);
+      break;
     case 1:
+      *slot = Unk006f38d0(1, 1);
+      break;
     case 3:
+      *slot = Unk006f38d0(1, 1);
+      break;
     case 4:
       *slot = Unk006f38d0(1, 1);
       break;
@@ -2304,12 +2304,13 @@ void CD3DCore::FUN_0052c230() {
     {
       u16 *idx = (u16 *)ptr;
       for (u32 k = 0; k < 20; k++) {
+        u32 next = (k + 1) % 20;
         *idx++ = 20;
-        *idx++ = (u16)((k + 1) % 20);
+        *idx++ = (u16)next;
         *idx++ = (u16)k;
         *idx++ = 21;
         *idx++ = (u16)k;
-        *idx++ = (u16)((k + 1) % 20);
+        *idx++ = (u16)next;
       }
     }
     FUN_00531560(*(Unk_VtObj **)(p + 0x6a4));
@@ -2617,7 +2618,7 @@ bool CD3DCore::FUN_0052d3f0() {
   return count > 1;
 }
 
-// STUB: LEGOBATMAN 0x0052d450
+// FUNCTION: LEGOBATMAN 0x0052d450
 void CD3DCore::BuildDeviceFromResolution(i32 reposition) {
   CD3DCoreBuildView *s = (CD3DCoreBuildView *)this;
   NudxFw_D3DBeginCriticalSection();
@@ -2650,9 +2651,11 @@ void CD3DCore::BuildDeviceFromResolution(i32 reposition) {
   if (s->pp.Windowed != 0 && reposition != 0) {
     RECT r;
     r.left = g_unk0094c05c;
+    r.right = g_unk0094c054;
+    r.bottom = g_unk0094c058;
     r.top = g_unk0094c060;
-    r.bottom = r.top + g_unk0094c058;
-    r.right = r.left + g_unk0094c054;
+    r.right += r.left;
+    r.bottom += r.top;
     AdjustWindowRect(&r, GetWindowLongA(g_hwnd_0ad31c4, GWL_STYLE), FALSE);
     r.right -= r.left;
     r.bottom -= r.top;

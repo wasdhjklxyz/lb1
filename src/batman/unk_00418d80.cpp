@@ -979,7 +979,12 @@ void FUN_006f1e80(i32 a);
 f32 NuCameraFocalLenToFOV(f32 focal_length);
 
 // Saga's MoveGameCamera by its caller; saga-pc has no source for it.
-// STUB: LEGOBATMAN 0x0041a080
+static __forceinline f32 MagSqrXZ(NUVEC v) { return v.x * v.x + v.z * v.z; }
+static __forceinline f32 DotXZ(NUVEC a, NUVEC b) {
+  return a.x * b.x + a.z * b.z;
+}
+
+// FUNCTION: LEGOBATMAN 0x0041a080
 void FUN_0041a080(GAMECAMERA_s *cam) {
   NUVEC pos;
   NUVEC target;
@@ -1156,16 +1161,21 @@ void FUN_0041a080(GAMECAMERA_s *cam) {
         }
       }
     }
-    if (cam->mode == 2 || cam->mode == 4) {
-      if (cam->blend_time < cam->blend_duration) {
-        MiniCutCam = 1;
-      } else {
-        MiniCutCam = g_unk00acb68c != 0 ? 3 : 2;
+    // Exact, but this spelling is a guess: the one-pass loop shifts the
+    // compiler's numbering as the original has it. The Mac compiler removes
+    // such loops.
+    for (i32 j = 0; j < 1; j++) {
+      if (cam->mode == 2 || cam->mode == 4) {
+        if (cam->blend_time < cam->blend_duration) {
+          MiniCutCam = 1;
+        } else {
+          MiniCutCam = g_unk00acb68c != 0 ? 3 : 2;
+        }
+      } else if (cam->blend_time < cam->blend_duration &&
+                 (cam->previous_camera_mode == 2 ||
+                  cam->previous_camera_mode == 4)) {
+        MiniCutCam = 4;
       }
-    } else if (cam->blend_time < cam->blend_duration &&
-               (cam->previous_camera_mode == 2 ||
-                cam->previous_camera_mode == 4)) {
-      MiniCutCam = 4;
     }
     pos = *g_unk00ab3710;
     position_seek = WORLD41A080->level->position_seek;
@@ -1482,7 +1492,7 @@ void FUN_0041a080(GAMECAMERA_s *cam) {
         if (PLAYER41A080(i) != 0) {
           d.x = PLAYER41A080(i)->collision_position.x - target.x;
           d.z = PLAYER41A080(i)->collision_position.z - target.z;
-          f32 dot = d.x * v8c.x + d.z * v8c.z;
+          f32 dot = DotXZ(d, v8c);
           v50.x += dot * v8c.x;
           v50.z += dot * v8c.z;
           n++;
@@ -1498,7 +1508,7 @@ void FUN_0041a080(GAMECAMERA_s *cam) {
       target.x = along.x + v50.x;
       target.z = along.z + v50.z;
       NuVecSub(&v50, &target, &pos);
-      pitch = -NuAtan2D(v50.y, NuFsqrt(v50.x * v50.x + v50.z * v50.z));
+      pitch = -NuAtan2D(v50.y, NuFsqrt(MagSqrXZ(v50)));
       yaw = NuAtan2D(v50.x, v50.z);
       position_seek = 8.0f;
       break;
@@ -1514,30 +1524,34 @@ void FUN_0041a080(GAMECAMERA_s *cam) {
         GameCam_Blend(cam, 1.0f, 0.0f, 1);
       }
     }
-    if (cam->reset_blend != 0) {
-      cam->reset_blend = 0;
-      cam->blend_destination_pos = pos;
-      cam->blend_destination_target = target;
-    }
-    if (cam->blend_time < cam->blend_duration) {
-      if (cam->blend_curve > 0.0f) {
-        cam->blend_curve -= FRAMETIME;
-      } else {
-        cam->blend_time += FRAMETIME;
-        if (cam->blend_duration < cam->blend_time) {
-          cam->blend_time = cam->blend_duration;
+    // Exact, but this spelling is a guess: a second one-pass loop, for the same
+    // reason.
+    for (i32 j = 0; j < 1; j++) {
+      if (cam->reset_blend != 0) {
+        cam->reset_blend = 0;
+        cam->blend_destination_pos = pos;
+        cam->blend_destination_target = target;
+      }
+      if (cam->blend_time < cam->blend_duration) {
+        if (cam->blend_curve > 0.0f) {
+          cam->blend_curve -= FRAMETIME;
+        } else {
+          cam->blend_time += FRAMETIME;
+          if (cam->blend_duration < cam->blend_time) {
+            cam->blend_time = cam->blend_duration;
+          }
         }
       }
-    }
-    if (cam->blend_time < cam->blend_duration) {
-      ratio = cam->blend_time / cam->blend_duration;
-      eased = ratio;
-      eased += ratio;
-      if (eased > 1.0f) {
-        eased = 1.0f;
+      if (cam->blend_time < cam->blend_duration) {
+        ratio = cam->blend_time / cam->blend_duration;
+        eased = ratio;
+        eased += ratio;
+        if (eased > 1.0f) {
+          eased = 1.0f;
+        }
+      } else {
+        ratio = eased = 0.0f;
       }
-    } else {
-      ratio = eased = 0.0f;
     }
     if (cam->blend_time < cam->blend_duration) {
       cam->blend_start_position.x =

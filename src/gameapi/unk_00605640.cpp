@@ -1428,7 +1428,7 @@ struct WhipUser {
   u32 b4 : 2;       // bit 4
   u32 hit_done : 1; // bit 6
   u32 b7 : 1;       // bit 7
-  u32 strong : 1;   // bit 8
+  u32 whole : 1;    // bit 8
   u32 b9 : 1;       // bit 9
   u32 b10 : 10;     // bit 10
   u32 placed : 1;   // bit 20
@@ -1510,7 +1510,7 @@ void AiSetAlert(AiAlertObj *obj, nuvec_s *pos, int flag);
 // looks for something to whip and starts the move: mode 0 looks for a whip
 // point first, mode 1 for an opponent or a blowup, mode 2 whips without a
 // target.
-// STUB: LEGOBATMAN 0x006073a0
+// FUNCTION: LEGOBATMAN 0x006073a0
 void FUN_006073a0(GameObject_s *object, i32 mode) {
   if (g_unk00960534 == -1) {
     return;
@@ -1577,9 +1577,9 @@ void FUN_006073a0(GameObject_s *object, i32 mode) {
     if (frame != NULL) {
       WHIP(object)->timer += FRAMETIME;
       if (!WHIP(object)->hit_done) {
-        f32 hit_frame = AnimListFrame((CHARACTERMODEL_s *)WHIP(object)->model,
-                                      WHIP(object)->anim, 0);
-        if (hit_frame >= 1.0f && *frame >= hit_frame) {
+        size = AnimListFrame((CHARACTERMODEL_s *)WHIP(object)->model,
+                             WHIP(object)->anim, 0);
+        if (size >= 1.0f && *frame >= size) {
           hit = 1;
         }
       }
@@ -1756,11 +1756,11 @@ void FUN_006073a0(GameObject_s *object, i32 mode) {
     i32 whole = 0;
     i32 strong = 0;
     WhipBlowup *blowup = NULL;
-    i32 low = 0;
     if (g_unk009619f0 == -1 || WHIP(object)->model->tbl[anim] == 0) {
       strong = 1;
     }
     NuVecRotateY(&dir, &v001, WHIP(object)->facing);
+    i32 low = 0;
     switch (mode) {
     case 0:
       if (!(PlayerItems_GetField64((char *)object) & 2)) {
@@ -1787,17 +1787,19 @@ void FUN_006073a0(GameObject_s *object, i32 mode) {
         if (WHIP(object)->queued != NULL && WHIP(object)->queued_type == 0x13) {
           whipper = (WHIPPER *)FUN_0062c1d0((Unk0062c1d0Obj *)object);
           if (whipper != NULL) {
-            i16 swing;
             if (whipper->b6e == 0) {
-              swing = g_unk00961a28;
               kind = 7;
+              if (g_unk00961a28 != -1 &&
+                  WHIP(object)->model->tbl[g_unk00961a28] != 0) {
+                anim = g_unk00961a28;
+              }
+              WHIP(object)->v94c = WHIP(object)->pos;
+              GameCam_Blend(0, 0.5f, 0.0f, 1);
             } else if (whipper->b6e == 1) {
-              swing = g_unk00961a34;
               kind = 8;
-            }
-            if (kind != -1) {
-              if (swing != -1 && WHIP(object)->model->tbl[swing] != 0) {
-                anim = swing;
+              if (g_unk00961a34 != -1 &&
+                  WHIP(object)->model->tbl[g_unk00961a34] != 0) {
+                anim = g_unk00961a34;
               }
               WHIP(object)->v94c = WHIP(object)->pos;
               GameCam_Blend(0, 0.5f, 0.0f, 1);
@@ -1876,7 +1878,10 @@ void FUN_006073a0(GameObject_s *object, i32 mode) {
         }
       }
     }
-    if (mode == 1) {
+    // Exact, but this spelling is a guess: testing a copy of `mode` keeps the
+    // compiler from jumping past the second test.
+    i32 which = mode;
+    if (which == 1) {
       target = NULL;
       if (kind == -1) {
         if (IsUnk0062bf50Clear((Unk0062bf50 *)object, 0x14)) {
@@ -1945,7 +1950,6 @@ void FUN_006073a0(GameObject_s *object, i32 mode) {
                 WHIP(object)->angle =
                     NuAtan2D(target->pos.x - WHIP(object)->pos.x,
                              target->pos.z - WHIP(object)->pos.z);
-                strong = 1;
               }
             }
           }
@@ -2026,7 +2030,6 @@ void FUN_006073a0(GameObject_s *object, i32 mode) {
                 WHIP(object)->angle =
                     NuAtan2D(blowup->x30 - WHIP(object)->pos.x,
                              blowup->z38 - WHIP(object)->pos.z);
-                strong = 1;
               }
             }
           }
@@ -2054,13 +2057,12 @@ void FUN_006073a0(GameObject_s *object, i32 mode) {
           return;
         }
       }
-    } else if (mode == 2) {
+    } else if (which == 2) {
       FUN_0062c880((char *)object, (i32)1, 0x1a);
       if (Unk_0062c5b0((char *)object) && pressed && kind == -1) {
         if (WHIP(object)->pad->stick > 0.0f && g_unk00961a08 != -1 &&
             WHIP(object)->model->tbl[g_unk00961a08] != 0) {
           kind = 2;
-          strong = 1;
         } else {
           kind = 1;
         }
@@ -2068,9 +2070,15 @@ void FUN_006073a0(GameObject_s *object, i32 mode) {
     }
     if (kind == 2) {
       strong = 1;
-    } else if ((kind == 3 || kind == 9) && whole && g_unk00961a18 != -1 &&
-               WHIP(object)->model->tbl[g_unk00961a18] != 0) {
-      strong = 1;
+    } else if (kind == 3 || kind == 9) {
+      // Exact, but this spelling is a guess: the one-pass loop keeps the
+      // compiler from jumping past the `whole` test where `whole` is known.
+      for (i32 i = 0; i < 1; i++) {
+        if (whole && g_unk00961a18 != -1 &&
+            WHIP(object)->model->tbl[g_unk00961a18] != 0) {
+          strong = 1;
+        }
+      }
     }
     if (kind != -1) {
       AiSetAlert((AiAlertObj *)object, &WHIP(object)->collision_position, 1);
@@ -2093,7 +2101,7 @@ void FUN_006073a0(GameObject_s *object, i32 mode) {
       WHIP(object)->target = NULL;
       WHIP(object)->gizmo = NULL;
       WHIP(object)->placed = 0;
-      WHIP(object)->strong = strong;
+      WHIP(object)->whole = whole;
       WHIP(object)->b9de = -1;
       if (WHIP(object)->kind == 7) {
         WHIP(object)->gizmo = whipper;

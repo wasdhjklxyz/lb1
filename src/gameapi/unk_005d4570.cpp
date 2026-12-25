@@ -643,7 +643,7 @@ extern i32 (*g_unk00acb6c4)(void);
 extern f32 (*g_unk00ac6f44)(void);
 
 // from saga-pc legoapi/hint.cpp (Hint_Process)
-// STUB: LEGOBATMAN 0x005d5360
+// FUNCTION: LEGOBATMAN 0x005d5360
 void FUN_005d5360(f32 elapsed) {
   i32 available = 1;
   WORLDINFO_s *world = WorldInfo_CurrentlyActive();
@@ -664,29 +664,33 @@ void FUN_005d5360(f32 elapsed) {
        g_unk00acb6c4 != NULL && g_unk00acb6c4() != 0)) {
     available = 0;
   }
-  if (ChallengeMode != 0 || Mission_Active(NULL) != NULL ||
-      g_unk00aca890 > 0.0f) {
+  if (ChallengeMode != 0) {
+    available = 0;
+  } else if (Mission_Active(NULL) != NULL) {
+    available = 0;
+  } else if (g_unk00aca890 > 0.0f) {
     available = 0;
   }
   if (g_unk00a97d70 != 0.0f) {
     available = 0;
   }
 
-  for (hint = hintsys.hints; hint->id != -1; ++hint) {
+  hint = hintsys.hints;
+  while (hint->id != -1) {
     if (hintsys.active_hint != hint && hint->cooldown > 0.0f) {
       hint->cooldown -= elapsed;
     }
-    if (!available || hintsys.active_hint != NULL || hint->unknown_15[1] != 0 ||
-        hint->update_fn == NULL) {
-      continue;
+    if (available && hintsys.active_hint == NULL && hint->unknown_15[1] == 0 &&
+        hint->update_fn != NULL && hint->update_fn(hint) != 0) {
+      if (hint->cooldown > 0.0f || hint->unknown_15[1] == 1 ||
+          ((world->current_level->flags & 0x1000000) != 0 &&
+           (hint->flags & 4) == 0)) {
+        ++hint;
+        continue;
+      }
+      FUN_005d51e0((Unk5d51e0Hint *)hint, 0, 0);
     }
-    if (hint->update_fn(hint) == 0 || hint->cooldown > 0.0f ||
-        hint->unknown_15[1] == 1 ||
-        ((world->current_level->flags & 0x1000000) != 0 &&
-         (hint->flags & 4) == 0)) {
-      continue;
-    }
-    FUN_005d51e0((Unk5d51e0Hint *)hint, 0, 0);
+    ++hint;
   }
 
   target = g_unk00aca890 > 0.0f

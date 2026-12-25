@@ -2478,10 +2478,7 @@ void GameAntiNodeData_Read(void *data);
 i32 GizmoFileReadName(char *name);
 nuvec_s *NuSpecialGetDrawPos(nuhspecial_s *sp);
 
-// STUB: LEGOBATMAN 0x005dbd80
-// close: from the memset to the draw_flags arms our instance loop keeps 0 in
-// esi (memset arg, t != NULL, score/draw_flags stores) where the orig pushes
-// skip's edi and stores immediates; the rest is loop alignment.
+// FUNCTION: LEGOBATMAN 0x005dbd80
 i32 gizmoblowup_Load(void *world_ptr, void *unused) {
   WORLDINFO_s *world = (WORLDINFO_s *)world_ptr;
   GIZMOBLOWUP_s *dst_blowup = NULL;
@@ -2725,8 +2722,8 @@ i32 gizmoblowup_Load(void *world_ptr, void *unused) {
 
     for (i = 0; i < ninst; i++) {
       i32 skip;
-      memset(&blowup, 0, sizeof(blowup));
       skip = 0;
+      memset(&blowup, 0, sizeof(blowup));
       len = EdFileReadChar();
       EdFileRead(text, len);
       if (version >= 2) {
@@ -2795,8 +2792,12 @@ i32 gizmoblowup_Load(void *world_ptr, void *unused) {
         blowup.score = EdFileReadInt();
         blowup.score_mult = EdFileReadChar();
         blowup.b118 = EdFileReadChar();
-        if (version < g_unk00968eb4 + 1)
+        // Exact, but this spelling is a guess: with the test the other way
+        // round and no empty arm, constant 0 gets a register in the loop above.
+        if (version >= g_unk00968eb4 + 1) {
+        } else {
           blowup.scale = 1.0f;
+        }
       }
       blowup.b11b = 0;
       if (version >= 4)
@@ -2996,7 +2997,7 @@ extern i32 g_unk00ac73b4;
 // GLOBAL: LEGOBATMAN 0x00960e30
 extern i32 g_unk00960e30;
 
-// STUB: LEGOBATMAN 0x005de070
+// FUNCTION: LEGOBATMAN 0x005de070
 i32 FUN_005de070(WORLDINFO_s *world, GameObject_s *obj) {
   i32 a = 0;
   i32 d = 0;
@@ -3091,9 +3092,13 @@ i32 FUN_005de070(WORLDINFO_s *world, GameObject_s *obj) {
     if (bl->fc4 > 0.0f) {
       bl->flags |= 0x40000;
       bl->fc0 = bl->fc4;
-    } else if (anim != NULL && !(bl->flags & 0x80000)) {
-      bl->flags |= 0x2080000;
-      bl->fc8 = 0.0f;
+    } else if (anim != NULL) {
+      if (!(bl->flags & 0x80000)) {
+        bl->flags |= 0x2080000;
+        bl->fc8 = 0.0f;
+      } else {
+        e = 1;
+      }
     } else {
       e = 1;
     }

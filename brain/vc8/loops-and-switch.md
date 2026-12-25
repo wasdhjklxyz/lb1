@@ -4,6 +4,17 @@ saga-pc's notes on the same compiler: [`control-flow.md`](https://github.com/ope
 
 Loop guards, rotation, unrolling, search loops, and switch/case lowering.
 
+- [confirmed] **A loop head without pad bytes where ours pads** is not a loop spelling
+  (`for`/`while`/`do`/`goto` all get the flag). If the head's offset asks for a pad
+  (address mod 16 >= 9, or long first instructions), c2 lost the flag with an empty airlock
+  block it put on an edge into the head: x87 stack state on that edge (e.g. a constant kept
+  in st0 across the whole loop), or a split register web reloaded there. Match the
+  register or x87 allocation instead. Rule: c2scope
+  [`layout.md`](https://github.com/NoahBPeterson/c2scope/blob/main/docs/c2/layout.md) 6a.
+- [confirmed] **The same statement before the loop and at its end** removes the pad and moves the
+  scratch registers one step on (0x592b00, exact): `c = Read(); for (;;) { ...; if (Eof() || done)
+  break; c = Read(); }`, not `do { c = Read(); ... } while (!Eof() && !done);`. VC8 merges the two
+  reads only after it has picked registers and placed the padding.
 - [confirmed] **A twin's extra guard before a `for`** (`if (first && 0 < count) for (i = 0;
   i < count; ...)`) can cost a callee-saved register. If only the original saves `ebx`,
   drop the `0 < count` part (0x46ea00, 57.8% to exact).

@@ -1178,11 +1178,12 @@ void FUN_0068a430(NUQUAT *out, NUQUAT *a, NUQUAT *b, f32 blend);
 // Blend variant of the Quat3 player (saga-pc
 // ANI_SimpleAni3PlayerV4Joint_Blend_Quat3): the quaternion w comes from
 // sqrt(1 - x*x - y*y - z*z); sampled rotations are slerped onto the buffer.
-// STUB: LEGOBATMAN 0x0070cbb0
+// FUNCTION: LEGOBATMAN 0x0070cbb0
 i32 FUN_0070cbb0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
                  f32 blend, i32 joint_count, i32 first_joint, f32 *root) {
   f32 inverse_blend = 1.0f - blend;
   u8 *node_flags = anim->node_flags;
+  f32 key;
   f32 *out;
   i32 whole;
   i32 quarter;
@@ -1200,9 +1201,9 @@ i32 FUN_0070cbb0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
   u8 flags;
   u32 type;
 
-  frame = frame - (f32)anim->first_frame;
-  frame = frame * (anim->key_count - 1);
-  frame = frame / (anim->frame_count - 1);
+  key = frame - (f32)anim->first_frame;
+  key = key * (anim->key_count - 1);
+  frame = key / (anim->frame_count - 1);
   frame = NuFmax(frame, 0.0f);
   if (frame >= anim->key_count) {
     frame = (f32)(anim->key_count - 1);
@@ -1226,20 +1227,18 @@ i32 FUN_0070cbb0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
     root = 0;
   }
   for (; node_flags < end_flags; ++node_flags) {
-    flags = *node_flags;
     for (group = 0; group < 3; ++group) {
-      if ((flags & CurveGroupMasks[group]) == 0) {
+      if ((*node_flags & CurveGroupMasks[group]) == 0) {
         out += 4;
         curve_types += 3;
       } else {
         for (i = 0; i < 3; ++i) {
-          type = curve_types[i];
+          type = *curve_types++;
           if (type < 16) {
             keys += KeyStructSizes[type];
             ++scale_min;
           }
         }
-        curve_types += 3;
         out += 4;
       }
     }
@@ -1331,18 +1330,22 @@ i32 FUN_0070cbb0(ANI3_PLAYHEADER *anim, f32 frame, ANI3_BUFFER *buffer,
           f32 value;
           f32 delta;
           type = *curve_types++;
-          if (type == 6) {
+          switch (type) {
+          case 6:
             value = FUN_0070bf70((char *)keys, quarter, stride, fraction,
                                  scale_min);
             keys += 4;
             ++scale_min;
-          } else if (type == 7) {
+            break;
+          case 7:
             value = CalcValue1648((char *)keys, quarter, stride, fraction,
                                   scale_min);
             keys += 8;
             ++scale_min;
-          } else {
+            break;
+          default:
             value = (f32)constants[type] * anim->scale + anim->minimum;
+            break;
           }
           delta = value - *out;
           if (root != 0) {
@@ -2500,6 +2503,7 @@ void FUN_0072c870(NUMTX *base, ANI3_BUFFER *buffer, NUHGOBJ_EVAL *object,
   i32 parent;
   u8 flags;
   u8 *joint_flags;
+  ANI3_BUFFER *evaluated;
 
   count = buffer->joint_count;
   if (count > object->joint_count) {
@@ -2514,6 +2518,7 @@ void FUN_0072c870(NUMTX *base, ANI3_BUFFER *buffer, NUHGOBJ_EVAL *object,
   quaternions = (NUQUAT *)(((u32)quaternions + 15) & ~15);
   rotation = quaternions;
   identity.w = 1.0f;
+  evaluated = buffer != NULL ? buffer : (ANI3_BUFFER *)globalbuffer;
   if (g_unk029f3ef0 != NULL && g_unk029f3ef4 != NULL) {
     memset(callback_data, 0, object->joint_count * sizeof(void *));
     for (index = 0; g_unk029f3ef0[index] != NULL; ++index) {
@@ -2534,12 +2539,12 @@ void FUN_0072c870(NUMTX *base, ANI3_BUFFER *buffer, NUHGOBJ_EVAL *object,
     root_scale->x = root_scale->y = root_scale->z = 1.0f;
     quaternions[count] = identity;
   }
-  joint = buffer->joints;
+  joint = evaluated->joints;
   nodes = object->joints;
   matrix = matrices;
   scale = scales;
   root_values.x = root_values.y = root_values.z = 0.0f;
-  joint_flags = buffer->joint_flags;
+  joint_flags = evaluated->joint_flags;
   for (index = 0; index < count;
        ++index, ++rotation, ++nodes, ++joint, ++matrix, ++scale) {
     parent = nodes->parent_index;

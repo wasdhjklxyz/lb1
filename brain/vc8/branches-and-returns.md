@@ -64,6 +64,8 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
   range check that `&&` produces.
 - [confirmed] **The first half of an `&&` is re-tested on the fall-through** of
   `if (i + 1 >= len && looping) ... else if (i + 1 < len)` (SplinePointAngles).
+- [confirmed] **A flag test after the outer `if` on the same flag, not inside it**, leaves no
+  instruction of its own; the sign is a fresh `lea` of an address already in a register (0x5d6000).
 - [confirmed] **A returning chain wrapped in one `||` condition** puts the `return 0`
   tail last (PlayerToggle_UpdateHint).
 - [confirmed] **`if (u && A && B && x > 0.0f) u = 0;`** matched where `u = !(x > 0.0f)`
@@ -78,8 +80,21 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
   `if (...) continue;` between them (0x5c09f0). The permuter's `best 100.0` without `exact`
   was this one; try its patch by hand.
 
+- [confirmed] **`jne A; jmp B` where the original has `je B; jmp A`, on a flag tested in two arms**: one `&&`
+  chain naming the flag twice, `((x && y) || f) && (f || z ..)`; the second test is threaded away
+  (0x0042e500, 97.1 to exact).
+- [confirmed] **One `x |= bit` shared by some paths and copied in others**: set `hit = 1` in each path and do
+  the work once under `if (hit)` (0x0059ab00, 97.4 to exact).
+- [confirmed] **Several `goto cleanup` guards into one exit, split cut differently**: make one guard a nested
+  positive `if`, another an `else { goto cleanup; }` (0x0059b990).
+
 ## if/else layout and tail merging
 
+- [confirmed] **A small `else` block laid behind the big arm**: set `state` 0/1/2 in the chain, then
+  `if (state == 1) {..} else if (state == 2) {..}`; a store ending both inner arms goes once behind them
+  (0x0059ab00, 94.5 to 97.4).
+- [confirmed] **Identical stores before several returns, all from one scratch register**: one shared store
+  at the end (0x006e6920).
 - [confirmed] **Branch order is source order.** `x = a; if (c) x = b;` and
   `if (c) return b; return a;` are the same program and different bytes.
 - [confirmed] **Two calls in if/else with different string arguments tail-merge** into
@@ -96,6 +111,17 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
   branches, or cl merges them.
 - [confirmed] **`goto fail` into a later failure block** reproduces two failure tails
   sharing one block.
+- [confirmed] **The same call in both arms (`if (version < 2) f(x); else f(x);`)** folds late and leaves no code,
+  but its test and block change which constants and locals get registers far away: 0x731b70, 98.4 to 99.8 from
+  one of them. Only the right condition does it: try every live local.
+- [confirmed] **`cmp reg, edi` where ours has `test reg, reg`** and edi is a zero that is also a variable: give the
+  variable a zero that folds late (`size = data != 0 ? start : 0;`) and compare with it (0x731b70).
+- [confirmed] **`if (!c) {} else { x; }` for `if (c) x;`** adds a block that disappears late. Same code there, but
+  the live ranges around it are cut elsewhere: at 0x5dbd80 it took constant 0 out of esi 0x170 bytes *above*
+  the statement. `do { if (!c) break; x; } while (0);`, `if (!c) goto l; x; l:;` and `if (c || c) x;` do the
+  same. Try it on every `if` when a constant or a long-lived value has the wrong register.
+- [confirmed] **An end label moves the merged tail from the last arm into the first**: `goto done;`
+  in the first arm with `done:` at the function's end, for a plain `return;` (0x4cffa0).
 - [confirmed] **A flag re-tested where two branches join** is two identical tail-merged
   calls: `if (a && !b) X; else if (a) Y; else X;`.
 - [confirmed] **An if/else with two calls in a loop** is tail-merged into one call with
@@ -110,8 +136,37 @@ How if/else, ternaries, early returns and boolean expressions decide block layou
 - [confirmed] **Swap the arms with `!( ... )`** when the big arm sits behind the small one;
   the condition stays as it was (0x4c9100). The permuter finds this one by itself.
 
+## tail merging: which copy survives, and reading it backwards
+
+From c2scope [`il_fg.md`](https://github.com/NoahBPeterson/c2scope/blob/main/docs/c2/il_fg.md) s7.
+
+- [confirmed] **Jump against the code falling into its label** (`FgTryTailMerge`): no size limit, the
+  falling copy stays, its instructions re-emitted by dependency, so two independent ones come out in a
+  fixed order (`if (u64_flags & 7)` always gives `xor ecx,ecx; and eax,7`). A second merge does not turn
+  it back, and no spelling of the test does.
+- [confirmed] **Jump against jump to one label** (`FgTryCommonTailMerge`): the copy earlier in the
+  label's list stays, order kept. It needs more than 20 bytes counted from the first shared instruction
+  (exactly 20 blocks it), unless the later copy matched as a whole block.
+- [confirmed] **An error tail written N times takes N scratch registers**, one more in the rotation for each
+  copy, though all merge later. So the registers *between* two checks tell how many copies stand there. When
+  every register is right but the merged tail sits at the first check instead of behind the last `ret`, give
+  the last check a `goto fail;` to a block in `if (false) { fail: ...; return -1; }` above the first check
+  (0x6f0520: exact from any of 35 places up there; the same block lower down, or shared with the first
+  check, is one register off). To find it, put the block at every statement and every one or two checks on it.
+- [confirmed] **A shared tail with the wrong instruction order was never merged**: everything from the
+  first wrong pair on is one statement after the if/else; calls and stores in a fixed order stay in each
+  arm. Failing paths skip it with `T *item = NULL;` in front and `if (item != NULL && ...)` behind
+  (0x005f56d0). Moving more out than that changes block pressure and so register priorities.
+- [confirmed] **One test per `case`**: `return p != 0 && ...;` in *all* cases, not
+  `if (...) return 1; break;` (0x004bee60; only some changed scores 65 to 78).
+
 ## values from a condition (`sete`, `?:`, flags)
 
+- [confirmed] **`x = x >> 1 >= 1 ? x >> 1 : 1`** gives store, `jae`, store 1; the `< 1 ? 1 :` form gives `jb`
+  (0x006e6920).
+- [confirmed] **`cmp eax,-1` kept after an arm that sets a known constant, ours jumps past it**: the
+  constant was not assigned but listed like its siblings (`list[n++] = 0x123`); VC8 folds `list[0]` back
+  only after it has threaded the jumps (0x0043cd40).
 - [confirmed] **`a || b` as 0 or 1 with the 1 first** (`je one; jne zero; one: mov eax,1; jmp; zero: xor
   eax,eax`; ours has the `xor` first): an inline helper with `if ((a || b) != 0) return 1; else return 0;`.
   `return a || b`, `?:` and a plain `if (a || b)` all put the 0 first (0x0040d7a0).

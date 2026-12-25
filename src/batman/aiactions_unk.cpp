@@ -659,22 +659,20 @@ extern nuvec_s v001;
 nuvec_s *NuSpecialGetDrawPos(nuhspecial_s *special);
 i32 NuSpecialExistsFn(nuhspecial_s *special);
 
-// STUB: LEGOBATMAN 0x00456e00
-// Only diff: the jump_near_player radius sum loads target->p4 before obj->p4
-// in the original; ours always loads obj's first (operand order, splitting
-// into locals and helper shapes tried).
+// FUNCTION: LEGOBATMAN 0x00456e00
 i32 Action_BigJump(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
                    char **args, int argc, int flags, f32 time) {
   f32 jump_factor = 1.0f;
   i32 slam = 0;
   i32 check_terrain = 0;
   i32 to_origin = 0;
+  GameObject_s *obj = NULL;
   GameObject_s *target = NULL;
   i32 near_player = 0;
   nuvec_s dest = {1000000000.0f, 1000000000.0f, 1000000000.0f};
   if (packet == NULL || packet->pd0 == NULL || packet->pd0->obj == NULL)
     return 1;
-  GameObject_s *obj = packet->pd0->obj;
+  obj = packet->pd0->obj;
   if (flags != 0) {
     for (i32 i = 0; i < argc; i++) {
       char *value;
@@ -2089,18 +2087,14 @@ GameObject_s *AddDynamicCreature(i32 type, nuvec_s *pos, i32 angle,
 i32 RailSys_CreateRailCreature(void *sys, char *obj, i32 arg);
 void Rail_SetRailSpecial(void *list, i32 index, void *special);
 
-inline u16 Unk_TypeByName_0045c1d0(char *name) {
-  if (g_unk00ad68ec)
-    return g_unk00ad68ec(name);
-  return 0;
-}
+typedef i16 (*GlobalTypeFn_0045c1d0)(i16 id);
 
-// STUB: LEGOBATMAN 0x0045c1d0
+// FUNCTION: LEGOBATMAN 0x0045c1d0
 i32 Action_CreateRailCreature(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                               AIPACKET_s *packet, char **args, int argc,
                               int flags, f32 time) {
-  i32 driver = -1;
-  i32 passenger = -1;
+  i16 driver = -1;
+  i16 passenger = -1;
   nuhspecial_s special = {0};
   WORLDINFO_s *world = WorldInfo_CurrentlyActive();
   char name[0x40] = "default";
@@ -2112,16 +2106,16 @@ i32 Action_CreateRailCreature(AISYS_s *sys, AISCRIPTPROCESS_s *process,
       if ((value = NuStrIStr(args[i], "driver_type")) != NULL) {
         value += NuStrLen("driver_type") + 1;
         if (g_unk00ad68ec != NULL && g_unk00ad68fc != NULL) {
-          driver = Unk_TypeByName_0045c1d0(value);
-          if ((u16)driver != 0xff)
-            driver = (u16)g_unk00ad68fc(driver);
+          driver = g_unk00ad68ec(value);
+          if (driver != 0xff)
+            driver = ((GlobalTypeFn_0045c1d0)g_unk00ad68fc)(driver);
         }
       } else if ((value = NuStrIStr(args[i], "passenger_type")) != NULL) {
         value += NuStrLen("passenger_type") + 1;
         if (g_unk00ad68ec != NULL && g_unk00ad68fc != NULL) {
-          passenger = Unk_TypeByName_0045c1d0(value);
-          if ((u16)passenger != 0xff)
-            passenger = (u16)g_unk00ad68fc(passenger);
+          passenger = g_unk00ad68ec(value);
+          if (passenger != 0xff)
+            passenger = ((GlobalTypeFn_0045c1d0)g_unk00ad68fc)(passenger);
         }
       } else if ((value = NuStrIStr(args[i], "obj")) != NULL) {
         NuSpecialFind(world->scn140, &special, value + 4, 0);
@@ -2133,11 +2127,11 @@ i32 Action_CreateRailCreature(AISYS_s *sys, AISCRIPTPROCESS_s *process,
       }
       i++;
     } while (i < argc);
-    if ((i16)driver != -1 && NuSpecialExistsFn(&special)) {
-      GameObject_s *obj = AddDynamicCreature((i16)driver, &v000, 0, name, NULL,
-                                             NULL, 0, NULL, NULL, 0, set, NULL);
+    if (driver != -1 && NuSpecialExistsFn(&special)) {
+      GameObject_s *obj = AddDynamicCreature(driver, &v000, 0, name, NULL, NULL,
+                                             0, NULL, NULL, 0, set, NULL);
       i32 idx = RailSys_CreateRailCreature(*(void **)((u8 *)world + 0x528c),
-                                           (char *)obj, (i16)passenger);
+                                           (char *)obj, passenger);
       if (idx != -1)
         Rail_SetRailSpecial(*(void **)((u8 *)world + 0x528c), idx, &special);
     }
@@ -10758,10 +10752,11 @@ extern f32 g_unk00a96028;
 // GLOBAL: LEGOBATMAN 0x009c5830
 extern i32 g_unk009c5830;
 
-// STUB: LEGOBATMAN 0x004711e0
+// FUNCTION: LEGOBATMAN 0x004711e0
 i32 Action_TagHint(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
                    char **args, int argc, int first_time, f32 time) {
   i32 use_two_player = 0;
+  nuvec_s position;
   if (packet == 0 || packet->pd0 == 0 || packet->pd0->obj == 0)
     return 0;
   {
@@ -10809,7 +10804,7 @@ i32 Action_TagHint(AISYS_s *sys, AISCRIPTPROCESS_s *process, AIPACKET_s *packet,
       if (player != 0 && player2 != 0 && use_two_player == 0)
         return 0;
       {
-        nuvec_s position = obj->upper_position;
+        position = obj->upper_position;
         f32 amplitude = (f32)(obj->radius * (f64)0.05f);
         u8 id = obj->b259 & 7;
         u16 phase_base = (u16)(id << 13);
@@ -11962,23 +11957,24 @@ void AISysGetPathPos2(AISYS_s *sys, nuvec_s *pos, AIPATHINFO *info,
                       nuvec_s *out, struct AIPATHSET_s *path, i32 a);
 i32 GizTechno_CanUseTechno(GameObject_s *obj, TECHNO_s *techno);
 
+struct AITRIGGERTARGET_s {
+  u8 pad0[0x10];
+  nuvec_s position; // 0x10
+  u8 pad1c[4];
+  AIPATHINFO path; // 0x20
+  u8 padpath[0x44 - 0x20 - sizeof(AIPATHINFO)];
+};
+
 // 0x254-byte trigger sets at WORLDINFO_s::ai_trigger_set_sys.
 struct AITRIGGERSET_s {
   u8 pad0[4];
-  GIZMO_s *triggers[11]; // 0x04
-  u8 pad30[0x24c - 0x30];
+  GIZMO_s *triggers[8];         // 0x04
+  AITRIGGERTARGET_s targets[8]; // 0x24
+  u8 pad244[0x24c - 0x244];
   u8 trigger_count; // 0x24c
   u8 pad24d[0x250 - 0x24d];
   u16 flags; // 0x250
   u8 pad252[0x254 - 0x252];
-};
-
-// Per-trigger 0x44-byte records, based at (u8 *)set + index * 0x44.
-struct AITRIGGERTARGET_s {
-  u8 pad0[0x34];
-  nuvec_s position; // 0x34
-  u8 pad40[4];
-  AIPATHINFO path; // 0x44
 };
 
 struct AITRIGGERSETSYS_s {
@@ -12005,14 +12001,14 @@ extern i32 g_unk009604e4;
 // GLOBAL: LEGOBATMAN 0x009604e8
 extern i32 g_unk009604e8;
 
-// STUB: LEGOBATMAN 0x00469510
+// FUNCTION: LEGOBATMAN 0x00469510
 i32 Action_HelpWithTriggers(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                             AIPACKET_s *packet, char **args, int argc,
                             int flags, f32 time) {
-  AITRIGGERSETSYS_s *system;
   AITRIGGERSET_s *set;
-  GameObject_s *object;
   i32 trigger_index;
+  GameObject_s *object;
+  AITRIGGERTARGET_s *target;
   GIZMO_s *gizmo;
   nuvec_s *spinner_origin;
   nuvec_s offset;
@@ -12021,17 +12017,16 @@ i32 Action_HelpWithTriggers(AISYS_s *sys, AISCRIPTPROCESS_s *process,
   nuvec_s spinner_direction;
   if (g_unk00960894->ai_trigger_set_sys != NULL && packet != NULL &&
       packet->pd0 != NULL && packet->pd0->obj != NULL) {
-    system = g_unk00960894->ai_trigger_set_sys;
-    if (system->assigned_trigger[((GameObject_s *)packet->pd0)->b259] == -1)
+    if (g_unk00960894->ai_trigger_set_sys
+            ->assigned_trigger[((GameObject_s *)packet->pd0)->b259] == -1)
       return 0;
+    object = packet->pd0->obj;
     set = &g_unk00960894->ai_trigger_set_sys
                ->sets[g_unk00960894->ai_trigger_set_sys
                           ->assigned_set[((GameObject_s *)packet->pd0)->b259]];
     trigger_index = g_unk00960894->ai_trigger_set_sys
                         ->assigned_trigger[((GameObject_s *)packet->pd0)->b259];
-    object = packet->pd0->obj;
-    AITRIGGERTARGET_s *target =
-        (AITRIGGERTARGET_s *)((u8 *)set + trigger_index * 0x44);
+    target = &set->targets[trigger_index];
     gizmo = set->triggers[trigger_index];
     spinner_origin = NULL;
     if (gizmo->type_id == spinner_gizmotype_id) {
@@ -12042,15 +12037,15 @@ i32 Action_HelpWithTriggers(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                                            &spinner_direction, 1) != -1.0f) {
         NuVecAddScale(&spinner_position, &spinner_position, &spinner_direction,
                       0.5f);
-        AIMoveInstruction(packet, &spinner_position, 0.0f, &target->path, 1,
-                          0.0f);
+        AIMoveInstruction(packet, &spinner_position, 0.0f,
+                          &set->targets[trigger_index].path, 1, 0.0f);
       } else if (GizSpinner_GetNearestTargetPoint(
                      spinner, spinner_origin, &spinner_position,
                      &spinner_direction, 0) != -1.0f) {
         NuVecAddScale(&spinner_position, &spinner_position, &spinner_direction,
                       0.5f);
-        AIMoveInstruction(packet, &spinner_position, 0.0f, &target->path, 1,
-                          0.0f);
+        AIMoveInstruction(packet, &spinner_position, 0.0f,
+                          &set->targets[trigger_index].path, 1, 0.0f);
       }
     } else if (gizmo->type_id == grapple_gizmotype_id) {
       void *grapple = gizmo->object;
@@ -12065,16 +12060,17 @@ i32 Action_HelpWithTriggers(AISYS_s *sys, AISCRIPTPROCESS_s *process,
         UnkAIReset((UnkAIResetView *)object);
         found = NULL;
         for (i = 0; i < 2; ++i) {
-          if (found == NULL) {
-            GameObject_s *other = Player[i];
-            if (other != NULL && (other->b9db == 0x46 || other->b9db == 0x6b)) {
-              i32 j;
-              for (j = 0; j < set->trigger_count; ++j) {
-                if (set->triggers[j] != NULL &&
-                    set->triggers[j]->object == (void *)other->techno) {
-                  found = other;
-                  break;
-                }
+          GameObject_s *other;
+          if (found != NULL)
+            break;
+          other = Player[i];
+          if (other != NULL && (other->b9db == 0x46 || other->b9db == 0x6b)) {
+            i32 j;
+            for (j = 0; j < set->trigger_count; ++j) {
+              if (set->triggers[j] != NULL &&
+                  set->triggers[j]->object == (void *)other->techno) {
+                found = other;
+                break;
               }
             }
           }
@@ -12089,11 +12085,11 @@ i32 Action_HelpWithTriggers(AISYS_s *sys, AISCRIPTPROCESS_s *process,
         return 0;
       }
       GameObjectSetCanUse(object, grapple, 1, 50, 0.0f);
-      AIMoveInstruction(packet, &target->position, 0.0f, &target->path, 1,
-                        0.0f);
+      AIMoveInstruction(packet, &target->position, 0.0f,
+                        &set->targets[trigger_index].path, 1, 0.0f);
     } else {
-      AIMoveInstruction(packet, &target->position, 0.0f, &target->path, 1,
-                        0.0f);
+      AIMoveInstruction(packet, &target->position, 0.0f,
+                        &set->targets[trigger_index].path, 1, 0.0f);
     }
     gizmo = set->triggers[trigger_index];
     if (gizmo == NULL)
@@ -12119,8 +12115,8 @@ i32 Action_HelpWithTriggers(AISYS_s *sys, AISCRIPTPROCESS_s *process,
                                               NULL) < packet->mover_height) {
         NuVecAddScale(&spinner_position, &spinner_position, &spinner_direction,
                       -0.5f);
-        AIMoveInstruction(packet, &spinner_position, 0.0f, &target->path, 1,
-                          0.0f);
+        AIMoveInstruction(packet, &spinner_position, 0.0f,
+                          &set->targets[trigger_index].path, 1, 0.0f);
         object->flags1414 |= 0x80000;
         *(f32 *)((u8 *)object + 0x1d8) = 0.0f;
       }
@@ -12138,11 +12134,14 @@ i32 Action_HelpWithTriggers(AISYS_s *sys, AISCRIPTPROCESS_s *process,
         if (object->b9db == 0) {
           GameObjectSetCanUse(object, grapple, 1, 50, 0.0f);
           AIMoveInstruction(packet, (nuvec_s *)((u8 *)grapple + 0x24), 0.0f,
-                            &target->path, 7, packet->movement_param);
+                            &set->targets[trigger_index].path, 7,
+                            packet->movement_param);
         } else {
           process->action_data_1 = 1;
           if (object->b9db == 0x46 || object->b9db == 0x6b ||
-              object->b9db == 0x6c || (void *)object->techno != grapple)
+              object->b9db == 0x6c)
+            process->action_data_1 = 0;
+          else if ((void *)object->techno != grapple)
             process->action_data_1 = 0;
         }
         if (process->action_data_1 != 0)

@@ -2768,7 +2768,7 @@ static __forceinline i32 CustomiserInMenu006137e0() {
   return 0;
 }
 
-// STUB: LEGOBATMAN 0x006137e0
+// FUNCTION: LEGOBATMAN 0x006137e0
 void Customiser::Draw3D() {
   __declspec(align(16)) f32 m[16];
   __declspec(align(16)) f32 rot[16];
@@ -2794,7 +2794,7 @@ void Customiser::Draw3D() {
     for (i32 i = 0; i < 2; i++, row += 0x3c) {
       if (((Unk6723e0View *)&g_unk00acad30)->Select(i) >= 0 &&
           Customiser_GetSlotState_00610300(i) == 2) {
-        f32 scale = 1.0f;
+        static const f32 scale = 1.0f;
         f32 s = g_unk00acadf8[(i + 1) % 2] != 0 ? pulse : scale;
         f32 d = s - 1.0f;
         FloorTarget_Draw((Unk5a73d0World *)WORLD,
@@ -2820,7 +2820,7 @@ void Customiser::Draw3D() {
       rtlApplySetScale(world->lights, lights, g_unk00acae30_pos[i], 0, -1, 1.0f,
                        0);
       FUN_0063de30(lights, 1.0f);
-      ((Cls00673be0 *)&g_unk00acad30)->Fn((i32)row);
+      ((Cls00673be0 *)&g_unk00acad30)->Fn(i);
       u32 r[2];
       r[0] =
           ((Unk672310View *)&g_unk00acad30)->Mask((u16 *)row, sel, (i32)cd, 0);
@@ -2876,7 +2876,8 @@ void Customiser::Draw3D() {
       }
       {
         VuVec00612dd0 pts[3];
-        SETROW006137E0(&pts[0].x, i, 0);
+        f32 *root = CUST006137E0->mtx[i * 20];
+        NuVec4Set(&pts[0].x, root[12], root[13], root[14], root[15]);
         SETROW006137E0(&pts[1].x, i, 0);
         VuVec00612dd0 up(g_unk009635b0[0] * 1.25, g_unk009635b0[1] * 1.25,
                          g_unk009635b0[2] * 1.25);
@@ -2903,8 +2904,8 @@ void Customiser::Draw3D() {
             CUST006137E0->cats[k]->uses_special == 0) {
           continue;
         }
-        void *special = set[((u16 *)row)[k]].special;
-        if (NuSpecialExistsFn(special) == 0) {
+        Res006137e0 *res = &set[((u16 *)row)[k]];
+        if (NuSpecialExistsFn(res->special) == 0) {
           continue;
         }
         memcpy(draw, CUST006137E0->mtx[i * 20 + joint], 0x40);
@@ -2920,7 +2921,7 @@ void Customiser::Draw3D() {
         if (k == sel) {
           SetLevelLights(world->lights, pulse);
         }
-        NuSpecialDrawAt(special, draw);
+        NuSpecialDrawAt(res->special, draw);
         if (k == sel) {
           SetLevelLights(world->lights, 1.0f);
         }
@@ -2971,9 +2972,10 @@ void Customiser::Draw3D() {
         NuMtxCopyInline(rot, tmp2);
       }
       NuSpecialDrawAt(special, rot);
-      if (sel == 3) {
-        SetLevelLights(world->lights, 1.0f);
+      if (sel != 3) {
+        continue;
       }
+      SetLevelLights(world->lights, 1.0f);
     }
     SetLevelLights(world->lights, 1.0f);
   }
