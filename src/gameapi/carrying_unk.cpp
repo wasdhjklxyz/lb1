@@ -251,7 +251,7 @@ struct Unk645660Obj {
 };
 
 // GLOBAL: LEGOBATMAN 0x00ad10c0
-extern u32 g_unk00ad10c0;
+u32 g_unk00ad10c0;
 // GLOBAL: LEGOBATMAN 0x008514cc
 extern f32 g_unk008514cc;
 // GLOBAL: LEGOBATMAN 0x00851084
@@ -552,7 +552,7 @@ extern i32 (*CanSuperCarryFn)(GameObject_s *object);
 // GLOBAL: LEGOBATMAN 0x00ad10a4
 extern i32 g_unk00ad10a4;
 // GLOBAL: LEGOBATMAN 0x00ad10a8
-extern i32 g_unk00ad10a8; // SuperCarry_UseActionButton
+i32 g_unk00ad10a8; // SuperCarry_UseActionButton
 // GLOBAL: LEGOBATMAN 0x00ad10ac
 extern i32 g_unk00ad10ac; // throwing allowed
 // GLOBAL: LEGOBATMAN 0x00ad10b0
@@ -1368,7 +1368,7 @@ struct MiniKitCollection00647430 {
 // GLOBAL: LEGOBATMAN 0x00acb82c
 extern GameCharData00647430 *g_unk00acb82c;
 // GLOBAL: LEGOBATMAN 0x00ad10cc
-extern i32 g_unk00ad10cc;
+i32 g_unk00ad10cc;
 // GLOBAL: LEGOBATMAN 0x00a958bc
 extern i32 g_unk00a958bc;
 // GLOBAL: LEGOBATMAN 0x00a958c0
