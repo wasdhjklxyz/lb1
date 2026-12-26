@@ -125,8 +125,6 @@
     $("#foot").textContent = "LB1 · " + num(game) + " functions, " + num(D.total) + " bytes of game code";
 
     $("#bar").innerHTML = `<u data-w="${D.pct.toFixed(2)}"></u><u data-w="${(100 * B.stub / D.total).toFixed(2)}"></u>`;
-    const [gogDone, gogSize] = D.exe.gog;
-    $("#allexe").innerHTML = `<code>LEGOBatman.exe</code> as a whole is ${down(100 * exeDone / exeSize, 1)}% from source (GOG's: ${down(100 * gogDone / gogSize, 1)}%): <a href="#exe">what is left</a>.`;
 
     const stats = done ? [
       ["m", C.matched, "functions matched", "all of them, byte for byte"],
@@ -1196,12 +1194,6 @@
     return `<div class="rec"><b>${num(n)} function${n === 1 ? "" : "s"}<small>${kb(b)}</small></b>` +
       `<div><span>${esc(who)}${models.length ? ` <small>with ${models.map(esc).join(", ")}</small>` : ""}</span><small>${link} · ${ago(t)}${fns ? " · " + fns + (n > addrs.length ? ", …" : "") : ""}</small></div></div>`;
   }).join("") || '<p class="sub">No history in this build (a shallow clone).</p>';
-  const month = (D.history || []).filter(r => r[0] <= Date.parse(D.generated) / 1000 - 30 * 86400).pop();
-  if (month) {
-    const up = D.pct - 100 * month[3] / D.total;
-    $("#trend").textContent = up > 0 ? "Up " + up.toFixed(2) + " points in the last 30 days." : "";
-  }
-
   // --- credits: who did it ---------------------------------------------------------------------
   const people = D.people || [], bots = D.machines || [];
   const pay = D.credits || [];
