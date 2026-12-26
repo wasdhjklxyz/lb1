@@ -1,0 +1,1 @@
+Not C or C++: check must refuse this, and Alfred must not merge it.
