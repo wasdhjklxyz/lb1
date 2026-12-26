@@ -77,7 +77,8 @@ Code or data that nothing compares with the original could still be run by
 - `__FUNCDNAME__`, and a string that reads like a build date or time
 - `__FILE__` used so that the code depends on where the repo lies: every
   statement that has the path in it after the preprocessor is pinned (`path`
-  below), and its users are compiled a second time, from another directory
+  below) and may only pass it to a function called by its plain name, and its
+  users are compiled a second time, from another directory
 
 What exists today of the following is pinned by content in
 `tools/unchecked.tsv`; anything else fails, and so does editing one of them:

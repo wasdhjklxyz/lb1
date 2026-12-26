@@ -30,7 +30,7 @@ Workflows run this from main's checkout, never a PR's, with the App's token in
 GH_TOKEN (pr.yml, alfred.yml). Without GH_TOKEN it mints one from the App's key
 in ~/.config/lb1-alfred/ (key.pem, client-id), so he never speaks as you.
 """
-import base64, json, os, re, subprocess, sys, time
+import base64, json, os, re, subprocess, sys, time, traceback
 from functools import lru_cache
 from pathlib import Path
 
@@ -59,6 +59,7 @@ CACHED = "one of its CI runs left a cache of its own, which a later run would tr
 OBJECTED = "@{who} has asked for changes"
 SILENCED = "its title would keep CI from running on `main`"
 ELSEWHERE = "it is not aimed at `main`"
+UNRELATED = "its branch shares no history with `main`"
 DRAFT = "This is marked a draft, so I shall leave it be. Mark it ready for review when it is."
 APPROVAL = "GitHub holds the CI of newcomers back until the maintainer allows it to run, so `check` waits for him."
 BEHIND = ("`check` is green, but `main` has moved on by {n} commit{s}, and only a branch that has them all may merge. "
@@ -87,7 +88,7 @@ JOBS = {
     "gog": "`make check VERSION=gog`",
     "completeness": "every game function matched, and the site builds",
 }
-STEPS = ("format", "fetch the compiler", "matches", "progress", "site")
+STEPS = ("format", "no cache of its own", "fetch the compiler", "matches", "progress", "site")
 GREEN = "`check` passed on {sha}, every part of it:"
 RED = "I am sorry to say `check` did not pass on {sha}:"
 RED_LINES = "What it had to say:\n\n```\n{lines}\n```"
@@ -214,14 +215,24 @@ def settled(n):
 
 
 def against_base(pr):
-    """GitHub's comparison of the PR's head commit with its base branch."""
-    return api(f"compare/{pr['base']['ref']}...{pr['head']['sha']}?per_page=1")
+    """GitHub's comparison of the PR's head commit with its base branch, or
+    None if they have no commit in common."""
+    try:
+        return api(f"compare/{pr['base']['ref']}...{pr['head']['sha']}?per_page=1")
+    except Refused as e:
+        if "HTTP 404" in e.args[0]:
+            return None
+        raise
 
 
 def check_run(pr):
-    """The newest run of check.yml on the PR's head commit, or None."""
-    runs = api(f"actions/workflows/check.yml/runs?event=pull_request&head_sha={pr['head']['sha']}&per_page=1")
-    return next(iter(runs["workflow_runs"]), None)
+    """The newest run of check.yml on the PR's head commit, or None. Another PR
+    can have the same head commit: its run may have used a cache of its own."""
+    head = pr["head"]
+    runs = api(f"actions/workflows/check.yml/runs?event=pull_request&head_sha={head['sha']}&per_page=100")
+    where = lambda h: (h or {}).get("full_name")  # None: the fork is gone
+    return next((r for r in runs["workflow_runs"] if where(head["repo"]) and
+                 (r["head_branch"], where(r["head_repository"])) == (head["ref"], where(head["repo"]))), None)
 
 
 def log_of(job):
@@ -233,7 +244,7 @@ def log_of(job):
     return re.sub(r"\x1b\[[0-9;]*m", "", r.stdout)
 
 
-def judged(pr, run):
+def judged(pr, run, against):
     """(what to say of `check` on the PR's head, whether it failed), or None
     while run has yet to finish: how each of its jobs ended, and of those that
     failed the lines of their logs that name a fault, what each kind wants done,
@@ -284,7 +295,7 @@ def judged(pr, run):
     said += notes
     if unread:
         said.append(RED_OTHER.format(jobs=" and ".join(unread)))
-    if bad and (n := against_base(pr)["behind_by"]):
+    if bad and against and (n := against["behind_by"]):
         said.append(RED_BEHIND.format(n=n, s="" if n == 1 else "s"))
     return "\n\n".join(said), bad
 
@@ -342,7 +353,13 @@ def overlaps(pr):
     n, mine = pr["number"], written(pr["number"])
     said = []
     for p in open_prs():
-        if p["number"] != n and (both := mine.keys() & written(p["number"]).keys()):
+        if p["number"] == n:
+            continue
+        try:
+            both = mine.keys() & written(p["number"]).keys()
+        except Refused:  # GitHub can't list its files: no reason to say nothing of this one
+            continue
+        if both:
             said.append(ALSO_PR.format(which=some(both), n=p["number"], who=p["user"]["login"]))
     return said
 
@@ -374,7 +391,7 @@ def ask_review(pr):
     owner, n = REPO.split("/")[0], pr["number"]
     if pr["draft"] or pr["user"]["login"] == owner or owner in {r["login"] for r in pr["requested_reviewers"]}:
         return
-    if any(r["user"]["login"] == owner and r["commit_id"] == pr["head"]["sha"]
+    if any(r["user"] and r["user"]["login"] == owner and r["commit_id"] == pr["head"]["sha"]
            for r in api(f"pulls/{n}/reviews?per_page=100")):
         return
     write(f"pulls/{n}/requested_reviewers", "POST", reviewers=[owner])
@@ -402,6 +419,8 @@ def needs_review(pr, against):
     n, roots = pr["number"], roots_for(pr)
     if pr["base"]["ref"] != "main" or pr["base"]["repo"]["full_name"] != REPO:
         return ELSEWHERE
+    if not against:
+        return UNRELATED
     if SKIP.search(pr["title"]):
         return SILENCED
     files = pages(f"pulls/{n}/files")
@@ -531,24 +550,34 @@ def note(n, credited=False, act=False):
         if shared := overlaps(pr):
             said += shared
             speak = True
-        if verdict := judged(pr, run):
+        if verdict := judged(pr, run, against):
             said.append(verdict[0])
             speak = speak or verdict[1]
     if speak:
         post(n, notes, said)
 
 
+def attend(prs):
+    """note() each of prs, and act. One that fails keeps none of the others waiting."""
+    failed = []
+    for p in prs:
+        try:
+            note(p["number"], act=True)
+        except Exception:
+            traceback.print_exc()
+            failed.append(f"#{p['number']}")
+    if failed:
+        sys.exit("could not see to " + ", ".join(failed))
+
+
 def tidy():
-    for p in open_prs():
-        # main moved: what his note says of every open PR (conflicts, how far
-        # behind a red one is) may have changed. note() is silent where it has not.
-        note(p["number"], act=True)
+    # main moved: what his note says of every open PR (conflicts, how far
+    # behind a red one is) may have changed. note() is silent where it has not.
+    attend(open_prs())
 
 
 def checked(sha):
-    for p in open_prs():
-        if p["head"]["sha"] == sha:
-            note(p["number"], act=True)
+    attend([p for p in open_prs() if p["head"]["sha"] == sha])
 
 
 def credit(sha):

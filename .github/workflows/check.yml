@@ -76,11 +76,28 @@ jobs:
     runs-on: ubuntu-latest
     # a cold cache downloads ~1.7 GB (archive.org is slow); warm runs take minutes
     timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read # the list of caches
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      # A run of this PR may have saved a toolchain of its own, which the next
+      # step would prefer to main's. Green here has to mean main's compiler, so
+      # none may exist; if GitHub doesn't say, that is a failure too.
+      - name: no cache of its own
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?ref=$GITHUB_REF" --jq .total_count)
+          if [ "$count" != 0 ]; then
+            echo "::error::$GITHUB_REF has ${count:-an unknown number of} caches of its own: a maintainer has to delete them (gh cache list --ref $GITHUB_REF)"
+            exit 1
+          fi
 
       # VC8 + Windows SDK from Microsoft's ISO, DirectX SDK from the archive
       # (both hash-checked by the scripts): 1.7 GB of downloads, 360 MB kept.

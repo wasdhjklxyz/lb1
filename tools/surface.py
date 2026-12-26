@@ -39,7 +39,8 @@ COMPILER_MADE = ("??_G", "??_E", "??_H", "??_I")
 # macros whose expansion depends on when the build runs
 CLOCK = re.compile(r"\b__(?:DATE|TIME|TIMESTAMP)__\b")
 PASTE = re.compile(r"##|%:%:")
-PASSED = re.compile(r'\b(\w+)\s*\((?=(?:[^()"]|\((?:[^()"]|\([^()"]*\))*\))*"[^"]*__FILE__)')
+TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|\w+|[^\s\w]')
+NO_CALL = {"if", "while", "for", "switch", "return", "sizeof", "catch", "defined"}
 STATEMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|[;{}]|[^"\';{}]+|.', re.S)
 SOURCES = (".c", ".cpp", ".h")
 # what __DATE__, __TIME__ and __TIMESTAMP__ expand to, however they were spelled
@@ -161,13 +162,29 @@ def pasted(text):
             if PASTE.search(re.sub(r'"(?:\\.|[^"\\])*"', '""', line))]
 
 
+def callees(statement):
+    """The names of the functions statement passes "__FILE__" to; None among
+    them for one that is passed to nothing with a plain name."""
+    out, calls, last = set(), [], ""
+    for t in TOKEN.findall(statement):
+        if t == "(":
+            calls.append(last if re.match(r"[A-Za-z_]", last) and last not in NO_CALL else None)
+        elif t == ")" and calls:
+            calls.pop()
+        elif t[0] == '"' and "__FILE__" in t:
+            out.add(calls[-1] if calls else None)
+        last = t
+    return out
+
+
 def path_uses(text, root):
     """[(digest, statement)] of the statements in text, what the preprocessor
     made of the src/ part of a TU, with a string that holds root, the checkout's
     path. However src/ spells __FILE__, this is what it becomes, and a size or a
     character of it can steer the code from machine to machine. The digest also
     covers how text declares the function the string is passed to, but for the
-    names of parameters: a new inline overload could do the steering."""
+    names of parameters: a new inline overload could do the steering. It is None
+    where that function can't be told, which no pin allows."""
     if root.name.lower() not in text.lower():
         return []
     flat = lambda s: re.sub(r"[\\/]+", "/", s)
@@ -193,8 +210,9 @@ def path_uses(text, root):
 
     out = []
     for i in dict.fromkeys(uses):
-        callees = {m[1] for m in PASSED.finditer(statements[i])}
-        out.append((digest("path", statements[i], *(d for c in sorted(callees) for d in declared(c))), statements[i]))
+        to = callees(statements[i])
+        out.append((None if None in to else digest("path", statements[i], *(d for c in sorted(to) for d in declared(c))),
+                    statements[i]))
     return out
 
 

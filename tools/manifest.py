@@ -832,6 +832,9 @@ def lint_expanded(src, pins, found=None):
                     continue
                 return f"{rel}: after macros, inline asm / naked / code sections: {line.strip()[:80]}; {NO_ASM}"
     for pin, statement in surface.path_uses("\n".join(ours), ROOT):
+        if pin is None:
+            return (f"{rel}: after macros: `{statement[:200]}` holds the checkout's path (__FILE__), which may only be "
+                    "an argument of a function called by its plain name (docs/manifest.md)")
         if found is not None:
             found.add(("path", pin, rel.as_posix(), statement[:200]))
         elif ("path", pin) not in pins:
