@@ -2,14 +2,17 @@
 # game and compared with tools/symbols/manifest.tsv (make check VERSION=...,
 # docs/manifest.md; `make check` at home is both), and that every game function
 # is matched. The jobs run side by side; the last one, `check`, is the required
-# status and passes only if they all did. There is no game exe here, ever. A PR
-# can change its own judge (tools/, .github/, the manifest): those paths need a
-# maintainer's review (CODEOWNERS). tools/alfred.py reads the jobs and steps by
-# name for his note on the PR.
+# status and passes only if they all did. There is no game exe here, ever.
+# A PR that keeps to src/ (or brain/, from a maintainer) is merged by
+# tools/alfred.py on the strength of this alone, with nobody reading it. Any
+# other can change its own judge (tools/, .github/, the manifest), so it needs
+# the maintainer's review (CODEOWNERS). tools/alfred.py reads the jobs and steps
+# by name for his note on the PR.
 name: check
 
 on:
   pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -81,11 +84,12 @@ jobs:
 
       # VC8 + Windows SDK from Microsoft's ISO, DirectX SDK from the archive
       # (both hash-checked by the scripts): 1.7 GB of downloads, 360 MB kept.
-      # Runs on main fill the cache; PRs read it.
+      # Runs on main fill the cache; a PR only reads it: its own code ran
+      # before a cache would be saved, and its next run would trust that.
       - id: toolchain
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
+          path: &toolchain |
             toolchain/vc8
             toolchain/vc8-rtm
             toolchain/winsdk6
@@ -95,6 +99,12 @@ jobs:
       - name: fetch the compiler
         if: steps.toolchain.outputs.cache-hit != 'true'
         run: nix develop .#ci --command bash -c 'make vc8 dxsdk && rm -rf toolchain/dist'
+
+      - if: github.ref == 'refs/heads/main' && steps.toolchain.outputs.cache-hit != 'true' && matrix.version == 'steam'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *toolchain
+          key: ${{ steps.toolchain.outputs.cache-primary-key }}
 
       - name: matches
         run: nix develop .#ci --command make check VERSION=${{ matrix.version }}

@@ -104,10 +104,11 @@ It needs the exe, so the maintainer runs it on main and commits what changed.
 | `tools/symbols/link-gog.tsv` | GOG's exe (left as it is without it), `src/`, `gog.tsv`, `sizes.tsv` | `LB1_VERSION=gog tools/linkstat.py` |
 
 The manifest generator never reads `src/`, so a PR can't change what it is
-judged against, and every PR, one that touches `tools/`, `.github/` or the
-`Makefile` above all, needs the maintainer (`.github/CODEOWNERS`). `src/` does
-reach the next
-refresh: `make ghidra-import` seeds Ghidra with the function starts and matched
+judged against. A PR that changes only `src/` merges itself when `check` is
+green (`tools/alfred.py`; `brain/` too, if a maintainer wrote it); one that
+touches anything else, `tools/`, `.github/` or the `Makefile` say, needs the
+maintainer (`.github/CODEOWNERS`). `src/` does reach the next refresh:
+`make ghidra-import` seeds Ghidra with the function starts and matched
 sizes in `src/`, so `functions.tsv`, and the manifest made from it, follow
 merged code. Read their diffs before committing them.
 

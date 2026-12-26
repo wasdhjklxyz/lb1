@@ -74,8 +74,10 @@ Code or data that nothing compares with the original could still be run by
   anything but `.md`)
 - linker directives, `#pragma`s other than a short list, `#import`, `#using`,
   `__if_exists`, `#define LB1_GOG`, `__DATE__`, `__TIME__`, `__TIMESTAMP__`
-- `__FILE__` used so that the code depends on where the repo lies: its users
-  are compiled a second time, from another directory
+- `__FUNCDNAME__`, and a string that reads like a build date or time
+- `__FILE__` used so that the code depends on where the repo lies: every
+  statement that has the path in it after the preprocessor is pinned (`path`
+  below), and its users are compiled a second time, from another directory
 
 What exists today of the following is pinned by content in
 `tools/unchecked.tsv`; anything else fails, and so does editing one of them:
@@ -87,6 +89,7 @@ What exists today of the following is pinned by content in
 | `eh` | exception tables, unwind and catch funclets |
 | `sec` | a section the game's code has no need for (`.CRT$XCU`, TLS, ...) |
 | `pp` | a preprocessor branch neither the Steam nor the GOG build compiles, and a `##` |
+| `path` | a statement with `__FILE__` in it, however it is spelled, and how the function it is passed to is declared |
 | `file` | an operand that is a `__FILE__` string |
 | `ref` | an operand or vtable slot whose name nothing settles: the pair of our symbol and the original's address |
 | `dup` | a name defined in more than one file |

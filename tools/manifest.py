@@ -787,11 +787,13 @@ def known_starts():
     return _STARTS
 
 
-def lint_expanded(src):
+def lint_expanded(src, pins, found=None):
     """After the preprocessor: every line comes from src/ or the toolchain's
     headers (nothing else on the machine gets read into a build log), and
     lint()'s code check holds for the src/ ones, so a macro can't paste a
-    forbidden keyword together. The headers have asm of their own."""
+    forbidden keyword together. The headers have asm of their own. What of src/
+    then holds the checkout's path or the time has to be pinned or gone; found
+    as in lint()."""
     norm = lambda p: os.path.realpath(p).lower() + "/"  # noqa: E731
     tools = tuple(norm(d) for d in (match.VC8, match.DXSDK, match.WINSDK6))
     root = norm(match.SRC)
@@ -805,6 +807,7 @@ def lint_expanded(src):
     except LookupError as e:
         return f"{rel}: {e}"
     where = {}  # origin as cl spells it -> where it really is, normalized
+    ours = []   # the text of src/ files
     for f, text in lines:
         if f not in where:
             p = match.on_disk(f) if f else None
@@ -816,6 +819,9 @@ def lint_expanded(src):
             continue
         if not f.startswith(root):
             return f"{rel}: includes {f[:-1]}, which is outside src/ and the toolchain"
+        ours.append(text)
+        if dated := surface.DATED.search(text):
+            return f"{rel}: after macros: {dated[0]} may be the time of the build, which would differ from day to day"
         for line in text.splitlines() if FORBIDDEN.search(text) or "pragma" in text else ():
             code = re.sub(r'"(?:\\.|[^"\\])*"', '""', line)  # not inside string literals
             if why := surface.pragma(code):
@@ -825,6 +831,12 @@ def lint_expanded(src):
                     pinned[line.strip()] -= 1
                     continue
                 return f"{rel}: after macros, inline asm / naked / code sections: {line.strip()[:80]}; {NO_ASM}"
+    for pin, statement in surface.path_uses("\n".join(ours), ROOT):
+        if found is not None:
+            found.add(("path", pin, rel.as_posix(), statement[:200]))
+        elif ("path", pin) not in pins:
+            return (f"{rel}: after macros: `{statement[:200]}` holds the checkout's path (__FILE__), so its code could "
+                    "differ from machine to machine; a use not in tools/unchecked.tsv isn't allowed (docs/manifest.md)")
     return None
 
 
@@ -1043,7 +1055,7 @@ def verify(argv, orig=None, found=None):
         fails.append((0, "-", rel, why))
         print(f"LINT  {why}")
     with ThreadPoolExecutor(os.cpu_count()) as ex:
-        refused = dict(zip((src for src, _ in todo), ex.map(lint_expanded, (src for src, _ in todo))))
+        refused = dict(zip((src for src, _ in todo), ex.map(lambda t: lint_expanded(t[0], pins, found), todo)))
     match.compile_all([src for src, _ in todo if not refused[src]])  # never compile a refused file
     tus = {src: reloccheck.TU(src, match.compile_tu(src)) for src, _ in todo if not refused[src]}
     reloccheck.demangle_all(tus.values())

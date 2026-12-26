@@ -8,6 +8,7 @@ A pin is (kind, digest):
   data  a variable with a value that no matched function's operand led to
   sec   a section of a kind the game's code has no need for (.CRT$XCU, ...)
   pp    a preprocessor branch that neither the Steam nor the GOG build takes
+  path  a statement that, once preprocessed, holds the path of the checkout
 """
 import hashlib
 import os
@@ -16,6 +17,7 @@ import shutil
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 import coff  # noqa: E402
@@ -37,7 +39,11 @@ COMPILER_MADE = ("??_G", "??_E", "??_H", "??_I")
 # macros whose expansion depends on when the build runs
 CLOCK = re.compile(r"\b__(?:DATE|TIME|TIMESTAMP)__\b")
 PASTE = re.compile(r"##|%:%:")
+PASSED = re.compile(r'\b(\w+)\s*\((?=(?:[^()"]|\((?:[^()"]|\([^()"]*\))*\))*"[^"]*__FILE__)')
+STATEMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|[;{}]|[^"\';{}]+|.', re.S)
 SOURCES = (".c", ".cpp", ".h")
+# what __DATE__, __TIME__ and __TIMESTAMP__ expand to, however they were spelled
+DATED = re.compile(r'"(?:[A-Z][a-z]{2} )?[A-Z][a-z]{2} [ \d]\d (?:\d\d:\d\d:\d\d )?\d{4}"|"\d\d:\d\d:\d\d"')
 
 
 def digest(*parts):
@@ -75,6 +81,8 @@ def pragma(line):
         return "__if_exists isn't allowed in src/: it hides code from the compiler"
     if CLOCK.search(line):
         return "__DATE__, __TIME__ and __TIMESTAMP__ aren't allowed in src/: the build would differ from day to day"
+    if "__FUNCDNAME__" in line:  # an unnamed namespace's name is a hash of the file's path
+        return "__FUNCDNAME__ isn't allowed in src/: it can differ from machine to machine"
     m = DIRECTIVE.match(line)
     if not m:
         return None
@@ -153,6 +161,43 @@ def pasted(text):
             if PASTE.search(re.sub(r'"(?:\\.|[^"\\])*"', '""', line))]
 
 
+def path_uses(text, root):
+    """[(digest, statement)] of the statements in text, what the preprocessor
+    made of the src/ part of a TU, with a string that holds root, the checkout's
+    path. However src/ spells __FILE__, this is what it becomes, and a size or a
+    character of it can steer the code from machine to machine. The digest also
+    covers how text declares the function the string is passed to, but for the
+    names of parameters: a new inline overload could do the steering."""
+    if root.name.lower() not in text.lower():
+        return []
+    flat = lambda s: re.sub(r"[\\/]+", "/", s)
+    path = re.compile(r"(?:z:)?" + re.escape(flat(f"{root}/")) + r'[^"]*', re.I)
+    statements, statement, uses = [], [], []
+    for token in STATEMENT.finditer(text):
+        t = token[0]
+        if t[0] == '"' and (bare := path.sub("__FILE__", flat(t))) != flat(t):
+            t = bare
+            uses.append(len(statements))
+        statement.append(t)
+        if t in (";", "{", "}"):
+            statements.append(" ".join("".join(statement).split()))
+            statement = []
+    statements.append(" ".join("".join(statement).split()))
+
+    @lru_cache(None)
+    def declared(name):
+        """The statements that say what name is, not those that only call it."""
+        says = re.compile(rf"(?:(?<![\w>*&])(?!(?:return|else)\b)\w+|(?<!-)>|[*&])\s*\b{name}\b|\b{name}\b(?!\s*\()")
+        return sorted({re.sub(r"(?<=[\s*&])\w+(?=\s*[,)])", "", s) for s in statements
+                       if name in s and says.search(s)})
+
+    out = []
+    for i in dict.fromkeys(uses):
+        callees = {m[1] for m in PASSED.finditer(statements[i])}
+        out.append((digest("path", statements[i], *(d for c in sorted(callees) for d in declared(c))), statements[i]))
+    return out
+
+
 # --- the objects --------------------------------------------------------------------
 def names_path(content, root):
     return str(root).encode() in content.replace(b"\\", b"/")
@@ -207,16 +252,24 @@ def moved(tus):
     """The sources among tus that use __FILE__ and compile to something else
     from another directory: a size or a character of the path got into the
     code, which then differs from machine to machine. What passed is noted
-    beside the object, for as long as that is reused."""
+    beside the object, for as long as that and this check stay the same. The
+    pins of path_uses() are the first line of defence: this can only tell two
+    directories apart."""
+    rules = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
     def note(tu):
         return tu.path.with_suffix(".moved")
 
-    def passed(tu):
+    def state(tu):
         key = match.obj_key(tu.path)
-        return key and note(tu).exists() and note(tu).read_text() == key
+        return key and f"{key} {rules}"
+
+    def passed(tu):
+        now = state(tu)
+        return now and note(tu).exists() and note(tu).read_text() == now
 
     users = [tu for tu in tus
-             if any(b"__FILE__" in Path(p).read_bytes() for p in [str(tu.src), *match.obj_deps(tu.path)]
+             if any(b"__FILE" in Path(p).read_bytes() for p in [str(tu.src), *match.obj_deps(tu.path)]
                     if Path(p).is_relative_to(match.SRC)) and not passed(tu)]
     if not users:
         return []
@@ -234,8 +287,8 @@ def moved(tus):
                 raise LookupError(f"{tu.src.name} doesn't compile from another directory: {r.stdout[-300:]}")
             if shape(obj, away) != shape(tu.path, match.ROOT):
                 return True
-            if key := match.obj_key(tu.path):
-                note(tu).write_text(key)
+            if now := state(tu):
+                note(tu).write_text(now)
             return False
 
         with ThreadPoolExecutor(os.cpu_count()) as ex:
