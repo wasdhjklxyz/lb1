@@ -142,7 +142,7 @@ What his comment can say, and what to do:
 | "marked a draft" | no review is asked for yet | mark it ready when it is |
 | "the title wants attention" | not `area: what changed`; the `pr` check stays red | `gh pr edit N --title "area: what changed"` |
 | "no longer merges cleanly" | conflict with main | `git fetch origin && git rebase origin/main`, fix, `git push --force-with-lease` |
-| "`check` did not pass" | CI failed; he names the step and quotes the lines | see below |
+| "`check` passed" / "did not pass" | CI is done: a table of how each of its jobs ended, and the lines of those that failed | see below |
 | "N commits behind `main`" | CI checks your branch merged with main, so rules newer than your branch apply | rebase, then `make check` shows the same locally |
 | "merged into `main` as ..." / "on the map" | done; you are credited on [lb1.dev](https://lb1.dev/#credits) | nothing |
 
@@ -159,10 +159,18 @@ The lines he quotes from a red `check` are `make check`'s own:
 - `DUP  ...` the function or address is already defined at the place named.
   Edit that one. If yours is a different function, give it a different name
   (names need not be exact); never add a second annotation for one address.
-- step `format`: run `make fmt` and commit the result.
+- `VTABLE  ...` a class has another virtual function in that slot than the
+  original: check their order and which ones it overrides.
+- `GAP  ...` a stretch of the game no matched function has any longer: a
+  function was changed or removed.
+- job `format`: run `make fmt` and commit the result.
+- job `completeness`: a `// FUNCTION:` is gone; put the function back.
 
-The section disappears when the next run passes. He also runs the nightly
-audit against the real exe (commit status `exe`, `docs/pipeline.md`).
+`[steam]` or `[gog]` before a line means only that build says so:
+`make check VERSION=gog` shows GOG's.
+
+The next run's result replaces this one's. He also runs the nightly audit
+against the real exe (commit status `exe`, `docs/pipeline.md`).
 
 ### no test files
 

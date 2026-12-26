@@ -51,22 +51,44 @@ BAD_TITLE = ("If I may, the title wants attention. It becomes the commit's subje
 CONFLICT = ("I regret to report that this no longer merges cleanly with `main`. "
             "`git fetch origin && git rebase origin/main`, settle the conflicts, then "
             "`git push --force-with-lease`, and I shall carry on from there.")
-RED = "I am sorry to say `check` did not pass on {sha}: it fell at the step `{step}` ([the log]({url}))."
+# the jobs of check.yml, by name, and what each looks at; and those of their
+# steps worth naming. Nothing else of the run's own wording is repeated: a PR's
+# run uses the PR's copy of the workflow.
+JOBS = {
+    "changes": "what the PR touches",
+    "format": "`make fmt-check`",
+    "steam": "`make check VERSION=steam`",
+    "gog": "`make check VERSION=gog`",
+    "completeness": "every game function matched, and the site builds",
+}
+STEPS = ("format", "fetch the compiler", "matches", "progress", "site")
+GREEN = "`check` passed on {sha}, every part of it:"
+RED = "I am sorry to say `check` did not pass on {sha}:"
 RED_LINES = "What it had to say:\n\n```\n{lines}\n```"
 RED_MORE = "\n\nAnd {n} more of the kind, which `make check` will list for you."
 RED_KIND = {
     "DIFF": ("A `DIFF` is a function marked `// FUNCTION:` whose compiled bytes, or the things it refers to, "
              "disagree with the manifest. `make match FUNC=0x<address>` shows the difference at home; should it "
              "resist, put that function back as `main` has it rather than leave it claiming a match."),
-    "LINT": "Each `LINT` line names a file and says what it wants done to it; do as it asks and it is satisfied.",
+    "LINT": ("Each `LINT` line names a file and says what it wants done to it; do as it asks and it is satisfied. "
+             "One that points to `tools/unchecked.tsv` has found something nothing compares with the original: "
+             "take it out or annotate it, or say in the PR why it must stay, for only the maintainer can allow it."),
     "DUP": ("A `DUP` is something defined already, and each line names both places. If the two are one and "
             "the same, pray keep just one; if yours is another function, it wants another name."),
     "LAYOUT": ("A `LAYOUT` line is a matched function sitting in a file whose address range it falls outside. "
                "`make brief FUNC=0x<address>` names the file it belongs in; pray move it there."),
+    "GAP": ("A `GAP` is a stretch of the game that no matched function has any longer: the function that did is "
+            "changed or gone. Mend it, or put it back as `main` has it."),
+    "VTABLE": ("A `VTABLE` line names a slot holding another function than the original's. Look to the order of the "
+               "class's virtual functions, and to which of them it overrides."),
 }
+RED_ONE = ("A line marked `[{build}]` comes from the {name} build alone; "
+           "`make check VERSION={build}` shows it at home.")
 RED_FORMAT = ("The formatting is not as the house keeps it{files}. `make fmt` inside `nix develop` puts it "
               "right; commit what it changes.")
-RED_OTHER = ("I cannot read that step for you, I regret; the log will say more. If nothing in it is of your "
+RED_LEFT = ("Every game function is matched on `main` and has to stay so. Pray put back the `// FUNCTION:` "
+            "of those named, with the code `main` has for them.")
+RED_OTHER = ("Of {jobs} I cannot tell you more, I regret; the log linked above will. If nothing in it is of your "
              "making, it wants the maintainer.")
 RED_BEHIND = ("Mind, too, that your branch is {n} commit{s} behind `main`, and `check` judges it as merged with "
               "`main`: rules that arrived since apply here, though not yet at home. "
@@ -165,31 +187,60 @@ def log_of(job):
     return re.sub(r"\x1b\[[0-9;]*m", "", r.stdout)
 
 
-def red(pr):
-    """What to say of a failed `check` on the PR's head, or None: the step it
-    fell at, the lines of its log that name a fault, what each kind wants
-    done, and whether the branch is behind main. The log is the PR author's
-    text: only lines of a known shape are quoted, inside a code fence."""
+def judged(pr):
+    """(what to say of `check` on the PR's head, whether it failed), or None
+    while it has yet to finish: how each of its jobs ended, and of those that
+    failed the lines of their logs that name a fault, what each kind wants done,
+    and whether the branch is behind main. The logs are the PR author's text:
+    only lines of a known shape are quoted, inside a code fence."""
     sha = pr["head"]["sha"]
-    runs = api(f"commits/{sha}/check-runs?check_name=check")["check_runs"]
-    if not runs or runs[0]["conclusion"] != "failure":
+    runs = api(f"actions/workflows/check.yml/runs?event=pull_request&head_sha={sha}&per_page=1")["workflow_runs"]
+    if not runs or runs[0]["status"] != "completed":
         return None
-    job = runs[0]["id"]  # an Actions check run and its job share an id
-    step = next((s["name"] for s in api(f"actions/jobs/{job}")["steps"] if s["conclusion"] == "failure"), "?")
-    said = [RED.format(sha=sha[:7], step=step, url=runs[0]["html_url"])]
-    log = log_of(job)
-    if step == "format":
-        files = sorted(set(re.findall(r"^\S+ (src/[\w./-]+):\d+:\d+: error: code should be clang-formatted", log, re.M)))
-        said.append(RED_FORMAT.format(files=" in " + ", ".join(f"`{f}`" for f in files[:10]) if files else ""))
-    elif step == "matches" and (lines := re.findall(r"^\S+ ((?:DIFF|LINT|DUP|LAYOUT)  .*)$", log, re.M)):
-        quoted = "\n".join(l[:300].replace("```", "'''") for l in lines[:30])
-        said.append(RED_LINES.format(lines=quoted) + (RED_MORE.format(n=len(lines) - 30) if lines[30:] else ""))
+    jobs = {j["name"]: j for j in api(f"actions/runs/{runs[0]['id']}/jobs?per_page=100")["jobs"]}
+    if not jobs.keys() & JOBS.keys():  # it ran before check.yml had these jobs
+        return None
+    bad = runs[0]["conclusion"] != "success"
+    rows, notes, unread, lines = ["| job | looks at | result |", "|---|---|---|"], [], [], {}
+    for name, what in JOBS.items():
+        job = jobs.get(name) or {"conclusion": "skipped"}
+        ended = job["conclusion"]
+        if ended == "skipped":
+            rows.append(f"| {name} | {what} | " + ("not run |" if bad else "skipped: only docs changed |"))
+            continue
+        step = next((s["name"] for s in job["steps"] if s["conclusion"] == "failure" and s["name"] in STEPS), None)
+        result = {"success": "passed", "failure": "**failed**" + (f" at `{step}`" if step else "")}.get(
+            ended, "**did not finish**")
+        rows.append(f"| {name} | {what} | [{result}]({job['html_url']}) |")
+        if ended == "success":
+            continue
+        log = log_of(job["id"]) if step else ""
+        if step == "format":
+            files = sorted(set(re.findall(r"^\S+ (src/[\w./-]+):\d+:\d+: error: code should be clang-formatted", log, re.M)))
+            notes.append(RED_FORMAT.format(files=" in " + ", ".join(f"`{f}`" for f in files[:10]) if files else ""))
+        elif step == "matches" and (new := re.findall(r"^\S+ ((?:DIFF|LINT|DUP|LAYOUT|GAP|VTABLE) +.*)$", log, re.M)):
+            for line in new:
+                lines.setdefault(line, set()).add(name)
+        elif step == "progress" and (left := re.search(
+                r"^\S+ (progress: \d+ game functions are not matched: 0x[0-9a-f]+(?:, 0x[0-9a-f]+)*(?: \.\.\.)?)$", log, re.M)):
+            notes.append(RED_LINES.format(lines=left[1]) + "\n\n" + RED_LEFT)
+        else:
+            unread.append(f"`{name}`")
+    said = [(RED if bad else GREEN).format(sha=sha[:7]), "\n".join(rows)]
+    if lines:
+        # Steam's job and GOG's mostly say the same: once then, else whose it is
+        marked = [("" if len(by) == 2 else f"[{min(by)}] ") + line for line, by in lines.items()]
+        quoted = "\n".join(l[:300].replace("```", "'''") for l in marked[:30])
+        said.append(RED_LINES.format(lines=quoted) + (RED_MORE.format(n=len(marked) - 30) if marked[30:] else ""))
+        said += [RED_ONE.format(build=build, name=name) for build, name in (("steam", "Steam"), ("gog", "GOG"))
+                 if {build} in lines.values()]
         said += [RED_KIND[k] for k in RED_KIND if any(l.startswith(k) for l in lines)]
-    else:
-        said.append(RED_OTHER)
-    if n := behind(pr):
+    said += notes
+    if unread:
+        said.append(RED_OTHER.format(jobs=" and ".join(unread)))
+    if bad and (n := behind(pr)):
         said.append(RED_BEHIND.format(n=n, s="" if n == 1 else "s"))
-    return "\n\n".join(said)
+    return "\n\n".join(said), bad
 
 
 # an annotation line a patch adds or takes away
@@ -287,7 +338,8 @@ def note(n, credited=False):
     """Compose Alfred's comment on PR n from what the PR is now, and write it
     if it differs from what is there. He stays silent on a pull request that
     needs nothing said: a returning contributor's PR in good order.
-    A red `check` is read out on a draft as on any other."""
+    How `check` ended is in it, and a red one is read out on a draft as on any
+    other."""
     pr = settled(n)
     labels = {l["name"] for l in pr["labels"]}
     notes = my_comments(n)
@@ -315,9 +367,9 @@ def note(n, credited=False):
         if shared := overlaps(pr):
             said += shared
             speak = True
-        if why := red(pr):
-            said.append(why)
-            speak = True
+        if verdict := judged(pr):
+            said.append(verdict[0])
+            speak = speak or verdict[1]
     if speak:
         post(n, notes, said)
 
