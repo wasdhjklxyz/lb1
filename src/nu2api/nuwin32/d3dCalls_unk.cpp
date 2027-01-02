@@ -7,6 +7,37 @@
 #include "../nu3d/pc/pcframestats.h"
 #include "../nucore/common.h"
 #include "../nucore/nufile.h"
+
+// Invalidate stands before the header statics. noinline: the start-up stub
+// jumps here.
+__declspec(noinline) void PC_DEVICE_STATE_CACHE::Invalidate() {
+    vertex_declaration = (void *)-1;
+    index_buffer = (void *)-1;
+    vertex_buffer = (void *)-1;
+    stream_stride = (u32)-1;
+    stream_number = (u32)-1;
+    stream_offset = (u32)-1;
+    for (i32 stage = 0; stage < 5; ++stage) {
+        textures[stage] = (void *)-1;
+    }
+    for (i32 index = 0; index < 8 * 14; ++index) {
+        sampler_states[0][index] = -1;
+    }
+    state_key = -1;
+    render_states[0] = -1;
+    render_states[1] = -1;
+    render_states[2] = -1;
+    render_states[3] = -1;
+    render_states[4] = -1;
+    render_states[5] = -1;
+    render_states[6] = -1;
+    render_states[7] = -1;
+    render_states[8] = -1;
+    render_states[9] = -1;
+    render_states[10] = -1;
+    render_states[11] = -1;
+}
+
 #include "../numath/nuinline_unk.h"
 #include <d3d9.h>
 #include <stddef.h>
@@ -80,35 +111,6 @@ i32 CpuFeaturesDetected = 0;
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 
 extern i32 PCDeviceSamplerInvalidation[][2];
-
-// noinline: the start-up stub jumps here.
-__declspec(noinline) void PC_DEVICE_STATE_CACHE::Invalidate() {
-    vertex_declaration = (void *)-1;
-    index_buffer = (void *)-1;
-    vertex_buffer = (void *)-1;
-    stream_stride = (u32)-1;
-    stream_number = (u32)-1;
-    stream_offset = (u32)-1;
-    for (i32 stage = 0; stage < 5; ++stage) {
-        textures[stage] = (void *)-1;
-    }
-    for (i32 index = 0; index < 8 * 14; ++index) {
-        sampler_states[0][index] = -1;
-    }
-    state_key = -1;
-    render_states[0] = -1;
-    render_states[1] = -1;
-    render_states[2] = -1;
-    render_states[3] = -1;
-    render_states[4] = -1;
-    render_states[5] = -1;
-    render_states[6] = -1;
-    render_states[7] = -1;
-    render_states[8] = -1;
-    render_states[9] = -1;
-    render_states[10] = -1;
-    render_states[11] = -1;
-}
 
 struct Unk_0052fe40_s {
     i32 value; // 0x0

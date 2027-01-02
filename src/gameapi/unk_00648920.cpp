@@ -5,6 +5,12 @@
 #include "../batman/worldinfo_type_unk.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/nufile/nufpar.h"
+
+// The empty report function: variadic, and its callers keep ecx across it. It
+// stands before the header statics.
+void Unk_00648910(...) {
+}
+
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include "area_unk.h"
@@ -35,10 +41,6 @@ i32 EPISODECOUNT = 0;
 struct EPISODESAVE_s *EpisodeSave = 0;
 static i32 g_unk00ad01cc = 0; // episode picked in the goto menu
 static i32 g_unk00ad01d0 = 0; // area picked in the goto menu
-
-// The empty report function: variadic, and its callers keep ecx across it.
-void Unk_00648910(...) {
-}
 
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 

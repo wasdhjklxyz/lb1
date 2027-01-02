@@ -12,6 +12,58 @@
 #include "../nu2api/nu3d/nurndrlibscene.h"
 #include "../nu2api/nu3d/nuspecial.h"
 #include "../nu2api/nucore/common.h"
+#include "../nu2api/numath/nuinline_scalar_unk.h"
+#include "../nu2api/numath/nuvec4.h"
+#include <stddef.h>
+
+// The light setters stand between the header statics of nuinline_scalar_unk.h
+// and those of nuinline_fn_unk.h.
+struct nuvec_s;
+void NuRndrSetDirectionalLightsPS(nuvec_s *a0, nuvec_s *a1, nuvec_s *a2, nuvec_s *a3, nuvec_s *a4, nuvec_s *a5);
+void NuRndrSetAmbientLightPS(const NUVEC *colour);
+extern PcGlobalLightingState PCGlobalLightingState;
+
+static void ZeroLightSetupPrivate(NUVEC *direction0, NUVEC *colour0, NUVEC *direction1, NUVEC *colour1, NUVEC *direction2, NUVEC *colour2) {
+    PCGlobalLightingState.direction[0] = *direction0;
+    PCGlobalLightingState.direction[1] = *direction1;
+    PCGlobalLightingState.direction[2] = *direction2;
+    PCGlobalLightingState.intensity[0] = *colour0;
+    PCGlobalLightingState.intensity[1] = *colour1;
+    PCGlobalLightingState.intensity[2] = *colour2;
+    NuRndrSetDirectionalLightsPS(direction0, colour0, direction1, colour1, direction2, colour2);
+}
+
+static i32 LightingSetAmbientLight(NUVEC *ambient) {
+    PCGlobalLightingState.ambient = *ambient;
+    return ((i32(*)(const NUVEC *))NuRndrSetAmbientLightPS)(ambient);
+}
+
+extern i32 g_unk029f0bfc;
+extern NUVEC g_unk029f0bdc;
+extern i32 g_unk029f0be8;
+i32 NuRndrSetSpecularLightPS(const NUVEC *direction, const NUVEC4 *intensity);
+extern NUVEC4 g_unk029f0bec;
+
+static __forceinline i32 LightingSetSpecularLight(NUVEC *direction, NUVEC4 *intensity) {
+    if (direction != NULL) {
+        g_unk029f0bdc = *direction;
+        g_unk029f0be8 = 0;
+    } else {
+        g_unk029f0be8 = 1;
+    }
+    if (intensity != NULL) {
+        g_unk029f0bec = *intensity;
+        g_unk029f0bfc = 1;
+    } else {
+        g_unk029f0bfc = 0;
+    }
+    return NuRndrSetSpecularLightPS(direction, intensity);
+}
+
+static void FUN_0063daa0(NUVEC *direction, NUVEC4 *intensity) {
+    LightingSetSpecularLight(direction, intensity);
+}
+
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/nutrig.h"
@@ -148,64 +200,7 @@ nulight_s *PCShadowCurrentLight = 0;
 i32 g_unk00acfbd0 = 0;
 f32 g_unk00acfbd4 = 0.0f;
 
-void NuRndrSetDirectionalLightsPS(nuvec_s *a0, nuvec_s *a1, nuvec_s *a2, nuvec_s *a3, nuvec_s *a4, nuvec_s *a5);
-
-void NuRndrSetAmbientLightPS(const NUVEC *colour);
-
 Collection00434630 g_unk00acfbd8 = {0};
-extern PcGlobalLightingState PCGlobalLightingState;
-
-static void ZeroLightSetupPrivate(NUVEC *direction0, NUVEC *colour0, NUVEC *direction1, NUVEC *colour1, NUVEC *direction2, NUVEC *colour2) {
-    PCGlobalLightingState.direction[0] = *direction0;
-    PCGlobalLightingState.direction[1] = *direction1;
-    PCGlobalLightingState.direction[2] = *direction2;
-    PCGlobalLightingState.intensity[0] = *colour0;
-    PCGlobalLightingState.intensity[1] = *colour1;
-    PCGlobalLightingState.intensity[2] = *colour2;
-    NuRndrSetDirectionalLightsPS(direction0, colour0, direction1, colour1, direction2, colour2);
-}
-
-static i32 LightingSetAmbientLight(NUVEC *ambient);
-
-// Out-of-line copy of LightingSetAmbientLight above (its callers inline it).
-static i32 LightingSetAmbientLight(NUVEC *ambient);
-static __forceinline i32 LightingSetSpecularLight(NUVEC *direction, NUVEC4 *intensity);
-
-static i32 LightingSetAmbientLight(NUVEC *ambient) {
-    PCGlobalLightingState.ambient = *ambient;
-    return ((i32(*)(const NUVEC *))NuRndrSetAmbientLightPS)(ambient);
-}
-
-extern i32 g_unk029f0bfc;
-
-extern NUVEC g_unk029f0bdc;
-
-extern i32 g_unk029f0be8;
-
-i32 NuRndrSetSpecularLightPS(const NUVEC *direction, const NUVEC4 *intensity);
-
-extern NUVEC4 g_unk029f0bec;
-
-static __forceinline i32 LightingSetSpecularLight(NUVEC *direction, NUVEC4 *intensity) {
-    if (direction != NULL) {
-        g_unk029f0bdc = *direction;
-        g_unk029f0be8 = 0;
-    } else {
-        g_unk029f0be8 = 1;
-    }
-    if (intensity != NULL) {
-        g_unk029f0bec = *intensity;
-        g_unk029f0bfc = 1;
-    } else {
-        g_unk029f0bfc = 0;
-    }
-    return NuRndrSetSpecularLightPS(direction, intensity);
-}
-
-static void FUN_0063daa0(NUVEC *direction, NUVEC4 *intensity) {
-    LightingSetSpecularLight(direction, intensity);
-}
-
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 static void NuVec4NormInline(f32 *out, f32 *v);
 

@@ -3,6 +3,11 @@
 
 #include "wavreader_unk.h"
 #include "../nu2api/nucore/common.h"
+
+// Debug report, compiled out. It stands before the header statics.
+static void WavDebugUnk0053a460(...) {
+}
+
 #include "../nu2api/numath/nuinline_unk.h"
 #include <string.h>
 
@@ -20,10 +25,6 @@ struct nudathdr_s {
 
 // Looks a file up in the dat; returns its offset and size.
 int NuDatGetFileInfo(struct NUDATHDR *header, char *name, union _LARGE_INTEGER *offset, int *length);
-
-// Debug report, compiled out.
-static void WavDebugUnk0053a460(...) {
-}
 
 WavReader::WavReader() {
     file = 0;
