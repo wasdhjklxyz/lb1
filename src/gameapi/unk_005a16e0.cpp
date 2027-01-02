@@ -1,6 +1,35 @@
 // gameapi/unk_005a16e0.cpp: the game camera; file name unproven.
 
 #include "../batman/worldinfo_type_unk.h"
+#include "../nu2api/numath/nuinline_scalar_unk.h"
+#include "../nu2api/numath/nuvec.h"
+#include "../nu2api/numath/nuvec4.h"
+#include <stddef.h>
+
+// FUN_005a1650 stands between the header statics of nuinline_scalar_unk.h and
+// those of nuinline_fn_unk.h.
+extern NUVEC g_unk029f0bdc;
+extern i32 g_unk029f0be8;
+extern NUVEC4 g_unk029f0bec;
+extern i32 g_unk029f0bfc;
+extern i32 NuRndrSetSpecularLightPS(const NUVEC *direction, const NUVEC4 *intensity);
+
+static void FUN_005a1650(const NUVEC *direction, const NUVEC4 *intensity) {
+    if (direction != NULL) {
+        g_unk029f0bdc = *direction;
+        g_unk029f0be8 = 0;
+    } else {
+        g_unk029f0be8 = 1;
+    }
+    if (intensity != NULL) {
+        g_unk029f0bec = *intensity;
+        g_unk029f0bfc = 1;
+    } else {
+        g_unk029f0bfc = 0;
+    }
+    NuRndrSetSpecularLightPS(direction, intensity);
+}
+
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/nutrig_unk.h"
 #include <new>
@@ -69,30 +98,8 @@ f32 SeekLinearF(f32 current, f32 target, f32 step);
 
 __declspec(noinline) void GameCam_NewShake(GAMECAMERA_s *camera, float amount, float duration, float speed);
 
-extern i32 NuRndrSetSpecularLightPS(const NUVEC *direction, const NUVEC4 *intensity);
-
-extern NUVEC g_unk029f0bdc;
-extern i32 g_unk029f0be8;
-extern NUVEC4 g_unk029f0bec;
-extern i32 g_unk029f0bfc;
 void SeekVec(nuvec_s *result, nuvec_s *current, nuvec_s *target, f32 rate);
 static f32 NuFabs(f32 f);
-
-static void FUN_005a1650(const NUVEC *direction, const NUVEC4 *intensity) {
-    if (direction != NULL) {
-        g_unk029f0bdc = *direction;
-        g_unk029f0be8 = 0;
-    } else {
-        g_unk029f0be8 = 1;
-    }
-    if (intensity != NULL) {
-        g_unk029f0bec = *intensity;
-        g_unk029f0bfc = 1;
-    } else {
-        g_unk029f0bfc = 0;
-    }
-    NuRndrSetSpecularLightPS(direction, intensity);
-}
 
 struct GAMECAMERA_s;
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);

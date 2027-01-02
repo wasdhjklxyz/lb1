@@ -7,6 +7,34 @@
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/numem.h"
 #include "../nu2api/nucore/nustring.h"
+#include "../nu2api/numath/nuinline_scalar_unk.h"
+#include "../nu2api/nu3d/nulightstate_unk.h"
+
+// The light setters stand between the header statics of nuinline_scalar_unk.h
+// and those of nuinline_fn_unk.h.
+struct nuvec_s;
+void NuRndrSetDirectionalLightsPS(nuvec_s *a0, nuvec_s *a1, nuvec_s *a2, nuvec_s *a3, nuvec_s *a4, nuvec_s *a5);
+void NuRndrSetAmbientLightPS(const NUVEC *colour);
+extern PcGlobalLightingState PCGlobalLightingState;
+
+// from saga gameapi/objectsall.cpp
+static void PartRuntimeDirectionalLightsPrivate(NUVEC *direction0, NUVEC *colour0, NUVEC *direction1, NUVEC *colour1, NUVEC *direction2,
+                                                NUVEC *colour2) {
+    PCGlobalLightingState.direction[0] = *direction0;
+    PCGlobalLightingState.direction[1] = *direction1;
+    PCGlobalLightingState.direction[2] = *direction2;
+    PCGlobalLightingState.intensity[0] = *colour0;
+    PCGlobalLightingState.intensity[1] = *colour1;
+    PCGlobalLightingState.intensity[2] = *colour2;
+    NuRndrSetDirectionalLightsPS(direction0, colour0, direction1, colour1, direction2, colour2);
+}
+
+static __declspec(noinline) i32 Unk_005838a0(NUVEC *colour) {
+    PCGlobalLightingState.ambient = *colour;
+    // Returns the callee's result (`add esp, 4`, not `pop ecx`).
+    return ((i32(*)(NUVEC *))NuRndrSetAmbientLightPS)(colour);
+}
+
 #include "../nu2api/numath/nuinline_unk.h"
 #include "../nu2api/numath/numtx_api.h"
 #include "../nu2api/numath/numtx_inline_unk.h"
@@ -139,31 +167,8 @@ i32 part_emits_used = 0; // part_emits_used
 i32 g_unk00a36418 = 0;
 i32 g_unk00a3641c = 0;
 
-extern PcGlobalLightingState PCGlobalLightingState;
-void NuRndrSetAmbientLightPS(const NUVEC *colour);
-
-void NuRndrSetDirectionalLightsPS(nuvec_s *a0, nuvec_s *a1, nuvec_s *a2, nuvec_s *a3, nuvec_s *a4, nuvec_s *a5);
-
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 static f32 NuFdiv(f32 a, f32 b);
-
-// from saga gameapi/objectsall.cpp
-static void PartRuntimeDirectionalLightsPrivate(NUVEC *direction0, NUVEC *colour0, NUVEC *direction1, NUVEC *colour1, NUVEC *direction2,
-                                                NUVEC *colour2) {
-    PCGlobalLightingState.direction[0] = *direction0;
-    PCGlobalLightingState.direction[1] = *direction1;
-    PCGlobalLightingState.direction[2] = *direction2;
-    PCGlobalLightingState.intensity[0] = *colour0;
-    PCGlobalLightingState.intensity[1] = *colour1;
-    PCGlobalLightingState.intensity[2] = *colour2;
-    NuRndrSetDirectionalLightsPS(direction0, colour0, direction1, colour1, direction2, colour2);
-}
-
-static __declspec(noinline) i32 Unk_005838a0(NUVEC *colour) {
-    PCGlobalLightingState.ambient = *colour;
-    // Returns the callee's result (`add esp, 4`, not `pop ecx`).
-    return ((i32(*)(NUVEC *))NuRndrSetAmbientLightPS)(colour);
-}
 
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 

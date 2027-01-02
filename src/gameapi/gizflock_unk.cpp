@@ -7,59 +7,10 @@
 #include "../nu2api/nucore/common.h"
 #include "../nu2api/nucore/nustring.h"
 #include "../nu2api/numath/nufloat.h"
-#include "../nu2api/numath/nuinline_unk.h"
-#include "../nu2api/numath/nurand.h"
-#include "anim_unk.h"
-#include <new>
-#include "gameobject_unk.h"
-#include "gizmo_unk.h"
-#include "sfx_unk.h"
-#include <math.h>
-// The gizmo callbacks (Mac GizFlock_*), named by their RegisterGizmo
-// 0x66c120 slot.
+#include "../nu2api/numath/nuinline_scalar_unk.h"
 
-#include "../batman/leveldata_unk.h"
-#include "../batman/worldinfo_unk.h"
-#include "../nu2api/nufile/nufpar.h"
-#include "../nu2api/numath/numtx.h"
-#include "../nu2api/numath/numtx_api.h"
-#include "../nu2api/numath/nuvec.h"
-#include "apichar_unk.h"
-#include <stddef.h>
-#include <stdlib.h>
-#include <string.h>
-
-typedef struct nufpar_s NUFPAR;
-
-typedef struct GIZFLOCKEXTRA_s {
-    u32 pad0;
-    f32 anim_speed; // 0x04
-} GIZFLOCKEXTRA;
-
-struct Boid0066b400 {
-    u16 kind;
-    u16 pad2;
-    f32 pos[3];
-    f32 scale;
-    f32 w;
-};
-
-void GizFlock_Config_anim_speed(NUFPAR *parser);
-
-i32 flock_gizmotype_id = -1;
-void *g_unk00966db8[4] = {"anim_speed", (void *)GizFlock_Config_anim_speed, 0, 0};
-Boid0066b400 g_unk00ad1288[32] = {0};
-static i32 g_unk00ad1588 = 0;
-GIZFLOCKEXTRA *g_unk00ad158c = 0;
-u8 g_unk00ad1590 = 0;
-u8 g_unk00ad1591 = 0;
-u16 g_unk00ad1594 = 0;
-
-static const f32 kSplineEndPull = 0.01f;
-
-// Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
-static f32 NuFabs(f32 f);
-
+// These stand between the header statics of nuinline_scalar_unk.h and those of
+// nuinline_fn_unk.h.
 f32 FUN_00665770(f32 x, f32 a, f32 b) {
     if (x > 0.0f) {
         x = a;
@@ -125,6 +76,11 @@ f32 NuASinRad_00665870(f32 sin) {
             (-0.0303819f * POW4(b * c * a) * POW5(b * c * a)));
 }
 
+#undef POW2
+#undef POW3
+#undef POW4
+#undef POW5
+
 f32 FUN_006659c0(f32 angle) {
     angle = (f32)(angle + 1.5707963705062866);
     return NuSinApproxRad_006657a0(angle);
@@ -134,6 +90,60 @@ f32 FUN_006659e0(f32 sin) {
     f32 r = (f32)(1.5707963705062866 - NuASinRad_00665870(sin));
     return r;
 }
+
+#define NUVECMAG_INLINES_LATER // NuSqrtSafe stands before them
+#include "../nu2api/numath/nuinline_unk.h"
+#include "../nu2api/numath/nurand.h"
+#include "anim_unk.h"
+#include <new>
+#include "gameobject_unk.h"
+#include "gizmo_unk.h"
+#include "sfx_unk.h"
+#include <math.h>
+// The gizmo callbacks (Mac GizFlock_*), named by their RegisterGizmo
+// 0x66c120 slot.
+
+#include "../batman/leveldata_unk.h"
+#include "../batman/worldinfo_unk.h"
+#include "../nu2api/nufile/nufpar.h"
+#include "../nu2api/numath/numtx.h"
+#include "../nu2api/numath/numtx_api.h"
+#include "../nu2api/numath/nuvec.h"
+#include "apichar_unk.h"
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct nufpar_s NUFPAR;
+
+typedef struct GIZFLOCKEXTRA_s {
+    u32 pad0;
+    f32 anim_speed; // 0x04
+} GIZFLOCKEXTRA;
+
+struct Boid0066b400 {
+    u16 kind;
+    u16 pad2;
+    f32 pos[3];
+    f32 scale;
+    f32 w;
+};
+
+void GizFlock_Config_anim_speed(NUFPAR *parser);
+
+i32 flock_gizmotype_id = -1;
+void *g_unk00966db8[4] = {"anim_speed", (void *)GizFlock_Config_anim_speed, 0, 0};
+Boid0066b400 g_unk00ad1288[32] = {0};
+static i32 g_unk00ad1588 = 0;
+GIZFLOCKEXTRA *g_unk00ad158c = 0;
+u8 g_unk00ad1590 = 0;
+u8 g_unk00ad1591 = 0;
+u16 g_unk00ad1594 = 0;
+
+static const f32 kSplineEndPull = 0.01f;
+
+// Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
+static f32 NuFabs(f32 f);
 
 static void NuVecZeroInline(f32 *v);
 
@@ -160,7 +170,7 @@ f32 NuSqrtSafe(f32 x) {
     return (f32)sqrt(x);
 }
 
-static f32 NuVecMagSqrInline(f32 *v);
+#include "../nu2api/numath/nuinline_mag_unk.h"
 
 static f32 NuVecDistSqrUnk(f32 *v0, f32 *v1, f32 *d) {
     f32 dist[3];

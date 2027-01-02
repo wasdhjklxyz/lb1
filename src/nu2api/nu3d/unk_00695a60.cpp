@@ -1,12 +1,10 @@
 // nu2api/nu3d/unk_00695a60.cpp: TU of unknown name, the CRC16 class. It is a
 // file of its own in the Mac version.
 
-#include "../numath/nuinline_unk.h"
 #include "crc16_unk.h"
 
-u32 CRC16TablePC[256] = {0};
-// Constructed at start-up to fill the table.
-CRC16 g_unk00ad3030;
+// The class stands before the header statics.
+extern u32 CRC16TablePC[256];
 
 // name is a pairing hint (saga-pc-guess): verify
 // from saga-pc nu2api/ShaderManagerHLSL.cpp
@@ -45,3 +43,9 @@ u32 CRC16::hashInverse(const unsigned char *data, i32 length) {
     }
     return crc;
 }
+
+#include "../numath/nuinline_unk.h"
+
+u32 CRC16TablePC[256] = {0};
+// Constructed at start-up to fill the table.
+CRC16 g_unk00ad3030;

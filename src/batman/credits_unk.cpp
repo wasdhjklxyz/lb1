@@ -1,6 +1,39 @@
 // batman/, file unknown: credits / titles scene (0x004a6c60..0x004aacb0).
 
 #include "credits_unk.h"
+#include "../nu2api/numath/nuinline_scalar_unk.h"
+#include "../nu2api/nu3d/nulightstate_unk.h"
+
+// The light setters stand between the header statics of nuinline_scalar_unk.h
+// and those of nuinline_fn_unk.h.
+struct nuvec_s;
+void NuRndrSetDirectionalLightsPS(nuvec_s *a0, nuvec_s *a1, nuvec_s *a2, nuvec_s *a3, nuvec_s *a4, nuvec_s *a5);
+void NuRndrSetAmbientLightPS(const NUVEC *colour);
+extern PcGlobalLightingState PCGlobalLightingState;
+
+struct V3 {
+    int x, y, z;
+};
+
+static void FUN_004a6350(V3 *a0, V3 *a1, V3 *a2, V3 *a3, V3 *a4, V3 *a5) {
+    (*(V3 *)&PCGlobalLightingState.direction[0].x) = *a0;
+    (*(V3 *)&PCGlobalLightingState.direction[1].x) = *a2;
+    (*(V3 *)&PCGlobalLightingState.direction[2].x) = *a4;
+    (*(V3 *)&PCGlobalLightingState.intensity[0].x) = *a1;
+    (*(V3 *)&PCGlobalLightingState.intensity[1].x) = *a3;
+    (*(V3 *)&PCGlobalLightingState.intensity[2].x) = *a5;
+    NuRndrSetDirectionalLightsPS((nuvec_s *)a0, (nuvec_s *)a1, (nuvec_s *)a2, (nuvec_s *)a3, (nuvec_s *)a4, (nuvec_s *)a5);
+}
+
+struct Unk4a84c0Vec {
+    f32 x, y, z;
+};
+
+static __declspec(noinline) i32 Unk_004a6440(Unk4a84c0Vec *colour) {
+    (*(Unk4a84c0Vec *)&PCGlobalLightingState.ambient.x) = *colour;
+    return ((i32(*)(nuvec_s *))NuRndrSetAmbientLightPS)((nuvec_s *)colour);
+}
+
 #include "../gameapi/ai/aisys_unk.h"
 #include "../gameapi/anim_unk.h"
 #include "../gameapi/apichar_unk.h"
@@ -47,10 +80,6 @@
 // Header statics: this TU's copies (bodies in nuinline_unk.h/nutrig_unk.h).
 static f32 NuSinApprox(i32 angle);
 static f32 NuCosApprox(i32 angle);
-
-struct V3 {
-    int x, y, z;
-};
 
 #include "../gameapi/fadesys_unk.h"
 #include "../nu2api/nu3d/nulightstate_unk.h"
@@ -838,30 +867,6 @@ static f32 g_unk009c9bb8 = 0.0f;
 f32 g_unk009c9bbc = 0.0f;
 
 extern i32 g_unk0093ff40;
-
-extern PcGlobalLightingState PCGlobalLightingState;
-void NuRndrSetDirectionalLightsPS(nuvec_s *a0, nuvec_s *a1, nuvec_s *a2, nuvec_s *a3, nuvec_s *a4, nuvec_s *a5);
-
-static void FUN_004a6350(V3 *a0, V3 *a1, V3 *a2, V3 *a3, V3 *a4, V3 *a5) {
-    (*(V3 *)&PCGlobalLightingState.direction[0].x) = *a0;
-    (*(V3 *)&PCGlobalLightingState.direction[1].x) = *a2;
-    (*(V3 *)&PCGlobalLightingState.direction[2].x) = *a4;
-    (*(V3 *)&PCGlobalLightingState.intensity[0].x) = *a1;
-    (*(V3 *)&PCGlobalLightingState.intensity[1].x) = *a3;
-    (*(V3 *)&PCGlobalLightingState.intensity[2].x) = *a5;
-    NuRndrSetDirectionalLightsPS((nuvec_s *)a0, (nuvec_s *)a1, (nuvec_s *)a2, (nuvec_s *)a3, (nuvec_s *)a4, (nuvec_s *)a5);
-}
-
-struct Unk4a84c0Vec {
-    f32 x, y, z;
-};
-
-void NuRndrSetAmbientLightPS(const NUVEC *colour);
-
-static __declspec(noinline) i32 Unk_004a6440(Unk4a84c0Vec *colour) {
-    (*(Unk4a84c0Vec *)&PCGlobalLightingState.ambient.x) = *colour;
-    return ((i32(*)(nuvec_s *))NuRndrSetAmbientLightPS)((nuvec_s *)colour);
-}
 
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 

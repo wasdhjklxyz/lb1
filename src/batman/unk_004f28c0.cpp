@@ -1,6 +1,45 @@
 // batman/unk_004f28c0.cpp: TU of unknown name, found by its header-static
 // copies (the functions after them are not matched yet).
 
+#include "../nu2api/numath/nuinline_scalar_unk.h"
+
+// The arc sines stand between the header statics of nuinline_scalar_unk.h and
+// those of nuinline_fn_unk.h.
+extern "C" f32 NuFsqrt(f32 f);
+extern "C" f32 NuFmin(f32 a, f32 b);
+extern "C" f32 NuFmax(f32 a, f32 b);
+
+// Arc sine in radians (same polynomial as NuASin in nuinline_unk.h, without the
+// final angle scale).
+static f32 FUN_004f29c0(f32 value) {
+    f32 absolute = NuFabs(value);
+    f32 root = NuFsqrt(1.0f - value * value);
+    f32 small = NuFmin(root, absolute);
+    f64 step = (absolute - 0.70710677f) * (f64)3.40282e+38f;
+    f32 side = NuFmax(step < 1.0 ? step : 1.0, -1.0f);
+    f32 sign = NuFmin(value * (f64)3.40282e+38f, 1.0f);
+    sign = NuFmax(sign, -1.0f);
+    f32 d = side * sign + sign;
+#define POW2(x) ((x) * (x))
+#define POW3(x) ((x) * POW2(x))
+#define POW4(x) (POW2(x) * POW2(x))
+#define POW5(x) (POW2(x) * POW3(x))
+    f32 angle = d * 0.785398f + (-1.0f * (side * sign * small)) + (-0.166667f * (side * sign * small) * POW2(side * sign * small)) +
+                (-0.075f * POW2(side * sign * small) * POW3(side * sign * small)) +
+                (-0.0446429f * POW3(side * sign * small) * POW4(side * sign * small)) +
+                (-0.0303819f * POW4(side * sign * small) * POW5(side * sign * small));
+#undef POW2
+#undef POW3
+#undef POW4
+#undef POW5
+    return angle;
+}
+
+__declspec(noinline) static f32 FUN_004f2b60(f32 value) {
+    f32 r = (f32)((f64)1.5707964f - FUN_004f29c0(value));
+    return r;
+}
+
 #include "../gameapi/cheats_unk.h"
 #include <new>
 #include "../gameapi/gamecamera_unk.h"
@@ -53,50 +92,12 @@ extern nuvec_s g_unk0095ed38;
 GIZFLOCK *FUN_0066b8f0(WORLDINFO_s *owner, u16 value);
 i32 Unk00666180(WORLDINFO_s *world, nuhspecial_s *special, char *name);
 
-extern "C" f32 NuFsqrt(f32 f);
-extern "C" f32 NuFmin(f32 a, f32 b);
-extern "C" f32 NuFmax(f32 a, f32 b);
-
 static const f32 kSonarStartDuration = 0.3f;
 static const f32 kSonarHoldDuration = 0.2f;
-
-// Arc sine in radians (same polynomial as NuASin in nuinline_unk.h, without the
-// final angle scale).
-static f32 FUN_004f29c0(f32 value);
-static f32 FUN_004f2b60(f32 value);
-
-static f32 FUN_004f29c0(f32 value) {
-    f32 absolute = NuFabs(value);
-    f32 root = NuFsqrt(1.0f - value * value);
-    f32 small = NuFmin(root, absolute);
-    f64 step = (absolute - 0.70710677f) * (f64)3.40282e+38f;
-    f32 side = NuFmax(step < 1.0 ? step : 1.0, -1.0f);
-    f32 sign = NuFmin(value * (f64)3.40282e+38f, 1.0f);
-    sign = NuFmax(sign, -1.0f);
-    f32 d = side * sign + sign;
-#define POW2(x) ((x) * (x))
-#define POW3(x) ((x) * POW2(x))
-#define POW4(x) (POW2(x) * POW2(x))
-#define POW5(x) (POW2(x) * POW3(x))
-    f32 angle = d * 0.785398f + (-1.0f * (side * sign * small)) + (-0.166667f * (side * sign * small) * POW2(side * sign * small)) +
-                (-0.075f * POW2(side * sign * small) * POW3(side * sign * small)) +
-                (-0.0446429f * POW3(side * sign * small) * POW4(side * sign * small)) +
-                (-0.0303819f * POW4(side * sign * small) * POW5(side * sign * small));
-#undef POW2
-#undef POW3
-#undef POW4
-#undef POW5
-    return angle;
-}
 
 extern i32 HIGHGAMEOBJECT;
 extern GameObject_s *Obj;
 extern "C" i32 NewRayCastScaleYMask(nuvec_s *position, nuvec_s *movement, f32 radius, f32 scale_y, i32 scan_flags, u32 terrain_mask);
-
-__declspec(noinline) static f32 FUN_004f2b60(f32 value) {
-    f32 r = (f32)((f64)1.5707964f - FUN_004f29c0(value));
-    return r;
-}
 
 static void NuVec4Set(f32 *v, f32 x, f32 y, f32 z, f32 w);
 

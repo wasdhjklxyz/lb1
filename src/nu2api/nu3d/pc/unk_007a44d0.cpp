@@ -4,7 +4,6 @@
 
 #include "../../nucore/common.h"
 #include "../../nucore/numem.h"
-#include "../../numath/nuinline_unk.h"
 #include <d3d9.h>
 
 extern i32 PCDeviceHardwareVertexProcessingPC;
@@ -12,6 +11,8 @@ extern i32 PCDeviceHardwareVertexProcessingPC;
 void NudxFw_D3DBeginCriticalSection(void);
 void NudxFw_D3DEndCriticalSection(void);
 extern "C" void PCDeviceCreateVertexDeclaration(const D3DVERTEXELEMENT9 *elements, IDirect3DVertexDeclaration9 **decl);
+
+// These functions stand before the header statics.
 
 // Constructor of an unidentified class: clears its two dwords.
 struct Unk007a44e0 {
@@ -55,8 +56,6 @@ struct Unk007a4590Entry {
     Unk007a4590Value value;
 };
 
-i32 g_unk02a131a8 = 0;
-
 i32 Unk_007a44d0() {
     return PCDeviceHardwareVertexProcessingPC;
 }
@@ -77,8 +76,6 @@ static void PCVertexElementFill(D3DVERTEXELEMENT9 *element, u16 stream, u16 offs
 Unk007a4590Entry::Unk007a4590Entry() : value() {
 }
 
-Unk007a4590Entry g_unk02a131b0[0x100];
-
 Unk007a4530::Unk007a4530(const u32 &new_key, const Unk007a4530Value &new_value) : key(new_key), value(new_value) {
 }
 
@@ -89,6 +86,11 @@ i32 Unk007a4550::Unk_007a4550(const Unk007a4550 &other) const {
 i32 Unk007a4550::Unk_007a4560(const Unk007a4550 &other) const {
     return key > other.key;
 }
+
+#include "../../numath/nuinline_unk.h"
+
+i32 g_unk02a131a8 = 0;
+Unk007a4590Entry g_unk02a131b0[0x100];
 
 Unk007a4590Entry *Unk_007a4590(const Unk007a4590Entry *key, Unk007a4590Entry *first, i32 count, u8 *found) {
     Unk007a4590Entry *last = first + count - 1;
