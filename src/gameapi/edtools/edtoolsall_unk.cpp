@@ -1318,6 +1318,9 @@ struct SplinePointList : public CSListHeader<SplinePointBlock> {
     i32 GetPoint(i32 index, VuVec &point);
     void SetArray(SplinePointArray *value);
 
+    SplinePointList() {
+    }
+
     ~SplinePointList() {
         SplinePointBlock *block;
         while ((block = First()) != NULL) {
@@ -1357,6 +1360,9 @@ struct SplineKnot : public CSListLink<SplineKnot> { // size 0x50
 
 struct SplineKnotList : public CSListHeader<SplineKnot> {
     i32 GetPoint(i32 index, VuVec &point);
+
+    SplineKnotList() {
+    }
 
     ~SplineKnotList() {
         SplineKnot *knot;
