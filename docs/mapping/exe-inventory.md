@@ -209,7 +209,7 @@ In order.
      objects: 1,263 thunks. `[confirmed]`
    - On 25 December 2026, 688 functions of the direct part came out of their
      object in another place than in the exe `[confirmed]`. By `decomp.py order`,
-     which counts per file over `batman/`, `gameapi/` and `nu2api/`, about 125 of
+     which counts per file over `batman/`, `gameapi/` and `nu2api/`, about 110 of
      14,624 are left. The 688 by cause:
      - 563 were out of address order in our `.cpp`;
      - 90 were copies of header helpers. The exe has them in one fixed order,

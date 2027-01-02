@@ -13,9 +13,7 @@ struct Unk595110Varip;
 // runs its constructor before the vfptr store.
 class NuFmvRefCountedObject {
   public:
-    NuFmvRefCountedObject() {
-        open = 0;
-    }
+    NuFmvRefCountedObject();
 
     bool Acquire();
     u8 Get();
