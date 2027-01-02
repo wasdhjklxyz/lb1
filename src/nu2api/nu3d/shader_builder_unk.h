@@ -107,8 +107,7 @@ class ShaderBuilderGen { // size 0xcc0
 
 class HLSLShaderBuilder : public ShaderBuilderGen {
   public:
-    HLSLShaderBuilder(VirtualStackAllocator &a) : ShaderBuilderGen(a, 0) {
-    }
+    HLSLShaderBuilder(VirtualStackAllocator &a);
 
     // MSVC lays overloaded virtuals out in reverse: desc is slot 5, filter 6.
     virtual void buildHeader(const ShaderMtlDescFilter *filter, PreInterpretor &interp);

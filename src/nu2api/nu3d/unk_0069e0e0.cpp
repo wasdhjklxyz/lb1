@@ -1,7 +1,6 @@
 // nu2api/nu3d/unk_0069e0e0.cpp: the shader source parser, exe code
 // 0x0069d2e0-0x006a100f. Callers stand before the helpers they use.
 
-#include <new>
 #include "../nucore/nustub.h"
 #include "../numath/nuinline_unk.h"
 #include "../numath/nutrig_unk.h"

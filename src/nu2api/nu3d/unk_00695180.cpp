@@ -158,6 +158,9 @@ void ShaderBuilderGen::buildHeader(nushadermtldesc_s const *desc, PreInterpretor
     buildHeader(&filter, interp);
 }
 
+HLSLShaderBuilder::HLSLShaderBuilder(VirtualStackAllocator &a) : ShaderBuilderGen(a, 0) {
+}
+
 struct Unk_00694a40_s {
     i32 value; // 0x0
     i32 Get();

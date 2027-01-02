@@ -199,6 +199,10 @@ i32 Unk_005940c0(void) {
     return PCDeviceHardwareVertexProcessingPC;
 }
 
+NuFmvRefCountedObject::NuFmvRefCountedObject() {
+    open = 0;
+}
+
 bool NuFmvRefCountedObject::Acquire() {
     if (open == 1) {
         return false;
